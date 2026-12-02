@@ -45,13 +45,21 @@ function makeRestoredRoomRuntime(dependencies = {}) {
         if (activationPlan.deleteExisting) activationEffects.push('deleteExisting');
         if (activationPlan.install) activationEffects.push('install');
         const deliveryEffects = [
-            'persist',
             'joinSocket',
             'assignSocketRoom',
             'assignSocketPlayer',
             'emitRejoinData',
         ];
-        validateEffects(effects, activationEffects.concat(deliveryEffects, ['log']));
+        validateEffects(effects, activationEffects.concat(['persist'], deliveryEffects, ['log']));
+
+        const persistence = effects.persist();
+        if (persistence?.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
+            return Object.freeze({
+                ok: false,
+                reason: 'canonical-state-unavailable',
+                errorMessage: 'サーバー側の復元状態を保存できませんでした',
+            });
+        }
 
         if (dependencies.activationEffectAuthorityEnabled === true) {
             dependencies.executeActivation(activationPlan, {
@@ -64,31 +72,15 @@ function makeRestoredRoomRuntime(dependencies = {}) {
         }
 
         const delivery = {
-            persist: effects.persist,
             joinSocket: effects.joinSocket,
             assignSocketRoom: effects.assignSocketRoom,
             assignSocketPlayer: effects.assignSocketPlayer,
             emitRejoinData: effects.emitRejoinData,
         };
         if (dependencies.deliveryEffectAuthorityEnabled === true) {
-            if (dependencies.executeDelivery(delivery) === false) {
-                return Object.freeze({
-                    ok: false,
-                    reason: 'canonical-state-unavailable',
-                    errorMessage: 'サーバー側の復元状態を保存できませんでした',
-                });
-            }
+            dependencies.executeDelivery(delivery);
         } else {
-            for (const name of deliveryEffects) {
-                const result = delivery[name]();
-                if (name === 'persist' && result && result.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
-                    return Object.freeze({
-                        ok: false,
-                        reason: 'canonical-state-unavailable',
-                        errorMessage: 'サーバー側の復元状態を保存できませんでした',
-                    });
-                }
-            }
+            for (const name of deliveryEffects) delivery[name]();
         }
 
         const completionPlan = dependencies.planCompletion({

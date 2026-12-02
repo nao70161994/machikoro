@@ -583,3 +583,34 @@ runTest('rejoin handler はroom選択schema非対応clientをdetach前に拒否�
         ['supports-schema'], ['error', 'SCHEMA_VERSION_UNSUPPORTED'],
     ]);
 });
+
+runTest('rejoin handlerは復元後に旧tokenで戻った席の新tokenを通知前に保存する', () => {
+    const reasons = [];
+    const fixture = makeFixture({
+        getExpectedReconnectTokenHash() { return 'missed-hash'; },
+        generateReconnectToken() { return 'replacement'; },
+        hashReconnectToken(token) { return token + '-hash'; },
+        resolveRejoinPlayer(room, _index, _name, token, socketId) {
+            assert.strictEqual(token, 'replacement');
+            room.players[0].id = socketId;
+            return room.players[0];
+        },
+        persistRoomCanonicalState(_roomId, room, reason) {
+            assert.strictEqual(room.gameStartPayload.reconnectTokenHashes[1], 'replacement-hash');
+            assert.strictEqual(room.players[0].previousReconnectTokenHash,
+                reasons.length === 0 ? 'old-hash' : undefined);
+            reasons.push(reason);
+        },
+    });
+    fixture.room.gameGeneration = 2;
+    fixture.room.gameStartPayload = { reconnectTokenHashes: ['host-hash', 'missed-hash'] };
+    fixture.room.players = [{
+        id: null, index: 1, name: 'Bob', reconnectToken: '',
+        reconnectTokenHash: 'missed-hash', previousReconnectTokenHash: 'old-hash',
+        previousReconnectTokenGeneration: 1,
+    }];
+    fixture.handlers.rejoinRoom({ ...validPayload, reconnectToken: 'old', gameGeneration: 1 });
+    assert.deepStrictEqual(reasons, ['rematch-reconnect-token-renewed', 'rematch-reconnect-token-consumed']);
+    assert.ok(fixture.events.some(event => event[0] === 'socket.emit' &&
+        event[1] === 'onlineRematchIdentity' && event[2].reconnectToken === 'replacement'));
+});

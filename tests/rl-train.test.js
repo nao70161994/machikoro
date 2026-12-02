@@ -846,6 +846,7 @@ runTest('rl train: progress checkpoint は評価なしで最新モデルとgame�
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-progress-checkpoint-'));
     try {
         const output = runPython(`
+import hashlib
 import json
 import os
 from scripts.rl.agent import RLAgent
@@ -883,6 +884,8 @@ saved = _save_progress_checkpoint(
 )
 with open(saved + ".meta.json", "r", encoding="utf-8") as fh:
     meta = json.load(fh)
+with open(saved + ".browser.json", "rb") as browser_file:
+    assert meta["browserSha256"] == hashlib.sha256(browser_file.read()).hexdigest()
 print(os.path.exists(saved + ".npz"))
 print(os.path.exists(saved + ".browser.json"))
 print(os.path.exists(saved + ".browser.json.tmp"))
@@ -2645,6 +2648,83 @@ print(json.dumps(result))
     const result = JSON.parse(output);
     assert.deepStrictEqual(result.map((entry) => entry.game), [200, 300]);
     assert.deepStrictEqual(result.map((entry) => entry.score), [0.5, 0.4]);
+});
+
+runTest('rl train: 継続学習は過去の順位を保持し候補番号を再利用しない', () => {
+    const output = runPython(`
+import json
+import tempfile
+from pathlib import Path
+from scripts.rl.train import _load_ranked_checkpoints, _update_top_checkpoints
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "best_model")
+    Path(base + ".npz").write_bytes(b"best")
+    Path(base + ".candidate-300.npz").write_bytes(b"old")
+    Path(base + ".meta.json").write_text(json.dumps({"game": 100, "score": 0.8}))
+    entries, offset = _load_ranked_checkpoints(base, 1)
+    ranked = _update_top_checkpoints(entries, {"game": offset + 100, "score": 0.4}, 1)
+    assert Path(ranked[0]["path"] + ".npz").read_bytes() == b"best"
+    assert Path(base + ".candidate-300.npz").read_bytes() == b"old"
+    print(json.dumps([ranked[0]["game"], offset]))
+`);
+    assert.deepStrictEqual(JSON.parse(output), [100, 301]);
+});
+
+runTest('rl train: 順位公開の中断後に候補原本から3種類の成果物を復旧する', () => {
+    const output = runPython(`
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from scripts.rl import train
+
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "best")
+    entries = []
+    for game, score in [(100, 0.7), (200, 0.9)]:
+        source = train._candidate_checkpoint_path(base, game)
+        agent = train.RLAgent(hidden=8)
+        agent.save(source)
+        entries.append({"game": game, "score": score, "path": source,
+                        "checkpointSha256": train._checkpoint_digest(source + ".npz")})
+
+    train._commit_checkpoint_ranking(base, entries[:1])
+    train._publish_checkpoint_ranking(base, entries[:1], None, None, None)
+    old_browser = Path(base + ".browser.json").read_bytes()
+    old_meta = Path(base + ".meta.json").read_bytes()
+    Path(base + ".ranking.json").unlink()
+    assert train._ranked_checkpoint_source(base) == entries[0]["path"]
+
+    intended = list(reversed(entries))
+    train._commit_checkpoint_ranking(base, intended)
+    with patch.object(train, "_export_browser_checkpoint", side_effect=OSError("interrupted")):
+        try:
+            train._publish_checkpoint_ranking(base, intended, None, None, None)
+        except OSError:
+            pass
+        else:
+            raise AssertionError("publication should have been interrupted")
+    assert Path(base + ".browser.json").read_bytes() == old_browser
+    assert Path(base + ".meta.json").read_bytes() == old_meta
+
+    assert train._ranked_checkpoint_source(base + ".npz") == intended[0]["path"]
+    assert train._ranked_checkpoint_source(base + ".top2") == intended[1]["path"]
+    restored, offset = train._load_ranked_checkpoints(base, 2)
+    assert offset == 200
+    train._publish_checkpoint_ranking(base, restored, None, None, None)
+    for rank, entry in enumerate(intended, start=1):
+        ranked = train._ranked_checkpoint_path(base, rank)
+        meta = json.loads(Path(ranked + ".meta.json").read_text())
+        assert meta["rank"] == rank and meta["score"] == entry["score"]
+        assert meta["sourceCheckpointPath"] == entry["path"] + ".npz"
+        assert meta["checkpointSha256"] == train._checkpoint_digest(ranked + ".npz") == entry["checkpointSha256"]
+        assert meta["browserSha256"] == train._checkpoint_digest(ranked + ".browser.json")
+    Path(base + ".browser.json").write_bytes(b"invalid")
+    train._publish_checkpoint_ranking(base, restored, None, None, None)
+    assert json.loads(Path(base + ".meta.json").read_text())["browserSha256"] == train._checkpoint_digest(base + ".browser.json")
+    print(json.dumps([entry["game"] for entry in restored]))
+`);
+    assert.deepStrictEqual(JSON.parse(output), [200, 100]);
 });
 
 runTest('rl train: summary excerpt は bestRuns と bestConfigs を抜粋する', () => {

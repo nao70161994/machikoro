@@ -111,6 +111,7 @@ const CardTableCamera = (() => {
             viewport.dataset.tableScale = scale.toFixed(3);
             viewport.dataset.tableAngle = String(normalizeAngle(angle));
             viewport.dataset.tableMode = overviewMode ? 'overview' : 'free';
+            viewport.dataset.tableOwnView = String(focusPlayer !== null && focusPlayer === state.selfIndex);
             updateFocus();
             // Screen-space labels must use the matrix written in this paint,
             // rather than the previous view's rectangles in a later frame.
@@ -294,11 +295,14 @@ const CardTableCamera = (() => {
                 packing: world.dataset.tablePacking || 'cross', collectionKey: collectionGeometryKey() };
         }
         function rememberView() { returnView = captureView(); }
-        function restoreView() {
-            if (destroyed || !returnView) return false;
+        /** @param {ReturnType<typeof captureView> | null} [previous] */
+        function restoreView(previous = null) {
+            if (destroyed || (!previous && !returnView)) return false;
             cancelResizeAnchor();
-            const previous = returnView;
-            returnView = null;
+            if (!previous) {
+                previous = returnView;
+                returnView = null;
+            }
             applyReading(previous.readingState?.playerIndex ?? null, previous.readingState?.minScale ?? 0.9);
             const currentSize = measure();
             const changedExtent = previous.worldWidth !== currentSize.width || previous.worldHeight !== currentSize.height;
@@ -467,7 +471,12 @@ const CardTableCamera = (() => {
             session = state.session;
             mounted = true;
             const reason = changedSession ? 'session' : changedViewport ? 'resize' : 'layout';
-            if (changedSession || overviewMode) fit(reason);
+            if (changedSession) {
+                fit(reason);
+                if (viewport.clientWidth <= 480 && globalThis.matchMedia('(orientation: portrait)').matches) {
+                    focusSeat(state.selfIndex);
+                }
+            } else if (overviewMode) fit(reason);
             else {
                 paint(reason);
                 if (retainedCard) retainInspectionOnResize(retainedCard);
@@ -678,6 +687,7 @@ const CardTableCamera = (() => {
             delete viewport.dataset.tableScale;
             delete viewport.dataset.tableAngle;
             delete viewport.dataset.tableMode;
+            delete viewport.dataset.tableOwnView;
             if (previousTabIndex === null) viewport.removeAttribute('tabindex');
             else viewport.setAttribute('tabindex', previousTabIndex);
         }

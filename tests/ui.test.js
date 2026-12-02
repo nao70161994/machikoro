@@ -897,7 +897,7 @@ runTest('render helper は勝利・通常描画・保存境界へ分かれてい
     assert.strictEqual(context.saveGameCalls, 1);
 });
 
-runTest('renderWinnerState はローカル終了時に既存オンライン復元bundleを消す', () => {
+runTest('renderWinnerState はローカル終了時に既存オンライン復元bundleを保持する', () => {
     const feedbackCleanup = [];
     const { context, elements } = loadUiRuntime({ globals: { CardBoardField: {
         closeTown(focus) { feedbackCleanup.push(['town', focus]); },
@@ -921,9 +921,9 @@ runTest('renderWinnerState はローカル終了時に既存オンライン復�
 
     assert.deepStrictEqual(feedbackCleanup, [['town', false], ['market', false], ['players'], ['feedback']]);
     assert.strictEqual(context.localStorage.getItem('savedGame'), null);
-    assert.strictEqual(context.localStorage.getItem('onlineSession'), null);
-    assert.strictEqual(context.clearOnlineSessionStorageCalls, 1);
-    assert.strictEqual(context.markOnlineGameFinishedCalls, 1);
+    assert.strictEqual(context.localStorage.getItem('onlineSession'), '{}');
+    assert.strictEqual(context.clearOnlineSessionStorageCalls, 0);
+    assert.strictEqual(context.markOnlineGameFinishedCalls, 0);
     assert.strictEqual(context.refreshPwaUpdateStateCalls, 1);
     assert.strictEqual(elements.btnRoll.disabled, true);
     assert.strictEqual(
@@ -952,8 +952,14 @@ runTest('renderWinnerState はオンライン再戦投票中のsessionとsocket�
         turnCount: 12,
     };
 
+    for (const key of ['savedGame', 'savedGameV1', 'savedGameHistoryV1']) {
+        context.localStorage.setItem(key, 'local-checkpoint');
+    }
     context.renderWinnerState(winner);
 
+    for (const key of ['savedGame', 'savedGameV1', 'savedGameHistoryV1']) {
+        assert.strictEqual(context.localStorage.getItem(key), 'local-checkpoint');
+    }
     assert.strictEqual(context.localStorage.getItem('onlineSession'), '{"roomId":"ABC123"}');
     assert.strictEqual(context.clearOnlineSessionStorageCalls, 0);
     assert.strictEqual(context.markOnlineGameFinishedCalls, 0);

@@ -102,6 +102,9 @@ runTest('ui event delegationは有効なrole buttonだけを起動対象にす�
 });
 
 runTest('ui event delegationは各dataset familyをdetached commandへ変換する', () => {
+    assert.deepStrictEqual(UiEventDelegation.commandFromElement({
+        dataset: { uiAction: 'switchTab', tab: 'local', openLocalSetup: 'true' },
+    }, 'static'), { family: 'static', name: 'switchTab', args: ['local', true] });
     const staticCommand = UiEventDelegation.commandFromElement({
         dataset: { uiAction: 'changeCount', delta: '-1' },
     }, 'static');

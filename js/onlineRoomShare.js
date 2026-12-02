@@ -143,7 +143,9 @@ const OnlineRoomShare = (() => {
                 <code class="room-id-display" data-room-id-value="${safeRoomId}" tabindex="0">${safeRoomId}</code>
                 <button type="button" class="room-id-copy-btn" data-ui-action="copyOnlineRoomId" data-room-id="${safeRoomId}">IDをコピー</button>
             </div>
-            <p class="room-share-help">この6文字を参加者に共有してください。</p>
+            <button type="button" class="room-invite-copy-btn setup-primary-cta" data-ui-action="copyOnlineRoomId" data-room-id="${safeRoomId}" data-copy-invite="true">招待リンクをコピー</button>
+            <input class="room-invite-fallback text-input" aria-label="招待リンク" readonly hidden>
+            <p class="room-share-help">招待リンクまたはルームIDを友達に共有できます。</p>
             <button type="button" class="room-qr-toggle" data-ui-action="toggleOnlineRoomQr" data-room-id="${safeRoomId}" aria-expanded="false">QRを表示</button>
             <div class="room-qr-container" data-room-qr-container aria-live="polite"></div>
             ${readiness}

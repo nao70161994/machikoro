@@ -778,10 +778,12 @@ npm run summarize-rl-metrics -- \
 
 学習中checkpointを待つ `await-rl-candidate-screen` は、`RL_AWAIT_CANDIDATE_SHA256=<評価済みdigest>` を指定すると同じファイルの再評価を避け、内容が更新され、SHA-256が2回連続で一致した時だけ学習PGIDを一時停止してscreenする。screen終了・失敗・signal受信のいずれでもproducerを再開する。
 
-長時間学習の途中checkpointを自動で足切りする場合は `sh scripts/rl/await-candidate-screen.sh <2p|mp> <candidate.browser.json> <baseline.browser.json> <output-dir> <producer-pgid>` を別processで起動する。checkpoint出現後に学習process groupを一時停止し、`candidate.snapshot.browser.json` へ固定してからscreenを実行し、成功・失敗どちらでも学習を再開する。結果は通常のscreen artifactに加えて `await-screen.status` へ残る。
+長時間学習の途中checkpointを自動で足切りする場合は `sh scripts/rl/await-candidate-screen.sh <2p|mp> <candidate.browser.json> <baseline.browser.json> <output-dir> <producer-pgid>` を別processで起動する。checkpoint出現後に学習process groupを一時停止し、ブラウザモデルのSHA-256がmetadataと一致することを確認してから `candidate.snapshot.browser.json` に固定する。公開途中なら学習を再開して次の確認を待つ。screenの成功・失敗どちらでも学習を再開する。結果は通常のscreen artifactに加えて `await-screen.status` へ残る。
 
 screenの `review.json` が `advance-strength-100` または `advance-diversity-100` の候補は、`npm run promote-rl-candidate -- <2p|mp> <100|300> <candidate.browser.json> <baseline.browser.json> <output-dir>` で次段へ進める。2人用は同じ直接比較を100/300戦へ拡大し、100戦では `advance-*-300`、300戦で初めて `adopt-*` を返す。多人数用は3p/4p/5p/10pを各同一ゲーム数・paired-seatで候補と現行モデルの両方について測り、各人数で候補と現行RLを同席させた直接対戦も保存する。`review-rl-candidate-promotion` は全人数帯・直接対戦・特殊pendingをまとめ、step枯渇、特殊局面退行、人数別10ポイント超の退行、不完全な統計証拠をfail closedで拒否する。300戦は100戦で根拠を維持した主採用候補だけに使う。
 `--best-checkpoint` を付けると、各評価時点で最良だったモデルを `.npz` と `.browser.json`、さらに参照用の `.meta.json` で別保存する。判定は JS 評価があればその重み付き score、無ければ `expert/strong/normal/rnd` の重み付き代替スコアを使う。`--summary-output` も併用していれば、学習終了後に `meta.json` へ `bestRuns` / `bestConfigs` の抜粋に加えて、この run 自身に対応する `summaryRunContext` も追記される。`summaryRunContext` には `runIndexEntry` として run 全体順位、`configIndexEntry` として設定全体順位、`combinedTop` に入っていればその順位と entry も入る。`meta.json` には `artifacts` として `checkpointPath` / `browserCheckpointPath` / `metaPath` / `summaryPath` / `runIndexCsvPath` / `configIndexCsvPath` もまとまって入る。
+
+順位を更新するときは、候補原本の `.candidate-<game>.npz` と順位表の `.ranking.json` を先に確定する。同じ `--best-checkpoint` で継続学習すると、候補原本の SHA-256 を確認し、公開途中で止まった順位付きファイルを再生成する。順位付きモデルを `--load-checkpoint` で直接指定した場合も、順位表があれば対応する候補原本を読み込む。継続学習用の成果物を移動・保管する場合は、順位表とそこから参照される候補原本を含める。
 集計結果には run 別だけでなく `hidden/lr` ごとの best config も含まれる。
 
 ### 現行の実験方針（2026-05）
@@ -850,7 +852,7 @@ npm run search-expert-top-tier -- --games 8 --top 5 --format markdown
 モデル本体 `.npz` / `.browser.json` や `runs/` はサイズ・生成物扱いのため git 管理しない。
 例外として、実ゲームで使うポートフォリオ用の軽量配布セットだけは `models/rl_model/portfolio/*.browser.json` として git 管理する。
 `CPU（最強）` は安定したルールベースの基準CPU、`AI（深層学習・ランダム）` はこの portfolio 配下から人数別モデルをランダム選択する別系統の学習CPUとして扱う。
-`js/RLModelPortfolio.js` は人数別に候補を絞り込む。現時点では2人戦は既存の2人向け候補、3人以上は採用済みの `self-only-4p-h256-lr1e5-5000-seed103` を使う。5人以上では4人用固定長入力に合わせて、自分 + 脅威度上位3人の相手へ射影する。採用モデルと配布ファイルの整合性は `tests/rl-model-portfolio.test.js` で検査する。
+`js/RLModelPortfolio.js` は人数別に候補を絞り込む。本番候補と選択重みは `js/rlModelCatalog.js` の `productionActive`、人数範囲、`weight` で管理する。多人数向けの共通モデルに加え、4人戦では4人専用モデルも候補になる。5人以上では4人用固定長入力に合わせて、自分 + 脅威度上位3人の相手へ射影する。採用モデルと配布ファイルの整合性は `tests/rl-model-portfolio.test.js` で検査する。
 
 UI 上の説明文もこの挙動に合わせている。ローカル/オンラインのプレイヤー設定では、2人戦は「2人用の複数モデルからランダム」、3人以上は「多人数用の深層学習モデルから選ぶ」と表示し、あわせて `CPU（最強）` が安定したルールベースの基準CPUであることを示す。
 

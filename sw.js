@@ -2,7 +2,7 @@
  * Service Worker - オフラインキャッシュ
  * バージョンを上げるとキャッシュが更新される
  */
-const CACHE_NAME = 'machikoro-v371';
+const CACHE_NAME = 'machikoro-v372';
 
 const STATIC_ASSETS = [
   '/',
@@ -393,7 +393,7 @@ const CACHED_NETWORK_DEADLINE_MS = 3000;
 const CACHED_NETWORK_RETRY_COOLDOWN_MS = 30000;
 let cachedNetworkRetryAfter = 0;
 async function networkFirst(event, cacheable) {
-  const cached = await caches.match(event.request);
+  const cached = await caches.match(event.request, { cacheName: CACHE_NAME });
   if (cached && Date.now() < cachedNetworkRetryAfter) return cached;
   const controller = cached && typeof AbortController === 'function' ? new AbortController() : null;
   let timer = null;
@@ -412,7 +412,7 @@ async function networkFirst(event, cacheable) {
     }).catch(async () => {
       if (cached) return cached;
       if (event.request.headers.get('accept')?.includes('text/html')) {
-        return (await caches.match('/')) || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        return (await caches.match('/', { cacheName: CACHE_NAME })) || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       }
       return Response.error();
     });
@@ -457,7 +457,7 @@ self.addEventListener('fetch', (event) => {
   if (isAsset) {
     // キャッシュ優先（画像は変わらないので高速配信）
     event.respondWith(
-      caches.match(event.request).then((cached) => {
+      caches.match(event.request, { cacheName: CACHE_NAME }).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
           if (response.status === 200 && isStaticAssetRequest) {

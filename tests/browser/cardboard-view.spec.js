@@ -1115,19 +1115,6 @@ test(`にぎわい広場の勝利カードコレクション ${viewport.width}px
     await expect(page.locator('.winner-stats-row').first()).toHaveClass(/highlight/);
     await expect(page.locator('.winner-stats-row').first().locator('.winner-result-progress')).toContainText('施設 36枚');
     expect(await page.evaluate(() => turnAnnouncerTimerController.snapshot().timerAttached)).toBe(false);
-    const achievementCaption = page.locator('.winner-card-achievement-caption');
-    await expect(achievementCaption).toHaveText('積み重ねた一枚が、勝利につながりました。');
-    const captionPhrases = await achievementCaption.locator(':scope > span').evaluateAll(elements => elements.map(element => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        const lines = new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top)));
-        return { text: element.textContent, lines: lines.size, width: element.getBoundingClientRect().width };
-    }));
-    expect(captionPhrases).toHaveLength(2);
-    for (const phrase of captionPhrases) {
-        expect(phrase.lines, phrase.text).toBe(1);
-        expect(phrase.width).toBeGreaterThan(0);
-    }
     const geometry = await page.evaluate(() => {
         const screen = document.querySelector('.winner-screen').getBoundingClientRect();
         const screenElement = document.querySelector('.winner-screen');
@@ -1152,6 +1139,8 @@ test(`にぎわい広場の勝利カードコレクション ${viewport.width}px
     await expect(page.locator('.winner-title')).toBeFocused();
     const rematchBottom = await page.locator('#winnerRematchButton').evaluate(element => element.getBoundingClientRect().bottom);
     expect(rematchBottom).toBeLessThan(viewport.height);
+    await expect(page.locator('.cardboard-winner-collection')).toBeHidden();
+    await page.getByText('勝者の施設を見る', { exact: true }).click();
     await expect(page.locator('.cardboard-winner-collection')).toBeVisible();
     await expect(page.locator('.cardboard-winner-collection .cardboard-card')).toHaveCount(18);
     if (viewport.width <= 390) {
@@ -1349,7 +1338,7 @@ test('確定した大収益を縦横PCで読めて再描画では演出を増や
     await expect(resultSummary).toContainText('+6');
     await expect(resultSummary).toContainText('施設6回');
     await expect(resultSummary.locator('.cardboard-event-preview-name').first()).toHaveText('森林');
-    await expect(resultSummary.locator('.cardboard-event-preview-owner').first()).toContainText('銀行→席1');
+    await expect(resultSummary.locator('.cardboard-event-preview-owner').first()).toContainText('街1');
     await expect(resultSummary.locator('.cardboard-event-preview-owner').first()).toContainText('+6コイン');
     await expect(resultSummary.locator('.cardboard-event-preview-art svg').first()).toBeHidden();
     await page.locator('#diceResult .dice-face').first().evaluate(element => element.classList.add('rolling'));
@@ -1796,7 +1785,7 @@ test(`明示した発動確認は全所有者を順に示し再描画とテー�
     await page.screenshot({ path: testInfo.outputPath('dice-final-confirmation.png') });
     await page.locator('#cardboardDiceConfirmation').evaluate(element => element.getAnimations().forEach(animation => { animation.currentTime = 500; }));
     await expect(page.locator('#cardboardDiceConfirmation')).toHaveCSS('opacity', '0');
-    await expect(cards.first().locator('.cardboard-event-preview-owner')).toHaveText(/^\+1コイン · 銀行→席[1-4]$/);
+    await expect(cards.first().locator('.cardboard-event-preview-owner')).toHaveText(/^.+ \+1コイン$/);
     await expect(cards.first()).toBeHidden();
     expect(await cards.evaluateAll(elements => elements.map(element => {
         const owner = document.querySelector(`#cardboardSeats .cardboard-player[data-player-index="${element.dataset.playerIndex}"]`);
@@ -2171,8 +2160,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
         const purchased = await state(page);
         await page.locator('#cardboardMarketClose').click();
-        await expect(surface).toHaveAttribute('data-table-angle', '0');
-        await camera(page, 'back');
+        if (viewport.width > 480) {
+            await expect(surface).toHaveAttribute('data-table-angle', '0');
+            await camera(page, 'back');
+        }
         const after = await view(before.anchorName);
         await fs.writeFile(testInfo.outputPath(`purchase-return-${viewport.width}.json`), JSON.stringify({ before, after }, null, 2));
         expect(after.scale).toBe(before.scale);

@@ -25,8 +25,6 @@ runTest('winner effectsは初回のruntime/DOM副作用を既存順で一度実�
         'recordStats',
         'notifyFinish',
         'clearSavedGame',
-        'clearOnlineSession',
-        'markOnlineFinished',
         'refreshPwaUpdateState',
         'updateResumeButton',
         'startConfetti',
@@ -38,7 +36,7 @@ runTest('winner effectsは初回のruntime/DOM副作用を既存順で一度実�
     ]);
     assert.strictEqual(calls[0][1], '<winner>');
     assert.strictEqual(calls[2][1], 'ゲーム終了。Aliceの勝利。');
-    assert.strictEqual(calls[12][1], UiWinnerEffects.TERMINAL_CONTROLS);
+    assert.strictEqual(calls[10][1], UiWinnerEffects.TERMINAL_CONTROLS);
     assert.ok(Object.isFrozen(UiWinnerEffects.TERMINAL_CONTROLS));
 });
 
@@ -48,8 +46,6 @@ runTest('winner effectsは再描画時に通知・統計・紙吹雪・フォー
     assert.deepStrictEqual(calls.map(call => call[0]), [
         'setStatusHtml',
         'clearSavedGame',
-        'clearOnlineSession',
-        'markOnlineFinished',
         'refreshPwaUpdateState',
         'updateResumeButton',
         'applyTerminalControls',

@@ -67,8 +67,8 @@
             </section>
 
             <div class="tab-bar" role="tablist" aria-label="ゲームモード">
-                <button class="tab-btn active" data-ui-action="switchTab" data-tab="local" id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">この端末</button>
-                <button class="tab-btn" data-ui-action="switchTab" data-tab="online" id="tabOnline" role="tab" aria-selected="false" aria-controls="tabContentOnline" tabindex="-1">オンライン</button>
+                <button class="tab-btn active" data-ui-action="switchTab" data-tab="local" id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">ひとりで遊ぶ</button>
+                <button class="tab-btn" data-ui-action="switchTab" data-tab="online" id="tabOnline" role="tab" aria-selected="false" aria-controls="tabContentOnline" tabindex="-1">友達と遊ぶ</button>
                 <button class="tab-btn" data-ui-action="switchTab" data-tab="stats" id="tabStats" role="tab" aria-selected="false" aria-controls="tabContentStats" tabindex="-1">統計</button>
                 <button class="tab-btn" data-ui-action="switchTab" data-tab="tournament" id="tabTournament" role="tab" aria-selected="false" aria-controls="tabContentTournament" tabindex="-1">その他</button>
             </div>
@@ -96,7 +96,7 @@
                 <div class="new-game-divider"><span>または自分で設定して遊ぶ</span></div>
                 <details id="customGameSetup" class="local-game-setup">
                     <summary>
-                        <span class="local-game-setup-copy"><strong>家族・友人と遊ぶ</strong><small>同じ端末で対戦・カードやルールを設定</small></span>
+                        <span class="local-game-setup-copy"><strong>対戦設定</strong><small>人数・カード・市場ルールを選ぶ</small></span>
                     </summary>
                     <div class="local-game-setup-content">
                         <div class="setting-section">
@@ -201,9 +201,11 @@
                 </div>
 
                 <div class="online-tabs" role="tablist" aria-label="オンライン操作">
-                    <button class="online-tab-btn active" data-ui-action="switchOnlineTab" data-online-tab="create" id="onlineTabCreate" role="tab" aria-selected="true" aria-controls="onlineCreate" tabindex="0">ルームを作る</button>
-                    <button class="online-tab-btn" data-ui-action="switchOnlineTab" data-online-tab="join" id="onlineTabJoin" role="tab" aria-selected="false" aria-controls="onlineJoin" tabindex="-1">ルームに参加</button>
+                    <button class="online-tab-btn active" data-ui-action="switchOnlineTab" data-online-tab="create" id="onlineTabCreate" role="tab" aria-selected="true" aria-controls="onlineCreate" tabindex="0">招待する</button>
+                    <button class="online-tab-btn" data-ui-action="switchOnlineTab" data-online-tab="join" id="onlineTabJoin" role="tab" aria-selected="false" aria-controls="onlineJoin" tabindex="-1">招待で参加</button>
                 </div>
+
+                <button type="button" class="setup-secondary-action friend-local-action" data-ui-action="switchTab" data-tab="local" data-open-local-setup="true">同じ端末で遊ぶ</button>
 
                 <details class="setting-section online-readiness">
                     <summary>接続前チェック <span id="onlineReadinessSummary" class="online-readiness-summary">未確認</span></summary>
@@ -248,7 +250,7 @@
                         </div>
                     </details>
                     <div class="setup-action-footer">
-                        <button id="onlineCreateSubmitButton" class="setup-primary-cta" data-ui-action="showCreateRoom">ルームを作る</button>
+                        <button id="onlineCreateSubmitButton" class="setup-primary-cta" data-ui-action="showCreateRoom">招待リンクを作る</button>
                         <div id="onlineRlModelStatus" class="model-load-status" role="status" aria-live="polite"></div>
                     </div>
                 </div>
@@ -279,7 +281,7 @@
                 <details class="design-switcher" id="designSwitcher">
                     <summary class="design-switcher-summary">
                         <span>画面デザイン</span>
-                        <span class="design-switcher-current"><span id="designThemeCurrentLabel">クラシック</span><span class="design-switcher-chevron" aria-hidden="true"></span></span>
+                        <span class="design-switcher-current"><span id="designThemeCurrentLabel">にぎわい広場（カード盤面）</span><span class="design-switcher-chevron" aria-hidden="true"></span></span>
                     </summary>
                     <div class="design-switcher-controls">
                         <label for="designThemeSelect">画面デザイン</label>
@@ -287,7 +289,7 @@
                             <option value="classic">クラシック（従来版）</option>
                             <option value="sunset">夕暮れの街</option>
                             <option value="plaza">夕暮れの広場（盤面）</option>
-                            <option value="cardboard">にぎわい広場（カード盤面）</option>
+                            <option value="cardboard" selected>にぎわい広場（カード盤面）</option>
                         </select>
                         <p id="designThemeHelp">見た目だけを変更します。ルール・保存データ・オンライン対戦は共通です。いつでもここで戻せます。</p>
                         <p id="designThemeStatus" role="status" aria-live="polite"></p>
@@ -451,7 +453,7 @@
                 <button id="btnSkip" data-ui-action="onSkip" disabled>建設しないでターン終了</button>
             </div>
             <div class="game-action-toolbar">
-                <details class="game-design-switcher"><summary aria-label="表示テーマを変更">画面デザイン</summary><label for="gameDesignThemeSelect">この端末の表示</label><select id="gameDesignThemeSelect"><option value="classic">クラシック</option><option value="sunset">夕暮れの街</option><option value="plaza">夕暮れの広場</option><option value="cardboard">にぎわい広場（カード盤面）</option></select></details>
+                <details class="game-design-switcher"><summary aria-label="表示テーマを変更">画面デザイン</summary><label for="gameDesignThemeSelect">この端末の表示</label><select id="gameDesignThemeSelect"><option value="classic">クラシック</option><option value="sunset">夕暮れの街</option><option value="plaza">夕暮れの広場</option><option value="cardboard" selected>にぎわい広場（カード盤面）</option></select></details>
                 <details class="game-guide-settings">
                     <summary aria-label="チュートリアルの表示と詳しさを設定">ガイド設定</summary>
                     <div class="panel-tools">

@@ -69,7 +69,7 @@ const {
     CSP_REPORT_LIMITS,
 } = require('./server/runtimeLimits');
 const { registerLobbySocketHandlers } = require('./server/lobbySocketHandlers');
-const { registerRejoinSocketHandler } = require('./server/rejoinSocketHandler');
+const { registerRejoinSocketHandler, deliverPreviousGenerationIdentity } = require('./server/rejoinSocketHandler');
 const { makeRejoinAdmission } = require('./server/rejoinAdmission');
 const { registerActionSocketHandler } = require('./server/actionSocketHandler');
 const {
@@ -955,6 +955,7 @@ registerSocketConnectionRuntime({
             rooms,
             getExpectedReconnectTokenHash,
             hashReconnectToken,
+            generateReconnectToken,
             detachExistingPlayerSocket,
             resolveRejoinPlayer,
             buildRejoinDataPayload,
@@ -1027,6 +1028,7 @@ const {
     hashReconnectToken,
     isValidRestoreReconnectTokenHashes,
     buildRestoredHumanPlayers,
+    generateReconnectToken,
     sanitizeRestoreActionLog,
     restoreAuditSecret,
     canReplaceRestoredRoom,
@@ -1120,7 +1122,7 @@ const newRoomRestoreRuntime = makeNewRoomRestoreRuntime({
         rooms[context.roomId] = context.restoredRoom;
     },
     persistRoom(context) {
-        persistRoomCanonicalState(
+        return persistRoomCanonicalState(
             context.roomId,
             context.restoredRoom,
             'server-restart-restore'
@@ -1130,6 +1132,13 @@ const newRoomRestoreRuntime = makeNewRoomRestoreRuntime({
         context.socket.join(context.roomId);
     },
     emitRejoinData(context) {
+        if (context.usedPrevious) {
+            const player = context.restoredRoom.players.find(entry => entry.index === context.playerIndex);
+            if (!deliverPreviousGenerationIdentity(
+                context.socket, context.roomId, context.restoredRoom, player,
+                persistRoomCanonicalState, emitAppError
+            )) return;
+        }
         context.socket.emit(
             'rejoinData',
             buildRejoinDataPayload(context.restoredRoom, context.playerIndex, {

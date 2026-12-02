@@ -293,6 +293,18 @@ runTest('summarizeEvaluationEntry は勝率と seat 別指標を返す', () => {
     assert.strictEqual(summary.rlTargetStats.business.skipped, 1);
 });
 
+runTest('summarizeEvaluationEntry は複数RL席の勝利を実際の席に計上する', () => {
+    const summary = summarizeEvaluationEntry({
+        result: {
+            games: 1,
+            wins: { rl: 1 },
+            matchLog: [{ lineup: ['rl', 'rl', 'normal'], winnerIndex: 1, winnerDifficulty: 'rl' }],
+        },
+    });
+    assert.deepStrictEqual(summary.rlSeatGamesByIndex, [1, 1]);
+    assert.deepStrictEqual(summary.rlSeatWinsByIndex, [0, 1]);
+});
+
 runTest('printEvaluation は text 形式で seat 指標を出力する', () => {
     const lines = [];
     const realLog = console.log;

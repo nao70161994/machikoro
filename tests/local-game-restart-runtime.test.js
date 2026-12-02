@@ -54,18 +54,18 @@ runTest('local game restart runtimeは確認後の全effect順と既存理由を
     assert.deepStrictEqual(calls, [['confirm', LocalGameRestartRuntime.CONFIRM_MESSAGE]]);
     confirm();
     assert.deepStrictEqual(calls.map(call => call[0]), [
-        'confirm', 'checkpoint', 'remove', 'remove', 'remove', 'remove', 'remove', 'remove', 'remove', 'remove',
+        'confirm', 'checkpoint', 'remove', 'remove', 'remove',
         'cancelCpu', 'cancelDelayed', 'cancelAutoSkip', 'stopConfetti', 'resetOnline',
         'resetUi', 'resetLifecycle', 'game', 'coins', 'winSound', 'undo', 'resetLog',
         'setup', 'cpuPlayers', 'renderSettings', 'updateResume', 'drawSkyline',
         'refreshPwa', 'focusTitle', 'checkpoint',
     ]);
-    assert.deepStrictEqual(calls.slice(2, 10).map(call => call[1]), [
-        'savedGame', 'savedGameV1', 'savedGameHistoryV1', ...LocalGameRestartRuntime.ONLINE_STORAGE_KEYS,
+    assert.deepStrictEqual(calls.slice(2, 5).map(call => call[1]), [
+        'savedGame', 'savedGameV1', 'savedGameHistoryV1',
     ]);
-    assert.deepStrictEqual(calls[10], ['cancelCpu', 'restart-game-cancel-cpu']);
-    assert.deepStrictEqual(calls[15], ['resetUi', 'restart-game-reset-ui-locks']);
-    assert.deepStrictEqual(calls[16], ['resetLifecycle', 'restart-game-lifecycle-reset']);
+    assert.deepStrictEqual(calls[5], ['cancelCpu', 'restart-game-cancel-cpu']);
+    assert.deepStrictEqual(calls[10], ['resetUi', 'restart-game-reset-ui-locks']);
+    assert.deepStrictEqual(calls[11], ['resetLifecycle', 'restart-game-lifecycle-reset']);
     assert.strictEqual(elements.gameScreen.style.display, 'none');
     assert.strictEqual(elements.titleScreen.style.display, 'block');
     assert.strictEqual(elements.playerCount.textContent, '2人');
@@ -112,5 +112,7 @@ runTest('オンライン退出は復帰情報削除と相手への影響を確�
     assert.ok(calls[0][1].includes('相手'));
     assert.ok(calls[0][1].includes('一時中断'));
     confirm();
+    assert.deepStrictEqual(calls.filter(call => call[0] === 'remove').map(call => call[1]),
+        LocalGameRestartRuntime.ONLINE_STORAGE_KEYS);
     assert.ok(calls.some(call => call[0] === 'resetOnline'));
 });

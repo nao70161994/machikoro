@@ -158,17 +158,21 @@ function summarizeEvaluationEntry(entry) {
     const seatWins = [];
     for (const match of matchLog) {
         const lineup = Array.isArray(match.lineup) ? match.lineup : [];
-        const rlSeat = lineup.indexOf('rl');
-        if (rlSeat >= 0) {
-            seatGames[rlSeat] = (seatGames[rlSeat] || 0) + 1;
-            if (match.winnerDifficulty === 'rl') seatWins[rlSeat] = (seatWins[rlSeat] || 0) + 1;
+        const rlSeats = lineup.flatMap((difficulty, index) => difficulty === 'rl' ? [index] : []);
+        const winningSeat = match.winnerIndex ?? (match.winnerDifficulty === 'rl' && rlSeats.length === 1
+            ? rlSeats[0]
+            : -1);
+        for (const seat of rlSeats) {
+            seatGames[seat] = (seatGames[seat] || 0) + 1;
+            if (seat === winningSeat) seatWins[seat] = (seatWins[seat] || 0) + 1;
         }
-        if (rlSeat === 0) {
+        if (lineup[0] === 'rl') {
             rlFirstGames++;
-            if (match.winnerDifficulty === 'rl') rlFirstWins++;
-        } else if (rlSeat === 1) {
+            if (winningSeat === 0) rlFirstWins++;
+        }
+        if (lineup[1] === 'rl') {
             rlSecondGames++;
-            if (match.winnerDifficulty === 'rl') rlSecondWins++;
+            if (winningSeat === 1) rlSecondWins++;
         }
     }
     const buildStatsByDifficulty = entry.result.buildStatsByDifficulty || {};

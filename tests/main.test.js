@@ -916,11 +916,11 @@ runTest('main restartGame はゲーム状態とUI lockを未開始状態へ完�
 
     assert.strictEqual(rt.__test.getGame(), null);
     assert.strictEqual(rt.localStorage.getItem('savedGame'), null);
-    assert.strictEqual(rt.localStorage.getItem('onlineSession'), null);
-    assert.strictEqual(rt.localStorage.getItem('onlineGameStart'), null);
-    assert.strictEqual(rt.localStorage.getItem('onlineActionLog'), null);
-    assert.strictEqual(rt.localStorage.getItem('onlineStateSnapshot'), null);
-    assert.strictEqual(rt.localStorage.getItem('onlinePendingAction'), null);
+    assert.strictEqual(rt.localStorage.getItem('onlineSession'), 'old-online');
+    assert.strictEqual(rt.localStorage.getItem('onlineGameStart'), 'old-game-start');
+    assert.strictEqual(rt.localStorage.getItem('onlineActionLog'), 'old-action-log');
+    assert.strictEqual(rt.localStorage.getItem('onlineStateSnapshot'), 'old-state-snapshot');
+    assert.strictEqual(rt.localStorage.getItem('onlinePendingAction'), 'old-pending-action');
     assert.strictEqual(rt.localStorage.getItem('machikoroFreezeSnapshot'), null);
     assert.strictEqual(rt.localStorage.getItem('machikoroLifecycleStartSent'), null);
     assert.strictEqual(rt.__test.elements.gameScreen.style.display, 'none');
@@ -3525,7 +3525,7 @@ runTest('公開タイトル変更後のロゴ/PWA/公開ページはダイスシ
     assert.ok(!titleScreen.includes('?? ローカル'));
     assert.ok(!pwaBanners.includes('??'));
     assert.ok(html.includes('data-ui-action="showRules">ルール</button>'));
-    assert.ok(html.includes('id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">この端末</button>'));
+    assert.ok(html.includes('id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">ひとりで遊ぶ</button>'));
     assert.ok(html.includes('<span class="pwa-banner-icon">更新</span>'));
     assert.ok(html.includes('<span class="pwa-banner-icon">追加</span>'));
     assert.ok(html.includes('content="ダイスシティ'));

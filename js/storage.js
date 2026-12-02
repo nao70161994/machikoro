@@ -506,7 +506,7 @@ function resumeGame(options = {}) {
                 }
             },
             resetOnline() {
-                if (typeof resetOnlineState === 'function') resetOnlineState();
+                if (typeof resetOnlineState === 'function') resetOnlineState({ preservePendingAction: true });
             },
             resetUiLocks() {
                 if (typeof resetUiLocksForGameReset === 'function') {

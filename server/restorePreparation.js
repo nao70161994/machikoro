@@ -40,6 +40,8 @@ function makeRestorePreparation(dependencies = {}) {
             reconnectToken: input.reconnectToken,
             approvedHostless: input.approvedHostless,
             socketId: input.socketId,
+            canonicalRecord: input.canonicalRecord,
+            presentedGameGeneration: input.presentedGameGeneration,
         });
         if (identityAdmission.ok !== true) return identityAdmission;
 
@@ -99,6 +101,7 @@ function makeRestorePreparation(dependencies = {}) {
             ok: true,
             gameStartPayload,
             restoredRoom,
+            usedPrevious: identityAdmission.usedPrevious === true,
         });
     }
 

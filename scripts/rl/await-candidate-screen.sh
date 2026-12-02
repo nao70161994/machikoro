@@ -101,7 +101,38 @@ candidateIsReady() {
     return 1
 }
 
-while ! candidateIsReady; do
+snapshotCandidate() {
+    cp "$CANDIDATE" "$TEMP_CANDIDATE" || return 1
+    SNAPSHOT_SHA256="$(sha256sum "$TEMP_CANDIDATE" | awk '{print $1}')"
+    [ "$SNAPSHOT_SHA256" = "$CURRENT_SHA256" ] || return 1
+
+    if [ -f "$CANDIDATE_META" ]; then
+        cp "$CANDIDATE_META" "$TEMP_META" || return 1
+        node -e '
+            const fs = require("node:fs");
+            try {
+                const metadata = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+                process.exitCode = metadata.browserSha256 === process.argv[2] ? 0 : 1;
+            } catch {
+                process.exitCode = 1;
+            }
+        ' "$TEMP_META" "$SNAPSHOT_SHA256" || return 1
+    else
+        case "$CANDIDATE" in
+            *.progress.browser.json) return 1 ;;
+        esac
+    fi
+}
+
+while :; do
+    if candidateIsReady; then
+        /bin/kill -STOP -- "-$PRODUCER_PGID"
+        PAUSED=1
+        if snapshotCandidate; then
+            break
+        fi
+        resumeProducer
+    fi
     if ! /bin/kill -0 -- "-$PRODUCER_PGID" 2>/dev/null; then
         printf '%s\n' "producer-exited-before-checkpoint" > "$STATUS_PATH"
         echo "producer exited before checkpoint: $CANDIDATE" >&2
@@ -110,12 +141,8 @@ while ! candidateIsReady; do
     sleep "$POLL_SECONDS"
 done
 
-/bin/kill -STOP -- "-$PRODUCER_PGID"
-PAUSED=1
-cp "$CANDIDATE" "$TEMP_CANDIDATE"
 mv "$TEMP_CANDIDATE" "$LOGICAL_CANDIDATE"
-if [ -f "$CANDIDATE_META" ]; then
-    cp "$CANDIDATE_META" "$TEMP_META"
+if [ -f "$TEMP_META" ]; then
     mv "$TEMP_META" "$LOGICAL_META"
 else
     rm -f "$LOGICAL_META"

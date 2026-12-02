@@ -1,5 +1,7 @@
 'use strict';
 
+const { isPreviousGenerationToken } = require('./rejoinSocketHandler');
+
 function makeRestoreAdmission({
     isPlainObject,
     validateRestorePayloadLimits,
@@ -17,6 +19,7 @@ function makeRestoreAdmission({
     hashReconnectToken,
     isValidRestoreReconnectTokenHashes,
     buildRestoredHumanPlayers,
+    generateReconnectToken,
     sanitizeRestoreActionLog,
     restoreAuditSecret,
     canReplaceRestoredRoom,
@@ -96,6 +99,7 @@ function makeRestoreAdmission({
             playerName,
             reconnectToken,
             canonicalRecord,
+            presentedGameGeneration: payload.gameStartPayload.gameGeneration ?? 0,
             gameStartPayload,
             stateSnapshot,
             actionLog,
@@ -129,6 +133,8 @@ function makeRestoreAdmission({
             reconnectToken,
             approvedHostless,
             socketId,
+            canonicalRecord,
+            presentedGameGeneration,
         } = input;
         if (!Number.isInteger(playerIndex) || playerIndex < 0 || playerIndex >= playerNames.length) {
             return reject('復元データが不完全です');
@@ -138,9 +144,29 @@ function makeRestoreAdmission({
             playerIndex,
             playerName
         );
-        if (!expectedReconnectTokenHash || hashReconnectToken(reconnectToken) !== expectedReconnectTokenHash) {
-            return reject('INVALID_TOKEN');
+        if (!expectedReconnectTokenHash) return reject('INVALID_TOKEN');
+        const presentedHash = hashReconnectToken(reconnectToken);
+        const previousTokens = Array.isArray(canonicalRecord?.previousReconnectTokens)
+            ? canonicalRecord.previousReconnectTokens
+            : [];
+        function previousToken(index) {
+            return previousTokens.find(entry =>
+                entry?.playerIndex === index &&
+                entry.generation === gameStartPayload.gameGeneration - 1 &&
+                /^[a-f0-9]{64}$/i.test(entry.hash || '')
+            );
         }
+        const previous = previousToken(playerIndex);
+        const usedPrevious = expectedReconnectTokenHash !== presentedHash && isPreviousGenerationToken(
+            { started: true, gameGeneration: gameStartPayload.gameGeneration },
+            previous && {
+                previousReconnectTokenGeneration: previous.generation,
+                previousReconnectTokenHash: previous.hash,
+            },
+            presentedGameGeneration,
+            presentedHash
+        );
+        if (expectedReconnectTokenHash !== presentedHash && !usedPrevious) return reject('INVALID_TOKEN');
         if (!approvedHostless &&
             (!Number.isInteger(gameStartPayload.hostPlayerIndex) || gameStartPayload.hostPlayerIndex !== playerIndex)) {
             return reject('復元は元のホストのみ実行できます');
@@ -148,10 +174,21 @@ function makeRestoreAdmission({
         if (!isValidRestoreReconnectTokenHashes(gameStartPayload)) {
             return reject('復元データが不完全です');
         }
-        return Object.freeze({
-            ok: true,
-            restoredPlayers: buildRestoredHumanPlayers(gameStartPayload, playerIndex, socketId),
-        });
+        const restoredPlayers = buildRestoredHumanPlayers(gameStartPayload, playerIndex, socketId);
+        for (const player of restoredPlayers) {
+            const grace = previousToken(player.index);
+            if (!grace || (player.index === playerIndex && !usedPrevious)) continue;
+            player.previousReconnectTokenGeneration = grace.generation;
+            player.previousReconnectTokenHash = grace.hash;
+        }
+        if (usedPrevious) {
+            const player = restoredPlayers.find(entry => entry.index === playerIndex);
+            player.reconnectToken = generateReconnectToken();
+            player.reconnectTokenHash = hashReconnectToken(player.reconnectToken);
+            gameStartPayload.reconnectTokenHashes = gameStartPayload.reconnectTokenHashes.slice();
+            gameStartPayload.reconnectTokenHashes[playerIndex] = player.reconnectTokenHash;
+        }
+        return Object.freeze({ ok: true, restoredPlayers, usedPrevious });
     }
 
     function planExistingRoomRestoreAdmission(input = {}) {

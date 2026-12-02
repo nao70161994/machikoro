@@ -133,7 +133,11 @@ function createOnlineRematchRuntime(dependencies = {}) {
         }
         payload.gameGeneration = generation;
         try {
-            dependencies.markRoomGameStarted(room, payload, now());
+            if (dependencies.markRoomGameStarted(room, payload, now()) === false) {
+                restorePreviousState();
+                clear(roomId, 'start-failed');
+                return false;
+            }
         } catch (_) {
             restorePreviousState();
             try { persistRollback(roomId, room, 'online-rematch-start-rollback', now()); } catch (_) {}

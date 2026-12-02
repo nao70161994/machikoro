@@ -797,7 +797,7 @@ test('必要なら詳細設定を開いて人数を変え、その設定で開�
     await prepareSunset(page);
     const customSetup = page.locator('#customGameSetup');
     const setupSummary = page.locator('#customGameSetup > summary');
-    await expect(setupSummary).toContainText('家族・友人と遊ぶ');
+    await expect(setupSummary).toContainText('対戦設定');
     await expect(setupSummary).toContainText('同じ端末で対戦');
     await expect(customSetup).toHaveJSProperty('open', false);
     await page.locator('#customGameSetup > summary').click();

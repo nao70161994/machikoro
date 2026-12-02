@@ -31,7 +31,7 @@ function makeGameStartCoordinator(dependencies) {
 
         const gameStartPayload = buildGameStartPayload(io, plan.room);
         if (!gameStartPayload) return;
-        executeGameStartEffects({
+        const started = executeGameStartEffects({
             roomId,
             room: plan.room,
             payload: gameStartPayload,
@@ -42,6 +42,7 @@ function makeGameStartCoordinator(dependencies) {
             },
             logGameStarted,
         });
+        if (!started) io.to(roomId).emit('appError', 'CANONICAL_STATE_UNAVAILABLE');
     }
 
     return Object.freeze({ checkGameStart });
