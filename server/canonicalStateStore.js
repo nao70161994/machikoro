@@ -46,6 +46,7 @@ const CANONICAL_STATE_STORE_CAPABILITY_KEYS = Object.freeze([
  * @property {number} hostEpoch
  * @property {number} actionSeq
  * @property {number|null} lastTouchedAt
+ * @property {Array<{playerIndex: number, generation: number, hash: string}>} [previousReconnectTokens]
  * @property {number} [storeRevision]
  */
 
@@ -172,11 +173,21 @@ function acceptedClientActionRefsFromRoom(room) {
  */
 function buildCanonicalStateRecord(roomId, room, options = {}) {
     if (!room || typeof roomId !== 'string' || !roomId.trim()) return null;
+    const previousReconnectTokens = (Array.isArray(room.players) ? room.players : [])
+        .filter(player => room.gameGeneration > 0 &&
+            player.previousReconnectTokenGeneration === room.gameGeneration - 1 &&
+            /^[a-f0-9]{64}$/i.test(player.previousReconnectTokenHash || ''))
+        .map(player => ({
+            playerIndex: player.index,
+            generation: player.previousReconnectTokenGeneration,
+            hash: player.previousReconnectTokenHash,
+        }));
     return {
         schemaVersion: CANONICAL_STATE_STORE_SCHEMA_VERSION,
         roomId,
         persistedAt: Number.isInteger(options.now) ? options.now : Date.now(),
         reason: String(options.reason || ''),
+        ...(previousReconnectTokens.length > 0 ? { previousReconnectTokens } : {}),
         gameStartPayload: cloneJson(room.gameStartPayload || null),
         stateSnapshot: cloneJson(room.stateSnapshot || null),
         actionLog: cloneJson(Array.isArray(room.actionLog) ? room.actionLog : []),

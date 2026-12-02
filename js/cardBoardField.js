@@ -80,6 +80,10 @@ const CardBoardField = (() => {
     let restoreTownFocus = true;
     let marketHome = null;
     let marketReturnView = null;
+    let portraitMarketTimer = null;
+    let previousAutoMarketTurn = null;
+    let previousAutoMarketActor = null;
+    const isPortraitTable = () => globalThis.matchMedia('(max-width: 480px) and (orientation: portrait)').matches;
     let marketLauncher = null;
     let marketLauncherSelector = null;
     let restoreMarketFocus = true;
@@ -707,6 +711,9 @@ const CardBoardField = (() => {
             explanation.textContent = '上の名前で正面へ · 全体で俯瞰';
             hint.appendChild(label);
             hint.appendChild(explanation);
+            const turn = document.createElement('span');
+            turn.id = 'cardboardTurnLabel';
+            hint.appendChild(turn);
             hint.title = `${label.textContent} · ${explanation.textContent}`;
             board.appendChild(hint);
         }
@@ -1065,6 +1072,10 @@ const CardBoardField = (() => {
         // Measure the full caption, including a wrapped maximum-length owner;
         // neither the illustration nor text is clipped to force a vacant slot.
         const position = buildNoticePosition(notice.offsetWidth, notice.offsetHeight, bounds, occupied, protectedRects, market);
+        const overlapsMarket = market && position.left < market.right && position.left + notice.offsetWidth > market.left &&
+            position.top < market.bottom && position.top + notice.offsetHeight > market.top &&
+            market.right > bounds.left && market.left < bounds.right && market.bottom > bounds.top && market.top < bounds.bottom;
+        notice.style.visibility = isPortraitTable() && overlapsMarket ? 'hidden' : '';
         notice.style.left = `${position.left}px`;
         notice.style.top = `${position.top}px`;
     }
@@ -1239,7 +1250,7 @@ const CardBoardField = (() => {
         return button;
     }
 
-    function presentPendingBuildCues(capturedReturnView = null) {
+    function presentPendingBuildCues(capturedReturnView = null, preserveView = false) {
         if (isMarketExpanded()) return;
         const pending = pendingBuildCues;
         pendingBuildCues = [];
@@ -1250,13 +1261,38 @@ const CardBoardField = (() => {
             if (!button) continue;
             // Closing a successful purchase reveals the actual new card,
             // including later rows that a seat-header focus cannot expose.
-            tableCamera?.focusCard(button, capturedReturnView);
+            if (!preserveView) tableCamera?.focusCard(button, capturedReturnView);
             if (cue.landmark) showLandmarkCue(button, !reducedMotionEnabled());
             else showBuildCue(button, !reducedMotionEnabled(), cue.origin, cue.entry);
         }
     }
 
+    function cancelPortraitMarket() {
+        if (portraitMarketTimer === null) return;
+        clearTimeout(portraitMarketTimer);
+        portraitMarketTimer = null;
+    }
+
+    function schedulePortraitMarket(game) {
+        cancelPortraitMarket();
+        if (!isPortraitTable()) return;
+        const turn = game.turnCount;
+        const actor = game.currentPlayerIndex;
+        const focused = document.activeElement;
+        portraitMarketTimer = setTimeout(() => {
+            portraitMarketTimer = null;
+            if (!mounted || !enabled() || !isPortraitTable() || document.hidden ||
+                    facts?.game !== game || facts.replaying || game.turnCount !== turn ||
+                    game.currentPlayerIndex !== actor || facts.selfIndex !== actor ||
+                    game.phase !== GAME_PHASES.BUILD || game.builtThisTurn ||
+                    document.querySelector('dialog[open], #cardboardEventDetails[open]') ||
+                    (document.activeElement !== focused && document.activeElement !== document.body)) return;
+            openMarket();
+        }, 1200);
+    }
+
     function clearFeedback() {
+        cancelPortraitMarket();
         marketReturnView = null;
         replayResult = null;
         activeReplayGuard = null;
@@ -1336,12 +1372,15 @@ const CardBoardField = (() => {
         restoreMarketNode();
         setMarketExpanded(false);
         const launcher = marketLauncher?.isConnected && marketLauncher.getClientRects().length
-            ? marketLauncher : node('cardboardMarket')?.querySelector(marketLauncherSelector || '.compact-market-expand');
+            ? marketLauncher : isPortraitTable()
+                ? node('cardboardCameraButtons')?.querySelector('[data-cardboard-camera="market"]')
+                : node('cardboardMarket')?.querySelector(marketLauncherSelector || '.compact-market-expand');
         marketLauncher = null;
         marketLauncherSelector = null;
         if (restoreMarketFocus && enabled() && node('gameScreen')?.style.display !== 'none') {
             launcher?.focus({ preventScroll: true });
         }
+        const restoreFocusAfterClose = restoreMarketFocus;
         restoreMarketFocus = true;
         if (tableLayout && tableCamera) {
             // Restore native geometry in this task. Ordinary exits retain the
@@ -1349,13 +1388,16 @@ const CardBoardField = (() => {
             // semantic view and need only their final inspection paint.
             tableLayout.syncLayout();
             const game = facts?.game;
-            const purchaseReturn = captured && captured.session === session && captured.game === game &&
-                captured.turn === game?.turnCount && captured.actor === game?.currentPlayerIndex &&
-                pendingBuildCues.some(cue => pendingBuildTarget(cue)) ? captured.view : null;
-            // A valid purchase already has the pre-dialog semantic return view.
-            // Paint only its final card inspection, not an intermediate overview.
-            if (!purchaseReturn) tableCamera.syncLayout();
-            presentPendingBuildCues(purchaseReturn);
+            const validView = captured && captured.session === session && captured.game === game &&
+                captured.turn === game?.turnCount && captured.actor === game?.currentPlayerIndex ? captured.view : null;
+            const preserveView = isPortraitTable();
+            const purchaseReturn = !preserveView && validView &&
+                pendingBuildCues.some(cue => pendingBuildTarget(cue)) ? validView : null;
+            if (!purchaseReturn) {
+                tableCamera.syncLayout();
+                if (restoreFocusAfterClose && preserveView && validView) tableCamera.restoreView(validView);
+            }
+            presentPendingBuildCues(purchaseReturn, preserveView);
         } else {
             tableLayout?.refresh();
             if (tableLayout) globalThis.requestAnimationFrame(() => presentPendingBuildCues());
@@ -1371,7 +1413,6 @@ const CardBoardField = (() => {
     function suspendMarketForDetail() {
         const dialog = /** @type {HTMLDialogElement | null} */ (node('cardboardMarketDialog'));
         if (!enabled() || !dialog?.open || suspendedMarketDetail) return false;
-        marketReturnView = null;
         suspendedMarketDetail = { session, game: facts?.game };
         // Native close dispatches asynchronously. This is not a market exit:
         // keep the same shelf, scroll, launcher and pending construction cues.
@@ -1421,6 +1462,7 @@ const CardBoardField = (() => {
     }
 
     function openMarket() {
+        cancelPortraitMarket();
         const dialog = /** @type {HTMLDialogElement | null} */ (node('cardboardMarketDialog'));
         const market = node('cardboardMarket');
         const slot = node('cardboardMarketDialogSlot');
@@ -1941,7 +1983,16 @@ const CardBoardField = (() => {
         const parts = [];
         if (events.dice) parts.push(`出目 ${events.dice.harbor ? `${events.dice.base}→${events.dice.effective}（港+2）` : events.dice.effective ?? events.dice.base}${events.dice.rerolled ? '（振り直し）' : ''}`);
         if (count) parts.push(`施設${count}回：${names.slice(0, 3).join('・')}${names.length > 3 ? `ほか${names.length - 3}種類` : ''}`);
-        if (events.dice) parts.push(`${balanceIndex === selfIndex ? 'あなた' : game.players[balanceIndex]?.name || '手番'}の${events.incomplete ? '確認できた施設収支' : '施設収支'} ${net > 0 ? '+' : ''}${net}コイン`);
+        if (events.dice) {
+            const changes = (events.balances || []).flatMap(entry => {
+                const change = entry.income - entry.payment;
+                const player = game.players[entry.index];
+                return player && Number.isSafeInteger(change) && change !== 0
+                    ? [`${player.name} ${change > 0 ? '+' : ''}${change}コイン`] : [];
+            });
+            if (changes.length) parts.push(changes.join('、'));
+            else if (!events.incomplete) parts.push('コインの増減なし');
+        }
         if (constructionName) parts.push(`${game.players[construction.actorIndex]?.name || 'プレイヤー'}が${constructionName}${construction.kind === 'landmark' ? 'を完成' : 'を建設'}`);
         if (events.incomplete) parts.push('一部の収支は内訳で確認');
         result.textContent = parts.join(' · ');
@@ -1970,7 +2021,7 @@ const CardBoardField = (() => {
         }
         const headingText = constructionName
             ? construction.kind === 'landmark' ? '目標完成' : '建設完了'
-            : `${events.dice.harbor ? `港${events.dice.base}→${events.dice.effective}` : `出目${events.dice.effective ?? events.dice.base}`} · ${net > 0 ? '+' : ''}${net}`;
+            : `${events.dice.harbor ? `港${events.dice.base}→${events.dice.effective}` : `出目${events.dice.effective ?? events.dice.base}`}`;
         const detailText = constructionName || `施設${count}回・${events.incomplete ? '確認分' : '収支'}`;
         let heading = summary.querySelector('.cardboard-result-heading');
         let detail = summary.querySelector('.cardboard-result-detail');
@@ -2050,6 +2101,9 @@ const CardBoardField = (() => {
         ensureTable();
         const validIndex = index => Number.isInteger(index) && index >= 0 && index < game.players.length;
         const currentIndex = validIndex(game.currentPlayerIndex) ? game.currentPlayerIndex : 0;
+        const turnLabel = node('cardboardTurnLabel');
+        const turnName = `${game.players[currentIndex].name}の手番`;
+        if (turnLabel && turnLabel.textContent !== turnName) turnLabel.textContent = turnName;
         if (buildNoticeContext && (buildNoticeContext.session !== session || buildNoticeContext.turn !== game.turnCount ||
                 buildNoticeContext.actor !== currentIndex || facts.replaying || game.phase !== GAME_PHASES.BUILD)) {
             clearBuildNotice();
@@ -2344,6 +2398,11 @@ const CardBoardField = (() => {
             // The enclosing UI refreshes the board before rebuilding market
             // markup. Defer the reveal to updateMarket so it targets this roll.
             revealDiceCandidateAfterMarketUpdate = true;
+            if (game.turnCount !== previousAutoMarketTurn || currentIndex !== previousAutoMarketActor) {
+                previousAutoMarketTurn = game.turnCount;
+                previousAutoMarketActor = currentIndex;
+                schedulePortraitMarket(game);
+            }
         }
     }
 
@@ -2354,6 +2413,8 @@ const CardBoardField = (() => {
             scrollMemory.clear();
             selectedIndex = null;
             focusTurnIndex = null;
+            previousAutoMarketTurn = null;
+            previousAutoMarketActor = null;
             previousChoice = null;
             previousBuiltLandmarks = null;
             choiceInitialized = false;

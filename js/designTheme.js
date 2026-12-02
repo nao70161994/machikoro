@@ -23,8 +23,11 @@ const DesignTheme = (() => {
         }
     }
     function initialize(documentRef, getStorage) {
-        let selected = 'classic';
-        try { selected = normalize(getStorage().getItem(STORAGE_KEY)); } catch (_) {}
+        let selected = 'cardboard';
+        try {
+            const saved = getStorage().getItem(STORAGE_KEY);
+            if (saved != null) selected = normalize(saved);
+        } catch (_) {}
         function apply(value, persist = false) {
             const next = normalize(value);
             // Capture focus before CSS hides the outgoing presentation.

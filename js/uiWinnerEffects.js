@@ -9,8 +9,6 @@ const UiWinnerEffects = (() => {
         'recordStats',
         'notifyFinish',
         'clearSavedGame',
-        'clearOnlineSession',
-        'markOnlineFinished',
         'refreshPwaUpdateState',
         'updateResumeButton',
         'startConfetti',
@@ -47,8 +45,6 @@ const UiWinnerEffects = (() => {
             effects.notifyFinish();
         }
         effects.clearSavedGame();
-        effects.clearOnlineSession();
-        effects.markOnlineFinished();
         effects.refreshPwaUpdateState();
         effects.updateResumeButton();
         if (plan.firstPresentation === true) effects.startConfetti();

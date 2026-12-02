@@ -78,8 +78,25 @@ function selectOnlineRoomIdText() {
     });
 }
 
-function copyOnlineRoomId(roomId) {
+async function copyOnlineRoomId(roomId, invite = false) {
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+    if (invite) {
+        const link = RoomQrCode.buildJoinUrl(roomId, window.location);
+        if (!link) return;
+        try {
+            await clipboard.writeText(link);
+            onlineClientEffects.showNotice('招待リンクをコピーしました。');
+        } catch (_) {
+            const field = /** @type {HTMLInputElement | null} */ (document.querySelector('#onlineWaitingPanel .room-invite-fallback'));
+            if (field) {
+                field.value = link;
+                field.hidden = false;
+                field.focus();
+                field.select();
+            }
+        }
+        return;
+    }
     return OnlineRoomShare.copyRoomId(roomId, {
         writeText: clipboard && typeof clipboard.writeText === 'function'
             ? value => clipboard.writeText(value)
@@ -1872,7 +1889,7 @@ function markOnlineGameFinished() {
     });
 }
 
-function resetOnlineState() {
+function resetOnlineState({ preservePendingAction = false } = {}) {
     if (typeof cancelPendingOnlineReconnectTransport === 'function') cancelPendingOnlineReconnectTransport();
     onlineLobbySelectionRuntime.reset();
     const session = onlineSessionSnapshot();
@@ -1903,7 +1920,7 @@ function resetOnlineState() {
         clearReconnectFlag() { setOnlineReconnectLegacyFlag(false); },
         clearActionInFlight() { _setOnlineActionInFlight(false); },
         clearPendingOutboundAction(currentPlan) {
-            _clearPendingOutboundAction(currentPlan.roomIdBeforeReset);
+            if (!preservePendingAction) _clearPendingOutboundAction(currentPlan.roomIdBeforeReset);
         },
         clearRejoinRetry() { _clearRejoinRetry(); },
         clearHostlessPending() { _hostlessRestoreState.clear(); },

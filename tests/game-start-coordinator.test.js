@@ -85,3 +85,34 @@ runTest('game start coordinatorはsocket mapにない待機者がいても開始
     assert.deepStrictEqual(calls, [['connected?', 'a'], ['connected?', 'b']]);
     assert.strictEqual(room.started, false);
 });
+
+runTest('game start coordinatorは保存失敗を通知し同じ部屋の開始を再試行できる', () => {
+    const makeGameStartLifecycle = require('../server/gameStartLifecycle');
+    const roomId = 'ROOM01';
+    const room = { roomId, started: false, players: [{ id: 'a', ready: true }, { id: 'b', ready: true }] };
+    const payload = { playerNames: ['Alice', 'Bob'] };
+    const emitted = [];
+    let rejectWrite = true;
+    const { markRoomGameStarted } = makeGameStartLifecycle({
+        resetRoomCanonicalMirror() {},
+        persistRoomCanonicalState() {
+            return rejectWrite ? { errorCode: 'CANONICAL_STATE_UNAVAILABLE' } : { ok: true };
+        },
+    });
+    const { checkGameStart } = makeGameStartCoordinator({
+        rooms: { [roomId]: room },
+        countRoomHumanSlots: () => 2,
+        isSocketConnected: () => true,
+        buildGameStartPayload: () => payload,
+        markRoomGameStarted,
+        logGameStarted() {},
+    });
+    const io = { to: () => ({ emit: (...args) => emitted.push(args) }) };
+    checkGameStart(io, roomId);
+    assert.strictEqual(room.started, false);
+    assert.deepStrictEqual(emitted, [['appError', 'CANONICAL_STATE_UNAVAILABLE']]);
+    rejectWrite = false;
+    checkGameStart(io, roomId);
+    assert.strictEqual(room.started, true);
+    assert.deepStrictEqual(emitted[1], ['gameStart', payload]);
+});

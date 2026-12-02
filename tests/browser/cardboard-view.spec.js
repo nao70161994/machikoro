@@ -833,8 +833,8 @@ test('カード詳細を閉じると描画更新後の同じカードへフォ�
     await expect(source).toBeFocused();
 });
 
-async function prepareEndgameConstruction(page) {
-    await prepare(page, { width: 390, height: 844 }, 4, false);
+async function prepareEndgameConstruction(page, viewport = { width: 390, height: 844 }) {
+    await prepare(page, viewport, 4, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
         const enabled = getEnabledCardSelection();
@@ -892,7 +892,7 @@ async function observeEndgameConstruction(page) {
 }
 
 test('購入とUndo・保存再開はカード盤面と既存ビューで共通の状態を使う', async ({ page }) => {
-    await prepareEndgameConstruction(page);
+    await prepareEndgameConstruction(page, { width: 844, height: 390 });
     const before = await state(page);
     await camera(page, 'market');
     await page.locator('#cardboardMarket .compact-market-expand').click();
@@ -1092,6 +1092,7 @@ for (const viewport of [{ width: 320, height: 720 }, { width: 390, height: 844 }
 test(`にぎわい広場の勝利カードコレクション ${viewport.width}px`, async ({ page }) => {
     await prepare(page, viewport, 2, false);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await camera(page, 'overview');
     await page.evaluate(() => {
         const state = GameRuntimeState.runtime.snapshot();
         cancelCpuSchedule('cardboard-winner-layout');
@@ -1118,19 +1119,6 @@ test(`にぎわい広場の勝利カードコレクション ${viewport.width}px
     await expect(page.locator('.winner-stats-row').first()).toHaveClass(/highlight/);
     await expect(page.locator('.winner-stats-row').first().locator('.winner-result-progress')).toContainText('施設 36枚');
     expect(await page.evaluate(() => turnAnnouncerTimerController.snapshot().timerAttached)).toBe(false);
-    const achievementCaption = page.locator('.winner-card-achievement-caption');
-    await expect(achievementCaption).toHaveText('積み重ねた一枚が、勝利につながりました。');
-    const captionPhrases = await achievementCaption.locator(':scope > span').evaluateAll(elements => elements.map(element => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        const lines = new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top)));
-        return { text: element.textContent, lines: lines.size, width: element.getBoundingClientRect().width };
-    }));
-    expect(captionPhrases).toHaveLength(2);
-    for (const phrase of captionPhrases) {
-        expect(phrase.lines, phrase.text).toBe(1);
-        expect(phrase.width).toBeGreaterThan(0);
-    }
     const geometry = await page.evaluate(() => {
         const screen = document.querySelector('.winner-screen').getBoundingClientRect();
         const screenElement = document.querySelector('.winner-screen');
@@ -1155,6 +1143,8 @@ test(`にぎわい広場の勝利カードコレクション ${viewport.width}px
     await expect(page.locator('.winner-title')).toBeFocused();
     const rematchBottom = await page.locator('#winnerRematchButton').evaluate(element => element.getBoundingClientRect().bottom);
     expect(rematchBottom).toBeLessThan(viewport.height);
+    await expect(page.locator('.cardboard-winner-collection')).toBeHidden();
+    await page.getByText('勝者の施設を見る', { exact: true }).click();
     await expect(page.locator('.cardboard-winner-collection')).toBeVisible();
     await expect(page.locator('.cardboard-winner-collection .cardboard-card')).toHaveCount(18);
     if (viewport.width <= 390) {
@@ -1352,7 +1342,7 @@ test('確定した大収益を縦横PCで読めて再描画では演出を増や
     await expect(resultSummary).toContainText('+6');
     await expect(resultSummary).toContainText('施設6回');
     await expect(resultSummary.locator('.cardboard-event-preview-name').first()).toHaveText('森林');
-    await expect(resultSummary.locator('.cardboard-event-preview-owner').first()).toContainText('銀行→席1');
+    await expect(resultSummary.locator('.cardboard-event-preview-owner').first()).toContainText('街1');
     await expect(resultSummary.locator('.cardboard-event-preview-owner').first()).toContainText('+6コイン');
     await expect(resultSummary.locator('.cardboard-event-preview-art svg').first()).toBeHidden();
     await page.locator('#diceResult .dice-face').first().evaluate(element => element.classList.add('rolling'));
@@ -1799,7 +1789,7 @@ test(`明示した発動確認は全所有者を順に示し再描画とテー�
     await page.screenshot({ path: testInfo.outputPath('dice-final-confirmation.png') });
     await page.locator('#cardboardDiceConfirmation').evaluate(element => element.getAnimations().forEach(animation => { animation.currentTime = 500; }));
     await expect(page.locator('#cardboardDiceConfirmation')).toHaveCSS('opacity', '0');
-    await expect(cards.first().locator('.cardboard-event-preview-owner')).toHaveText(/^\+1コイン · 銀行→席[1-4]$/);
+    await expect(cards.first().locator('.cardboard-event-preview-owner')).toHaveText(/^.+ \+1コイン$/);
     await expect(cards.first()).toBeHidden();
     expect(await cards.evaluateAll(elements => elements.map(element => {
         const owner = document.querySelector(`#cardboardSeats .cardboard-player[data-player-index="${element.dataset.playerIndex}"]`);
@@ -1913,10 +1903,32 @@ test('中央市場の長い施設名をカード枠内で省略せず読める',
 });
 
 
+// The PC case must not inherit the project's iPhone 13 context at 1440px.
+// Context-only overrides retain the same headless WebKit and animation clocks.
+const desktopConstructionTest = test.extend({
+    deviceScaleFactor: devices['Desktop Safari'].deviceScaleFactor,
+    isMobile: devices['Desktop Safari'].isMobile,
+    hasTouch: devices['Desktop Safari'].hasTouch,
+    userAgent: devices['Desktop Safari'].userAgent,
+});
+
 for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844,height:390},{width:1440,height:936},
     {width:320,height:844,updateBanner:true}]) {
-    test(`実ロール後の新規建設通知は4画面で読めて正本を変更しない ${viewport.width}px${viewport.updateBanner ? ' 更新通知あり' : ''}`, async ({ page }, testInfo) => {
+    const constructionTest = viewport.width === 1440 ? desktopConstructionTest : test;
+    constructionTest(`実ロール後の新規建設通知は4画面で読めて正本を変更しない ${viewport.width}px${viewport.width === 1440 ? ' PC' : ''}${viewport.updateBanner ? ' 更新通知あり' : ''}`, async ({ page, isMobile, hasTouch }, testInfo) => {
         await prepare(page, viewport, 2, false);
+        const device = devices[viewport.width === 1440 ? 'Desktop Safari' : 'iPhone 13'];
+        const profile = await page.evaluate(() => ({
+            userAgent: navigator.userAgent, deviceScaleFactor: devicePixelRatio,
+            viewport: { width: innerWidth, height: innerHeight },
+            reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        }));
+        const expectedProfile = { userAgent: device.userAgent, deviceScaleFactor: device.deviceScaleFactor,
+            viewport: { width: viewport.width, height: viewport.height }, reducedMotion: false };
+        await testInfo.attach('construction-browser-profile', { body: JSON.stringify({ ...profile, isMobile, hasTouch }), contentType: 'application/json' });
+        expect(profile).toEqual(expectedProfile);
+        expect(isMobile).toBe(device.isMobile);
+        expect(hasTouch).toBe(device.hasTouch);
         await page.evaluate(() => {
             const game = GameRuntimeState.runtime.snapshot().game;
             game.players[0].cards = ['麦畑','牧場','パン屋','森林','花畑','フラワーショップ'].map(createCardByName);
@@ -2080,10 +2092,11 @@ for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844
         await page.locator('#cardboardMarketClose').click();
         const moving = await page.evaluate(() => window.constructionMovingFrame);
         const flightDiagnostic = await page.evaluate(() => ({ ...window.constructionTrace, current:window.constructionGuardSnapshot() }));
-        await fs.writeFile(testInfo.outputPath(`facility-flight-diagnostic-${viewport.width}.json`), JSON.stringify({moving,flightDiagnostic}, null, 2));
+        await fs.writeFile(testInfo.outputPath(`facility-flight-diagnostic-${viewport.width}.json`), JSON.stringify({ profile: { ...profile, isMobile, hasTouch }, moving, flightDiagnostic }, null, 2));
         expect(moving.name, JSON.stringify({moving,flightDiagnostic})).toBe('麦畑');
-        expect(flightDiagnostic.mutations.filter(change => change.kind === 'add' && change.id === 'cardboardBuildFlight')
-            .every(change => change.sameScrollRetained === true)).toBe(true);
+        const createdFlights = flightDiagnostic.mutations.filter(change => change.kind === 'add' && change.id === 'cardboardBuildFlight');
+        expect(createdFlights, '実際の飛行追加を観測し空配列のeveryで成功扱いにしない').toHaveLength(1);
+        expect(createdFlights.every(change => change.sameScrollRetained === true)).toBe(true);
         expect(moving.duration).toBe(480);
         expect(moving.arrivalStarted, '到着先の祝福はカードの飛行完了後に始まる').toBe(false);
         expect(moving.pointerEvents).toBe('none');
@@ -2151,8 +2164,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
         const purchased = await state(page);
         await page.locator('#cardboardMarketClose').click();
-        await expect(surface).toHaveAttribute('data-table-angle', '0');
-        await camera(page, 'back');
+        if (viewport.width > 480) {
+            await expect(surface).toHaveAttribute('data-table-angle', '0');
+            await camera(page, 'back');
+        }
         const after = await view(before.anchorName);
         await fs.writeFile(testInfo.outputPath(`purchase-return-${viewport.width}.json`), JSON.stringify({ before, after }, null, 2));
         expect(after.scale).toBe(before.scale);

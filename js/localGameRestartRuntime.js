@@ -40,17 +40,20 @@ const LocalGameRestartRuntime = (() => {
             return 'fallback';
         }
 
-        function execute() {
+        function execute(isOnline = false) {
             dependencies.checkpoint('restart-game-confirmed-start');
-            dependencies.removeStorage('savedGame');
-            dependencies.removeStorage('savedGameV1');
-            dependencies.removeStorage('savedGameHistoryV1');
-            clearOnlineStorage();
+            if (isOnline) {
+                clearOnlineStorage();
+            } else {
+                dependencies.removeStorage('savedGame');
+                dependencies.removeStorage('savedGameV1');
+                dependencies.removeStorage('savedGameHistoryV1');
+            }
             dependencies.cancelCpuSchedule('restart-game-cancel-cpu');
             dependencies.cancelDelayedHumanAction();
             dependencies.cancelAutoSkip();
             dependencies.stopConfetti();
-            dependencies.resetOnline();
+            dependencies.resetOnline(isOnline);
             dependencies.resetUiLocks('restart-game-reset-ui-locks');
             dependencies.resetLifecycle('restart-game-lifecycle-reset');
             dependencies.gameRuntime.setGame(null);
@@ -79,7 +82,7 @@ const LocalGameRestartRuntime = (() => {
             const message = isOnline
                 ? '対戦から退出しますか？\n再接続情報が削除され、この対戦へ戻れなくなります。相手はあなたの手番から進めなくなるため、退出前に相手と相談してください。\n一時中断する場合はキャンセルして、この画面を閉じてください。'
                 : CONFIRM_MESSAGE;
-            return dependencies.showConfirm(message, execute);
+            return dependencies.showConfirm(message, () => execute(isOnline));
         }
 
         return Object.freeze({ clearOnlineStorage, execute, restart });

@@ -120,8 +120,11 @@ function loadServiceWorker(options = {}) {
                 cacheStores.delete(name);
                 return Promise.resolve(true);
             },
-            match(request) {
+            match(request, options = {}) {
                 const key = request.url || request;
+                if (options.cacheName) {
+                    return Promise.resolve(cacheStores.get(options.cacheName)?.get(key));
+                }
                 for (const entries of cacheStores.values()) {
                     if (entries.has(key)) return Promise.resolve(entries.get(key));
                 }
@@ -241,6 +244,19 @@ function dispatchMessage(runtime, data) {
         assert.deepStrictEqual(runtime.deletedCaches, []);
     });
 
+    await runTest('静的配信のService Workerも直前バージョンとcacheを分ける', async () => {
+        const oldCache = 'machikoro-v371';
+        const oldShell = makeResponse('old-shell');
+        const runtime = loadServiceWorker({
+            cacheStores: { [oldCache]: [['/index.html', oldShell]] },
+            addReject: asset => asset === '/style.css',
+        });
+
+        await assert.rejects(() => dispatchInstall(runtime), /Critical precache failed/);
+        assert.notStrictEqual(runtime.currentCacheName, oldCache);
+        assert.strictEqual(runtime.cacheEntry(oldCache, '/index.html'), oldShell);
+    });
+
     await runTest('Service Worker activate はclients.claimをwaitUntil内で完了する', async () => {
         const runtime = loadServiceWorker();
         await dispatchActivate(runtime);
@@ -353,6 +369,17 @@ function dispatchMessage(runtime, data) {
 
         assert.strictEqual(response, cached);
         assert.strictEqual(runtime.fetchCalls.length, 1);
+    });
+
+    await runTest('Service Worker は更新待ちのキャッシュを参照しない', async () => {
+        const request = makeRequest('https://example.test/js/main.js');
+        const runtime = loadServiceWorker({
+            fetchReject: true,
+            cacheEntries: [],
+            cacheStores: { 'machikoro-waiting': [[request.url, makeResponse('next-build')]] },
+        });
+        const { response } = await dispatchFetch(runtime, request);
+        assert.strictEqual(response.type, 'error');
     });
 
     await runTest('Service Worker はHTML requestをoffline時にshellへfallbackする', async () => {

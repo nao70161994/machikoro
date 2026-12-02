@@ -139,4 +139,3 @@ runTest('序中盤は5%改善で風車を採用し、小差では既存の風車
     assert.strictEqual(preferPinwheelScore(0, 0.4, false, false), false);
     assert.strictEqual(preferPinwheelScore(0.4, NaN, false, false), false);
 });
-

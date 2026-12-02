@@ -176,7 +176,6 @@ function restoredRoomDeliveryEffectAuthorityEnabled(env = {}) {
 
 function executeRestoredRoomDelivery(effects = {}) {
     const orderedEffects = [
-        'persist',
         'joinSocket',
         'assignSocketRoom',
         'assignSocketPlayer',
@@ -187,10 +186,7 @@ function executeRestoredRoomDelivery(effects = {}) {
             throw new TypeError(`${name} effect is required`);
         }
     }
-    for (const name of orderedEffects) {
-        const result = effects[name]();
-        if (name === 'persist' && result && result.errorCode === 'CANONICAL_STATE_UNAVAILABLE') return false;
-    }
+    for (const name of orderedEffects) effects[name]();
     return Object.freeze(orderedEffects.slice());
 }
 
@@ -199,7 +195,7 @@ function executeRestoredRoomDelivery(effects = {}) {
  * Validation, authority, replay, persistence, socket effects, and mirror ownership
  * deliberately remain with the caller.
  * @param {{sanitizeStateSnapshot?: function(*, number): *, serializeMirrorState?: function(*, *, *, number): *, hostlessRestoreRoomLogId?: function(string): string}} [dependencies]
- * @returns {{buildRestoredRoom: function(Object): Object, buildRestoredMirrorStatePlan: function(Object): Object, applyRestoredMirrorStatePlan: function(Object, Object): Object, executeRestoredRoomMirrorPreparation: function(Object, Object): Object, planRestoredRoomCompletion: function(Object): Object, executeRestoredRoomCompletion: function(Object, Object): *, planRestoredRoomMetadata: function(Object): Object, applyRestoredRoomMetadata: function(Object, Object, Object): Object, planRestoredRoomActivation: function(Object): Object, executeRestoredRoomActivation: function(Object, Object): ReadonlyArray<string>, activationEffectAuthorityEnabled: function(Object): boolean, executeRestoredRoomDelivery: function(Object): ReadonlyArray<string>|false, deliveryEffectAuthorityEnabled: function(Object): boolean, activationDecisions: Object}}
+ * @returns {{buildRestoredRoom: function(Object): Object, buildRestoredMirrorStatePlan: function(Object): Object, applyRestoredMirrorStatePlan: function(Object, Object): Object, executeRestoredRoomMirrorPreparation: function(Object, Object): Object, planRestoredRoomCompletion: function(Object): Object, executeRestoredRoomCompletion: function(Object, Object): *, planRestoredRoomMetadata: function(Object): Object, applyRestoredRoomMetadata: function(Object, Object, Object): Object, planRestoredRoomActivation: function(Object): Object, executeRestoredRoomActivation: function(Object, Object): ReadonlyArray<string>, activationEffectAuthorityEnabled: function(Object): boolean, executeRestoredRoomDelivery: function(Object): ReadonlyArray<string>, deliveryEffectAuthorityEnabled: function(Object): boolean, activationDecisions: Object}}
  */
 function makeRestoredRoom(dependencies = {}) {
     if (typeof dependencies.sanitizeStateSnapshot !== 'function') {

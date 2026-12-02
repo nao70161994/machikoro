@@ -27,11 +27,11 @@ function storageWith(value) {
     return { values, getItem: key => values[key], setItem: (key, value) => { values[key] = value; } };
 }
 
-runTest('デザインは従来版が既定で、切替・再起動後も保存ゲームと接続情報を維持する', () => {
+runTest('デザインはカード盤面が既定で、切替・再起動後も保存ゲームと接続情報を維持する', () => {
     const storage = storageWith();
     const first = createPage(storage);
-    assert.strictEqual(first.attributes['data-design'], 'classic');
-    assert.strictEqual(first.elements.designThemeCurrentLabel.textContent, 'クラシック');
+    assert.strictEqual(first.attributes['data-design'], 'cardboard');
+    assert.strictEqual(first.elements.designThemeCurrentLabel.textContent, 'にぎわい広場（カード盤面）');
     first.listeners.change({ target: { id: 'designThemeSelect', value: 'sunset' } });
     assert.strictEqual(first.elements.designThemeCurrentLabel.textContent, '夕暮れの街');
     const second = createPage(storage, true);
@@ -60,7 +60,7 @@ runTest('別端末のデザイン選択と無関係な設定イベントに干�
     const guest = createPage(storageWith());
     guest.listeners.change({ target: { id: 'marketRuleSelect', value: 'sunset' } });
     assert.strictEqual(host.runtime.current(), 'sunset');
-    assert.strictEqual(guest.runtime.current(), 'classic');
+    assert.strictEqual(guest.runtime.current(), 'cardboard');
 });
 runTest('設定破損・ストレージ禁止時も起動と一時切替を可能にする', () => {
     assert.strictEqual(createPage(storageWith('invalid')).runtime.current(), 'classic');
@@ -87,7 +87,7 @@ runTest('新版は操作と盤面をガイド・ログより先に置き、従�
         node.parentElement = screen;
         Object.defineProperty(node, 'nextElementSibling', { get: () => children[children.indexOf(node) + 1] });
     }
-    const page = createPage(storageWith(), false, {
+    const page = createPage(storageWith('classic'), false, {
         gameScreen: screen, tutorialBox: nodes.guide, gameLogContainer: nodes.log, onlineLeaveHelp: nodes.footer,
     });
     assert.deepStrictEqual(children.map(node => node.name), names);

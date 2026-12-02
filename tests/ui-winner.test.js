@@ -361,6 +361,7 @@ runTest('所持コイン最下位でもランドマークを完成させた勝�
     UiWinner.drawResultCard(canvas, model);
     assert.ok(labels.includes('Winner の勝利'));
     assert.ok(labels.includes('0 コイン'));
+    assert.deepStrictEqual(labels.filter(label => /^(?:1|01|02)$/.test(label)), ['01', '02']);
     assert.ok(!labels.some(text => text.includes('🏆')));
     assert.ok(!labels.some(text => text === '1位' || text === '2位'));
 });
@@ -390,7 +391,7 @@ runTest('結果の詳細記録は夕景テーマ・狭幅・広幅で操作の�
     assert.strictEqual(UiWinner.shouldCompactReview('classic', 1024), true);
 });
 
-runTest('にぎわい勝利は再戦をコレクションより先に配置し他テーマの順序は保つ', () => {
+runTest('カード盤面の勝利画面は再戦を折り畳みコレクションより先に配置する', () => {
     const winner = { name: '勝者', coins: 20, cards: [], landmarks: {} };
     const options = { winner, players: [winner], escapeHtml, turnCount: 10, canRematch: true,
         townHtml: '<section id="finalCollection">所有カード</section>' };
@@ -398,6 +399,7 @@ runTest('にぎわい勝利は再戦をコレクションより先に配置し�
     const plaza = UiWinner.buildWinnerScreenHtml({ ...options, designTheme: 'plaza' });
     assert.ok(cardboard.indexOf('id="winnerRematchButton"') < cardboard.indexOf('id="finalCollection"'));
     assert.ok(plaza.indexOf('id="finalCollection"') < plaza.indexOf('id="winnerRematchButton"'));
+    assert.ok(cardboard.includes('<details class="winner-collection-details">'));
 });
 
 runTest('にぎわいの結果は勝者を先に示し有効な目標進捗と施設枚数で比較できる', () => {
@@ -415,5 +417,21 @@ runTest('にぎわいの結果は勝者を先に示し有効な目標進捗と�
     assert.strictEqual(JSON.stringify(players), before);
     const classic = UiWinner.buildWinnerStatsRows(players, winner, escapeHtml, { designTheme: 'classic' });
     assert(classic.indexOf('相手') < classic.indexOf('&lt;勝者&gt;'));
-    assert(!classic.includes('winner-result-progress'));
+    assert(classic.includes('目標 2/3'));
+    assert(!classic.includes('施設 2枚'));
+});
+
+
+runTest('勝利画面は有効な最後のランドマークを対戦結果より先に示す', () => {
+    const winner = { name: '勝者', coins: 0, cards: [], landmarks: { 駅: true, 港: true } };
+    const html = UiWinner.buildWinnerScreenHtml({
+        winner, players: [winner], escapeHtml, turnCount: 10,
+        enabledLandmarks: new Set(['駅', '港']), logTypes: { BUILD: 'build' },
+        logEntries: [
+            { type: 'build', message: '🏆 駅を建設！' },
+            { type: 'build', message: '🏆 港を建設！' },
+        ],
+    });
+    assert(html.includes('勝利を決めたランドマーク <strong>港</strong>'));
+    assert(html.indexOf('winner-decisive-landmark') < html.indexOf('winner-stats'));
 });

@@ -35,7 +35,6 @@ function makeRuntime(options = {}) {
         },
         executeDelivery(effects) {
             calls.push(['execute-delivery']);
-            effects.persist();
             effects.joinSocket();
             effects.assignSocketRoom();
             effects.assignSocketPlayer();
@@ -67,7 +66,7 @@ function runtimeEffects(calls) {
     };
 }
 
-runTest('restored room runtimeはlegacy fallbackでinstallからdeliveryまで既存順を保つ', () => {
+runTest('restored room runtimeはlegacy fallbackで保存後に部屋を入れ替えて配信する', () => {
     const calls = [];
     const runtime = makeRuntime({ calls });
     const restoredRoom = { roomId: 'ROOM01' };
@@ -83,7 +82,7 @@ runTest('restored room runtimeはlegacy fallbackでinstallからdeliveryまで�
     assert.deepStrictEqual(result, { ok: true, roomId: 'ROOM01' });
     assert.deepStrictEqual(calls, [
         ['plan-activation', { roomExists: true, approvedHostless: false }],
-        'detach', 'delete', 'install', 'persist', 'join', 'room', 'player', 'emit',
+        'persist', 'detach', 'delete', 'install', 'join', 'room', 'player', 'emit',
         ['plan-completion', {
             roomId: 'ROOM01',
             playerName: 'Alice',
@@ -115,8 +114,35 @@ runTest('restored room runtimeは明示authority時だけ既存executorへ委譲
     assert.deepStrictEqual(result, { ok: true, roomId: 'ROOM02' });
     assert.ok(calls.some(call => Array.isArray(call) && call[0] === 'execute-activation'));
     assert.ok(calls.some(call => Array.isArray(call) && call[0] === 'execute-delivery'));
-    assert.ok(calls.indexOf('install') < calls.indexOf('persist'));
+    assert.ok(calls.indexOf('persist') < calls.indexOf('install'));
     assert.ok(calls.indexOf('persist') < calls.indexOf('emit'));
+});
+
+runTest('restored room runtimeは保存失敗時に部屋を変更せず再試行できる', () => {
+    for (const authority of [false, true]) {
+        for (const roomExists of [false, true]) {
+            const calls = [];
+            const runtime = makeRuntime({ calls, activationAuthority: authority, deliveryAuthority: authority });
+            const input = { roomExists, roomId: 'ROOM01', restoredRoom: {} };
+            const effects = runtimeEffects(calls);
+            const persist = effects.persist;
+            effects.persist = () => {
+                persist();
+                return { errorCode: 'CANONICAL_STATE_UNAVAILABLE' };
+            };
+            assert.strictEqual(runtime.activateRestoredRoom(input, effects).ok, false);
+            assert.deepStrictEqual(calls.filter(call => typeof call === 'string'), ['persist']);
+
+            calls.length = 0;
+            effects.persist = persist;
+            assert.strictEqual(runtime.activateRestoredRoom(input, effects).ok, true);
+            const activation = roomExists ? ['detach', 'delete', 'install'] : ['install'];
+            assert.deepStrictEqual(
+                calls.filter(call => typeof call === 'string'),
+                ['persist', ...activation, 'join', 'room', 'player', 'emit'],
+            );
+        }
+    }
 });
 
 runTest('restored room runtimeは既存hostless roomをeffect前に拒否する', () => {
@@ -178,8 +204,8 @@ function makeNewRoomRuntimeHarness(options = {}) {
         activateRoom(input, effects) {
             calls.push(['activate', input]);
             if (options.activation) return options.activation;
-            effects.install();
             effects.persist();
+            effects.install();
             effects.joinSocket();
             effects.assignSocketRoom();
             effects.assignSocketPlayer();
@@ -210,6 +236,7 @@ function makeNewRoomRuntimeHarness(options = {}) {
         replayStateSnapshot: { actionSeq: 3 },
         actionLog: [{ seq: 4 }],
         canonicalRecord: { roomId: 'ROOM05' },
+        presentedGameGeneration: 1,
         clientSnapshotTrusted: true,
     };
     return { calls, socket, restoredRoom, runtime, admission };
@@ -226,7 +253,7 @@ runTest('new room restore runtimeはprepareからdeliveryまでcontextと順序�
     assert.strictEqual(harness.socket.roomId, 'ROOM05');
     assert.strictEqual(harness.socket.playerIndex, 1);
     assert.deepStrictEqual(harness.calls.map(call => call[0]), [
-        'prepare', 'exists', 'activate', 'install-room', 'persist-room',
+        'prepare', 'exists', 'activate', 'persist-room', 'install-room',
         'socket-join', 'emit-rejoin', 'log',
     ]);
     assert.deepStrictEqual(harness.calls[0][1], {
@@ -241,6 +268,7 @@ runTest('new room restore runtimeはprepareからdeliveryまでcontextと順序�
         replayStateSnapshot: { actionSeq: 3 },
         actionLog: [{ seq: 4 }],
         canonicalRecord: { roomId: 'ROOM05' },
+        presentedGameGeneration: 1,
         clientSnapshotTrusted: true,
         candidateCount: 3,
     });

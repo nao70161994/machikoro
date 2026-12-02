@@ -145,7 +145,12 @@ test('4テーマ混在オンラインは途中切替と再接続でも同じ正�
             expect(await synchronized()).toEqual(built);
             expect(await active.evaluate(() => JSON.stringify(GameRuntimeState.runtime.snapshot().undoState))).toBe(undoCache);
         }
-        await active.locator('#cardboardMarket [data-action="undoBuild"]').click();
+        const purchaseMarket = active.locator('#cardboardMarketDialog');
+        if (!(await purchaseMarket.isVisible())) {
+            await active.locator('#cardboardPurchaseMarket').click();
+        }
+        await expect(purchaseMarket).toBeVisible();
+        await purchaseMarket.locator('[data-action="undoBuild"]').click();
         await expect(active.locator('#confirmModal')).toBeVisible();
         await active.locator('#confirmOkBtn').click();
         for (const page of pages) {

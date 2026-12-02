@@ -15436,13 +15436,17 @@ html[data-design="cardboard"] body.game-finished #status .winner-screen .winner-
     scrollbar-width: thin;
 }
 html[data-design="cardboard"] #status .winner-card-summary > :is(.winner-title, .winner-sub) { max-width: 100%; }
-html[data-design="cardboard"] #status .winner-screen > .cardboard-winner-collection { margin-top: 14px; }
+html[data-design="cardboard"] #status .winner-screen > .winner-collection-details {
+    grid-area: town;
+    min-width: 0;
+    margin-top: 14px;
+}
 @media (min-width: 1100px) and (min-height: 700px), (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
     html[data-design="cardboard"] body.game-finished #status .winner-screen:has(> .winner-card-summary) {
         grid-template-areas: "summary town" "review review";
         align-items: start;
     }
-    html[data-design="cardboard"] #status .winner-screen > .cardboard-winner-collection { margin-top: 0; }
+    html[data-design="cardboard"] #status .winner-screen > .winner-collection-details { margin-top: 0; }
 }
 @media (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
     html[data-design="cardboard"] #status .winner-card-summary { gap: 5px; }
@@ -15880,6 +15884,104 @@ html[data-design="cardboard"] .cardboard-transfers.cardboard-transfers-viewport 
     transform: translateZ(0);
 }
 
+
+#titleScreen .friend-local-action {
+    display: block;
+    min-height: 44px;
+    margin: 10px auto;
+}
+
+#status .winner-decisive-landmark {
+    margin: 12px 0;
+    font-size: 1.05em;
+}
+
+#status .winner-collection-details > summary {
+    padding: 12px 0;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+
+html[data-design="cardboard"] {
+    --city-paper: #fff9e9;
+    --city-ink: #244c42;
+    --city-action: #28654b;
+    --city-action-edge: #17482f;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(
+    #titleScreen .setup-primary-cta,
+    #cardboardActionSlot .buttons button:enabled,
+    #status .winner-primary-action
+) {
+    background: var(--city-action);
+    border-color: var(--city-action-edge);
+    color: #fff;
+    font-weight: 700;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(
+    #titleScreen .friend-local-action,
+    #status .winner-collection-details > summary
+) {
+    color: var(--city-ink);
+    background: var(--city-paper);
+    border: 1px solid #9eb09c;
+    border-radius: 10px;
+    padding-inline: 12px;
+}
+
+#tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .friend-local-action {
+    display: none;
+}
+
+html[data-design="cardboard"] #titleScreen .tab-bar {
+    display: grid;
+    grid-template-columns: 1.4fr 1.4fr .75fr .75fr;
+}
+
+#titleScreen .tab-bar .tab-btn {
+    min-width: 0;
+    padding-inline: 3px;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .new-game-divider {
+    color: var(--city-ink);
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardViewHint > #cardboardTurnLabel {
+        flex: 1;
+        color: inherit;
+        font-weight: 700;
+        text-align: end;
+    }
+    html[data-design="cardboard"] #cardboardTableViewport[data-table-own-view="true"] #cardboardMarket {
+        visibility: hidden;
+    }
+    html[data-design="cardboard"] #cardboardCameraButtons > button {
+        padding-inline: 5px;
+    }
+}
+
+
+#cardboardViewHint > #cardboardTurnLabel {
+    display: none;
+}
+
+#onlineWaitingPanel .room-invite-copy-btn {
+    min-height: 44px;
+    width: 100%;
+    margin-block: 8px 2px;
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardViewHint > #cardboardTurnLabel {
+        display: block;
+    }
+}
+
 /* Full-size purchasing is separate from the movable table camera. */
 html[data-design="cardboard"] #cardboardPurchaseMarket {
     background: #f8e7ba;
@@ -16007,4 +16109,9 @@ html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketS
     html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel {
         padding-block: 2px;
     }
+}
+
+
+html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardTurnLabel {
+    display: none;
 }

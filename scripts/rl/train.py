@@ -9,8 +9,12 @@
 
 import argparse
 import copy
+import hashlib
+import glob
+import math
 import json
 import os
+import shutil
 import subprocess
 import sys
 import random
@@ -1595,8 +1599,14 @@ def _copy_checkpoint(src_model_path, dst_model_path):
     src = src_model_path + ".npz"
     dst = dst_model_path + ".npz"
     _ensure_parent_dir(dst)
-    with open(src, "rb") as src_fh, open(dst, "wb") as dst_fh:
-        dst_fh.write(src_fh.read())
+    temporary_path = dst + ".tmp"
+    try:
+        with open(src, "rb") as src_fh, open(temporary_path, "wb") as dst_fh:
+            shutil.copyfileobj(src_fh, dst_fh)
+        os.replace(temporary_path, dst)
+    finally:
+        if os.path.exists(temporary_path):
+            os.remove(temporary_path)
 
 
 def _checkpoint_model_base_path(path):
@@ -1630,6 +1640,89 @@ def _ranked_checkpoint_path(base_checkpoint_path, rank):
 
 def _candidate_checkpoint_path(base_checkpoint_path, game):
     return f"{base_checkpoint_path}.candidate-{game}"
+
+
+def _valid_checkpoint_score(entry):
+    if not isinstance(entry, dict):
+        return False
+    game = entry.get("game")
+    score = entry.get("score")
+    return type(game) is int and game >= 0 and type(score) in (int, float) and math.isfinite(score)
+
+
+def _load_ranked_checkpoints(base_path, top_k):
+    entries = []
+    game_offset = 0
+    candidate_prefix = base_path + ".candidate-"
+    for filename in glob.glob(glob.escape(candidate_prefix) + "*.npz"):
+        suffix = filename[len(candidate_prefix):-4]
+        if suffix.isdecimal():
+            game_offset = max(game_offset, int(suffix))
+    ranking_path = base_path + ".ranking.json"
+    if os.path.isfile(ranking_path):
+        with open(ranking_path, encoding="utf-8") as fh:
+            entries = json.load(fh)
+        if not isinstance(entries, list) or not all(_valid_checkpoint_score(entry) for entry in entries):
+            raise ValueError(f"Invalid saved checkpoint ranking: {ranking_path}")
+        for entry in entries:
+            entry["path"] = os.path.normpath(os.path.join(os.path.dirname(base_path), entry["path"]))
+            if _checkpoint_digest(entry["path"] + ".npz") != entry["checkpointSha256"]:
+                raise ValueError(f"Invalid saved checkpoint source: {entry['path']}.npz")
+            game_offset = max(game_offset, entry["game"])
+        return entries[:top_k], game_offset
+
+    for rank in range(1, top_k + 1):
+        ranked_path = _ranked_checkpoint_path(base_path, rank)
+        if not os.path.isfile(ranked_path + ".npz"):
+            break
+        with open(ranked_path + ".meta.json", encoding="utf-8") as fh:
+            metadata = json.load(fh)
+        if not _valid_checkpoint_score(metadata):
+            raise ValueError(f"Invalid saved checkpoint ranking: {ranked_path}.meta.json")
+        game = metadata["game"]
+        source_path = _checkpoint_model_base_path(metadata.get("sourceCheckpointPath"))
+        if not source_path or not os.path.isfile(source_path + ".npz"):
+            game_offset = max(game_offset, game) + 1
+            source_path = _candidate_checkpoint_path(base_path, game_offset)
+            _copy_checkpoint(ranked_path, source_path)
+        game_offset = max(game_offset, game)
+        source_digest = _checkpoint_digest(source_path + ".npz")
+        if metadata.get("checkpointSha256", source_digest) != source_digest:
+            raise ValueError(f"Invalid saved checkpoint source: {source_path}.npz")
+        entries.append({**metadata, "path": source_path, "checkpointSha256": source_digest})
+    return entries, game_offset
+
+
+def _ranked_checkpoint_source(path):
+    checkpoint_path = _checkpoint_model_base_path(path)
+    base_path = checkpoint_path
+    rank = 1
+    if not os.path.isfile(base_path + ".ranking.json"):
+        prefix, separator, suffix = checkpoint_path.rpartition(".top")
+        if separator and suffix.isdecimal() and int(suffix) >= 2:
+            base_path = prefix
+            rank = int(suffix)
+    if os.path.isfile(base_path + ".ranking.json"):
+        entries, _ = _load_ranked_checkpoints(base_path, rank)
+        if len(entries) < rank:
+            raise ValueError(f"Checkpoint rank {rank} is missing: {base_path}.ranking.json")
+        return entries[rank - 1]["path"]
+
+    metadata_path = checkpoint_path + ".meta.json"
+    if os.path.isfile(metadata_path):
+        try:
+            with open(metadata_path, encoding="utf-8") as fh:
+                metadata = json.load(fh)
+        except (OSError, ValueError):
+            return path
+        if _valid_checkpoint_score(metadata):
+            source_path = _checkpoint_model_base_path(metadata.get("sourceCheckpointPath"))
+            if source_path and os.path.isfile(source_path + ".npz"):
+                expected = metadata.get("checkpointSha256")
+                if expected and _checkpoint_digest(source_path + ".npz") != expected:
+                    raise ValueError(f"Invalid saved checkpoint source: {source_path}.npz")
+                return source_path
+    return path
 
 
 def _update_top_checkpoints(candidates, candidate, top_k):
@@ -1667,11 +1760,69 @@ def _export_browser_checkpoint(src_model_path, dst_browser_path):
             os.remove(temporary_path)
 
 
+def _checkpoint_digest(path):
+    with open(path, "rb") as fh:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+        return digest.hexdigest()
+
+
+def _commit_checkpoint_ranking(base_path, entries):
+    # Immutable candidates are the source of truth. Publish the ranking before
+    # replacing any of the derived per-rank artifacts.
+    directory = os.path.dirname(base_path) or "."
+    manifest = [{**entry, "path": os.path.relpath(entry["path"], directory)} for entry in entries]
+    _write_checkpoint_json(base_path + ".ranking.json", manifest)
+
+
+def _publish_checkpoint_ranking(base_path, entries, summary_path, run_index, config_index):
+    for rank, entry in enumerate(entries, start=1):
+        checkpoint_path = _ranked_checkpoint_path(base_path, rank)
+        paths = _best_checkpoint_artifact_paths(checkpoint_path, summary_path, run_index, config_index)
+        try:
+            with open(paths["metaPath"], encoding="utf-8") as fh:
+                published = json.load(fh)
+            if (
+                isinstance(published, dict)
+                and published.get("rank") == rank
+                and published.get("sourceCheckpointPath") == entry["path"] + ".npz"
+                and published.get("score") == entry["score"]
+                and published.get("checkpointSha256") == entry["checkpointSha256"]
+                and _checkpoint_digest(paths["checkpointPath"]) == entry["checkpointSha256"]
+                and _checkpoint_digest(paths["browserCheckpointPath"]) == published.get("browserSha256")
+            ):
+                continue
+        except (OSError, ValueError):
+            pass
+        _copy_checkpoint(entry["path"], checkpoint_path)
+        _export_browser_checkpoint(checkpoint_path, paths["browserCheckpointPath"])
+        _write_best_checkpoint_metadata(paths["metaPath"], {
+            **{key: value for key, value in entry.items() if key != "path"},
+            **paths,
+            "rank": rank,
+            "sourceCheckpointPath": entry["path"] + ".npz",
+        })
+
+
 def _write_best_checkpoint_metadata(meta_path, payload):
+    browser_path = payload.get("browserCheckpointPath")
+    if browser_path and os.path.isfile(browser_path):
+        payload = {**payload, "browserSha256": _checkpoint_digest(browser_path)}
+    _write_checkpoint_json(meta_path, payload)
+
+
+def _write_checkpoint_json(meta_path, payload):
     _ensure_parent_dir(meta_path)
-    with open(meta_path, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=2)
-        fh.write("\n")
+    temporary_path = meta_path + ".tmp"
+    try:
+        with open(temporary_path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        os.replace(temporary_path, meta_path)
+    finally:
+        if os.path.exists(temporary_path):
+            os.remove(temporary_path)
 
 
 def _load_summary_excerpt(summary_path, top_n=3):
@@ -2179,11 +2330,26 @@ def main():
 
     model_path = _resolve_run_model_path(args.run_label, args.model_path)
     checkpoint_path = model_path + ".npz"
+    top_checkpoints = []
+    checkpoint_game_offset = 0
+    ranking_outputs = (args.summary_output, args.summary_run_index_csv, args.summary_config_index_csv)
+    if (args.load or args.load_checkpoint) and args.best_checkpoint:
+        try:
+            top_checkpoints, checkpoint_game_offset = _load_ranked_checkpoints(
+                args.best_checkpoint, max(1, args.best_checkpoint_top_k)
+            )
+            if top_checkpoints:
+                _commit_checkpoint_ranking(args.best_checkpoint, top_checkpoints)
+                _publish_checkpoint_ranking(args.best_checkpoint, top_checkpoints, *ranking_outputs)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            parser.error(f"継続学習の best checkpoint を確認できません: {exc}")
+
     if args.load_checkpoint:
         try:
-            _, _, loaded_checkpoint_path = _load_agent_checkpoint(agent, args.load_checkpoint, require_exists=True)
+            source_path = _ranked_checkpoint_source(args.load_checkpoint)
+            _, _, loaded_checkpoint_path = _load_agent_checkpoint(agent, source_path, require_exists=True)
             print(f"モデル読み込み: {loaded_checkpoint_path}")
-        except (SchemaVersionError, ValueError, KeyError, OSError, FileNotFoundError) as exc:
+        except (SchemaVersionError, ValueError, KeyError, OSError, TypeError) as exc:
             print(
                 f"エラー: チェックポイントを読み込めません: {exc}\n"
                 f"指定ファイルはそのまま保持されています: {_checkpoint_npz_path(args.load_checkpoint)}"
@@ -2307,8 +2473,6 @@ def main():
 
     # 対戦相手プール（過去モデルのスナップショット）
     pool_agents = []
-    best_eval_score = None
-    top_checkpoints = []
 
     for game_i in range(1, args.games + 1):
         # ε を線形減衰
@@ -2554,12 +2718,16 @@ def main():
                 )
                 if eval_score is None:
                     eval_score = _fallback_checkpoint_score(wr_rnd, wr_normal, wr_strong, wr_expert)
-                candidate_path = _candidate_checkpoint_path(args.best_checkpoint, game_i)
+                checkpoint_game = checkpoint_game_offset + game_i
+                candidate_path = _candidate_checkpoint_path(args.best_checkpoint, checkpoint_game)
                 checkpoint_candidate = {
-                    "game": game_i,
+                    "game": checkpoint_game,
                     "score": eval_score,
                     "path": candidate_path,
                     "seed": args.seed,
+                    "runLabel": args.run_label,
+                    "cpuOpponentImpl": args.cpu_opponent_impl,
+                    **_reward_training_metadata(reward_config, terminal_config, curriculum_config),
                     "rnd": wr_rnd,
                     "normal": wr_normal,
                     "strong": wr_strong,
@@ -2574,81 +2742,18 @@ def main():
                 saved_rank = next(
                     (
                         rank for rank, entry in enumerate(top_checkpoints, start=1)
-                        if entry.get("game") == game_i and entry.get("score") == eval_score
+                        if entry["path"] == candidate_path
                     ),
                     None,
                 )
-                if saved_rank == 1:
+                if saved_rank is not None:
                     _copy_checkpoint(model_path, candidate_path)
-                    for rank, entry in enumerate(top_checkpoints, start=1):
-                        checkpoint_path = _ranked_checkpoint_path(args.best_checkpoint, rank)
-                        _copy_checkpoint(entry["path"], checkpoint_path)
-                        _export_browser_checkpoint(checkpoint_path, _best_checkpoint_browser_path(checkpoint_path))
-                        artifact_paths = _best_checkpoint_artifact_paths(
-                            checkpoint_path,
-                            args.summary_output,
-                            args.summary_run_index_csv,
-                            args.summary_config_index_csv,
-                        )
-                        _write_best_checkpoint_metadata(
-                            checkpoint_path + ".meta.json",
-                            {
-                                "runLabel": args.run_label,
-                                "game": entry["game"],
-                                "score": entry["score"],
-                                "rank": rank,
-                                "seed": entry.get("seed"),
-                                **artifact_paths,
-                                "sourceCheckpointPath": entry["path"] + ".npz",
-                                "rnd": entry.get("rnd"),
-                                "normal": entry.get("normal"),
-                                "strong": entry.get("strong"),
-                                "expert": entry.get("expert"),
-                                "cpuOpponentImpl": args.cpu_opponent_impl,
-                                **_reward_training_metadata(
-                                    reward_config, terminal_config, curriculum_config
-                                ),
-                                "jsSummary": entry.get("jsSummary", []),
-                            },
-                        )
-                    best_eval_score = top_checkpoints[0]["score"]
-                    print(f"best checkpoint更新: {args.best_checkpoint}.npz (score={eval_score:.4f})")
-                elif saved_rank is not None:
-                    _copy_checkpoint(model_path, candidate_path)
-                    for rank, entry in enumerate(top_checkpoints, start=1):
-                        checkpoint_path = _ranked_checkpoint_path(args.best_checkpoint, rank)
-                        _copy_checkpoint(entry["path"], checkpoint_path)
-                        _export_browser_checkpoint(checkpoint_path, _best_checkpoint_browser_path(checkpoint_path))
-                        artifact_paths = _best_checkpoint_artifact_paths(
-                            checkpoint_path,
-                            args.summary_output,
-                            args.summary_run_index_csv,
-                            args.summary_config_index_csv,
-                        )
-                        _write_best_checkpoint_metadata(
-                            checkpoint_path + ".meta.json",
-                            {
-                                "runLabel": args.run_label,
-                                "game": entry["game"],
-                                "score": entry["score"],
-                                "rank": rank,
-                                "seed": entry.get("seed"),
-                                **artifact_paths,
-                                "sourceCheckpointPath": entry["path"] + ".npz",
-                                "rnd": entry.get("rnd"),
-                                "normal": entry.get("normal"),
-                                "strong": entry.get("strong"),
-                                "expert": entry.get("expert"),
-                                "cpuOpponentImpl": args.cpu_opponent_impl,
-                                **_reward_training_metadata(
-                                    reward_config, terminal_config, curriculum_config
-                                ),
-                                "jsSummary": entry.get("jsSummary", []),
-                            },
-                        )
-                    best_eval_score = top_checkpoints[0]["score"]
+                    top_checkpoints[saved_rank - 1]["checkpointSha256"] = _checkpoint_digest(candidate_path + ".npz")
+                    _commit_checkpoint_ranking(args.best_checkpoint, top_checkpoints)
+                    _publish_checkpoint_ranking(args.best_checkpoint, top_checkpoints, *ranking_outputs)
                     checkpoint_path = _ranked_checkpoint_path(args.best_checkpoint, saved_rank)
-                    print(f"best checkpoint候補#{saved_rank}更新: {checkpoint_path}.npz (score={eval_score:.4f})")
+                    label = "best checkpoint" if saved_rank == 1 else f"best checkpoint候補#{saved_rank}"
+                    print(f"{label}更新: {checkpoint_path}.npz (score={eval_score:.4f})")
 
     # 末尾の未学習データをフラッシュ
     if len(agent.rewards) > 0:

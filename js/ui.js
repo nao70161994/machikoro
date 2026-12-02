@@ -471,17 +471,6 @@ function _render() {
     if (typeof updateGameActivityStatus === 'function') updateGameActivityStatus();
 }
 
-function clearOnlineSessionAfterWin() {
-    const clearOnlineSession = typeof globalThis !== 'undefined' && typeof globalThis.clearOnlineSessionStorage === 'function'
-        ? globalThis.clearOnlineSessionStorage
-        : (typeof clearOnlineSessionStorage === 'function' ? clearOnlineSessionStorage : null);
-    if (clearOnlineSession) {
-        clearOnlineSession();
-    } else {
-        safeUiStorageRemove('onlineSession');
-    }
-}
-
 function renderWinnerState(winner) {
     dismissTurnGreeting();
     plazaFeedback?.reset();
@@ -533,6 +522,7 @@ function renderWinnerState(winner) {
         turnCount: currentGame.turnCount + 1,
         winStreak: streakState.winStreak,
         logEntries: logHistoryController.snapshot().entries,
+        decisionLogEntries: currentGame.log,
         logTypes: LOG_TYPES,
         reviewSummary: currentGame.reviewSummary,
         marketSupply: currentGame.marketSupply,
@@ -572,18 +562,10 @@ function renderWinnerState(winner) {
             if (typeof notifyGameLifecycleFinish === 'function') notifyGameLifecycleFinish(winner);
         },
         clearSavedGame() {
+            if (UiWinner.gameOriginRuntime.wasOnline()) return;
             safeUiStorageRemove('savedGame');
             safeUiStorageRemove('savedGameV1');
             safeUiStorageRemove('savedGameHistoryV1');
-        },
-        clearOnlineSession() {
-            if (!UiWinner.gameOriginRuntime.wasOnline()) clearOnlineSessionAfterWin();
-        },
-        markOnlineFinished() {
-            if (!UiWinner.gameOriginRuntime.wasOnline() &&
-                    typeof markOnlineGameFinished === 'function') {
-                markOnlineGameFinished();
-            }
         },
         refreshPwaUpdateState() {
             if (typeof refreshPwaUpdateState === 'function') refreshPwaUpdateState();
@@ -1949,7 +1931,7 @@ function showTurnAnnouncer(name, isCPU, playerIndex) {
     });
 }
 
-function switchTab(tab) {
+function switchTab(tab, openLocalSetup = false) {
     const view = UiTabView.buildMainTabView(tab);
     UiTabEffects.applyMainTabView({
         localContent: document.getElementById("tabContentLocal"),
@@ -1961,6 +1943,13 @@ function switchTab(tab) {
         tournamentButton: document.getElementById("tabTournament"),
         statsButton: document.getElementById("tabStats"),
     }, view);
+    if (tab === 'local' && openLocalSetup) {
+        const setup = document.getElementById('customGameSetup');
+        if (setup instanceof HTMLDetailsElement) {
+            setup.open = true;
+            setup.querySelector('summary')?.focus();
+        }
+    }
     updateGameSelectionSummary();
     if (tab === 'online' && typeof checkOnlineReadiness === 'function') {
         checkOnlineReadiness();
@@ -2657,6 +2646,8 @@ function showConfirm(message, onOk, onCancel) {
         return false;
     }
     if (!canOpenBlockingModal('confirmModal')) return false;
+    const marketDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('cardboardMarketDialog'));
+    if (marketDialog?.open && typeof CardBoardField !== 'undefined') CardBoardField.closeMarket();
     messageEl.textContent = message;
     if (!openAccessibleModal('confirmModal')) return false;
     confirmModalController.open(onCancel);

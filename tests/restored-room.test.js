@@ -286,22 +286,20 @@ runTest('restored room delivery effect authorityは明示opt-inだけを許可�
     }
 });
 
-runTest('restored room delivery executorはpersistからrejoinDataまでの順を固定する', () => {
+runTest('restored room delivery executorはjoinからrejoinDataまでの順を固定する', () => {
     const builder = makeRestoredRoom({
         sanitizeStateSnapshot: snapshot => snapshot,
         serializeMirrorState: () => null,
     });
     const calls = [];
     const executed = builder.executeRestoredRoomDelivery({
-        persist: () => calls.push('persist'),
         joinSocket: () => calls.push('join'),
         assignSocketRoom: () => calls.push('room'),
         assignSocketPlayer: () => calls.push('player'),
         emitRejoinData: () => calls.push('emit'),
     });
-    assert.deepStrictEqual(calls, ['persist', 'join', 'room', 'player', 'emit']);
+    assert.deepStrictEqual(calls, ['join', 'room', 'player', 'emit']);
     assert.deepStrictEqual(executed, [
-        'persist',
         'joinSocket',
         'assignSocketRoom',
         'assignSocketPlayer',
@@ -317,28 +315,10 @@ runTest('restored room delivery executorはeffect欠落時に部分実行しな�
     });
     const calls = [];
     assert.throws(() => builder.executeRestoredRoomDelivery({
-        persist: () => calls.push('persist'),
         joinSocket: () => calls.push('join'),
         assignSocketRoom: () => calls.push('room'),
         assignSocketPlayer: () => calls.push('player'),
     }), /emitRejoinData effect is required/);
-    assert.deepStrictEqual(calls, []);
-});
-
-runTest('restored room delivery executorはauthoritative保存失敗後のsocket effectを実行しない', () => {
-    const builder = makeRestoredRoom({
-        sanitizeStateSnapshot: snapshot => snapshot,
-        serializeMirrorState: () => null,
-    });
-    const calls = [];
-    const result = builder.executeRestoredRoomDelivery({
-        persist: () => ({ errorCode: 'CANONICAL_STATE_UNAVAILABLE' }),
-        joinSocket: () => calls.push('join'),
-        assignSocketRoom: () => calls.push('room'),
-        assignSocketPlayer: () => calls.push('player'),
-        emitRejoinData: () => calls.push('emit'),
-    });
-    assert.strictEqual(result, false);
     assert.deepStrictEqual(calls, []);
 });
 

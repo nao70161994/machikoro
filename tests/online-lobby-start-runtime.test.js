@@ -116,7 +116,7 @@ runTest('online lobby start runtimeはroom作成・参加・一覧を同じsessi
     assert.strictEqual(harness.calls[5][1], 'ルーム ROOM01 を作成しました。参加者を待っています。');
     assert.ok(harness.calls[5][2].includes('プレイヤーを待っています'));
     assert.ok(harness.calls[5][2].includes('data-ui-action="copyOnlineRoomId"'));
-    assert.ok(harness.calls[5][2].includes('この6文字を参加者に共有してください'));
+    assert.ok(harness.calls[5][2].includes('招待リンクをコピー'));
 
     harness.calls.length = 0;
     harness.runtime.handleRoomJoined({

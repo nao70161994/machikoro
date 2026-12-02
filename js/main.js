@@ -642,7 +642,7 @@ const localGameStartRuntime = LocalGameStartRuntime.createRuntime({
     playerCount: UiPlayerCount,
     playerSettings: LocalPlayerSettings,
     resetOnline() {
-        if (typeof resetOnlineState === 'function') resetOnlineState();
+        if (typeof resetOnlineState === 'function') resetOnlineState({ preservePendingAction: true });
     },
     resetStats: () => resetStatsRecorded(),
     resetUiLocks() {
@@ -801,8 +801,8 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
         cancelPendingLocalGameStart();
         if (typeof resetGameLifecycleForRestart === 'function') resetGameLifecycleForRestart(reason);
     },
-    resetOnline() {
-        if (typeof resetOnlineState === 'function') resetOnlineState();
+    resetOnline(isOnline) {
+        if (typeof resetOnlineState === 'function') resetOnlineState({ preservePendingAction: !isOnline });
         else {
             try { OnlineRuntimeState.runtime.setOnline(false); } catch (_) {}
         }
@@ -820,7 +820,7 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
 function restartGame() {
     const online = mainOnlineRuntimeSnapshot().isOnlineGame;
     if (online && mainGameRuntimeSnapshot().game?.checkWinner()) {
-        return showConfirm('対戦結果を閉じてタイトルへ戻りますか？', () => localGameRestartRuntime.execute());
+        return showConfirm('対戦結果を閉じてタイトルへ戻りますか？', () => localGameRestartRuntime.execute(true));
     }
     return localGameRestartRuntime.restart(online);
 }

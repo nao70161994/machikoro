@@ -498,3 +498,41 @@ runTest('restore identity admissionはtoken hash集合検証後だけplayerを�
     assert.deepStrictEqual(valid.calls, ['expected-token', 'hash-token', 'token-hashes', 'players']);
     assert.strictEqual(result.restoredPlayers, restoredPlayers);
 });
+
+runTest('再戦後の正本から旧トークンの猶予を復元しホストのトークンを再発行する', () => {
+    const crypto = require('node:crypto');
+    const { buildCanonicalStateRecord, createMemoryCanonicalStateStore } = require('../server/canonicalStateStore');
+    const hash = token => crypto.createHash('sha256').update(token).digest('hex');
+    const harness = makeHarness({
+        getExpectedReconnectTokenHash: room => room.gameStartPayload.reconnectTokenHashes[0],
+        hashReconnectToken: hash,
+        generateReconnectToken: () => 'replacement',
+        buildRestoredHumanPlayers: (payload, index, socketId) =>
+            payload.playerNames.map((name, seat) => ({
+                index: seat, name, id: seat === index ? socketId : null,
+                reconnectToken: '', reconnectTokenHash: payload.reconnectTokenHashes[seat],
+            })),
+    });
+    const input = identityInput(harness);
+    input.gameStartPayload.gameGeneration = 2;
+    input.gameStartPayload.reconnectTokenHashes = [hash('missed'), hash('guest-current')];
+    const record = buildCanonicalStateRecord('ROOM01', {
+        gameGeneration: 2,
+        gameStartPayload: input.gameStartPayload,
+        players: [
+            { index: 0, previousReconnectTokenGeneration: 1, previousReconnectTokenHash: hash('token') },
+            { index: 1, previousReconnectTokenGeneration: 1, previousReconnectTokenHash: hash('guest-old') },
+        ],
+    });
+    const store = createMemoryCanonicalStateStore();
+    assert.strictEqual(store.save(record).ok, true);
+    input.canonicalRecord = store.load('ROOM01');
+    input.presentedGameGeneration = 0;
+    assert.strictEqual(harness.planIdentity(input).errorMessage, 'INVALID_TOKEN');
+    input.presentedGameGeneration = 1;
+    const plan = harness.planIdentity(input);
+    assert.strictEqual(plan.usedPrevious, true);
+    assert.strictEqual(plan.restoredPlayers[0].reconnectToken, 'replacement');
+    assert.strictEqual(plan.restoredPlayers[1].previousReconnectTokenHash, hash('guest-old'));
+    assert.strictEqual(input.gameStartPayload.reconnectTokenHashes[0], hash('replacement'));
+});

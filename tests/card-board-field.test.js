@@ -179,7 +179,7 @@ runTest('市場closeは保存視点の有効性に応じて同taskで復帰と�
         marketLauncher: { isConnected: true, getClientRects: () => [1], focus: () => order.push('focus') },
         marketLauncherSelector: null, restoreMarketFocus: true, marketReturnView: null,
         facts: { game }, session: 1,
-        enabled: () => true, node: () => ({ style: { display: '' }, querySelector: () => null }),
+        isPortraitTable: () => false, enabled: () => true, node: () => ({ style: { display: '' }, querySelector: () => null }),
         pendingBuildCues: [{}],
         pendingBuildTarget: () => true,
         tableLayout: { syncLayout: () => order.push('table'), refresh: () => order.push('refresh') },
@@ -220,11 +220,24 @@ runTest('市場closeは保存視点の有効性に応じて同taskで復帰と�
     context.finishMarketClose();
     assert.deepStrictEqual(order, ['restore', 'expanded:false', 'table', 'camera', 'cue', 'preserve:false']);
     assert.strictEqual(presented.at(-1), null, '有効な購入先がなければ保存視点を適用しない');
+    context.isPortraitTable = () => true;
+    context.restoreMarketFocus = true;
+    context.marketReturnView = captured;
+    context.pendingBuildCues = [];
+    context.tableCamera.restoreView = previous => {
+        assert.strictEqual(previous, view);
+        order.push('restore-view');
+    };
     order.length = 0;
+    context.finishMarketClose();
+    assert.deepStrictEqual(order, ['restore', 'expanded:false', 'table', 'camera', 'restore-view', 'cue', 'preserve:false']);
+    order.length = 0;
+    context.restoreMarketFocus = false;
     context.tableLayout = null;
     context.tableCamera = null;
     context.finishMarketClose();
     assert.deepStrictEqual(order, ['restore', 'expanded:false', 'cue']);
+
 });
 
 runTest('閲覧位置の復元は最近傍pixelを使いWebKitの切捨て偏りを避ける', () => {

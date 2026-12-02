@@ -653,4 +653,3 @@ const CardTableLayout = (() => {
 
 if (typeof module !== 'undefined' && module.exports) module.exports = CardTableLayout;
 if (typeof window !== 'undefined') window.CardTableLayout = CardTableLayout;
-

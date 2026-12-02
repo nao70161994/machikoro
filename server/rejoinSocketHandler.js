@@ -31,6 +31,45 @@ function consumePreviousGenerationToken(roomId, room, player, persistRoomCanonic
     return true;
 }
 
+function deliverPreviousGenerationIdentity(socket, roomId, room, player, persistRoomCanonicalState, emitAppError) {
+    const playerIndex = player.index;
+    const identityGeneration = room.gameGeneration;
+    const identityPreviousGeneration = player.previousReconnectTokenGeneration;
+    const identityPreviousHash = player.previousReconnectTokenHash;
+    try {
+        socket.emit(ONLINE_REMATCH_IDENTITY_EVENT, {
+            roomId,
+            playerIndex,
+            reconnectToken: player.reconnectToken,
+            gameGeneration: room.gameGeneration,
+        }, () => {
+            if (player.id !== socket.id || socket.roomId !== roomId ||
+                    socket.playerIndex !== playerIndex ||
+                    room.gameGeneration !== identityGeneration ||
+                    player.previousReconnectTokenGeneration !== identityPreviousGeneration ||
+                    player.previousReconnectTokenHash !== identityPreviousHash) return;
+            const consumed = consumePreviousGenerationToken(
+                roomId, room, player, persistRoomCanonicalState
+            );
+            if (consumed === false && room.canonicalStateUnavailable === true) {
+                player.id = null;
+                if (typeof socket.leave === 'function') socket.leave(roomId);
+                if (socket.roomId === roomId) delete socket.roomId;
+                if (socket.playerIndex === playerIndex) delete socket.playerIndex;
+                emitAppError(socket, 'CANONICAL_STATE_UNAVAILABLE');
+            }
+        });
+        return true;
+    } catch (_) {
+        player.id = null;
+        if (typeof socket.leave === 'function') socket.leave(roomId);
+        if (socket.roomId === roomId) delete socket.roomId;
+        if (socket.playerIndex === playerIndex) delete socket.playerIndex;
+        emitAppError(socket, '再接続情報を更新できませんでした');
+        return false;
+    }
+}
+
 function registerRejoinSocketHandler(socket, dependencies) {
     const {
         requirePlainSocketPayload,
@@ -40,6 +79,7 @@ function registerRejoinSocketHandler(socket, dependencies) {
         rooms,
         getExpectedReconnectTokenHash,
         hashReconnectToken,
+        generateReconnectToken,
         admitRejoin,
         detachExistingPlayerSocket,
         resolveRejoinPlayer,
@@ -137,6 +177,23 @@ function registerRejoinSocketHandler(socket, dependencies) {
         socket.gameSchemaCapabilities = schemaResolution.capabilities;
         const admission = admitRejoin(socket, roomId, playerIndex);
         if (!admission.ok) { emitAppError(socket, admission.message); return; }
+        if (usesPreviousGenerationToken && !tokenPlayer.reconnectToken) {
+            const previousHashes = room.gameStartPayload.reconnectTokenHashes;
+            const previousCurrentHash = tokenPlayer.reconnectTokenHash;
+            tokenPlayer.reconnectToken = generateReconnectToken();
+            tokenPlayer.reconnectTokenHash = hashReconnectToken(tokenPlayer.reconnectToken);
+            room.gameStartPayload.reconnectTokenHashes = previousHashes.slice();
+            room.gameStartPayload.reconnectTokenHashes[playerIndex] = tokenPlayer.reconnectTokenHash;
+            const persistence = persistRoomCanonicalState(roomId, room, 'rematch-reconnect-token-renewed');
+            if (persistence?.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
+                tokenPlayer.reconnectToken = '';
+                tokenPlayer.reconnectTokenHash = previousCurrentHash;
+                room.gameStartPayload.reconnectTokenHashes = previousHashes;
+                delete room.canonicalStateUnavailable;
+                emitAppError(socket, 'CANONICAL_STATE_UNAVAILABLE');
+                return;
+            }
+        }
         detachExistingPlayerSocket(room, roomId, playerIndex, socket.id);
         const effectiveReconnectToken = usesPreviousGenerationToken
             ? tokenPlayer && tokenPlayer.reconnectToken
@@ -151,40 +208,9 @@ function registerRejoinSocketHandler(socket, dependencies) {
         socket.roomId = roomId;
         socket.playerIndex = playerIndex;
         if (usesPreviousGenerationToken) {
-            const identityGeneration = room.gameGeneration;
-            const identityPreviousGeneration = player.previousReconnectTokenGeneration;
-            const identityPreviousHash = player.previousReconnectTokenHash;
-            try {
-                socket.emit(ONLINE_REMATCH_IDENTITY_EVENT, {
-                    roomId,
-                    playerIndex,
-                    reconnectToken: player.reconnectToken,
-                    gameGeneration: room.gameGeneration,
-                }, () => {
-                    if (player.id !== socket.id || socket.roomId !== roomId ||
-                            socket.playerIndex !== playerIndex ||
-                            room.gameGeneration !== identityGeneration ||
-                            player.previousReconnectTokenGeneration !== identityPreviousGeneration ||
-                            player.previousReconnectTokenHash !== identityPreviousHash) return;
-                    const consumed = consumePreviousGenerationToken(
-                        roomId, room, player, persistRoomCanonicalState
-                    );
-                    if (consumed === false && room.canonicalStateUnavailable === true) {
-                        player.id = null;
-                        if (typeof socket.leave === 'function') socket.leave(roomId);
-                        if (socket.roomId === roomId) delete socket.roomId;
-                        if (socket.playerIndex === playerIndex) delete socket.playerIndex;
-                        emitAppError(socket, 'CANONICAL_STATE_UNAVAILABLE');
-                    }
-                });
-            } catch (_) {
-                player.id = null;
-                if (typeof socket.leave === 'function') socket.leave(roomId);
-                if (socket.roomId === roomId) delete socket.roomId;
-                if (socket.playerIndex === playerIndex) delete socket.playerIndex;
-                emitAppError(socket, '再接続情報を更新できませんでした');
-                return;
-            }
+            if (!deliverPreviousGenerationIdentity(
+                socket, roomId, room, player, persistRoomCanonicalState, emitAppError
+            )) return;
         }
         if (!isRoomHostConnected(room)) {
             setRoomHostPlayerIndex(room, playerIndex);
@@ -215,6 +241,7 @@ function registerRejoinSocketHandler(socket, dependencies) {
 module.exports = Object.freeze({
     ONLINE_REMATCH_IDENTITY_EVENT,
     consumePreviousGenerationToken,
+    deliverPreviousGenerationIdentity,
     isPreviousGenerationToken,
     registerRejoinSocketHandler,
 });

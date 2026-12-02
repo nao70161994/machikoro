@@ -22,7 +22,8 @@ runTest('online room shareはroom IDと参加者をescapeして共有手順を�
     assert.ok(html.includes('data-ui-action="toggleOnlineRoomQr"'));
     assert.ok(html.includes('data-room-qr-container'));
     assert.ok(html.includes('data-room-id="AB&lt;12"'));
-    assert.ok(html.includes('この6文字を参加者に共有してください'));
+    assert.ok(html.includes('招待リンクをコピー'));
+    assert.ok(html.includes('data-copy-invite="true"'));
     assert.ok(html.includes('参加席 <span>3席</span>'));
     assert.ok(html.includes('&lt;Bob&gt;</span>'));
     assert.ok(html.includes('data-seat-state="empty"'));

@@ -34,6 +34,7 @@ function makeNewRoomRestoreRuntime(dependencies = {}) {
             replayStateSnapshot: admission.replayStateSnapshot,
             actionLog: admission.actionLog,
             canonicalRecord: admission.canonicalRecord,
+            presentedGameGeneration: admission.presentedGameGeneration,
             clientSnapshotTrusted: admission.clientSnapshotTrusted,
             candidateCount: input.candidateCount,
         });
@@ -50,6 +51,7 @@ function makeNewRoomRestoreRuntime(dependencies = {}) {
             approvedHostless: admission.approvedHostless,
             gameStartPayload: preparation.gameStartPayload,
             restoredRoom: preparation.restoredRoom,
+            usedPrevious: preparation.usedPrevious,
         };
         const activationResult = dependencies.activateRoom({
             roomExists: dependencies.roomExists(context.roomId),

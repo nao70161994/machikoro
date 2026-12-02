@@ -49,7 +49,7 @@ function createHarness(options = {}) {
             hostEpoch: targetRoom.hostEpoch,
             actionSeq: targetRoom.actionSeq,
         })),
-        markRoomGameStarted: (targetRoom, payload, startedAt) => {
+        markRoomGameStarted: options.markRoomGameStarted || ((targetRoom, payload, startedAt) => {
             targetRoom.started = true;
             targetRoom.gameStartPayload = payload;
             targetRoom.startedAt = startedAt;
@@ -57,7 +57,7 @@ function createHarness(options = {}) {
             targetRoom.fullActionLog = [];
             targetRoom.stateSnapshot = null;
             targetRoom.lastUndoState = null;
-        },
+        }),
         now: () => 1234,
         setTimeoutFn(fn, ms) {
             const timer = { fn, ms, cleared: false, unref() {} };
@@ -188,6 +188,20 @@ runTest('online rematchは開始commit前の失敗をrollbackし配送失敗後�
     assert.strictEqual(emitFailed.room.lastUndoState, null);
     assert.strictEqual(emitFailed.room.players[0].previousReconnectTokenHash, 'hash:old-token-0');
     assert.strictEqual(emitFailed.room.players[1].previousReconnectTokenHash, 'hash:old-token-1');
+});
+
+runTest('online rematchは正本保存拒否で旧世代を保持し開始を配信しない', () => {
+    const h = createHarness({ markRoomGameStarted: () => false });
+    const first = h.socket('s0', 0);
+    const second = h.socket('s1', 1);
+    h.runtime.request(first.target, { approved: true });
+    assert.strictEqual(h.runtime.request(second.target, { approved: true }), false);
+    assert.strictEqual(h.room.gameGeneration, 0);
+    assert.strictEqual(h.room.players[0].reconnectToken, 'old-token-0');
+    assert.strictEqual(h.room.actionSeq, 42);
+    assert.strictEqual(h.broadcasts.some(event => event.event === 'gameStart'), false);
+    assert.deepStrictEqual(first.privateEvents.concat(second.privateEvents), []);
+    assert.strictEqual(h.broadcasts.at(-1).payload.reason, 'start-failed');
 });
 
 runTest('online rematchは拒否・timeout・欠席をfail closedにする', () => {

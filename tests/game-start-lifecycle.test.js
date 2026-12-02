@@ -30,7 +30,7 @@ runTest('game start lifecycleはroom初期化、mirror reset、時刻、永続�
         persistRoomCanonicalState(roomId, candidate, reason, now) {
             calls.push('persist');
             assert.strictEqual(roomId, 'ROOM01');
-            assert.strictEqual(candidate, room);
+            assert.notStrictEqual(candidate, room);
             assert.strictEqual(reason, 'game-start');
             assert.strictEqual(now, 1234);
             assert.strictEqual(candidate.lastTouchedAt, 1234);
@@ -50,7 +50,7 @@ runTest('game start lifecycleは不正な注入依存をroom変更前に拒否�
     );
 });
 
-runTest('game start lifecycleはauthoritative保存失敗でroomを利用不可にする', () => {
+runTest('game start lifecycleはauthoritative保存失敗で開始前のroomを維持する', () => {
     const room = { roomId: 'ROOM01', started: false };
     const { markRoomGameStarted } = makeGameStartLifecycle({
         resetRoomCanonicalMirror() {},
@@ -59,5 +59,5 @@ runTest('game start lifecycleはauthoritative保存失敗でroomを利用不可�
         },
     });
     assert.strictEqual(markRoomGameStarted(room, { playerNames: ['A'] }, 1234), false);
-    assert.strictEqual(room.canonicalStateUnavailable, true);
+    assert.deepStrictEqual(room, { roomId: 'ROOM01', started: false });
 });
