@@ -13746,6 +13746,7 @@ html[data-design="cardboard"] #cardboardCameraButtons {
 }
 
 html[data-design="cardboard"] #cardboardCameraButtons > button,
+html[data-design="cardboard"] #cardboardPurchaseMarket,
 html[data-design="cardboard"] #cardboardEventDetails > summary {
     display: flex;
     align-items: center;
@@ -14051,6 +14052,7 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSea
     font-size: 22px;
     line-height: 28px;
     font-weight: 900;
+    font-variant-numeric: tabular-nums;
     text-align: left;
 }
 
@@ -14128,9 +14130,16 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSea
     font-size: 16px;
     line-height: 20px;
     font-weight: 900;
+    font-variant-numeric: tabular-nums;
     background: #fff4d9;
     color: #163b3c;
     border-radius: 4px;
+}
+
+/* Multiple copies remain one hit target; a small double edge suggests a stack
+   without enlarging the card footprint or covering the neighbouring card. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-count[data-multiple="true"] {
+    box-shadow: 0 2px 0 #d5a34e, 0 3px 0 #634c2b;
 }
 
 /* Keep full text for other presentations and accessibility; the table shows ×n. */
@@ -15938,9 +15947,6 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
 }
 
 @media (max-width: 480px) and (orientation: portrait) {
-    html[data-design="cardboard"] #cardboardViewHint > span:not(#cardboardTurnLabel) {
-        display: none;
-    }
     html[data-design="cardboard"] #cardboardViewHint > #cardboardTurnLabel {
         flex: 1;
         color: inherit;
@@ -15949,12 +15955,6 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
     }
     html[data-design="cardboard"] #cardboardTableViewport[data-table-own-view="true"] #cardboardMarket {
         visibility: hidden;
-    }
-    html[data-design="cardboard"] #cardboardMarketDialog .compact-market-facilities {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-art {
-        height: clamp(72px, 11dvh, 100px);
     }
     html[data-design="cardboard"] #cardboardCameraButtons > button {
         padding-inline: 5px;
@@ -15975,5 +15975,134 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
 @media (max-width: 480px) and (orientation: portrait) {
     html[data-design="cardboard"] #cardboardViewHint > #cardboardTurnLabel {
         display: block;
+    }
+}
+
+/* Full-size purchasing is separate from the movable table camera. */
+html[data-design="cardboard"] #cardboardPurchaseMarket {
+    background: #f8e7ba;
+    border-color: #b79a58;
+    color: #344d3c;
+    font-weight: 800;
+}
+@media (max-width: 600px) {
+    html[data-design="cardboard"] #cardboardCameraButtons {
+        scrollbar-width: thin;
+        scrollbar-color: #688b80 transparent;
+    }
+}
+html[data-design="cardboard"] #cardboardMarketSections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+}
+html[data-design="cardboard"] #cardboardMarketSections > button {
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid #789080;
+    border-radius: 7px;
+    color: #244b40;
+    background: #fffdf5;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+html[data-design="cardboard"] #cardboardMarketSections > button[aria-pressed="true"] {
+    background: #245d50;
+    border-color: #245d50;
+    color: #fff;
+    font-weight: 800;
+}
+/* Use the dialog's available space instead of leaving an empty lower band.
+   Keep the existing 44px detail targets and readable price/name text. */
+@media (min-height: 700px) {
+    html[data-design="cardboard"] #cardboardMarketDialog .compact-market-facilities {
+        max-height: min(70dvh, 680px);
+    }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-art {
+        height: 80px;
+    }
+    html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-price {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+}
+@media (min-width: 375px) and (max-width: 600px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardMarketDialog .compact-market-facilities {
+        grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+    }
+}
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-goal-disclosure > summary,
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market:has(.compact-market-goal-disclosure[open]) > :is(.compact-market-facilities, .compact-market-filter-disclosure, .compact-market-browse-guidance) {
+    display: none;
+}
+html[data-design="cardboard"] .compact-market-goal-disclosure > summary {
+    width: auto;
+    min-width: 44px;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-goal-disclosure > summary {
+    box-sizing: border-box;
+    width: 44px;
+    min-width: 44px;
+    padding: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Keep the primary camera actions and purchase reachable even with the guide.
+   The hint shares the existing controls row instead of covering the table. */
+@media (max-width: 360px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table {
+        grid-template-areas: "roster roster" "camera camera" "hint controls" "table table" "actions actions";
+    }
+    html[data-design="cardboard"] #cardboardCameraButtons > button {
+        min-width: 44px;
+        padding-inline: 3px;
+    }
+    html[data-design="cardboard"] #cardboardViewHint {
+        align-self: center;
+        margin-inline: 2px;
+        gap: 0;
+    }
+    /* The instruction matters on a 320px screen; this label only repeats the
+       table below and otherwise forces the instruction into an ellipsis. */
+    html[data-design="cardboard"] #cardboardViewHint > strong {
+        display: none;
+    }
+}
+html[data-design="cardboard"] body.accessibility-high-contrast :is(#cardboardPurchaseMarket, #cardboardMarketSections > button) {
+    background: #000;
+    color: #fff;
+    border-color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketSections > button[aria-pressed="true"] {
+    background: #ffe66d;
+    color: #000;
+}
+
+
+/* Short phone landscape: reclaim decorative spacing, never the 44px controls. */
+@media (min-width: 601px) and (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table {
+        row-gap: 2px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardViewHint {
+        height: 14px;
+        line-height: 14px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport {
+        border-width: 4px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel {
+        padding-block: 2px;
     }
 }
