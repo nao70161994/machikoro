@@ -268,8 +268,9 @@ for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844
         }
         test(`共通カード卓で全員の施設と中央市場を見渡せる ${viewport.width}`, async ({page}, testInfo) => {
             await prepare(page, viewport, 4);
+            await cameraCommand(page, 'overview');
             await expectWholeTable(page,4);
-            const viewHint = page.locator('#cardboardViewHint > span');
+            const viewHint = page.locator('#cardboardViewHint > span:not(#cardboardTurnLabel)');
             await expect(viewHint).toHaveText('上の名前で正面へ · 全体で俯瞰');
             expect(await viewHint.evaluate(element => element.scrollWidth <= element.clientWidth),
                 '正面閲覧の入口を省略せずに案内する').toBe(true);
@@ -712,6 +713,7 @@ test('共通カード卓は6〜9人の各人数でも市場と全所有者を保
 
 test('10人の320px縦持ちでも全員の所有カードと市場を俯瞰できる',async({page},testInfo)=>{
     await prepare(page,{width:320,height:844},10);
+    await cameraCommand(page, 'overview');
     await expectWholeTable(page,10);
     await expectOwnedCards(page);
     await page.screenshot({path:testInfo.outputPath('card-table-10-portrait.png')});
@@ -780,6 +782,7 @@ for(const viewport of [{width:320,height:844},{width:844,height:390},{width:1440
 // panned readable view; it does not merely reset the whole table.
 test('市場確認から直前の倍率と位置へ戻れる', async ({ page }) => {
     await prepare(page, { width: 390, height: 844 }, 4);
+    await cameraCommand(page, 'overview');
     const camera = page.locator('#cardboardTableViewport');
     const readView = () => camera.evaluate(viewport => ({
         scale: Number(viewport.dataset.tableScale),
@@ -803,6 +806,7 @@ test('市場確認から直前の倍率と位置へ戻れる', async ({ page }) 
 
 test('2指ピンチは卓を拡大しゲーム状態を変えない', async ({ page, browserName }, testInfo) => {
     await prepare(page, { width: 390, height: 844 }, 4);
+    await cameraCommand(page, 'overview');
     const camera = page.locator('#cardboardTableViewport');
     await expectWholeTable(page, 4);
     const before = await snapshot(page);

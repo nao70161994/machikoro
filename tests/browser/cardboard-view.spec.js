@@ -833,8 +833,8 @@ test('カード詳細を閉じると描画更新後の同じカードへフォ�
     await expect(source).toBeFocused();
 });
 
-async function prepareEndgameConstruction(page) {
-    await prepare(page, { width: 390, height: 844 }, 4, false);
+async function prepareEndgameConstruction(page, viewport = { width: 390, height: 844 }) {
+    await prepare(page, viewport, 4, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
         const enabled = getEnabledCardSelection();
@@ -892,7 +892,7 @@ async function observeEndgameConstruction(page) {
 }
 
 test('購入とUndo・保存再開はカード盤面と既存ビューで共通の状態を使う', async ({ page }) => {
-    await prepareEndgameConstruction(page);
+    await prepareEndgameConstruction(page, { width: 844, height: 390 });
     const before = await state(page);
     await camera(page, 'market');
     await page.locator('#cardboardMarket .compact-market-expand').click();

@@ -16106,3 +16106,8 @@ html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketS
         padding-block: 2px;
     }
 }
+
+
+html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardTurnLabel {
+    display: none;
+}
