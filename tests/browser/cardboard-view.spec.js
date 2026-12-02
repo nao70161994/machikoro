@@ -1092,6 +1092,7 @@ for (const viewport of [{ width: 320, height: 720 }, { width: 390, height: 844 }
 test(`にぎわい広場の勝利カードコレクション ${viewport.width}px`, async ({ page }) => {
     await prepare(page, viewport, 2, false);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await camera(page, 'overview');
     await page.evaluate(() => {
         const state = GameRuntimeState.runtime.snapshot();
         cancelCpuSchedule('cardboard-winner-layout');
