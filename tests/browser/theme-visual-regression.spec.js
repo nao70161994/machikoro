@@ -111,6 +111,7 @@ test.describe('4テーマのゲーム画面ビジュアル回帰', () => {
                     await expect(page.locator('#plazaPlayerHud')).toContainText('街4');
                 }
                 if (theme === 'cardboard') {
+                    await page.locator('[data-cardboard-camera="overview"]').click();
                     const unavailable = page.locator('#cardboardMarket .compact-market-buy:disabled').first();
                     await expect(unavailable).toHaveCSS('opacity', '1');
                     await expect(unavailable).toHaveCSS('filter', 'none');

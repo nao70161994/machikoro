@@ -2646,6 +2646,8 @@ function showConfirm(message, onOk, onCancel) {
         return false;
     }
     if (!canOpenBlockingModal('confirmModal')) return false;
+    const marketDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('cardboardMarketDialog'));
+    if (marketDialog?.open && typeof CardBoardField !== 'undefined') CardBoardField.closeMarket();
     messageEl.textContent = message;
     if (!openAccessibleModal('confirmModal')) return false;
     confirmModalController.open(onCancel);

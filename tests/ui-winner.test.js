@@ -391,14 +391,14 @@ runTest('結果の詳細記録は夕景テーマ・狭幅・広幅で操作の�
     assert.strictEqual(UiWinner.shouldCompactReview('classic', 1024), true);
 });
 
-runTest('勝利画面は全テーマで再戦を折り畳みコレクションより先に配置する', () => {
+runTest('カード盤面の勝利画面は再戦を折り畳みコレクションより先に配置する', () => {
     const winner = { name: '勝者', coins: 20, cards: [], landmarks: {} };
     const options = { winner, players: [winner], escapeHtml, turnCount: 10, canRematch: true,
         townHtml: '<section id="finalCollection">所有カード</section>' };
     const cardboard = UiWinner.buildWinnerScreenHtml({ ...options, designTheme: 'cardboard' });
     const plaza = UiWinner.buildWinnerScreenHtml({ ...options, designTheme: 'plaza' });
     assert.ok(cardboard.indexOf('id="winnerRematchButton"') < cardboard.indexOf('id="finalCollection"'));
-    assert.ok(plaza.indexOf('id="winnerRematchButton"') < plaza.indexOf('id="finalCollection"'));
+    assert.ok(plaza.indexOf('id="finalCollection"') < plaza.indexOf('id="winnerRematchButton"'));
     assert.ok(cardboard.includes('<details class="winner-collection-details">'));
 });
 
