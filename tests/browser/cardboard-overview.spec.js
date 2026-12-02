@@ -410,6 +410,7 @@ for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844
                     expect(await actions.evaluate(panel => panel.closest('#cardboardActionSlot') !== null)).toBe(true);
                 }
             }
+            await cameraCommand(page, 'overview');
             await expectWholeTable(page,4);
             await expectOwnedCards(page);
 

@@ -15436,13 +15436,17 @@ html[data-design="cardboard"] body.game-finished #status .winner-screen .winner-
     scrollbar-width: thin;
 }
 html[data-design="cardboard"] #status .winner-card-summary > :is(.winner-title, .winner-sub) { max-width: 100%; }
-html[data-design="cardboard"] #status .winner-screen > .cardboard-winner-collection { margin-top: 14px; }
+html[data-design="cardboard"] #status .winner-screen > .winner-collection-details {
+    grid-area: town;
+    min-width: 0;
+    margin-top: 14px;
+}
 @media (min-width: 1100px) and (min-height: 700px), (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
     html[data-design="cardboard"] body.game-finished #status .winner-screen:has(> .winner-card-summary) {
         grid-template-areas: "summary town" "review review";
         align-items: start;
     }
-    html[data-design="cardboard"] #status .winner-screen > .cardboard-winner-collection { margin-top: 0; }
+    html[data-design="cardboard"] #status .winner-screen > .winner-collection-details { margin-top: 0; }
 }
 @media (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
     html[data-design="cardboard"] #status .winner-card-summary { gap: 5px; }
