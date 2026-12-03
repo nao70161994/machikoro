@@ -1367,6 +1367,7 @@ function renderPlayers() {
             currentGame.currentPlayerIndex !== primaryPlayerIndex &&
             settings[currentGame.currentPlayerIndex]?.type === 'cpu',
         enabledLandmarks: getEnabledLandmarkSelection(),
+        landmarkCost: Player.landmarkCost,
         getLandmarkEmoji,
         getCoinMark: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design)
             ? UiBuildMenu.renderCoinMark
@@ -1544,13 +1545,13 @@ function safeCardColorName(color) {
     return UiBuildMenu.safeCardColorName(color);
 }
 
-function renderBuildCardButton(card, stock, canBuildThis, highlighted = false) {
-    return UiBuildMenu.renderBuildCardButton({ card, stock, canBuildThis, highlighted, escapeHtml, getEffectText });
+function renderBuildCardButton(card, stock, canBuildThis, highlighted = false, currentCoins) {
+    return UiBuildMenu.renderBuildCardButton({ card, stock, canBuildThis, highlighted, currentCoins, escapeHtml, getEffectText });
 }
 
-function renderLandmarkBuildButton(name, built, cost, canBuildThis) {
+function renderLandmarkBuildButton(name, built, cost, canBuildThis, currentCoins) {
     return UiBuildMenu.renderLandmarkBuildButton({
-        name, built, cost, canBuildThis, escapeHtml, getLandmarkEffectText, getLandmarkEmoji,
+        name, built, cost, canBuildThis, currentCoins, escapeHtml, getLandmarkEffectText, getLandmarkEmoji,
         renderLandmarkMark: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design)
             ? UiBuildMenu.renderLandmarkBadgeIcon
             : null,

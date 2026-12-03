@@ -687,22 +687,28 @@ const UiBuildMenu = (() => {
     }
 
     function renderBuildCardButton(options) {
-        const { card, stock, canBuildThis, escapeHtml, getEffectText, highlighted = false } = options;
+        const { card, stock, canBuildThis, escapeHtml, getEffectText, highlighted = false, currentCoins } = options;
         const safeName = escapeHtml(card.name);
         const safeColor = safeCardColorName(card.color);
         const highlightClass = highlighted ? ' market-refill-highlight' : '';
         const highlightBadge = highlighted ? '<span class="market-refill-badge">補充</span>' : '';
-        return `<div class="card-wrapper${highlightClass}">${highlightBadge}<button class="card-btn card-color-${safeColor} ${canBuildThis ? 'can-afford' : ''}" data-action="buildCard" data-card-name="${safeName}" ${canBuildThis ? "" : "disabled"}><div class="card-top-strip"><span class="card-dice-num">${renderDiceMark()} ${card.diceNums.join("・")}</span><span class="card-category-tag"><span class="card-family-mark" data-category="${escapeHtml(card.category)}" aria-hidden="true"></span>${escapeHtml(card.category)}</span></div>${renderFacilityArt(card.name, false, card.category)}<div class="card-body"><div class="card-btn-top"><span class="card-name">${safeName}</span><span class="card-cost">${renderCoinMark()}${card.cost}</span></div><div class="card-effect">${escapeHtml(getEffectText(card))}</div></div></button><div class="card-meta-row"><button class="card-detail-btn" data-action="showCardDetail" data-card-name="${safeName}" aria-label="${safeName}の詳細を開く"><span class="card-detail-emoji" aria-hidden="true">ℹ</span><svg class="card-detail-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#info"></use></svg><span class="card-detail-label"> 詳細</span></button><span class="card-stock">残り${stock}枚</span></div></div>`;
+        const coins = Number(currentCoins);
+        const shortageHtml = Number.isFinite(coins) && !canBuildThis && coins < card.cost
+            ? `<div class="card-shortage">不足${card.cost - coins}コイン</div>` : '';
+        return `<div class="card-wrapper${highlightClass}">${highlightBadge}<button class="card-btn card-color-${safeColor} ${canBuildThis ? 'can-afford' : ''}" data-action="buildCard" data-card-name="${safeName}" ${canBuildThis ? "" : "disabled"}><div class="card-top-strip"><span class="card-dice-num">${renderDiceMark()} ${card.diceNums.join("・")}</span><span class="card-category-tag"><span class="card-family-mark" data-category="${escapeHtml(card.category)}" aria-hidden="true"></span>${escapeHtml(card.category)}</span></div>${renderFacilityArt(card.name, false, card.category)}<div class="card-body"><div class="card-btn-top"><span class="card-name">${safeName}</span><span class="card-cost">${renderCoinMark()}${card.cost}</span></div>${shortageHtml}<div class="card-effect">${escapeHtml(getEffectText(card))}</div></div></button><div class="card-meta-row"><button class="card-detail-btn" data-action="showCardDetail" data-card-name="${safeName}" aria-label="${safeName}の詳細を開く"><span class="card-detail-emoji" aria-hidden="true">ℹ</span><svg class="card-detail-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#info"></use></svg><span class="card-detail-label"> 詳細</span></button><span class="card-stock">残り${stock}枚</span></div></div>`;
     }
 
     function renderLandmarkBuildButton(options) {
-        const { name, built, cost, canBuildThis, escapeHtml, getLandmarkEffectText, getLandmarkEmoji, renderLandmarkMark } = options;
+        const { name, built, cost, canBuildThis, escapeHtml, getLandmarkEffectText, getLandmarkEmoji, renderLandmarkMark, currentCoins } = options;
         const safeName = escapeHtml(name);
         const landmarkMark = typeof renderLandmarkMark === 'function'
             ? `<span class="card-landmark-mark">${renderLandmarkMark(name)}</span>`
             : getLandmarkEmoji(name);
         const builtStatus = '<span class="card-built-status"><span class="card-built-emoji" aria-hidden="true">✅</span><svg class="card-built-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#check"></use></svg><span>済</span></span>';
-        return `<div class="card-wrapper"><button class="card-btn card-color-landmark ${canBuildThis ? 'can-afford' : ''}" data-action="buildLandmark" data-landmark-name="${safeName}" ${canBuildThis ? "" : "disabled"}><div class="card-top-strip"><span class="card-dice-num">${landmarkMark}</span><span class="card-category-tag"><span class="card-family-mark" data-category="大施設" aria-hidden="true"></span>ランドマーク</span></div>${renderFacilityArt(name, true)}<div class="card-body"><div class="card-btn-top"><span class="card-name">${safeName}</span><span class="card-cost">${built ? builtStatus : renderCoinMark() + cost}</span></div><div class="card-effect">${escapeHtml(getLandmarkEffectText(name))}</div></div></button><div class="card-meta-row card-meta-row-detail-only"><button class="card-detail-btn" data-action="showLandmarkDetail" data-landmark-name="${safeName}" aria-label="${safeName}の詳細を開く"><span class="card-detail-emoji" aria-hidden="true">ℹ</span><svg class="card-detail-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#info"></use></svg><span class="card-detail-label"> 詳細</span></button></div></div>`;
+        const coins = Number(currentCoins);
+        const shortageHtml = Number.isFinite(coins) && !built && !canBuildThis && coins < cost
+            ? `<div class="card-shortage">不足${cost - coins}コイン</div>` : '';
+        return `<div class="card-wrapper"><button class="card-btn card-color-landmark ${canBuildThis ? 'can-afford' : ''}" data-action="buildLandmark" data-landmark-name="${safeName}" ${canBuildThis ? "" : "disabled"}><div class="card-top-strip"><span class="card-dice-num">${landmarkMark}</span><span class="card-category-tag"><span class="card-family-mark" data-category="大施設" aria-hidden="true"></span>ランドマーク</span></div>${renderFacilityArt(name, true)}<div class="card-body"><div class="card-btn-top"><span class="card-name">${safeName}</span><span class="card-cost">${built ? builtStatus : renderCoinMark() + cost}</span></div>${shortageHtml}<div class="card-effect">${escapeHtml(getLandmarkEffectText(name))}</div></div></button><div class="card-meta-row card-meta-row-detail-only"><button class="card-detail-btn" data-action="showLandmarkDetail" data-landmark-name="${safeName}" aria-label="${safeName}の詳細を開く"><span class="card-detail-emoji" aria-hidden="true">ℹ</span><svg class="card-detail-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#info"></use></svg><span class="card-detail-label"> 詳細</span></button></div></div>`;
     }
 
     function cardFilterButtonView(cardFilter, color) {
@@ -821,7 +827,7 @@ const UiBuildMenu = (() => {
             if (stock <= 0) return "";
             const canBuildThis = canBuildCard({ card, stock, current, canBuildCardAction });
             if (!cardMatchesFilter(card, cardFilter, canBuildThis)) return "";
-            return renderBuildCardButton(card, stock, canBuildThis, highlightedNames.has(card.name));
+            return renderBuildCardButton(card, stock, canBuildThis, highlightedNames.has(card.name), current?.coins);
         }).join("");
     }
 
@@ -830,7 +836,7 @@ const UiBuildMenu = (() => {
         return Object.entries(landmarks).filter(([name]) => enabledLandmarks.has(name)).map(([name, built]) => {
             const cost = landmarkCost(name);
             const canBuildThis = canBuildLandmarkAction && !built && currentCoins >= cost;
-            return renderLandmarkBuildButton(name, built, cost, canBuildThis);
+            return renderLandmarkBuildButton(name, built, cost, canBuildThis, currentCoins);
         }).join("");
     }
 

@@ -16115,3 +16115,64 @@ html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketS
 html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardTurnLabel {
     display: none;
 }
+
+/* ===== UI/UX 第1段：不足額・リーチ・次のランドマーク ===== */
+.card-shortage {
+    font-size: 11px;
+    font-weight: bold;
+    color: #ff9a86;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-shortage {
+    color: #b23a26;
+}
+
+.player-reach-badge {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+    border: 1px solid rgba(255, 122, 89, 0.65);
+    border-radius: 999px;
+    background: rgba(216, 75, 53, 0.18);
+    color: #ff9a86;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .player-reach-badge {
+    background: rgba(216, 75, 53, 0.12);
+    color: #b23a26;
+}
+
+.player-next-landmark {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #f0c040;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .player-next-landmark {
+    color: #6f451d;
+}
+
+html[data-design="cardboard"] .cardboard-reach-badge {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #d84b35;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+html[data-design="cardboard"] body.accessibility-high-contrast .cardboard-reach-badge {
+    border: 1px solid currentColor;
+    background: #000;
+    color: #ffe66d;
+}
+
+html[data-design="cardboard"] .cardboard-next-landmark {
+    margin: 4px 0 0;
+    color: var(--cardboard-ink);
+    font-size: 12px;
+    font-weight: 600;
+}

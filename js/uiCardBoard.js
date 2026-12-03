@@ -170,6 +170,23 @@ const UiCardBoard = (() => {
         return units <= 22 ? `基本 ${text}` : '効果は詳細へ';
     }
 
+    // Display-only guide: the cheapest unbuilt enabled landmark, read from
+    // existing player state and the shared cost table. Never a win check.
+    function nextLandmarkGuideHtml(player, unbuiltNames, options, escape) {
+        const landmarkCost = typeof options.landmarkCost === 'function' ? options.landmarkCost
+            : typeof Player !== 'undefined' && typeof Player.landmarkCost === 'function'
+                ? Player.landmarkCost : null;
+        if (!landmarkCost || !unbuiltNames.length) return '';
+        const candidates = unbuiltNames
+            .map(name => ({ name, cost: landmarkCost(name) }))
+            .filter(candidate => Number.isFinite(candidate.cost));
+        if (!candidates.length) return '';
+        const next = candidates.reduce((best, candidate) => candidate.cost < best.cost ? candidate : best);
+        const shortage = Math.max(0, next.cost - (Number(player.coins) || 0));
+        const status = shortage > 0 ? `あと${shortage}コイン` : '建設可能';
+        return `<p class="cardboard-next-landmark">次のランドマーク：${escape(next.name)}（${next.cost}コイン・${status}）</p>`;
+    }
+
     function buildPlayerHtml(player, options = {}) {
         const { escape, art } = helpers(options);
         const index = Number.isInteger(options.index) ? options.index : 0;
@@ -218,6 +235,11 @@ const UiCardBoard = (() => {
             return `<button type="button" class="cardboard-landmark ${built ? 'cardboard-landmark-built' : 'cardboard-landmark-unbuilt'}" data-action="showLandmarkDetail" data-landmark-name="${escape(name)}" aria-label="${escape(name)}、${built ? '建設済' : '未建設'}。詳細を表示" title="${escape(name)}：${built ? '建設済' : '未建設'}"><span class="cardboard-art" aria-hidden="true">${art(name, true)}</span><span class="cardboard-landmark-copy"><span class="cardboard-name">${label}</span><span class="cardboard-landmark-status">${built ? '建設済' : '未建設'}</span></span></button>`;
         }).join('');
         const builtCount = names.filter(name => player.landmarks?.[name] === true).length;
+        const unbuiltLandmarks = names.filter(name => player.landmarks?.[name] !== true);
+        const reachBadge = options.winnerCollection !== true && unbuiltLandmarks.length === 1
+            ? '<span class="cardboard-reach-badge">リーチ</span>' : '';
+        const nextLandmarkGuide = options.winnerCollection !== true && index === options.selfIndex
+            ? nextLandmarkGuideHtml(player, unbuiltLandmarks, options, escape) : '';
         const ownedCardCount = Array.isArray(player.cards) ? player.cards.length : 0;
         const facilityShelfLabel = `${player.name}の施設、${grouped.size}種類、合計${ownedCardCount}枚`;
         const townScenery = grouped.size > 0 && grouped.size <= 2 && ownedCardCount <= 4 &&
@@ -232,7 +254,7 @@ const UiCardBoard = (() => {
         const headingContext = index === options.selfIndex
             ? `<span class="visually-hidden">席${index + 1}・${escape(player.name)}（自分）</span>` : '';
 
-        const content = `<header class="cardboard-header"><h2 class="cardboard-player-heading" title="席${index + 1}・${escape(player.name)}"><span class="cardboard-player-heading-name">${escape(heading)}</span>${kindBadge}${headingContext}${kindDescription}</h2><p class="cardboard-player-hud"><span class="cardboard-player-coins"><b>${escape(player.coins)}</b>コイン</span><span class="cardboard-player-progress">目標 ${builtCount}/${names.length}</span>${index === options.currentIndex ? '<span class="cardboard-turn-marker">手番</span>' : ''}</p></header>${options.events?.incomplete ? '<p class="cardboard-events-incomplete">収支はログから確認できた分のみです。</p>' : ''}${facilityHeading}<div class="cardboard-cards" role="group" aria-label="${escape(facilityShelfLabel)}">${cards || '<p class="cardboard-empty">所有施設なし</p>'}${townScenery}</div><h3 class="cardboard-landmark-heading"><span>ランドマーク</span><span class="cardboard-landmark-scroll-hint" aria-hidden="true" hidden>横にスクロール →</span></h3><div class="cardboard-landmarks">${landmarks || '<p class="cardboard-empty">対象ランドマークなし</p>'}</div>`;
+        const content = `<header class="cardboard-header"><h2 class="cardboard-player-heading" title="席${index + 1}・${escape(player.name)}"><span class="cardboard-player-heading-name">${escape(heading)}</span>${kindBadge}${headingContext}${kindDescription}</h2><p class="cardboard-player-hud"><span class="cardboard-player-coins"><b>${escape(player.coins)}</b>コイン</span><span class="cardboard-player-progress">目標 ${builtCount}/${names.length}</span>${reachBadge}${index === options.currentIndex ? '<span class="cardboard-turn-marker">手番</span>' : ''}</p></header>${nextLandmarkGuide}${options.events?.incomplete ? '<p class="cardboard-events-incomplete">収支はログから確認できた分のみです。</p>' : ''}${facilityHeading}<div class="cardboard-cards" role="group" aria-label="${escape(facilityShelfLabel)}">${cards || '<p class="cardboard-empty">所有施設なし</p>'}${townScenery}</div><h3 class="cardboard-landmark-heading"><span>ランドマーク</span><span class="cardboard-landmark-scroll-hint" aria-hidden="true" hidden>横にスクロール →</span></h3><div class="cardboard-landmarks">${landmarks || '<p class="cardboard-empty">対象ランドマークなし</p>'}</div>`;
         if (options.winnerCollection === true) {
             // A static final collection: never carry activation events or scenery
             // into a result presentation. Cards keep their shared detail actions.
