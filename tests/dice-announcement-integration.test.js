@@ -80,6 +80,23 @@ runTest('遊園地の保持出目は再通知せず同じ新規rollとrerollは�
     );
 });
 
+runTest('ローカルの純粋遷移でも最初の出目と電波塔の振り直しを別々に読み上げる', () => {
+    const rt = loadIntegrationRuntime();
+    const game = rt.__test.startLocalGame();
+    game.currentPlayer().landmarks['電波塔'] = true;
+    const announcer = rt.__test.elements.diceResultAnnouncer;
+
+    assert.strictEqual(rt.__test.runLocalEngineAction('rollDice', { forceDice: 2, tunaDice: [1, 1] }), true);
+    assert.strictEqual(rt.__test.getLocalGameEngineShadowOutcome().authority.authority, 'pure-transition');
+    assert.strictEqual(announcer.textContent, 'サイコロの出目は2です');
+
+    assert.strictEqual(rt.__test.runLocalEngineAction('rerollDice', { forceDice: 3, tunaDice: [1, 1] }), true);
+    assert.strictEqual(rt.__test.getLocalGameEngineShadowOutcome().authority.authority, 'pure-transition');
+    assert.strictEqual(announcer.textContent, '振り直し後、サイコロの出目は3です');
+    assert.strictEqual(rt.__test.getGame().diceResolutionSequence, 2);
+    assert.strictEqual(rt.__test.getLocalGameEngineSnapshot().diceResolutionSequence, undefined);
+});
+
 if (process.exitCode) {
     throw new Error('dice announcement integrationテストで失敗が発生しました');
 }

@@ -22,6 +22,8 @@ const LocalGameEngineRuntime = (() => {
             }
         }
         const outcomeController = dependencies.clientShadow.createOutcomeController();
+        // The announcement counter is local UI state, not part of a game snapshot.
+        const diceSequences = new WeakMap();
 
         function createAdapter() {
             return dependencies.runtimeAdapter.create(dependencies.adapterOptions());
@@ -59,13 +61,28 @@ const LocalGameEngineRuntime = (() => {
                 snapshot: sourceSnapshot,
                 transition(snapshot, shadowAction, shadowData) {
                     const adapter = createAdapter();
-                    return dependencies.getEngine().transitionSnapshot({
+                    const previousSequence = state.game.diceResolutionSequence;
+                    let nextSequence;
+                    const result = dependencies.getEngine().transitionSnapshot({
                         snapshot,
                         action: shadowAction,
                         data: shadowData,
-                        hydrate: adapter.hydrate,
-                        serialize: adapter.serialize,
+                        hydrate(value) {
+                            const runtime = adapter.hydrate(value);
+                            if (Number.isSafeInteger(previousSequence)) {
+                                runtime.game.diceResolutionSequence = previousSequence;
+                            }
+                            return runtime;
+                        },
+                        serialize(runtime) {
+                            nextSequence = runtime.game.diceResolutionSequence;
+                            return adapter.serialize(runtime);
+                        },
                     });
+                    if (result.ok && result.snapshot && Number.isSafeInteger(nextSequence)) {
+                        diceSequences.set(result.snapshot, nextSequence);
+                    }
+                    return result;
                 },
             });
         }
@@ -75,6 +92,8 @@ const LocalGameEngineRuntime = (() => {
             const runtime = adapter.hydrate(snapshot);
             const rebuilt = adapter.serialize(runtime);
             if (!dependencies.clientShadow.equalSnapshots(rebuilt, snapshot)) return false;
+            const diceSequence = diceSequences.get(snapshot);
+            if (diceSequence !== undefined) runtime.game.diceResolutionSequence = diceSequence;
             dependencies.gameRuntime.setGame(runtime.game);
             dependencies.assignShopStock(dependencies.shopStock, runtime.shopStock);
             dependencies.gameRuntime.setUndoState(runtime.undoState);
