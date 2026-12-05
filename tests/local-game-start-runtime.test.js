@@ -165,13 +165,77 @@ runTest('local game start runtimeはRL preload中の二重開始を防ぎ完了�
     runtime.start();
     assert.strictEqual(calls.filter(call => call[0] === 'preload').length, 1);
     assert.strictEqual(elements.btnStart.disabled, true);
-    getState().playerSettings[1].name = 'changed-after-request';
     resolvePreload();
     await preload;
     await Promise.resolve();
     assert.strictEqual(calls.filter(call => call[0] === 'initializeGame').length, 1);
     assert.strictEqual(getState().playerSettings[1].name, 'B');
     assert.strictEqual(elements.btnStart.disabled, false);
+});
+
+for (const [label, edit, verify] of [
+    ['人数', h => h.runtime.changeCount(1), h => assert.strictEqual(h.getState().selectedCount, 3)],
+    ['プレイヤー種別', h => h.runtime.changePlayerType(1, 'normal'),
+        h => assert.strictEqual(h.getState().playerSettings[1].difficulty, 'normal')],
+    ['RLモデル', h => h.runtime.changeRlModel(1, 'new-model'),
+        h => assert.strictEqual(h.getState().playerSettings[1].rlModelId, 'new-model')],
+    ['プレイヤー名', h => h.runtime.changePlayerName(0, 'After'),
+        h => assert.strictEqual(h.getState().playerSettings[0].name, 'After')],
+    ['プリセット相当の設定反映', h => {
+        h.getState().playerSettings[0].name = 'Preset';
+        h.runtime.renderPlayerSettings();
+    }, h => assert.strictEqual(h.getState().playerSettings[0].name, 'Preset')],
+]) {
+    runTest(`local game start runtimeはRL preload中の${label}変更後に古い設定で対局を開始しない`, async () => {
+        let resolvePreload;
+        const preload = new Promise(resolve => { resolvePreload = resolve; });
+        const harness = createHarness({
+            difficulty: 'rl',
+            portfolio: {
+                selectedLoadState: () => ({ status: 'ready', ready: 1, total: 1, errors: [] }),
+                modelById: id => ({ id }),
+                preloadSelectedModels: () => preload,
+            },
+        });
+        const { runtime, calls, elements } = harness;
+        runtime.start();
+        assert.strictEqual(runtime.pendingController.isPending(), true);
+        assert.strictEqual(elements.btnStart.disabled, true);
+        edit(harness);
+        assert.strictEqual(runtime.pendingController.isPending(), false);
+        resolvePreload();
+        await preload;
+        await Promise.resolve();
+        assert.strictEqual(calls.some(call => call[0] === 'initializeGame'), false);
+        assert.notStrictEqual(elements.titleScreen.style.display, 'none');
+        assert.strictEqual(elements.btnStart.disabled, false);
+        verify(harness);
+    });
+}
+
+runTest('local game start runtimeは更新された構成に古いpreloadのCPU fallbackを適用しない', async () => {
+    let rejectPreload;
+    const preload = new Promise((_, reject) => { rejectPreload = reject; });
+    const { runtime, calls, getState, elements } = createHarness({
+        difficulty: 'rl',
+        portfolio: {
+            selectedLoadState: () => ({ status: 'idle', ready: 0, total: 1, errors: [] }),
+            preloadSelectedModels: () => preload,
+            safeFallbackSettings() {
+                assert.fail('古い構成にCPU fallbackを適用してはいけない');
+            },
+        },
+    });
+    runtime.start();
+    // renderPlayerSettingsを経ない設定変更でも、完了時のチェックで検出する。
+    getState().playerSettings[0].name = 'New configuration';
+    rejectPreload(new Error('late model failure'));
+    await preload.catch(() => {});
+    await Promise.resolve();
+    assert.strictEqual(runtime.pendingController.isPending(), false);
+    assert.strictEqual(elements.btnStart.disabled, false);
+    assert.strictEqual(calls.some(call => call[0] === 'initializeGame'), false);
+    assert.strictEqual(getState().playerSettings[0].name, 'New configuration');
 });
 
 runTest('local game start runtimeはRL preload失敗時にCPU（強）へ明示fallbackして開始する', async () => {

@@ -468,11 +468,12 @@ test('施設比較は多人数の所有状況を横断して読めてゲーム�
         return row ? [...row.querySelectorAll('td')].slice(0, 10).map(cell => cell.textContent.trim()) : [];
     }, unownedCard);
     expect(unownedCounts).toEqual(Array(10).fill('0'));
-    expect(await page.locator('#plazaComparisonBody').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    const tableRegion = comparison.getByRole('region', { name: '所有施設の比較表' });
+    expect(await tableRegion.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
     await page.keyboard.press('Tab');
     await expect(page.locator('#plazaComparisonClose')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#plazaComparisonClose')).toBeFocused();
+    await expect(tableRegion).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(comparison).toBeHidden();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -65,6 +65,31 @@ async function prepare(page, viewport, count = 4, controlledCards = true) {
     }, { count, controlledCards });
 }
 
+test('施設比較の表はキーボードで横スクロールできる', async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 10);
+    await page.locator('#cardboardMoreMenu > summary').click();
+    const trigger = page.locator('#cardboardCompareToggle');
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: '全員の所有施設' });
+    const region = dialog.getByRole('region', { name: '所有施設の比較表' });
+    const close = dialog.getByRole('button', { name: '比較を閉じる' });
+
+    await expect(page.locator('#plazaComparisonHeading')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(region).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => region.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(region).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+});
+
 // Controlled presentation fixtures verify camera/layout without claiming a
 // naturally played match; ui-playthrough.spec.js covers real game progression.
 async function snapshot(page) {

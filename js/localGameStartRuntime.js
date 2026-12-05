@@ -42,9 +42,24 @@ const LocalGameStartRuntime = (() => {
         }
 
         const pendingController = startPolicy.createPendingController();
+        let pendingSetupKey = null;
 
         function setupSnapshot() {
             return setupRuntime.snapshot();
+        }
+
+        function playerSetupKey() {
+            const { selectedCount, playerSettings } = setupSnapshot();
+            return JSON.stringify([selectedCount, playerSettings.slice(0, selectedCount).map(setting =>
+                setting && Object.keys(setting).sort().map(key => [key, setting[key]])
+            )]);
+        }
+
+        function invalidateChangedPendingSetup() {
+            if (!pendingController.isPending() || playerSetupKey() === pendingSetupKey) return false;
+            pendingController.cancel();
+            pendingSetupKey = null;
+            return true;
         }
 
         function portfolio() {
@@ -112,6 +127,7 @@ const LocalGameStartRuntime = (() => {
 
         function updateReadinessUi() {
             const state = modelLoadState(setupSnapshot().selectedCount);
+            invalidateChangedPendingSetup();
             const button = document.getElementById('btnStart');
             const status = document.getElementById('localRlModelStatus');
             if (button) {
@@ -239,6 +255,7 @@ const LocalGameStartRuntime = (() => {
                 });
             }
             setupRuntime.setPlayerName(index, value);
+            if (pendingController.isPending()) updateReadinessUi();
             saveSettings();
         }
 
@@ -302,6 +319,7 @@ const LocalGameStartRuntime = (() => {
 
         function cancelPendingStart() {
             pendingController.cancel();
+            pendingSetupKey = null;
             updateReadinessUi();
         }
 
@@ -320,18 +338,29 @@ const LocalGameStartRuntime = (() => {
             cancelPendingResume();
             const preload = preloadForStart(playerCount, settings);
             if (startPolicy.preloadDecision(preload) === startPolicy.REQUEST_DECISIONS.PRELOAD) {
+                pendingSetupKey = playerSetupKey();
                 pendingController.begin();
                 const generation = pendingController.currentGeneration();
                 updateReadinessUi();
                 showNotice('深層学習AIモデルを読み込んでいます。');
                 preload.then(() => {
                     if (!pendingController.isCurrent(generation)) return;
+                    if (invalidateChangedPendingSetup()) {
+                        updateReadinessUi();
+                        return;
+                    }
                     pendingController.finish();
+                    pendingSetupKey = null;
                     updateReadinessUi();
                     startNow(playerCount, settings);
                 }).catch(error => {
                     if (!pendingController.isCurrent(generation)) return;
+                    if (invalidateChangedPendingSetup()) {
+                        updateReadinessUi();
+                        return;
+                    }
                     pendingController.finish();
+                    pendingSetupKey = null;
                     if (!startWithSafeFallback(playerCount, settings, error)) {
                         const logger = dependencies.console;
                         if (logger && typeof logger.error === 'function') logger.error(error);
