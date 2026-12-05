@@ -429,7 +429,13 @@ const CardTableCamera = (() => {
             returnView = null;
             angle = 0;
             const size = measure();
-            scale = clamp(Math.min(viewport.clientWidth / size.width, viewport.clientHeight / size.height));
+            // The 320px four-seat overview needs pockets for upright owner
+            // names when the receipt closes and the table grows. Keep those
+            // names full-size; seat focus still uses its readable zoom.
+            const labelsNeedRoom = viewport.clientWidth <= 312 && viewport.clientHeight > 276 &&
+                world.querySelectorAll('.cardboard-player[data-player-index]').length === 4;
+            const fitHeight = labelsNeedRoom ? 276 : viewport.clientHeight;
+            scale = clamp(Math.min(viewport.clientWidth / size.width, fitHeight / size.height));
             paint(reason);
             scroll(0, 0);
             onSettled();
