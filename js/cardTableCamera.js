@@ -420,13 +420,14 @@ const CardTableCamera = (() => {
             alignPoint(clientToWorld(wide ? marketBounds.left : marketBounds.left + marketBounds.width / 2, bounds.top),
                 { x: wide ? 8 : viewport.clientWidth / 2, y: 8 });
         }
-        function fit(reason = 'navigation') {
+        function fit(reason = 'navigation', retainReadingView = false) {
             if (destroyed) return;
+            if (retainReadingView) returnView = captureView();
+            else if (reason !== 'layout' && reason !== 'resize') returnView = null;
             applyReading(null);
             overviewMode = true;
             clearFocus();
             inspectionPadding = false;
-            returnView = null;
             angle = 0;
             const size = measure();
             scale = clamp(Math.min(viewport.clientWidth / size.width, viewport.clientHeight / size.height));

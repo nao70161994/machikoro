@@ -471,7 +471,7 @@ runTest('明示した結果確認だけが逐次字幕と既定送金を呼びse
     const game = { turnCount: 3, currentPlayerIndex: 0, players: [], log: [], phase: 'build' };
     const events = { activations: [] };
     const context = { replayResult: { events, game, session: 'one', turn: 3, actor: 0 },
-        activeReplayGuard: null, facts: { game }, session: 'one', mounted: true, enabled: () => true, document: { hidden: false },
+        activeReplayGuard: null, tableCamera: null, facts: { game }, session: 'one', mounted: true, enabled: () => true, document: { hidden: false },
         node: () => ({ classList: { add: name => classes.add(name), remove: name => classes.delete(name) }, offsetWidth: 1 }),
         reducedMotionEnabled: () => false,
         activationTags: { clear() {}, play: options => calls.push(['tags', options]) },
@@ -499,7 +499,7 @@ runTest('明示再生の共通guardは不変再描画を保持しphase・reroll�
         const game = { turnCount: 3, currentPlayerIndex: 0, players: [], phase: 'build', log: [{}, {}] };
         let tagClears = 0, transferClears = 0, removed = 0;
         const context = { replayResult: { events: {}, game, session: 'one', turn: 3, actor: 0 },
-            activeReplayGuard: null, facts: { game }, session: 'one', mounted: true, enabled: () => true,
+            activeReplayGuard: null, tableCamera: null, facts: { game }, session: 'one', mounted: true, enabled: () => true,
             document: { hidden: false }, reducedMotionEnabled: () => false,
             node: () => ({ classList: { add() {}, remove() { removed++; } }, offsetWidth: 1 }),
             activationTags: { clear() { tagClears++; }, play(options) { context.tagCurrent = options.isCurrent; } },
