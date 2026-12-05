@@ -1737,8 +1737,15 @@ test(`明示した発動確認は全所有者を順に示し再描画とテー�
             rect.top >= receipt.top && rect.bottom <= receipt.bottom, tabIndex: button.tabIndex };
     })).toEqual(expect.objectContaining({ inside: true, tabIndex: 0, height: expect.any(Number) }));
     expect(await replayButton.evaluate(button => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    const replaySurface = page.locator('#cardboardTableViewport');
+    const readCamera = () => replaySurface.evaluate(element => ({
+        mode: element.dataset.tableMode, scale: element.dataset.tableScale,
+        left: element.scrollLeft, top: element.scrollTop, angle: element.dataset.tableAngle,
+    }));
+    const cameraBeforeReplay = await readCamera();
     await replayButton.click();
     await expect(replayButton).toBeFocused();
+    if (viewport.width === 320) await expect(replaySurface).toHaveAttribute('data-table-mode', 'overview');
     expect(await state(page)).toEqual(beforeManualReview);
     // Capture the live 600ms caption before inspecting later chain steps.
     // No clock or production lifetime is changed: this is a real-time frame.
@@ -1838,6 +1845,15 @@ test(`明示した発動確認は全所有者を順に示し再描画とテー�
     await expect(caption).not.toHaveClass(/cardboard-preview-playing/);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(caption).not.toHaveClass(/cardboard-preview-playing/);
+    if (viewport.width === 320) {
+        await camera(page, 'back');
+        const restored = await readCamera();
+        expect(restored).toMatchObject({
+            mode: cameraBeforeReplay.mode, scale: cameraBeforeReplay.scale, angle: cameraBeforeReplay.angle,
+        });
+        expect(Math.abs(restored.left - cameraBeforeReplay.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(restored.top - cameraBeforeReplay.top)).toBeLessThanOrEqual(1);
+    }
     await selectTheme(page, 'plaza');
     await selectTheme(page, 'cardboard');
     await expect(caption).not.toHaveClass(/cardboard-preview-playing/);

@@ -1935,6 +1935,21 @@ const CardBoardField = (() => {
                 result.actor !== game.currentPlayerIndex || facts.replaying || !mounted || !enabled() || document.hidden) return;
         activationTags?.clear();
         transfers?.clear();
+        const viewport = node('cardboardTableViewport');
+        const bounds = tableCamera ? viewport?.getBoundingClientRect() : null;
+        let fitted = false;
+        if (tableCamera && bounds && bounds.width <= 340 && !reducedMotionEnabled() &&
+                viewport.dataset.tableMode !== 'overview') {
+            const seats = node('cardboardSeats');
+            const owners = new Set((result.events.activations || []).filter(event => event.facility).map(event =>
+                Number.isInteger(event.owner) ? event.owner : event.to ?? event.from).filter(Number.isInteger));
+            const hiddenOwner = [...owners].some(owner => {
+                const rect = seats?.querySelector(`[data-player-index="${owner}"]`)?.getBoundingClientRect();
+                return rect && (rect.left >= bounds.right || rect.right <= bounds.left ||
+                    rect.top >= bounds.bottom || rect.bottom <= bounds.top);
+            });
+            if (owners.size > 1 && hiddenOwner) { tableCamera.fit('navigation', true); fitted = true; }
+        }
         const log = game.log;
         const phase = game.phase;
         const rerolled = game.usedReroll === true;
@@ -1944,18 +1959,24 @@ const CardBoardField = (() => {
             game.currentPlayerIndex === result.actor && game.phase === phase && (game.usedReroll === true) === rerolled &&
             game.log === log && log.length === length && log[0] === firstEntry && log[log.length - 1] === lastEntry;
         activeReplayGuard = stillCurrent;
-        const details = node('cardboardEventDetails');
-        details?.classList.remove('cardboard-preview-playing');
-        if (!reducedMotionEnabled()) {
-            void details?.offsetWidth;
-            details?.classList.add('cardboard-preview-playing');
-        }
-        if (!activationTags && typeof CardBoardActivationTags !== 'undefined') {
-            activationTags = CardBoardActivationTags.create({ container: node('cardboardBoard'), viewport: node('cardboardTableViewport') });
-        }
-        activationTags?.play({ events: result.events, players: game.players, reducedMotion: reducedMotionEnabled(), delayMs: 0,
-            isCurrent: () => activeReplayGuard === stillCurrent && stillCurrent() });
-        transfers?.play({ container: node('cardboardBoard'), summaryContainer: node('cardboardDiceReceipt'), events: result.events, delayMs: 0 });
+        const begin = () => {
+            if (activeReplayGuard !== stillCurrent || !stillCurrent() ||
+                    (fitted && (viewport.dataset.tableMode !== 'overview' || !node('cardboardEventDetails')?.hasAttribute('open')))) return;
+            const details = node('cardboardEventDetails');
+            details?.classList.remove('cardboard-preview-playing');
+            if (!reducedMotionEnabled()) {
+                void details?.offsetWidth;
+                details?.classList.add('cardboard-preview-playing');
+            }
+            if (!activationTags && typeof CardBoardActivationTags !== 'undefined') {
+                activationTags = CardBoardActivationTags.create({ container: node('cardboardBoard'), viewport: node('cardboardTableViewport') });
+            }
+            activationTags?.play({ events: result.events, players: game.players, reducedMotion: reducedMotionEnabled(), delayMs: 0,
+                isCurrent: () => activeReplayGuard === stillCurrent && stillCurrent() });
+            transfers?.play({ container: node('cardboardBoard'), summaryContainer: node('cardboardDiceReceipt'), events: result.events, delayMs: 0 });
+        };
+        if (fitted) globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(begin));
+        else begin();
     }
 
     function updateCurrentResult(events, game, selfIndex) {
