@@ -22,9 +22,10 @@ for (const theme of ['plaza', 'cardboard', 'classic', 'sunset']) {
             return game.players[0].cards.filter(card => card.name === '麦畑').length;
         });
         await expect(page.locator('#tutorialBox')).toBeVisible();
-        if (theme !== 'cardboard') await page.locator('#btnBuildShortcut').click();
-        const market = theme === 'cardboard' ? 'cardboardMarket' : 'buildMenu';
-        await page.locator(`#${market} [data-action="buildCard"][data-card-name="麦畑"]`).click();
+        await page.locator('#btnBuildShortcut').click();
+        const market = page.locator(theme === 'cardboard' ? '#cardboardMarketDialog' : '#buildMenu');
+        await expect(market).toBeVisible();
+        await market.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
         if (await page.locator('#confirmOkBtn').isVisible()) await page.locator('#confirmOkBtn').click();
         await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.players[0].cards.filter(card => card.name === '麦畑').length)).toBe(before + 1);
         if (theme === 'plaza') {
