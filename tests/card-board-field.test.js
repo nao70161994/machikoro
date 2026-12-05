@@ -171,7 +171,7 @@ runTest('市場closeは保存視点の有効性に応じて同taskで復帰と�
     const start = source.indexOf('    function finishMarketClose()');
     const end = source.indexOf('    function isMarketExpanded()', start);
     assert.ok(start >= 0 && end > start);
-    const order = [], frames = [], presented = [];
+    const order = [], frames = [], presented = [], preservation = [];
     const game = { turnCount: 2, currentPlayerIndex: 0 };
     const context = {
         restoreMarketNode: () => order.push('restore'),
@@ -184,7 +184,7 @@ runTest('市場closeは保存視点の有効性に応じて同taskで復帰と�
         pendingBuildTarget: () => true,
         tableLayout: { syncLayout: () => order.push('table'), refresh: () => order.push('refresh') },
         tableCamera: { syncLayout: () => order.push('camera'), preserveReadingPosition: active => order.push(`preserve:${active}`) },
-        presentPendingBuildCues: view => { order.push('cue'); presented.push(view); },
+        presentPendingBuildCues: (view, preserve) => { order.push('cue'); presented.push(view); preservation.push(preserve); },
         requestAnimationFrame: callback => frames.push(callback),
     };
     require('vm').runInNewContext(source.slice(start, end), context);
@@ -231,6 +231,18 @@ runTest('市場closeは保存視点の有効性に応じて同taskで復帰と�
     order.length = 0;
     context.finishMarketClose();
     assert.deepStrictEqual(order, ['restore', 'expanded:false', 'table', 'camera', 'restore-view', 'cue', 'preserve:false']);
+    const marketView = { focusPlayer: null, inspectionPadding: true, overviewMode: false, angle: 0 };
+    context.marketReturnView = { ...captured, view: marketView };
+    context.facts.game = { ...game };
+    context.pendingBuildCues = [{}];
+    context.pendingBuildTarget = () => true;
+    order.length = 0;
+    context.finishMarketClose();
+    assert.deepStrictEqual(order, ['restore', 'expanded:false', 'table', 'camera', 'cue', 'preserve:false']);
+    assert.strictEqual(preservation.at(-1), false, '同じ手番でゲーム実体が更新されても市場からの購入先を見せる');
+    context.marketReturnView = { ...captured, view: marketView, actor: 1 };
+    context.finishMarketClose();
+    assert.strictEqual(preservation.at(-1), true, '別の手番の市場視点でカメラを動かさない');
     order.length = 0;
     context.restoreMarketFocus = false;
     context.tableLayout = null;
@@ -456,6 +468,14 @@ runTest('建設通知は320pxの購入施設と名前を避け市場の空間を
         assert.ok(wrapped.left + 288 <= rect.left || wrapped.left >= rect.right ||
             wrapped.top + 110 <= rect.top || wrapped.top >= rect.bottom);
     }
+
+    const tallBounds = { left: 4, top: 116, right: 386, bottom: 784 };
+    const zoomedShelf = { left: -67, top: -264, right: 727, bottom: 178, width: 794, height: 442 };
+    const bought = { left: 56, top: 345, right: 334, bottom: 568 };
+    const lowerSeat = { left: 4, top: 705, right: 386, bottom: 784 };
+    const portrait = context.buildNoticePosition(290, 78, tallBounds, [bought, lowerSeat], [bought, lowerSeat], zoomedShelf, true);
+    assert.ok(portrait.top >= zoomedShelf.bottom, '縦持ちでは一部しか見えていない棚も覆わない');
+    assert.ok(portrait.top + 78 <= bought.top, '建てた施設を覆わず棚と施設の隙間を使う');
 
     const pc = context.buildNoticePosition(290, 76, { left: 4, top: 68, right: 1436, bottom: 876 }, [own], [own], market);
     assert.deepStrictEqual({ ...pc }, { left: 1138, top: 792 }, '空いているPC右下は従来位置を維持する');
