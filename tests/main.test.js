@@ -3848,7 +3848,8 @@ runTest('Mobile WebKit release gateは実Service Worker二世代の更新を検�
     assert.ok(spec.includes("caches.keys()"));
     assert.ok(spec.includes("page.locator('#pwaUpdateBtn')).toBeEnabled()"));
     assert.ok(spec.includes("window.MACHIKORO_CLIENT_VERSION)).toBe('webkit-e2e-v1')"));
-    assert.ok(spec.includes("page.locator('#btnRestart')"));
+    assert.ok(spec.includes("page.locator('#cardboardMoreMenu > summary').click()"));
+    assert.ok(spec.includes("page.locator('#cardboardMoreMenu').getByRole('button', { name: '終了', exact: true }).click()"));
     assert.ok(spec.includes("page.locator('#confirmOkBtn').click()"));
     assert.ok(!spec.includes('button.disabled = false'));
     assert.ok(visualSpec.includes('for (const width of [390, 1440])'));
