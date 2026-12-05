@@ -1287,7 +1287,25 @@ const CardBoardField = (() => {
                     game.phase !== GAME_PHASES.BUILD || game.builtThisTurn ||
                     document.querySelector('dialog[open], #cardboardEventDetails[open]') ||
                     (document.activeElement !== focused && document.activeElement !== document.body)) return;
-            openMarket();
+            if (!openMarket({ focusRollMatch: true })) return;
+            const revealSession = session;
+            // The portrait dialog relocates the existing shelf, changing its
+            // visible rows after the earlier table preview tried to scroll.
+            globalThis.requestAnimationFrame(() => {
+                if (!mounted || session !== revealSession || facts?.game !== game ||
+                        game.turnCount !== turn || game.currentPlayerIndex !== actor ||
+                        game.phase !== GAME_PHASES.BUILD || game.builtThisTurn) return;
+                const shelf = node('cardboardMarketDialog')?.querySelector('.compact-market-facilities');
+                const match = shelf?.querySelector('.compact-market-roll-match');
+                if (match && shelf) {
+                    const itemBox = match.getBoundingClientRect();
+                    const shelfBox = shelf.getBoundingClientRect();
+                    const visibleBottom = shelfBox.top + shelf.clientTop + shelf.clientHeight;
+                    if (itemBox.bottom > visibleBottom) shelf.scrollTop += Math.ceil(itemBox.bottom - visibleBottom);
+                    else if (itemBox.top < shelfBox.top + shelf.clientTop) shelf.scrollTop -= Math.ceil(shelfBox.top + shelf.clientTop - itemBox.top);
+                }
+                updateMarketOverflow();
+            });
         }, 1200);
     }
 
@@ -1461,7 +1479,7 @@ const CardBoardField = (() => {
         finishMarketClose();
     }
 
-    function openMarket() {
+    function openMarket({ focusRollMatch = false } = {}) {
         cancelPortraitMarket();
         const dialog = /** @type {HTMLDialogElement | null} */ (node('cardboardMarketDialog'));
         const market = node('cardboardMarket');
@@ -1481,7 +1499,10 @@ const CardBoardField = (() => {
         slot.appendChild(market);
         dialog.showModal();
         setMarketExpanded(true);
-        (/** @type {HTMLElement | null} */ (market.querySelector('.compact-market-buy:not(:disabled), .compact-market-detail') || node('cardboardMarketClose')))?.focus({ preventScroll: true });
+        const rollTarget = focusRollMatch
+            ? market.querySelector('.compact-market-roll-match .compact-market-buy:not(:disabled), .compact-market-roll-match .compact-market-detail')
+            : null;
+        (/** @type {HTMLElement | null} */ (rollTarget || market.querySelector('.compact-market-buy:not(:disabled), .compact-market-detail') || node('cardboardMarketClose')))?.focus({ preventScroll: true });
         return true;
     }
 
