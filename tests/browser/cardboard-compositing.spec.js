@@ -3,6 +3,7 @@ const { test, expect } = require('@playwright/test');
 test.use({ serviceWorkers: 'block' });
 
 test('発動カードの合成ヒントは実演出条件だけで有効になり市場と静止時には残らない', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
     await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
@@ -59,7 +60,7 @@ test('発動カードの合成ヒントは実演出条件だけで有効にな�
         expect(observations[stage]).toEqual({ hint: 'transform, opacity', animation: 'cardboard-card-activate' });
     }
     expect(observations.appReduced).toEqual({ hint: 'auto', animation: 'none' });
-    await page.locator('#cardboardMarket .compact-market-expand').click();
+    // The local portrait turn opens the purchase market after the roll.
     await expect(page.locator('#cardboardMarketDialog')).toBeVisible();
     await expect(page.locator('#cardboardSeats .cardboard-card-activated').first()).toHaveCSS('will-change', 'auto');
     await page.emulateMedia({ reducedMotion: 'reduce' });

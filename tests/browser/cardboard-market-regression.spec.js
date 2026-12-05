@@ -140,7 +140,9 @@ test('専用市場と旧市場は各1つで4ビュー往復とログ開閉が正
         await expect(page.locator('#cardboardMarket #buildMenu')).toHaveCount(0);
         expect(await state(page)).toEqual(before);
     }
+    await page.locator('[data-cardboard-camera="market"]').click();
     await expect(page.locator('#cardboardMarket .compact-market-buy').first()).toBeVisible();
+    expect(await state(page)).toEqual(before);
 });
 
 test('市場の絞込・目標・ガイド・ログは補助パネルを重ねずに開く', async ({ page }) => {
@@ -268,13 +270,16 @@ test('市場の全38施設は4画面で価格と在庫と建設不可理由を�
         game.currentPlayer().cards.push(createCardByName('公園'));
         SHOP_STOCK['公園']--;
         setCardFilter('');
-        game.marketSupply.pendingHighlightNames = CARDS.map(card => card.name);
         render();
     });
     const before = await state(page);
     for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 },
         { width: 844, height: 390 }, { width: 1440, height: 936 }]) {
         await page.setViewportSize(viewport);
+        await page.evaluate(() => {
+            GameRuntimeState.runtime.snapshot().game.marketSupply.pendingHighlightNames = CARDS.map(card => card.name);
+            renderBuildMenu();
+        });
         const facilities = page.locator('#cardboardMarket .compact-market-item:not(.compact-market-landmark)');
         await expect(facilities).toHaveCount(38);
         await expect.poll(() => facilities.evaluateAll(items => {
