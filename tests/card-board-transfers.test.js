@@ -592,3 +592,19 @@ runTest('owner収支札は12px格子の間にある狭い空白を障害物端�
     assert.strictEqual(CardBoardTransfers.placeNetBadges(owners, bounds, obstacles, 2).length, 1);
     assert.strictEqual(JSON.stringify({ owners, bounds, obstacles }), before);
 });
+
+runTest('銀行の自動送金は市場全体でなく、見えている範囲の内側から始める', () => {
+    const screen = { left: 4, top: 4, width: 312, height: 560 };
+    const board = { left: 4, top: 148, width: 312, height: 309 };
+    assert.deepStrictEqual(CardBoardTransfers.visibleBankPoint(
+        { left: -11, top: -216, width: 678, height: 486 }, board, screen),
+    { x: 160, y: 209 });
+    assert.deepStrictEqual(CardBoardTransfers.visibleBankPoint(
+        { left: 72, top: -320, width: 678, height: 487 }, board, screen),
+    { x: 194, y: 157.5 });
+    assert.deepStrictEqual(CardBoardTransfers.visibleBankPoint(
+        { left: 400, top: -320, width: 678, height: 487 }, board, screen),
+    { x: 160, y: 302.5 });
+    assert.strictEqual(CardBoardTransfers.visibleBankPoint(null, null,
+        { left: 0, top: 0, width: 12, height: 80 }), null);
+});

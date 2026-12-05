@@ -158,6 +158,19 @@ const CardBoardTransfers = (() => {
         return plan ? owners.map(owner => plan.find(placed => placed.owner === owner.owner)) : null;
     }
 
+    function visibleBankPoint(market, board, clip) {
+        const intersect = (a, b) => {
+            const left = Math.max(a.left, b.left), top = Math.max(a.top, b.top);
+            const right = Math.min(a.right ?? a.left + a.width, b.right ?? b.left + b.width);
+            const bottom = Math.min(a.bottom ?? a.top + a.height, b.bottom ?? b.top + b.height);
+            return right - left >= 16 && bottom - top >= 16 ? { left, top, right, bottom } : null;
+        };
+        const available = intersect(board || clip, clip) || intersect(clip, clip);
+        if (!available) return null;
+        const visible = (market && intersect(market, available)) || available;
+        return { x: (visible.left + visible.right) / 2, y: (visible.top + visible.bottom) / 2 };
+    }
+
     function safeCoinEndpoint(rect, target, clip, obstacles = []) {
         if (!rect || !target || !clip) return null;
         const complete = box => ({ left: box.left, top: box.top,
@@ -252,27 +265,46 @@ const CardBoardTransfers = (() => {
                 .map(element => element.getBoundingClientRect()).filter(valid);
             const measure = container.ownerDocument.createElement('canvas').getContext?.('2d');
             if (measure) measure.font = `800 12px ${view?.getComputedStyle?.(container).fontFamily || 'sans-serif'}`;
+            const textWidth = text => Math.max(36, Math.ceil(measure ? measure.measureText(text).width : text.length * 12) + 16);
+            const bounds = { left: Math.max(rect.left, viewport.left), right: Math.min(rect.right, viewport.right),
+                top: Math.max(rect.top, viewport.top), bottom: Math.min(rect.bottom, viewport.bottom) };
+            const rosterFallback = nets?.length > 0 && nets.length <= 4 && bounds.right - bounds.left <= 340;
+            const rosterClip = rosterFallback ? container.querySelector('.cardboard-roster')?.getBoundingClientRect() : null;
+            const byRoster = [];
             const owners = (nets || []).map(entry => {
                 const label = container.querySelector(`.cardboard-owner-label[data-player-index="${entry.owner}"]`);
                 const header = container.querySelector(`[data-player-index="${entry.owner}"] .cardboard-header`);
                 const hud = container.querySelector(`.cardboard-roster-seat[data-cardboard-player-index="${entry.owner}"]`);
-                const anchor = [label, header, hud].map(element => element?.getBoundingClientRect()).find(inside);
+                const hudBox = hud?.getBoundingClientRect();
+                const anchor = [label?.getBoundingClientRect(), header?.getBoundingClientRect(), hudBox].find(inside);
                 const amount = entry.net < 0 ? `−${Math.abs(entry.net)}` : `${entry.net > 0 ? '+' : ''}${entry.net}`;
                 const text = `${events.incomplete ? '確認分 ' : ''}${amount}`;
-                const width = Math.max(36, Math.ceil(measure ? measure.measureText(text).width : text.length * 12) + 16);
+                const width = textWidth(text);
+                if (rosterFallback) {
+                    const name = participantName(events, entry.owner);
+                    const duplicate = events.participantNames?.some((other, index) => other === name && index !== entry.owner);
+                    const namedText = `${duplicate ? `席${entry.owner + 1} ` : ''}${name} ${text}`;
+                    const insideRect = outer => hudBox.left >= outer.left && hudBox.right <= outer.right &&
+                        hudBox.top >= outer.top && hudBox.bottom <= outer.bottom;
+                    const hudVisible = valid(hudBox) && rosterClip && insideRect(rect) && insideRect(rosterClip);
+                    byRoster.push({ ...entry, text: namedText, width: textWidth(namedText), anchor: hudVisible ? hudBox : null });
+                }
                 return { ...entry, text, anchor, width };
             });
-            const bounds = { left: Math.max(rect.left, viewport.left), right: Math.min(rect.right, viewport.right),
-                top: Math.max(rect.top, viewport.top), bottom: Math.min(rect.bottom, viewport.bottom) };
-            const input = JSON.stringify([bounds, owners, obstacles]);
+            const input = JSON.stringify([bounds, owners, obstacles, byRoster]);
             if (layer.dataset.netBadgeInput === input) return;
             layer.dataset.netBadgeInput = input;
             const plannedAt = clock();
-            const plan = nets && owners.every(owner => owner.anchor) ? placeNetBadges(owners, bounds, obstacles) : null;
+            const boardPlan = nets && owners.every(owner => owner.anchor) ? placeNetBadges(owners, bounds, obstacles) : null;
+            // Match the fixed roster horizontally but make the name explicit:
+            // a badge can be moved around obstacles and still identify its seat.
+            const fallback = !boardPlan && rosterFallback && byRoster.every(owner => owner.anchor)
+                ? placeNetBadges(byRoster, bounds, obstacles) : null;
+            const plan = boardPlan || fallback;
             layer.dataset.netGeometryMs = String(plannedAt - startedAt);
             layer.dataset.netPlannerMs = String(clock() - plannedAt);
             layer.dataset.netBadges = plan ? 'complete' : nets ? 'unplaced' : 'overflow';
-            const key = plan ? JSON.stringify(plan.map(item => [item.owner, item.net, item.left, item.top, item.width])) : 'none';
+            const key = plan ? JSON.stringify(plan.map(item => [item.owner, item.net, item.text, item.left, item.top, item.width])) : 'none';
             if (layer.dataset.netBadgeGeometry === key) return;
             layer.dataset.netBadgeGeometry = key;
             badges.forEach(badge => badge.remove());
@@ -284,6 +316,7 @@ const CardBoardTransfers = (() => {
                 badge.dataset.playerIndex = String(placement.owner);
                 badge.dataset.net = String(placement.net);
                 badge.dataset.incomplete = String(events.incomplete === true);
+                if (fallback) badge.dataset.ownerAnchor = 'roster';
                 badge.textContent = placement.text;
                 badge.setAttribute('aria-label', `${participantName(events, placement.owner)}の直近に解決した収支${events.incomplete ? '（確認分）' : ''}、${placement.net < 0 ? 'マイナス' : placement.net > 0 ? 'プラス' : ''}${Math.abs(placement.net)}コイン`);
                 badge.style.left = `${placement.left - rect.left}px`;
@@ -343,8 +376,10 @@ const CardBoardTransfers = (() => {
                 const intersects = (rect, clip) => rect?.width > 0 && rect.height > 0 && clip?.width > 0 && clip.height > 0 &&
                     rect.left < clip.left + clip.width && rect.left + rect.width > clip.left &&
                     rect.top < clip.top + clip.height && rect.top + rect.height > clip.top;
+                const bank = options.simultaneous === true ? visibleBankPoint(market, viewportBounds, bounds) : null;
                 const location = index => {
                     if (index === null || index === 'pool') {
+                        if (bank) return { x: bank.x - bounds.left, y: bank.y - bounds.top };
                         const market = container.querySelector('#cardboardCenter')?.getBoundingClientRect();
                         return market && intersects(market, viewportBounds)
                             ? { x: market.left + market.width / 2 - bounds.left, y: market.top + market.height / 2 - bounds.top } : center;
@@ -362,8 +397,7 @@ const CardBoardTransfers = (() => {
                     }
                     if (!rect?.width || !rect.height) return null;
                     if (options.simultaneous === true) {
-                        const target = market && intersects(market, viewportBounds) ? { x: market.left + market.width / 2, y: market.top + market.height / 2 }
-                            : { x: bounds.left + center.x, y: bounds.top + center.y };
+                        const target = bank || { x: bounds.left + center.x, y: bounds.top + center.y };
                         const point = safeCoinEndpoint(rect, target, bounds, protectedRects);
                         return point ? { x: point.x - bounds.left, y: point.y - bounds.top } : null;
                     }
@@ -492,6 +526,6 @@ const CardBoardTransfers = (() => {
         }
         return Object.freeze({ play, retarget, clear });
     }
-    return Object.freeze({ project, projectFacilityTimeline, projectOwnerNets, placeNetBadges, safeCoinEndpoint, create });
+    return Object.freeze({ project, projectFacilityTimeline, projectOwnerNets, placeNetBadges, visibleBankPoint, safeCoinEndpoint, create });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CardBoardTransfers;

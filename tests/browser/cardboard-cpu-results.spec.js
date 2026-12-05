@@ -188,7 +188,8 @@ test(`標準CPUの一括結果は7収支routeを手番内に完走する ${viewp
                         const style = getComputedStyle(badge);
                         const clip = readRect(badge.closest('.cardboard-transfers'));
                         return { owner: Number(badge.dataset.playerIndex), net: Number(badge.dataset.net),
-                            text: badge.textContent, scrollWidth: badge.scrollWidth, clientWidth: badge.clientWidth,
+                            text: badge.textContent, ownerAnchor: badge.dataset.ownerAnchor || 'board',
+                            scrollWidth: badge.scrollWidth, clientWidth: badge.clientWidth,
                             rect, aria: badge.getAttribute('aria-label'),
                             visible: Number(style.opacity) > 0.5 && style.visibility === 'visible' && rect.width > 0 && rect.height > 0,
                             textContained: textRect.left >= rect.left && textRect.right <= rect.right &&
@@ -203,11 +204,18 @@ test(`標準CPUの一括結果は7収支routeを手番内に完走する ${viewp
                             .map(element => ({ owner: badge.owner, obstacle: element.obstacle })),
                     ]);
                     const labelRects = labels.map(label => ({ ...label, owner: Number(label.owner) }));
+                    const hudRects = [...document.querySelectorAll('.cardboard-roster-seat')].map(seat => {
+                        const name = seat.querySelector('.cardboard-roster-name');
+                        return { owner: Number(seat.dataset.cardboardPlayerIndex), rect: readRect(seat),
+                            name: name?.textContent?.trim() };
+                    });
                     const badgeOwners = badges.every(badge => {
                         const distance = label => Math.hypot((badge.rect.left + badge.rect.right) / 2 - (label.rect.left + label.rect.right) / 2,
                             (badge.rect.top + badge.rect.bottom) / 2 - (label.rect.top + label.rect.bottom) / 2);
-                        const own = labelRects.find(label => label.owner === badge.owner);
-                        return own && labelRects.every(label => distance(own) <= distance(label));
+                        const anchors = badge.ownerAnchor === 'roster' ? hudRects : labelRects;
+                        const own = anchors.find(label => label.owner === badge.owner);
+                        if (badge.ownerAnchor === 'roster' && (!own?.name || !badge.text.startsWith(`${own.name} `))) return false;
+                        return own && anchors.every(label => distance(own) <= distance(label));
                     });
                     // Preserve the exact pure-planner input once per geometry
                     // change so an unplaced result can be reproduced off-browser.
@@ -217,8 +225,14 @@ test(`標準CPUの一括結果は7収支routeを手番内に完走する ${viewp
                         trace.netBadgeInputs.push(JSON.parse(plannerInput));
                         trace.lastNetBadgeInput = plannerInput;
                     }
+                    const layerRect = readRect(layer);
+                    const clippedRoutes = actors.filter(actor => actor.opacity > 0.5).filter(({ rect }) =>
+                        rect.left < Math.max(0, layerRect.left) - 0.5 ||
+                        rect.right > Math.min(innerWidth, layerRect.right) + 0.5 ||
+                        rect.top < Math.max(0, layerRect.top) - 0.5 ||
+                        rect.bottom > Math.min(innerHeight, layerRect.bottom) + 0.5).map(actor => [actor.from, actor.to]);
                     trace.geometry.push({ at: performance.now() - trace.startedAt, actors, labelOverlaps, badges, badgeOverlaps, badgeOwners,
-                        badgeStatus: layer?.dataset.netBadges });
+                        clippedRoutes, badgeStatus: layer?.dataset.netBadges });
                     geometryRecorded = true;
                 }
                 const sampleEnd = performance.now();
@@ -286,10 +300,14 @@ test(`標準CPUの一括結果は7収支routeを手番内に完走する ${viewp
             expect(sample.actors.every(actor => Number.isFinite(actor.startTime)), '描画時点で開始時計が解決している').toBe(true);
             expect(new Set(sample.actors.map(actor => actor.startTime)).size, '並列経路は同じ描画更新で開始する').toBe(1);
             expect(sample.labelOverlaps, '移動coinが所有者名を覆わない').toEqual([]);
+            expect(sample.clippedRoutes, '描画中のcoinを表示領域の外に置かない').toEqual([]);
             expect(sample.badgeStatus, JSON.stringify(sample)).toBe('complete');
             expect(sample.badges.map(({ owner, net }) => ({ owner, net })).sort((a, b) => a.owner - b.owner))
                 .toEqual([{ owner: 0, net: dense ? 0 : -1 }, { owner: 1, net: 2 }, { owner: 2, net: 2 }, { owner: 3, net: 2 }]);
-            expect(sample.badges.map(badge => badge.text)).toEqual([dense ? '0' : '−1', '+2', '+2', '+2']);
+            const expectedAmounts = [dense ? '0' : '−1', '+2', '+2', '+2'];
+            expect(sample.badges.map(badge => badge.ownerAnchor)).toEqual(Array(4).fill(viewport.width === 320 ? 'roster' : 'board'));
+            expect([...sample.badges].sort((a, b) => a.owner - b.owner).map(badge => badge.text)).toEqual(expectedAmounts.map((amount, index) =>
+                viewport.width === 320 ? `街${index + 1} ${amount}` : amount));
             expect(sample.badges.every(badge => badge.aria === `街${badge.owner + 1}の直近に解決した収支、${badge.net < 0 ? 'マイナス' : badge.net > 0 ? 'プラス' : ''}${Math.abs(badge.net)}コイン`)).toBe(true);
             expect(sample.badges.every(badge => badge.scrollWidth <= badge.clientWidth), '全桁を札の幅内へ表示する').toBe(true);
             expect(sample.badges.every(badge => badge.visible && badge.textContained && badge.insideClip),
