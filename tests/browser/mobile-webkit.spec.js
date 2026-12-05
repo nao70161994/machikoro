@@ -402,7 +402,9 @@ test('mobile WebKitでService Worker二世代の待機・適用・cache移行が
         await expect(page.locator('#pwaUpdateBtn')).toBeEnabled();
         expect(await page.evaluate(() => window.MACHIKORO_CLIENT_VERSION)).toBe('webkit-e2e-v1');
 
-        await page.locator('#btnRestart').click();
+        await expect(page.locator('html')).toHaveAttribute('data-design', 'cardboard');
+        await page.locator('#cardboardMoreMenu > summary').click();
+        await page.locator('#cardboardMoreMenu').getByRole('button', { name: '終了', exact: true }).click();
         await expect(page.locator('#confirmModal')).toBeVisible();
         // Returning to the title runs the production refresh path, which asks the
         // already-waiting worker to activate without test-only DOM mutation.
@@ -862,6 +864,7 @@ test('320pxから480pxで統計の長い実名称と999戦が2行以内に収ま
 
 test('320pxから480pxで長い手番名と終盤player情報が枠内に収まる', async ({ page }) => {
     await prepare(page);
+    await selectDesignTheme(page, 'classic');
     await page.evaluate(() => {
         const announcer = document.getElementById('turnAnnouncer');
         announcer.style.display = 'flex';
@@ -1054,6 +1057,7 @@ test('ブラウザ内pure viewも背景復帰floorでオンライン待機を0�
 
 test('320pxから480pxで建設カードの判断情報が欠けずに収まる', async ({ page }) => {
     await prepare(page);
+    await selectDesignTheme(page, 'classic');
     await startLocalGame(page);
     await expect(page.locator('#gameScreen')).toBeVisible();
 
@@ -1086,6 +1090,7 @@ test('320pxから480pxで建設カードの判断情報が欠けずに収まる'
 
 test('320pxから480pxで頻用補助操作のtap領域が重ならずに収まる', async ({ page }) => {
     await prepare(page);
+    await selectDesignTheme(page, 'classic');
     const titleButtons = page.locator('.title-buttons-row .rules-btn');
 
     for (const width of [320, 360, 390, 480]) {
@@ -1143,6 +1148,7 @@ test('320pxから480pxで頻用補助操作のtap領域が重ならずに収ま�
 
 test('320pxから480pxで建設filterがカード範囲だけを安全に追従する', async ({ page }) => {
     await prepare(page);
+    await selectDesignTheme(page, 'classic');
     await startLocalGame(page);
     await expect(page.locator('#gameScreen')).toBeVisible();
 
@@ -1250,6 +1256,7 @@ test('スマホは建設フェーズの初期市場を建設可に絞り全て�
 
 test('320pxから480pxで建設shortcutが既存menuへ移動しPWA表示時も収まる', async ({ page }) => {
     await prepare(page);
+    await selectDesignTheme(page, 'classic');
     await page.locator('#customGameSetup > summary').click();
     const increasePlayerCount = page.locator('[data-ui-action="changeCount"][data-delta="1"]');
     for (let count = 2; count < 10; count++) await increasePlayerCount.click();
@@ -1312,7 +1319,7 @@ test('異なるデザインの2クライアントが準備完了後にonline開�
     const guestErrors = collectRuntimeErrors(guest);
     try {
         await Promise.all([prepare(host), prepare(guest)]);
-        await selectDesignTheme(guest, 'sunset');
+        await Promise.all([selectDesignTheme(host, 'classic'), selectDesignTheme(guest, 'sunset')]);
         await expect(host.locator('html')).toHaveAttribute('data-design', 'classic');
         await expect(guest.locator('html')).toHaveAttribute('data-design', 'sunset');
         await host.locator('#tabOnline').click();
