@@ -977,6 +977,9 @@ test('終盤の購入とUndoはReduced Motionで移動演出を作らない', as
     expect(await page.evaluate(() => window.__observedBuildNotice)).toMatchObject({ visible: true, animation: 'none' });
     expect(await page.evaluate(() => window.__observedBuildFlight)).toBeNull();
     await expect(page.locator('#cardboardBuildFlight')).toHaveCount(0);
+    // The completed purchase has brought its card into view. Return to
+    // the market through the real camera control before using Undo.
+    await camera(page, 'back');
     await page.locator('#cardboardMarket .undo-btn').click();
     await page.locator('#confirmOkBtn').click();
     await expect(buildNotice).toHaveCount(0);

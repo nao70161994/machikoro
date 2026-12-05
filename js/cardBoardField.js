@@ -1027,7 +1027,7 @@ const CardBoardField = (() => {
         node('cardboardBuildNotice')?.remove();
     }
 
-    function buildNoticePosition(width, height, bounds, occupied, protectedRects, market) {
+    function buildNoticePosition(width, height, bounds, occupied, protectedRects, market, avoidMarket = false) {
         const inset = 8;
         const left = bounds.left + inset;
         const right = bounds.right - inset - width;
@@ -1045,7 +1045,27 @@ const CardBoardField = (() => {
         const fits = ([x, y]) => x >= left && x <= right && y >= top && y <= bottom;
         const overlap = ([x, y], rect) => Math.max(0, Math.min(x + width + 2, rect.right) - Math.max(x - 2, rect.left)) *
             Math.max(0, Math.min(y + height + 2, rect.bottom) - Math.max(y - 2, rect.top));
-        const available = candidates.filter(fits);
+        let available = candidates.filter(fits);
+        if (avoidMarket && market?.width > 0 && market?.height > 0) {
+            // On a portrait camera the transformed shelf can fill the center.
+            // Search its outer edges before selecting a spot that would hide
+            // the notice. Do not sacrifice the bought card or critical controls.
+            const obstacles = [market, ...protectedRects].filter(rect => rect.right > bounds.left &&
+                rect.left < bounds.right && rect.bottom > bounds.top && rect.top < bounds.bottom);
+            // Any free rectangle can slide to an edge of the viewport or to
+            // a protected boundary. Consider both axes at each such corner.
+            const xs = new Set([left, right]);
+            const ys = new Set([top, bottom]);
+            for (const rect of obstacles) {
+                xs.add(rect.left - width - 2); xs.add(rect.right + 2);
+                ys.add(rect.top - height - 2); ys.add(rect.bottom + 2);
+            }
+            const outsideShelf = [...available];
+            for (const y of ys) for (const x of xs) outsideShelf.push([x, y]);
+            const safeOutsideShelf = outsideShelf.filter(position => fits(position) &&
+                obstacles.every(rect => overlap(position, rect) === 0));
+            if (safeOutsideShelf.length) available = safeOutsideShelf;
+        }
         const clear = available.find(position => [...occupied, ...protectedRects].every(rect => overlap(position, rect) === 0));
         if (clear) return { left: clear[0], top: clear[1] };
         // When the table has no empty pocket, preserve the purchased facility,
@@ -1071,7 +1091,7 @@ const CardBoardField = (() => {
         const market = viewport.querySelector('.compact-market-facilities')?.getBoundingClientRect();
         // Measure the full caption, including a wrapped maximum-length owner;
         // neither the illustration nor text is clipped to force a vacant slot.
-        const position = buildNoticePosition(notice.offsetWidth, notice.offsetHeight, bounds, occupied, protectedRects, market);
+        const position = buildNoticePosition(notice.offsetWidth, notice.offsetHeight, bounds, occupied, protectedRects, market, isPortraitTable());
         const overlapsMarket = market && position.left < market.right && position.left + notice.offsetWidth > market.left &&
             position.top < market.bottom && position.top + notice.offsetHeight > market.top &&
             market.right > bounds.left && market.left < bounds.right && market.bottom > bounds.top && market.top < bounds.bottom;
@@ -1388,9 +1408,17 @@ const CardBoardField = (() => {
             // semantic view and need only their final inspection paint.
             tableLayout.syncLayout();
             const game = facts?.game;
-            const validView = captured && captured.session === session && captured.game === game &&
-                captured.turn === game?.turnCount && captured.actor === game?.currentPlayerIndex ? captured.view : null;
-            const preserveView = isPortraitTable();
+            const sameTurn = captured && captured.session === session &&
+                captured.turn === game?.turnCount && captured.actor === game?.currentPlayerIndex;
+            const validView = sameTurn && captured.game === game ? captured.view : null;
+            // Buying can replace the game object within the same turn. Use
+            // the captured camera mode (not object identity) to distinguish a
+            // market inspection from a player's deliberately framed seat.
+            const view = sameTurn ? captured.view : null;
+            const marketPurchase = view?.focusPlayer === null && view.inspectionPadding &&
+                !view.overviewMode && view.angle === 0 &&
+                pendingBuildCues.some(cue => !cue.landmark && pendingBuildTarget(cue));
+            const preserveView = isPortraitTable() && !marketPurchase;
             const purchaseReturn = !preserveView && validView &&
                 pendingBuildCues.some(cue => pendingBuildTarget(cue)) ? validView : null;
             if (!purchaseReturn) {
