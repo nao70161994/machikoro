@@ -175,6 +175,11 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
                 if (game.lastDiceResult !== 3 || game.phase !== GAME_PHASES.BUILD) throw new Error('Expected real die-3 resolution');
                 render();
             });
+            if (viewport.width <= 480 && viewport.width < viewport.height) {
+                // Portrait build opens the purchase market after the roll.
+                // Dismiss it before pressing the behind-dialog camera control.
+                await expect(dialog).toBeVisible();
+            }
             await closeMarket();
             await expect(page.locator('#cardboardBoard')).not.toHaveClass(/cardboard-new-roll/);
             const resolved = await canonical(page);
