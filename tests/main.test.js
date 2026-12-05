@@ -4338,12 +4338,17 @@ runTest('広告 placeholder は許可された画面だけに配置される', (
     assert.ok(rules.includes('勝利'));
     assert.ok(rules.includes('ランドマークをすべて建設'));
     assert.ok(rules.includes('はじめて遊ぶ方へ'));
-    assert.ok(rules.includes('タイトル画面でプレイ人数'));
-    assert.ok(rules.includes('ローカル対戦'));
+    for (const label of ['ひとりで遊ぶ', 'CPUとすぐ遊ぶ', '対戦設定', 'ゲーム開始', '友達と遊ぶ',
+        '招待する', '招待リンクを作る', '招待で参加', '参加する']) {
+        assert.ok(html.includes('>' + label + '<'), '対戦画面のラベル: ' + label);
+        assert.ok(rules.includes('「' + label + '」'), 'ルール案内のラベル: ' + label);
+    }
+    assert.ok(rules.includes('確認画面'));
     assert.ok(rules.includes('オンライン対戦'));
-    assert.ok(rules.includes('ルームを作る'));
-    assert.ok(rules.includes('ルームID'));
-    assert.ok(rules.includes('ルームに参加'));
+    assert.ok(rules.includes('6文字のルームID'));
+    assert.ok(/id="roomIdInput"[^>]*maxlength="6"/.test(html));
+    assert.ok(!rules.includes('「ルームを作る」'));
+    assert.ok(!rules.includes('「ルームに参加」'));
     assert.ok(rules.includes('カード選択'));
     assert.ok(rules.includes('今回使う施設カード'));
     assert.ok(rules.includes('サイコロを振り'));
