@@ -200,3 +200,27 @@ runTest('audit-rl-portfolio は新しいsmoke評価で本番評価の古さを�
     });
     assert.ok(result.errors.some(error => error.includes('評価が古すぎます')));
 });
+
+runTest('audit-rl-portfolio は存在しない日付や未来の評価を本番の鮮度として認めない', () => {
+    const catalog = [{
+        id: 'active-model',
+        registryStatus: 'adopted',
+        productionActive: true,
+        path: 'models/active.json',
+    }];
+    const check = (date, now, maxAge = 180) => validateRuntimeCatalog({
+        evaluationPolicy: { minimumAdoptionGamesPerOpponent: 50, maxProductionEvaluationAgeDays: maxAge },
+        models: [{
+            id: 'active-model', status: 'adopted', path: 'models/active.json',
+            evals: [
+                { date: '2025-08-01', type: 'js', gamesPerOpponent: 100 },
+                { date, type: 'js', gamesPerOpponent: 100 },
+            ],
+        }],
+    }, { catalog, now: new Date(now) }).errors;
+    assert.ok(check('2026-02-30', '2026-03-02T12:00:00Z').some(error => error.includes('無効な日付')));
+    assert.ok(check('2027-01-01', '2026-12-05T12:00:00Z').some(error => error.includes('未来')));
+    assert.ok(check('2027-01-01', '2026-12-05T12:00:00Z', 0).some(error => error.includes('未来')));
+    assert.deepStrictEqual(check('2026-12-05', '2026-12-05T00:00:00Z'), []);
+    assert.deepStrictEqual(check('2028-02-29', '2028-02-29T23:59:59Z'), []);
+});

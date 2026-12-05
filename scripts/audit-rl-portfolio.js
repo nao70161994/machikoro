@@ -49,8 +49,12 @@ function validateRuntimeCatalog(registry, options = {}) {
         }
         const evaluation = latestProductionEval(registered, minimumGames);
         const evaluatedAt = evaluation && new Date(`${evaluation.date}T00:00:00Z`);
-        if (!evaluation || !Number.isFinite(evaluatedAt.getTime())) {
+        if (!evaluation) {
             errors.push(`${entry.id}: production model の${minimumGames}戦以上の評価日がありません`);
+        } else if (!Number.isFinite(evaluatedAt.getTime()) || evaluatedAt.toISOString().slice(0, 10) !== evaluation.date) {
+            errors.push(`${entry.id}: production 評価に無効な日付があります (${evaluation.date})`);
+        } else if (evaluatedAt.getTime() > now.getTime()) {
+            errors.push(`${entry.id}: production 評価に未来の日付があります (${evaluation.date})`);
         } else if (maxAgeDays > 0) {
             const ageDays = Math.floor((now.getTime() - evaluatedAt.getTime()) / 86400000);
             if (ageDays > maxAgeDays) {
