@@ -6384,6 +6384,9 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
         align-items: center;
         gap: 6px 12px;
     }
+    html:is([data-design="sunset"], [data-design="plaza"]) body.pwa-banner-open #titleScreen #resumeSection.local-resume-notice {
+        padding-block: 4px;
+    }
     #resumeSection .local-resume-copy .local-resume-market-details {
         max-height: 3.2em;
         overflow: auto;
