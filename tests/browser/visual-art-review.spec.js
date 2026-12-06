@@ -119,7 +119,7 @@ test('初期画面は遊ぶ導線を優先し、その他からデザインを�
     await page.locator('#tabTournament').click();
     await expect(switcher).toBeVisible();
     await expect(switcher).not.toHaveAttribute('open', '');
-    await expect(switcher.locator('summary')).toContainText('クラシック');
+    await expect(switcher.locator('#designThemeCurrentLabel')).toHaveText('にぎわい広場（カード盤面）');
     const collapsedHeight = await switcher.evaluate(element => element.getBoundingClientRect().height);
     await switcher.locator('summary').click();
     await expect(page.locator('#designThemeSelect')).toBeVisible();
@@ -365,8 +365,8 @@ test('夕暮れのルール説明は専用UI記号とランドマークアート
 
 test('クイック開始から2人のCPU戦へ進める', async ({ page }) => {
     await prepareSunset(page);
-    await expect(page.locator('#tabLocal')).toHaveText('この端末');
-    await expect(page.locator('#tabOnline')).toHaveText('オンライン');
+    await expect(page.locator('#tabLocal')).toHaveText('ひとりで遊ぶ');
+    await expect(page.locator('#tabOnline')).toHaveText('友達と遊ぶ');
     await expect(page.locator('.setup-quick-play')).toContainText('CPUとすぐ遊ぶ');
     await expect(page.locator('#customGameSetup')).toHaveJSProperty('open', false);
     await expect(page.locator('#playerCount')).toBeHidden();
@@ -798,7 +798,7 @@ test('必要なら詳細設定を開いて人数を変え、その設定で開�
     const customSetup = page.locator('#customGameSetup');
     const setupSummary = page.locator('#customGameSetup > summary');
     await expect(setupSummary).toContainText('対戦設定');
-    await expect(setupSummary).toContainText('同じ端末で対戦');
+    await expect(setupSummary).toContainText('人数・カード・市場ルールを選ぶ');
     await expect(customSetup).toHaveJSProperty('open', false);
     await page.locator('#customGameSetup > summary').click();
     await expect(customSetup.locator('#playerCount')).toBeVisible();
