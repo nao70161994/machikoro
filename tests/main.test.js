@@ -1144,7 +1144,7 @@ runTest('main renderPlayerSettings はRLモデルfailed時に再試行表示に�
     assert.ok(rt.__test.elements.localRlModelStatus.textContent.includes('再試行'));
 });
 
-runTest('main startGame はRL preload完了後にクリック時点の設定で開始する', async () => {
+runTest('main startGame はRL preload中に設定が変わると古い開始を取り消す', async () => {
     const rt = loadMainRuntime();
     let resolvePreload;
     rt.RLModelPortfolio.preloadEligibleModels = (playerCount, options) => {
@@ -1169,8 +1169,11 @@ runTest('main startGame はRL preload完了後にクリック時点の設定で�
     await Promise.resolve();
 
     assert.strictEqual(rt.__test.rlPreloadCalls[0].playerCount, 2);
-    assert.strictEqual(rt.__test.getGame().players.length, 2);
-    assert.strictEqual(rt.__test.getCpuPlayers().length, 2);
+    assert.strictEqual(rt.__test.getGame(), undefined);
+
+    rt.startGame();
+    assert.strictEqual(rt.__test.getGame().players.length, 4);
+    assert.strictEqual(rt.__test.getCpuPlayers().length, 4);
 });
 
 runTest('main startGame はRL preload失敗時にゲームを開始しない', async () => {
