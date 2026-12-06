@@ -2258,8 +2258,10 @@ test('320pxの初回貸金業建設通知は所有施設と名前と市場操作
     await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
     await expect(page.locator('#cardboardBoard')).not.toHaveClass(/cardboard-new-roll/);
     await expect(page.locator('.cardboard-activation-tag')).toHaveCount(0);
-    await page.locator('#btnBuildShortcut').click();
-    await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="貸金業"]').click();
+    // A local roll opens the purchase market automatically in this portrait view.
+    const market = page.locator('#cardboardMarketDialog');
+    await expect(market).toBeVisible();
+    await market.locator('[data-action="buildCard"][data-card-name="貸金業"]').click();
     const purchased = await state(page);
     expect(await page.evaluate(() => new Set(GameRuntimeState.runtime.snapshot().game.currentPlayer().cards.map(card => card.name)).size)).toBe(3);
     await page.evaluate(owner => {
