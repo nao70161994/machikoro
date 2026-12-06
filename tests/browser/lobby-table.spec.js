@@ -88,6 +88,21 @@ test('にぎわい広場の320×568待機室ではルーム操作と参加席を
     expect((await page.locator('#onlineWaitingPanel .room-seat').first().boundingBox()).y).toBeLessThan(480);
     expect((await page.locator('#onlineWaitingPanel .room-game-table-art').boundingBox()).width).toBeLessThanOrEqual(128);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const share = page.locator('#onlineWaitingPanel .room-invite-copy-btn');
+    const qr = page.locator('#onlineWaitingPanel .room-qr-toggle');
+    const shareBox = await share.boundingBox(), qrBox = await qr.boundingBox();
+    for (const box of [shareBox, qrBox]) {
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(Math.abs(shareBox.y - qrBox.y)).toBeLessThan(1);
+    expect(shareBox.x + shareBox.width).toBeLessThanOrEqual(qrBox.x);
+    await qr.click();
+    await expect(qr).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#onlineWaitingPanel .room-qr-container')).toBeVisible();
+    await qr.click();
+    await expect(qr).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#onlineWaitingPanel .room-qr-container')).toBeHidden();
     await page.screenshot({ path: testInfo.outputPath('cardboard-lobby-320x568.png'), fullPage: false });
 });
 
