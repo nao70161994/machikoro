@@ -316,6 +316,7 @@ test('1440pxの少数施設も多人数卓でカードとして識別できる',
 
 for (const width of [390, 1440]) test(`12の出目では建設候補を市場内の見える位置へ送る ${width}px`, async ({ page }) => {
     await prepare(page, { width, height: 900 }, 2, false);
+    if (width === 390) await page.locator('#cardboardEventDetails > summary').click();
     const initiallyBelow = await page.locator('#cardboardMarket .compact-market-facilities').evaluate(shelf => {
         const target = [...shelf.querySelectorAll('.compact-market-item')].find(item => item.textContent.includes('マグロ漁船'));
         return target.getBoundingClientRect().bottom > shelf.getBoundingClientRect().bottom + 1;
@@ -331,6 +332,10 @@ for (const width of [390, 1440]) test(`12の出目では建設候補を市場内
     const market = page.locator('#cardboardMarket .compact-market-facilities');
     const match = market.locator('.compact-market-roll-match').first();
     await expect(match).toBeVisible();
+    if (width === 390) {
+        await expect(page.locator('#cardboardMarketDialog')).toBeVisible();
+        await expect(match.locator('button:focus')).toHaveCount(1);
+    }
     const readGeometry = () => match.evaluate(item => {
         const element = item.closest('.compact-market-facilities');
         const shelf = element.getBoundingClientRect();
