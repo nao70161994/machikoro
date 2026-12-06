@@ -1374,6 +1374,11 @@ test('確定した大収益を縦横PCで読めて再描画では演出を増や
         await page.screenshot({ path: testInfo.outputPath(`activation-preview-${viewport.width}.png`) });
         await page.locator('#cardboardEventDetails').evaluate(element => { element.open = true; });
         if (viewport.width === 844) {
+            // Portrait can auto-open the purchase dialog after the roll.
+            // Dismiss it through the actual control before using the camera.
+            const marketDialog = page.locator('#cardboardMarketDialog');
+            if (await marketDialog.isVisible()) await page.locator('#cardboardMarketClose').click();
+            await expect(marketDialog).toBeHidden();
             await camera(page, 'self');
             await expect(page.locator('#cardboardSeats [data-player-index="0"] .cardboard-card-activated')).toHaveCount(1);
             await page.screenshot({ path: testInfo.outputPath('cardboard-income-844-focused.png') });
