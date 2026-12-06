@@ -1,0 +1,41 @@
+name: Cardboard CPU visual regression
+
+on:
+  pull_request:
+    paths:
+      - 'js/cardBoardTransfers.js'
+      - 'tests/browser/cardboard-cpu-results.spec.js'
+      - '.github/workflows/cardboard-cpu-visual.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-frame-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/check-playwright-container.js
+      # Keep headed WebKit, one worker, and retries as in the nightly suite.
+      - run: xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' npm run test:browser-e2e -- cardboard-cpu-results.spec.js --project=mobile-webkit --workers=1 --reporter=line,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: artifacts/cardboard-cpu-visual.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ always() }}
+        with:
+          name: cardboard-cpu-visual
+          path: |
+            artifacts/cardboard-cpu-visual.json
+            test-results/
+          if-no-files-found: warn
