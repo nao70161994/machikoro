@@ -316,7 +316,7 @@ test('市場の全38施設は4画面で価格と在庫と建設不可理由を�
         const names = await facilities.locator('.compact-market-buy').evaluateAll(buttons => buttons.map(button => button.dataset.cardName).sort());
         expect(names).toEqual(await page.evaluate(() => CARDS.map(card => card.name).sort()));
         await expect(facilities.locator('.compact-market-price-reason').filter({ hasText: '所有済み' })).toHaveCount(1);
-        expect(await facilities.locator('.compact-market-price-reason').filter({ hasText: '不足' }).count()).toBeGreaterThan(0);
+        expect(await facilities.locator('.compact-market-price-reason').filter({ hasText: /あと\d+コイン/ }).count()).toBeGreaterThan(0);
         await page.screenshot({ path: testInfo.outputPath(`market-footer-${viewport.width}.png`) });
     }
     expect(await state(page)).toEqual(before);

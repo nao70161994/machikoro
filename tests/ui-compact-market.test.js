@@ -50,7 +50,7 @@ runTest('小型市場は既存市場と同じ在庫・有効カード・並び�
 runTest('市場の購入ボタン名に色・分類・出目・可否・在庫・効果を含める', () => {
     const html = UiCompactMarket.buildFacilitiesHtml(fixture());
     assert.ok(html.includes('aria-label="パン屋。緑、飲食店。出目2・3。2コインで建設可能。残り3枚。+1 &lt;コイン&gt;"'));
-    assert.ok(html.includes('aria-label="テレビ局。紫、大施設。出目6。コイン不足、7コイン必要。残り4枚。+1 &lt;コイン&gt;"'));
+    assert.ok(html.includes('aria-label="テレビ局。紫、大施設。出目6。あと4コイン、建設7コイン。残り4枚。+1 &lt;コイン&gt;"'));
     assert.ok(html.includes('compact-market-purple compact-market-unavailable'));
 });
 
@@ -145,12 +145,12 @@ runTest('市場の金額は収益ではなく建設価格と視覚的にも明�
     assert.ok(html.includes('class="compact-market-price-cost">建設2コイン</span>'));
     assert.ok(html.includes('建設7コイン'));
     assert.ok(!html.includes('class="compact-market-price-full">2コイン'));
-    assert.ok(html.includes('<span>不足4コ</span><span>建設7コ</span>'));
+    assert.ok(html.includes('<span>あと4コイン</span><span>建設7コ</span>'));
     const owned = UiCompactMarket.buildFacilitiesHtml(fixture({ current: {
         coins: 30, countCardIncludingDormant: () => 1 } }));
     assert.ok(owned.replace(/<[^>]*>/g, '').includes('所有済み・建設7コイン'));
     const landmarks = UiCompactMarket.buildLandmarksHtml(fixture());
-    assert.ok(landmarks.includes('不足1コイン・建設4コイン'));
+    assert.ok(landmarks.includes('あと1コイン・建設4コイン'));
     assert.ok(landmarks.includes('class="compact-market-price-full">建設済'));
     assert.ok(UiCompactMarket.buildLandmarksHtml(fixture({ currentCoins: 4 })).includes('class="compact-market-price-full">建設4コイン'));
 });
@@ -170,4 +170,23 @@ runTest('市場の種類数は有効セット内の在庫ありだけを数え�
     const browse = UiCompactMarket.buildHtml(fixture({ cardFilter: 'affordable', canBuildCardAction: false }));
     assert.ok(browse.includes('>絞込：全3種</summary>'));
     assert.ok(browse.includes('今は全施設を表示 · 建設時に購入可能な施設へ絞ります'));
+});
+
+runTest('大型施設とランドマークの不足額は小型市場と同じ文言を使う', () => {
+    const options = fixture();
+    const card = options.cards.find(candidate => candidate.name === 'テレビ局');
+    const renderCard = (currentCoins, canBuildThis) => UiBuildMenu.renderBuildCardButton({
+        ...options, card, stock: 4, currentCoins, canBuildThis,
+    });
+    const renderLandmark = (currentCoins, built, canBuildThis) => UiBuildMenu.renderLandmarkBuildButton({
+        ...options, name: '駅', cost: options.landmarkCost('駅'), currentCoins, built,
+        canBuildThis, getLandmarkEmoji: () => '',
+    });
+    assert.ok(renderCard(3, false).includes('class="card-shortage">あと4コイン'));
+    assert.ok(!renderCard(7, true).includes('class="card-shortage"'));
+    assert.ok(!renderCard(7, false).includes('class="card-shortage"'));
+    assert.ok(renderLandmark(3, false, false).includes('class="card-shortage">あと1コイン'));
+    assert.ok(!renderLandmark(3, true, false).includes('class="card-shortage"'));
+    assert.ok(!renderLandmark(4, false, true).includes('class="card-shortage"'));
+    assert.ok(UiCompactMarket.buildLandmarksHtml(options).includes('<span>あと1コイン</span>'));
 });

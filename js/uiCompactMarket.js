@@ -17,16 +17,16 @@ const UiCompactMarket = (() => {
         const art = options.renderFacilityArt || buildMenu.renderFacilityArt;
         const effect = escape(getEffectText(card));
         const status = canBuildThis ? `${escape(card.cost)}コインで建設可能`
-            : options.current?.coins < card.cost ? `コイン不足、${escape(card.cost)}コイン必要`
+            : options.current?.coins < card.cost ? `あと${escape(card.cost - options.current.coins)}コイン、建設${escape(card.cost)}コイン`
                 : card.color === 'purple' && options.current?.countCardIncludingDormant?.(card.name) > 0
                     ? '紫施設はすでに所有済みのため建設できません' : '現在は建設できません';
         const coins = Number(options.current?.coins) || 0;
         const shortAffordability = !canBuildThis && coins < card.cost
-            ? `<span>不足${escape(card.cost - coins)}コ</span><span>建設${escape(card.cost)}コ</span>`
+            ? `<span>あと${escape(card.cost - coins)}コイン</span><span>建設${escape(card.cost)}コ</span>`
             : !canBuildThis && card.color === 'purple' && options.current?.countCardIncludingDormant?.(card.name) > 0
                 ? `<span>所有済み</span><span>建設${escape(card.cost)}コ</span>` : '';
         const priceReason = !canBuildThis && coins < card.cost
-            ? `不足${escape(card.cost - coins)}コイン`
+            ? `あと${escape(card.cost - coins)}コイン`
             : !canBuildThis && card.color === 'purple' && options.current?.countCardIncludingDormant?.(card.name) > 0
                 ? '所有済み' : '';
         const affordability = `${priceReason ? `<span class="compact-market-price-reason">${priceReason}</span><span class="compact-market-price-separator">・</span>` : ''}<span class="compact-market-price-cost">建設${escape(card.cost)}コイン</span>`;
@@ -43,13 +43,13 @@ const UiCompactMarket = (() => {
         const renderArt = options.renderFacilityArt || buildMenu.renderFacilityArt;
         const status = built ? '建設済'
             : canBuildThis ? `${escape(cost)}コインで建設可能`
-                : options.currentCoins < cost ? `コイン不足、${escape(cost)}コイン必要` : '現在は建設できません';
+                : options.currentCoins < cost ? `あと${escape(cost - options.currentCoins)}コイン、建設${escape(cost)}コイン` : '現在は建設できません';
         const currentCoins = Number(options.currentCoins) || 0;
         const priceLabel = built ? '建設済' : !canBuildThis && currentCoins < cost
-            ? `不足${escape(cost - currentCoins)}コイン・建設${escape(cost)}コイン`
+            ? `あと${escape(cost - currentCoins)}コイン・建設${escape(cost)}コイン`
             : `建設${escape(cost)}コイン`;
         const compactPrice = !built && !canBuildThis && currentCoins < cost
-            ? `<span>不足${escape(cost - currentCoins)}コ</span><span>建設${escape(cost)}コ</span>` : '';
+            ? `<span>あと${escape(cost - currentCoins)}コイン</span><span>建設${escape(cost)}コ</span>` : '';
         const compactStatus = compactPrice
             ? `<span class="compact-market-price-short" aria-hidden="true">${compactPrice}</span>` : '';
         return `<article class="compact-market-item compact-market-landmark${built ? ' compact-market-built' : !canBuildThis ? ' compact-market-unavailable' : ''}"><button type="button" class="compact-market-buy${canBuildThis ? ' can-afford' : ''}" data-action="buildLandmark" data-landmark-name="${safeName}"${canBuildThis ? '' : ' disabled'} aria-label="${safeName}、${status}。${effect}"><span class="compact-market-art" aria-hidden="true">${renderArt(name, true)}</span><strong class="compact-market-name">${safeName}</strong><span class="compact-market-price${compactStatus ? ' compact-market-price-has-short' : ''}"${canBuildThis || built ? '' : ' data-build-status="unavailable"'}><span class="compact-market-price-full">${priceLabel}</span>${compactStatus}</span><span class="compact-market-effect visually-hidden">${effect}</span></button><button type="button" class="compact-market-detail" data-action="showLandmarkDetail" data-landmark-name="${safeName}" aria-label="${safeName}の詳細を開く"><span aria-hidden="true">i</span></button></article>`;
