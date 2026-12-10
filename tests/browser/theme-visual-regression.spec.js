@@ -86,6 +86,22 @@ test.describe('4テーマのゲーム画面ビジュアル回帰', () => {
             await testInfo.attach('game-state-actions-and-controls.json', {
                 body: JSON.stringify(evidence, null, 2), contentType: 'application/json',
             });
+            // Additional failure evidence only: compare the same live fixture
+            // without its new prediction to isolate pre-existing image drift.
+            // The mandatory screenshot assertion always includes the preview.
+            const prediction = page.locator('#rollIncomePreview');
+            if (await prediction.isVisible()) {
+                try {
+                    await prediction.evaluate(element => { element.hidden = true; });
+                    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+                    await page.screenshot({
+                        path: testInfo.outputPath('diagnostic-without-income-preview.png'),
+                        animations: 'disabled', caret: 'hide', fullPage: false, scale: 'css',
+                    });
+                } finally {
+                    await prediction.evaluate(element => { element.hidden = false; });
+                }
+            }
         } catch (error) {
             await testInfo.attach('diagnostic-capture-error.txt', { body: String(error), contentType: 'text/plain' });
         }
@@ -204,13 +220,23 @@ test.describe('4テーマのゲーム画面ビジュアル回帰', () => {
                     const previewBounds = element.getBoundingClientRect();
                     const originalTable = geometry(table);
                     const originalRoll = geometry(roll);
+                    const market = document.getElementById('buildMenu');
+                    const originalMarket = geometry(market);
+                    const panel = element.parentElement;
+                    const toolbar = panel.querySelector('.game-action-toolbar');
+                    const previewRow = previewBounds;
+                    const toolbarRow = toolbar?.getBoundingClientRect();
+                    const originalPanel = geometry(panel);
                     // Measure layout only; restore in the same task, before
                     // screenshot capture and before the resize observer runs.
                     element.hidden = true;
-                    const withoutPreview = { table: geometry(table), roll: geometry(roll) };
+                    const withoutPreview = { table: geometry(table), roll: geometry(roll),
+                        market: geometry(market), panel: geometry(panel) };
                     element.hidden = false;
                     return {
-                        originalTable, originalRoll, withoutPreview,
+                        originalTable, originalRoll, originalMarket, originalPanel, withoutPreview,
+                        sharesToolbarRow: !!toolbarRow && Math.min(toolbarRow.bottom, previewRow.bottom) >
+                            Math.max(toolbarRow.top, previewRow.top),
                         overlapsRoll: Math.min(rollBounds.right, previewBounds.right) >
                             Math.max(rollBounds.left, previewBounds.left) &&
                             Math.min(rollBounds.bottom, previewBounds.bottom) >
@@ -221,6 +247,18 @@ test.describe('4テーマのゲーム画面ビジュアル回帰', () => {
                 if (theme === 'cardboard') {
                     expect(predictionLayout.originalTable).toEqual(predictionLayout.withoutPreview.table);
                     expect(predictionLayout.originalRoll).toEqual(predictionLayout.withoutPreview.roll);
+                }
+
+                if (theme === 'sunset' && viewport.width >= 1200) {
+                    // A preview can legitimately add a small amount of height,
+                    // but must share the settings row, not displace the market
+                    // by another full-width panel (previous regression: 155px).
+                    expect(predictionLayout.sharesToolbarRow).toBe(true);
+                    const { originalMarket, originalPanel, withoutPreview } = predictionLayout;
+                    expect(Math.abs(originalMarket[0] - withoutPreview.market[0])).toBeLessThanOrEqual(1);
+                    expect(Math.abs(originalMarket[2] - withoutPreview.market[2])).toBeLessThanOrEqual(1);
+                    expect(Math.abs(originalMarket[1] - withoutPreview.market[1])).toBeLessThanOrEqual(80);
+                    expect(Math.abs(originalPanel[3] - withoutPreview.panel[3])).toBeLessThanOrEqual(80);
                 }
 
                 // This baseline represents the resting board; turn-event
