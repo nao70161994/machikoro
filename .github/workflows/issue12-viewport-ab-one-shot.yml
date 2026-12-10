@@ -1,0 +1,99 @@
+name: Issue 12 one-case viewport A-B
+on:
+  push:
+    branches: ['diagnostics/issue12-viewport-ab-one-shot-20261210']
+    paths: ['.github/workflows/issue12-viewport-ab-one-shot.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.repository == 'nao70161994/machikoro' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostics/issue12-viewport-ab-one-shot-20261210' && github.run_number == 1 && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --ipc=host --init
+    env:
+      NODE_ENV: test
+      NTFY_TOPIC: ''
+      NTFY_CI_TOPIC: ''
+      NTFY_ACCESS_TOKEN: ''
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        id: source
+        with:
+          ref: cf9c4ee431b145e9f14e1cd8d10a2855dce7a2f1
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version: '20'
+      - name: Install locked packages and verify pinned browser
+        run: |
+          npm ci
+          node scripts/check-playwright-container.js
+      - name: Run one instrumented viewport case three times in each mode
+        shell: bash
+        env:
+          CHECKOUT_SHA: ${{ steps.source.outputs.commit }}
+        run: |
+          set -euo pipefail
+          test "$CHECKOUT_SHA" = 'cf9c4ee431b145e9f14e1cd8d10a2855dce7a2f1'
+          out="$PWD/artifacts/issue12-viewport-ab"
+          mkdir -p "$out/headless" "$out/headed"
+          node <<'GENERATE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const transport = {"title":"320pxから480pxで長い手番名と終盤player情報が枠内に収まる","replacement":"    const widths = [320, 360, 390, 480];\n    const mode = process.env.ISSUE12_AB_MODE;\n    expect(['headed','headless']).toContain(mode);\n    expect(headless).toBe(mode === 'headless');\n    const sample = function () {\n    const viewportWidth = document.documentElement.clientWidth;\n    const announcer = document.querySelector('.turn-announcer-content');\n    const playerBox = document.querySelector('.player-box');\n    const playerHeader = document.querySelector('.player-header');\n    const bounds = element => element.getBoundingClientRect();\n    const isContained = element => {\n        const rect = bounds(element);\n        return rect.left >= 0 && rect.right <= viewportWidth && element.scrollWidth <= element.clientWidth;\n    };\n    const original = {\n        announcerContained: isContained(announcer),\n        playerBoxContained: isContained(playerBox),\n        playerHeaderContained: isContained(playerHeader),\n        headerWrapped: bounds(playerHeader).height > 26,\n    };\n    const rect = r => ({left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height});\n    const facts = el => {\n        if (!el) return null;\n        const css = getComputedStyle(el), r = bounds(el);\n        const range = document.createRange();\n        range.selectNodeContents(el);\n        return {\n            id:el.id, className:el.className, rect:rect(r),\n            scrollWidth:el.scrollWidth, clientWidth:el.clientWidth,\n            scrollHeight:el.scrollHeight, clientHeight:el.clientHeight,\n            textRange:rect(range.getBoundingClientRect()),\n            textRects:Array.from(range.getClientRects(), rect),\n            css:{position:css.position, transform:css.transform, width:css.width, maxWidth:css.maxWidth, boxSizing:css.boxSizing, display:css.display,\n                fontFamily:css.fontFamily, fontSize:css.fontSize, fontWeight:css.fontWeight, lineHeight:css.lineHeight, whiteSpace:css.whiteSpace,\n                animationName:css.animationName, animationDuration:css.animationDuration, animationPlayState:css.animationPlayState, opacity:css.opacity},\n            animations:(el.getAnimations?.()||[]).map(a=>({playState:a.playState,currentTime:a.currentTime,animationName:a.animationName??null})),\n        };\n    };\n    let fixedParent = announcer.parentElement;\n    while (fixedParent && getComputedStyle(fixedParent).position !== 'fixed') fixedParent = fixedParent.parentElement;\n    const v = window.visualViewport;\n    return {original, viewportWidth, docScrollWidth:document.documentElement.scrollWidth, innerWidth, dpr:devicePixelRatio, at:performance.now(),\n        visualViewport:v?{width:v.width,height:v.height,scale:v.scale,offsetLeft:v.offsetLeft,offsetTop:v.offsetTop,pageLeft:v.pageLeft,pageTop:v.pageTop}:null,\n        fontsStatus:document.fonts?.status??null,\n        fixedParent:facts(fixedParent), announcer:facts(announcer), announcerText:facts(document.getElementById('turnAnnouncerText')),\n        playerBox:facts(playerBox), playerHeader:facts(playerHeader), playerName:facts(playerHeader.querySelector('.player-name'))};\n};\n    const settle = async function () {\n    const root = document.getElementById('turnAnnouncer');\n    const player = document.querySelector('.player-box');\n    const animations = [...(root.getAnimations?.({subtree:true})||[]),...(player.getAnimations?.({subtree:true})||[])]\n        .filter(a => a.playState === 'running' || a.pending);\n    const initial = animations.map(a=>({name:a.animationName??null,playState:a.playState,currentTime:a.currentTime}));\n    let timer;\n    const started = performance.now();\n    const outcome = await Promise.race([\n        Promise.allSettled([document.fonts?.ready,...animations.map(a=>a.finished)]).then(()=> 'finished'),\n        new Promise(resolve => {timer=setTimeout(()=>resolve('timeout'),3500);})\n    ]);\n    clearTimeout(timer);\n    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));\n    return {outcome,elapsedMs:performance.now()-started,initial,\n        final:animations.map(a=>({name:a.animationName??null,playState:a.playState,currentTime:a.currentTime}))};\n};\n    const metrics = {mode, actualHeadless:headless, repeatIndex:testInfo.repeatEachIndex, sourceSha:'cf9c4ee431b145e9f14e1cd8d10a2855dce7a2f1', immediate:[], settled:[]};\n    // Preserve the original no-wait viewport order before waiting or taking any screenshots.\n    for (const width of widths) {\n        await page.setViewportSize({width,height:844});\n        metrics.immediate.push({width,...await page.evaluate(sample)});\n    }\n    for (const width of widths) {\n        await page.setViewportSize({width,height:844});\n        const settling = await page.evaluate(settle);\n        metrics.settled.push({width,settling,...await page.evaluate(sample)});\n    }\n    const fs = require('node:fs');\n    const report = testInfo.outputPath('viewport-metrics.json');\n    fs.mkdirSync(require('node:path').dirname(report),{recursive:true});\n    fs.writeFileSync(report,JSON.stringify(metrics,null,2));\n    await testInfo.attach('viewport-metrics',{path:report,contentType:'application/json'});\n    for (const width of widths) {\n        await page.setViewportSize({width,height:844});\n        const screenshot=testInfo.outputPath('settled-'+width+'.png');\n        await page.screenshot({path:screenshot});\n        await testInfo.attach('settled-'+width,{path:screenshot,contentType:'image/png'});\n    }\n    for (const {width, original:layout} of metrics.immediate) {\n        expect.soft(layout.announcerContained, width+'px original announcer containment').toBe(true);\n        expect.soft(layout.playerBoxContained, width+'px original player-box containment').toBe(true);\n        expect.soft(layout.playerHeaderContained, width+'px original player-header containment').toBe(true);\n        if (width === 320) expect.soft(layout.headerWrapped, width+'px original header wrap').toBe(true);\n    }"};
+          const transform = function(input,title,replacement) {
+              const declaration = "test('" + title + "', async ({ page }) => {";
+              const start=input.indexOf(declaration);
+              if(start<0||input.indexOf(declaration,start+1)>=0||input.slice(0,start).split('\n').length!==865) throw Error('Pinned target declaration not uniquely on line 865');
+              const loop=input.indexOf('    for (const width of [320, 360, 390, 480]) {',start);
+              const end=input.indexOf('\n});\n\ntest(',loop);
+              if(loop<0||end<0||!input.slice(loop,end).includes('expect(layout.announcerContained).toBe(true);')) throw Error('Pinned target loop mismatch');
+              return input.slice(0,start)+declaration.replace('{ page })','{ page, headless }, testInfo)')+input.slice(start+declaration.length,loop)+replacement+input.slice(end);
+          };
+          const changed = transform(fs.readFileSync('tests/browser/mobile-webkit.spec.js','utf8'),transport.title,transport.replacement);
+          new vm.Script(changed);
+          fs.writeFileSync('tests/browser/issue12-ab-probe.spec.js',changed,{flag:'wx'});
+          GENERATE
+          expect_name='320pxから480pxで長い手番名と終盤player情報が枠内に収まる$'
+          pw=(./node_modules/.bin/playwright test issue12-ab-probe.spec.js --project=mobile-webkit --grep "$expect_name" --workers=1 --repeat-each=3 --retries=0 --trace=on)
+          "${pw[@]}" --list --reporter=line | tee "$out/inventory.txt"
+          grep -Fxq 'Total: 3 tests in 1 file' "$out/inventory.txt"
+          headless_rc=0
+          ISSUE12_AB_MODE=headless PLAYWRIGHT_JSON_OUTPUT_NAME="$out/headless/raw.json" "${pw[@]}" --output="$out/headless/browser" --reporter=line,json || headless_rc=$?
+          headed_rc=0
+          ISSUE12_AB_MODE=headed PLAYWRIGHT_JSON_OUTPUT_NAME="$out/headed/raw.json" xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' "${pw[@]}" --headed --output="$out/headed/browser" --reporter=line,json || headed_rc=$?
+          printf '{"headless":%d,"headed":%d}\n' "$headless_rc" "$headed_rc" > "$out/exit-codes.json"
+          node - "$out" <<'SUMMARY'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const out=process.argv[2];
+          const each=(dir) => fs.existsSync(dir) ? fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?each(path.join(dir,e.name)):[path.join(dir,e.name)]):[];
+          let invalid=false;
+          for(const mode of ['headless','headed']){
+              const dir=path.join(out,mode);
+              const metrics=each(path.join(dir,'browser')).filter(f=>path.basename(f)==='viewport-metrics.json').map(f=>JSON.parse(fs.readFileSync(f,'utf8'))).sort((a,b)=>a.repeatIndex-b.repeatIndex);
+              const rawPath=path.join(dir,'raw.json');
+              const raw=fs.existsSync(rawPath)?JSON.parse(fs.readFileSync(rawPath,'utf8')):null;
+              const specs = entries => (entries||[]).flatMap(e=>[...(e.specs||[]),...specs(e.suites)]);
+              const results=specs(raw?.suites).flatMap(s=>s.tests||[]).flatMap(t=>t.results||[]);
+              const valid=raw&&!(raw.errors||[]).length&&results.length===3&&metrics.length===3&&metrics.every((m,i)=>m.mode===mode&&m.repeatIndex===i&&m.actualHeadless===(mode==='headless')&&[m.immediate,m.settled].every(rows=>JSON.stringify(rows.map(r=>r.width))==='[320,360,390,480]'));
+              const concise=metrics.map(m=>({repeat:m.repeatIndex, immediate:m.immediate.map(r=>({w:r.width,original:r.original,left:r.announcer.rect.left,right:r.announcer.rect.right,vw:r.viewportWidth,vvw:r.visualViewport?.width,transform:r.announcer.css.transform,anim:r.announcer.animations})), settled:m.settled.map(r=>({w:r.width,original:r.original,left:r.announcer.rect.left,right:r.announcer.rect.right,vw:r.viewportWidth,vvw:r.visualViewport?.width,transform:r.announcer.css.transform,anim:r.announcer.animations,settle:r.settling.outcome}))}));
+              const summary={mode, valid:!!valid, attempts:results.map(r=>r.status), stats:raw?.stats??null, measurements:concise};
+              fs.writeFileSync(path.join(dir,'summary.json'),JSON.stringify(summary,null,2));
+              console.log('ISSUE12_AB_SUMMARY '+JSON.stringify(summary));
+              if(!valid) invalid=true;
+          }
+          process.exitCode=invalid?1:0;
+          SUMMARY
+          test "$headless_rc" -eq 0 && test "$headed_rc" -eq 0
+      - name: Upload both mode reports, metric files, screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: issue12-viewport-ab
+          path: artifacts/issue12-viewport-ab/
+          if-no-files-found: error
+          retention-days: 5
