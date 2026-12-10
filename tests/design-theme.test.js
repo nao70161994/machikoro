@@ -161,3 +161,52 @@ runTest('ビジュアルCIはカード卓の配置と共有アートの変更も
     assert.ok(filters.includes("- 'tests/browser/repository-review.spec.js'"));
     assert.ok(workflow.includes('playwright test repository-review.spec.js --project=mobile-webkit'));
 });
+
+runTest('演出スピードは端末設定で、標準・速い・最小を両方のセレクトに反映する', () => {
+    const speed = DesignTheme.animationSpeed;
+    const storage = storageWith('plaza');
+    const attributes = {};
+    const elements = {
+        animationSpeedSelect: { value: '' },
+        gameAnimationSpeedSelect: { value: '' },
+        animationSpeedStatus: { textContent: '' },
+    };
+    const listeners = {};
+    const document = {
+        readyState: 'loading',
+        documentElement: { setAttribute: (key, value) => { attributes[key] = value; } },
+        getElementById: id => elements[id] || null,
+        addEventListener: (type, listener) => { listeners[type] = listener; },
+    };
+    const runtime = speed.initialize(document, () => storage);
+    assert.strictEqual(runtime.current(), 'standard');
+    listeners.DOMContentLoaded();
+    listeners.change({ target: { id: 'animationSpeedSelect', value: 'fast' } });
+    assert.strictEqual(elements.gameAnimationSpeedSelect.value, 'fast');
+    assert.strictEqual(attributes['data-animation-speed'], 'fast');
+    listeners.change({ target: { id: 'gameAnimationSpeedSelect', value: 'minimal' } });
+    assert.strictEqual(elements.animationSpeedSelect.value, 'minimal');
+    assert.strictEqual(storage.values[speed.STORAGE_KEY], 'minimal');
+    assert.strictEqual(speed.initialize(document, () => storage).current(), 'minimal');
+    assert.strictEqual(storage.values[DesignTheme.STORAGE_KEY], 'plaza');
+    assert.strictEqual(storage.values.savedGame, 'saved-game');
+    assert.strictEqual(storage.values.onlineSession, 'online-session');
+    assert.strictEqual(speed.scale('standard'), 1);
+    assert.strictEqual(speed.scale('fast'), 0.5);
+    assert.ok(speed.scale('minimal') < speed.scale('fast'));
+    assert.strictEqual(speed.normalize('invalid'), 'standard');
+});
+
+runTest('演出設定はストレージが拒否されても一時適用できる', () => {
+    const attributes = {};
+    const document = {
+        readyState: 'complete',
+        documentElement: { setAttribute: (key, value) => { attributes[key] = value; } },
+        getElementById: () => null,
+        addEventListener() {},
+    };
+    const runtime = DesignTheme.animationSpeed.initialize(document, () => { throw new Error('blocked'); });
+    assert.strictEqual(runtime.current(), 'standard');
+    runtime.apply('fast', true);
+    assert.strictEqual(attributes['data-animation-speed'], 'fast');
+});

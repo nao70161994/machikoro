@@ -293,6 +293,10 @@
                         </select>
                         <p id="designThemeHelp">見た目だけを変更します。ルール・保存データ・オンライン対戦は共通です。いつでもここで戻せます。</p>
                         <p id="designThemeStatus" role="status" aria-live="polite"></p>
+                        <label for="animationSpeedSelect">演出スピード</label>
+                        <select id="animationSpeedSelect" class="text-input" aria-describedby="animationSpeedHelp"><option value="standard" selected>標準</option><option value="fast">速い</option><option value="minimal">最小</option></select>
+                        <p id="animationSpeedHelp" class="setting-help">この端末だけの設定です。最小でも収支・内訳は表示します。</p>
+                        <p id="animationSpeedStatus" role="status" aria-live="polite"></p>
                     </div>
                 </details>
                 <details class="utility-section cpu-tournament-section">
@@ -457,7 +461,7 @@
                 <button id="btnSkip" data-ui-action="onSkip" disabled>建設しないでターン終了</button>
             </div>
             <div class="game-action-toolbar">
-                <details class="game-design-switcher"><summary aria-label="表示テーマを変更">画面デザイン</summary><label for="gameDesignThemeSelect">この端末の表示</label><select id="gameDesignThemeSelect"><option value="classic">クラシック</option><option value="sunset">夕暮れの街</option><option value="plaza">夕暮れの広場</option><option value="cardboard" selected>にぎわい広場（カード盤面）</option></select></details>
+                <details class="game-design-switcher"><summary aria-label="表示テーマを変更">画面デザイン</summary><label for="gameDesignThemeSelect">この端末の表示</label><select id="gameDesignThemeSelect"><option value="classic">クラシック</option><option value="sunset">夕暮れの街</option><option value="plaza">夕暮れの広場</option><option value="cardboard" selected>にぎわい広場（カード盤面）</option></select><label for="gameAnimationSpeedSelect">演出スピード</label><select id="gameAnimationSpeedSelect"><option value="standard" selected>標準</option><option value="fast">速い</option><option value="minimal">最小</option></select></details>
                 <details class="game-guide-settings">
                     <summary aria-label="チュートリアルの表示と詳しさを設定">ガイド設定</summary>
                     <div class="panel-tools">
