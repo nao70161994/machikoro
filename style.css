@@ -16225,3 +16225,51 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSea
 @media (prefers-reduced-motion: reduce) {
     :is(.cardboard-card-activated, .cardboard-card-additional-activation, .cardboard-event-preview-card) { animation-delay: 0ms !important; }
 }
+
+
+/* Pre-roll prediction is local UI; keep the shared action panel and dock intact. */
+#rollIncomePreview[hidden] { display: none !important; }
+#rollIncomePreview {
+    grid-column: 1 / -1;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: 1px solid #7991a4;
+    border-radius: 8px;
+    background: #203448;
+    color: #fff;
+    font-size: 12px;
+    text-align: left;
+    line-height: 1.35;
+}
+#rollIncomePreview h3 { margin: 0 0 4px; font-size: 12px; }
+#rollIncomePreview .roll-income-groups { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+#rollIncomePreview .roll-income-group { flex: 1 1 120px; min-width: 0; }
+#rollIncomePreview .roll-income-outcomes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+    list-style: none;
+    gap: 2px 6px;
+    padding: 0;
+    margin: 2px 0;
+    font-variant-numeric: tabular-nums;
+}
+#rollIncomePreview .roll-income-outcomes li { display: flex; align-items: baseline; gap: 2px; white-space: nowrap; }
+#rollIncomePreview .roll-income-mark { color: #ffdc81; }
+#rollIncomePreview summary { cursor: pointer; min-height: 32px; display: list-item; align-content: center; text-decoration: underline; }
+#rollIncomePreview .roll-income-detail { max-height: 30dvh; overflow: auto; overscroll-behavior: contain; }
+#rollIncomePreview .income-preview-table-scroll { overflow-x: auto; }
+#rollIncomePreview table { border-collapse: collapse; width: 100%; font-size: 12px; }
+#rollIncomePreview th, #rollIncomePreview td { text-align: left; padding: 4px; border-bottom: 1px solid #7991a4; white-space: nowrap; }
+#rollIncomePreview td small { display: block; }
+html[data-design="plaza"] #gameScreen .game-action-panel > #rollIncomePreview {
+    position: absolute;
+    bottom: 100%;
+    right: 8px;
+    width: min(460px, calc(100% - 16px));
+    max-height: 45dvh;
+    overflow: auto;
+    z-index: 1;
+}
+body.accessibility-high-contrast #rollIncomePreview { background: #000; color: #fff; border-color: #fff; }
+body.accessibility-high-contrast #rollIncomePreview .roll-income-mark { color: #fff; }
