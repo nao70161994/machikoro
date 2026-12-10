@@ -16303,6 +16303,54 @@ html[data-design="cardboard"] #rollIncomePreview .roll-income-detail {
 }
 /* In the scrolling classic and sunset themes, the roll/choice controls
    precede the prediction so the strip cannot push the primary action down. */
+/* Sunset desktop already has a two-row action grid. Share the lower row
+   with the settings toolbar rather than introducing a full-width third row
+   that moves the entire market down. Keep the original grid when hidden. */
+@media (min-width: 1200px) {
+    html[data-design="sunset"] .game-action-panel:has(> #rollIncomePreview:not([hidden])) {
+        grid-template-columns: minmax(110px, auto) minmax(0, 1fr) auto;
+    }
+    html[data-design="sunset"] .game-action-panel:has(> #rollIncomePreview:not([hidden])) > :is(#diceChoose, .buttons) {
+        grid-column: 2 / -1;
+    }
+    html[data-design="sunset"] .game-action-panel:has(> #rollIncomePreview:not([hidden])) > .game-action-toolbar {
+        grid-column: 3;
+        max-width: 300px;
+    }
+    html[data-design="sunset"] .game-action-panel > #rollIncomePreview:not([hidden]) {
+        grid-column: 2;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px 8px;
+        padding: 4px 6px;
+        font-size: 11px;
+    }
+    html[data-design="sunset"] #rollIncomePreview > :is(h3, .roll-income-groups) {
+        grid-column: 1 / -1;
+    }
+    html[data-design="sunset"] #rollIncomePreview h3 { margin: 0; font-size: 12px; }
+    html[data-design="sunset"] #rollIncomePreview .roll-income-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 6px;
+        flex-basis: 100%;
+    }
+    html[data-design="sunset"] #rollIncomePreview .roll-income-outcomes {
+        flex: 1 1 200px;
+        min-width: 0;
+        grid-template-columns: repeat(auto-fit, minmax(min(46px, 100%), 1fr));
+        gap: 1px 4px;
+        margin: 0;
+    }
+    html[data-design="sunset"] #rollIncomePreview .roll-income-outcomes li {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    html[data-design="sunset"] #rollIncomePreview summary { min-height: 24px; }
+    html[data-design="sunset"] #rollIncomePreview details[open] { grid-column: 1 / -1; }
+}
 html[data-design="plaza"] #gameScreen .game-action-panel > #rollIncomePreview {
     position: absolute;
     bottom: 100%;
@@ -16312,8 +16360,9 @@ html[data-design="plaza"] #gameScreen .game-action-panel > #rollIncomePreview {
     overflow: auto;
     z-index: 1;
 }
-/* On a narrow upright table the owner's cards occupy the centre of the
-   bottom edge. Keep the always-visible prediction in the side gutter;
+/* On a narrow upright table (viewport WIDTH <= 600px, portrait only)
+   the owner's cards occupy the centre of the bottom edge.
+   Keep the always-visible prediction in the side gutter;
    only an explicit detail opening may temporarily use the wider overlay. */
 @media (max-width: 600px) and (orientation: portrait) {
     html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #rollIncomePreview {
@@ -16340,7 +16389,7 @@ html[data-design="plaza"] #gameScreen .game-action-panel > #rollIncomePreview {
    in the plaza dock, particularly at short landscape sizes. */
 @media (max-height: 500px) and (orientation: landscape) {
     html[data-design="plaza"] #gameScreen .game-action-panel > #rollIncomePreview {
-        width: min(300px, calc(100% - 16px));
+        width: min(248px, calc(100% - 16px));
     }
 }
 @media (max-width: 390px) and (orientation: portrait) {
