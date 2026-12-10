@@ -67,7 +67,7 @@ const UiIncomePreviewPanel = (() => {
     function buildAllPlayersHtml(result, players) {
         if (!result?.available) return '';
         const headers = players.map((player, index) => `<th scope="col">席${index + 1} ${escape(player.name)}</th>`).join('');
-        const rows = result.rows.map(row => `<tr><th scope="row">${row.dice}</th><td>${escape(amount(row.probability * 100)) .replace(/^\\+/, '')}%</td>${row.players.map(value => {
+        const rows = result.rows.map(row => `<tr><th scope="row">${row.dice}</th><td>${escape(Math.round(row.probability * 10000) / 100)}%</td>${row.players.map(value => {
             const range = value.min !== value.max ? `<small>範囲 ${escape(amount(value.min))}〜${escape(amount(value.max))}</small>` : '';
             return `<td>${escape(amount(value.mean))}${range}</td>`;
         }).join('')}</tr>`).join('');
