@@ -490,10 +490,12 @@ runTest('明示した結果確認だけが逐次字幕と既定送金を呼びse
     const calls = [];
     const game = { turnCount: 3, currentPlayerIndex: 0, players: [], log: [], phase: 'build' };
     const events = { activations: [] };
+    let speed = 'standard';
     const context = { replayResult: { events, game, session: 'one', turn: 3, actor: 0 },
         activeReplayGuard: null, tableCamera: null, facts: { game }, session: 'one', mounted: true, enabled: () => true, document: { hidden: false },
         node: () => ({ classList: { add: name => classes.add(name), remove: name => classes.delete(name) }, offsetWidth: 1 }),
         reducedMotionEnabled: () => false,
+        effectSpeed: () => speed, effectScale: () => speed === 'fast' ? 0.5 : 1,
         activationTags: { clear() {}, play: options => calls.push(['tags', options]) },
         transfers: { clear() {}, play: options => calls.push(['transfers', options]) } };
     require('vm').runInNewContext(source.slice(start, end), context);
@@ -501,12 +503,23 @@ runTest('明示した結果確認だけが逐次字幕と既定送金を呼びse
     assert.deepStrictEqual(calls.map(call => call[0]), ['tags', 'transfers']);
     assert.strictEqual(calls[1][1].simultaneous, undefined, '明示確認は並列autoへ混ぜない');
     assert.strictEqual(calls[0][1].delayMs, 0);
+    assert.strictEqual(calls[0][1].speedScale, 1);
+    assert.strictEqual(calls[1][1].speedScale, 1);
     assert.strictEqual(calls[0][1].isCurrent(), true);
     assert.ok(classes.has('cardboard-preview-playing'));
     context.session = 'two';
     assert.strictEqual(calls[0][1].isCurrent(), false);
     context.playResultReplay();
     assert.strictEqual(calls.length, 2);
+    context.session = 'one';
+    speed = 'fast';
+    context.playResultReplay();
+    assert.deepStrictEqual(calls.slice(2).map(call => call[0]), ['tags', 'transfers']);
+    assert.strictEqual(calls[2][1].speedScale, 0.5);
+    assert.strictEqual(calls[3][1].speedScale, 0.5);
+    speed = 'minimal';
+    context.playResultReplay();
+    assert.strictEqual(calls.length, 4, '最小では再生しない');
 });
 
 runTest('明示再生の共通guardは不変再描画を保持しphase・reroll・ログ変更で字幕と送金を同時取消する', () => {
@@ -521,6 +534,7 @@ runTest('明示再生の共通guardは不変再描画を保持しphase・reroll�
         const context = { replayResult: { events: {}, game, session: 'one', turn: 3, actor: 0 },
             activeReplayGuard: null, tableCamera: null, facts: { game }, session: 'one', mounted: true, enabled: () => true,
             document: { hidden: false }, reducedMotionEnabled: () => false,
+            effectSpeed: () => 'standard', effectScale: () => 1,
             node: () => ({ classList: { add() {}, remove() { removed++; } }, offsetWidth: 1 }),
             activationTags: { clear() { tagClears++; }, play(options) { context.tagCurrent = options.isCurrent; } },
             transfers: { clear() { transferClears++; }, play() {} } };

@@ -67,8 +67,52 @@ const DesignTheme = (() => {
         });
         return Object.freeze({ apply, current: () => selected });
     }
-    return Object.freeze({ STORAGE_KEY, normalize, initialize, arrangeGameSections });
+    // Device-only presentation preference, deliberately outside setup/save/wire state.
+    const animationSpeed = (() => {
+        const STORAGE_KEY = 'machikoroAnimationSpeed';
+        const controlIds = ['animationSpeedSelect', 'gameAnimationSpeedSelect'];
+        function normalize(value) {
+            return value === 'fast' || value === 'minimal' ? value : 'standard';
+        }
+        function scale(value) {
+            const speed = normalize(value);
+            return speed === 'minimal' ? 0.001 : speed === 'fast' ? 0.5 : 1;
+        }
+        function initialize(documentRef, getStorage) {
+            let selected = 'standard';
+            try { selected = normalize(getStorage().getItem(STORAGE_KEY)); } catch (_) {}
+            function apply(value, persist = false) {
+                selected = normalize(value);
+                documentRef.documentElement.setAttribute('data-animation-speed', selected);
+                for (const id of controlIds) {
+                    const control = documentRef.getElementById(id);
+                    if (control) control.value = selected;
+                }
+                if (persist) {
+                    let saved = true;
+                    try { getStorage().setItem(STORAGE_KEY, selected); } catch (_) { saved = false; }
+                    const status = documentRef.getElementById('animationSpeedStatus');
+                    if (status) status.textContent = saved
+                        ? '演出スピードを保存しました。'
+                        : '設定を保存できないため、今回のみ適用します。';
+                }
+            }
+            apply(selected);
+            if (documentRef.readyState === 'loading') {
+                documentRef.addEventListener('DOMContentLoaded', () => apply(selected), { once: true });
+            }
+            documentRef.addEventListener('change', event => {
+                if (event.target && controlIds.includes(event.target.id)) apply(event.target.value, true);
+            });
+            return Object.freeze({ apply, current: () => selected });
+        }
+        return Object.freeze({ STORAGE_KEY, normalize, scale, initialize });
+    })();
+    return Object.freeze({ STORAGE_KEY, normalize, initialize, arrangeGameSections, animationSpeed });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DesignTheme;
-if (typeof document !== 'undefined') DesignTheme.initialize(document, () => localStorage);
+if (typeof document !== 'undefined') {
+    DesignTheme.initialize(document, () => localStorage);
+    DesignTheme.animationSpeed.initialize(document, () => localStorage);
+}

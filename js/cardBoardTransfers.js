@@ -359,6 +359,7 @@ const CardBoardTransfers = (() => {
             const documentRef = container.ownerDocument;
             if (documentRef.hidden) return false;
             view = documentRef.defaultView;
+            const speedScale = options.speedScale === 0.5 ? 0.5 : 1;
             const reducedMotion = options.reducedMotion === true ||
                 documentRef.body?.classList?.contains('accessibility-reduced-motion') === true ||
                 (view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true);
@@ -509,8 +510,8 @@ const CardBoardTransfers = (() => {
                 if (typeof coin.animate === 'function') {
                     const baseDelay = Math.max(0, Math.min(500, Number(options.delayMs) || 0));
                     const sameStep = route.facility ? stepRoutes.get(route.facility.step) || 0 : animationIndex;
-                    const delay = parallel ? 0 : baseDelay + (route.facility ? route.facility.step * 700 + Math.min(80, sameStep * 20) : sameStep * 70);
-                    const duration = parallel || route.facility ? 600 : 900;
+                    const delay = parallel ? 0 : (baseDelay + (route.facility ? route.facility.step * 700 + Math.min(80, sameStep * 20) : sameStep * 70)) * speedScale;
+                    const duration = (parallel || route.facility ? 600 : 900) * speedScale;
                     if (route.facility) stepRoutes.set(route.facility.step, sameStep + 1);
                     const animation = coin.animate(flightFrames(from, to), { duration, delay, easing: 'linear', fill: 'both' });
                     if (!route.facility) animationIndex++;

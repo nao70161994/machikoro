@@ -39,7 +39,7 @@ const CardBoardActivationTags = (() => {
             }, delay);
             timers.add(timer);
         }
-        function play({ events, players, isCurrent, reducedMotion = false, delayMs = 0 }) {
+        function play({ events, players, isCurrent, reducedMotion = false, delayMs = 0, speedScale = 1 }) {
             clear();
             if (!container?.isConnected || !viewport?.isConnected || !view ||
                 !Array.isArray(players) || !Array.isArray(events?.activations) ||
@@ -217,7 +217,7 @@ const CardBoardActivationTags = (() => {
                 // Delayed timer delivery can bunch consecutive steps together.
                 // An older expiry must never remove a newer facility caption.
                 const shownTag = tag;
-                schedule(() => { if (tag === shownTag) removeTag(); }, 600);
+                schedule(() => { if (tag === shownTag) removeTag(); }, 600 * speedScale);
             }
             viewport.addEventListener('scroll', onScroll, true);
             view.addEventListener('resize', clear);
@@ -225,7 +225,7 @@ const CardBoardActivationTags = (() => {
             // Reduced motion keeps one static caption rather than cycling cards.
             if (reduced) show(entries[0]);
             else entries.forEach((group, index) => schedule(() => show(group, index),
-                Math.max(0, Math.min(500, Number(delayMs) || 0)) + index * 700));
+                (Math.max(0, Math.min(500, Number(delayMs) || 0)) + index * 700) * speedScale));
             return true;
         }
         return Object.freeze({ play, clear });

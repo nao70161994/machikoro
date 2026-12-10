@@ -1968,7 +1968,7 @@ body.game-finished #gameScreen > #btnRestart {
 }
 
 .dice.rolling  { animation: diceRoll 0.6s ease-in-out; }
-.dice.appeared { animation: diceAppear 0.4s ease-out; }
+.dice.appeared { animation: diceAppear calc(0.4s * var(--effect-speed-scale, 1)) ease-out; }
 
 /* ===== サイコロリアルデザイン ===== */
 .dice-display {
@@ -2014,7 +2014,7 @@ body.game-finished #gameScreen > #btnRestart {
 }
 
 #diceResult.dice-result-arrival .dice-face:not(.rolling) {
-    animation: dice-land 360ms cubic-bezier(0.18, 0.78, 0.25, 1) both;
+    animation: dice-land calc(360ms * var(--effect-speed-scale, 1)) cubic-bezier(0.18, 0.78, 0.25, 1) both;
 }
 
 #diceResult.dice-result-arrival .dice-face:nth-child(2) { animation-delay: 55ms; }
@@ -3984,7 +3984,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
     line-height: 1.2;
     white-space: nowrap;
     pointer-events: none;
-    animation: coinFloat 1.3s ease-out forwards;
+    animation: coinFloat calc(1.3s * var(--effect-speed-scale, 1)) ease-out forwards;
     z-index: 2;
     letter-spacing: 1px;
 }
@@ -8141,7 +8141,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
     border: 1px solid rgba(255, 226, 161, 0.8);
     border-radius: inherit;
     pointer-events: none;
-    animation: coinGainAura 850ms ease-out both;
+    animation: coinGainAura calc(850ms * var(--effect-speed-scale, 1)) ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
     html:is([data-design="sunset"], [data-design="plaza"]) .coin-float.coin-gain-large::before { animation: none; opacity: 0.35; }
@@ -8182,7 +8182,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-to
 
 html:is([data-design="sunset"], [data-design="plaza"]) .town-building-arrival {
     transform-origin: center bottom;
-    animation: town-building-arrive 560ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    animation: town-building-arrive calc(560ms * var(--effect-speed-scale, 1)) cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8666,10 +8666,10 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
 
 /* Celebrations finish quickly, leaving the completed town calm and readable. */
 html:is([data-design="sunset"], [data-design="plaza"]) .town-street { position: relative; }
-html:is([data-design="sunset"], [data-design="plaza"]) .town-landmark-completion { animation: townLandmarkLight 850ms ease-out both; }
-html:is([data-design="sunset"], [data-design="plaza"]) .town-building-landmark-arrival { animation: townLandmarkArrival 850ms ease-out both; }
-html:is([data-design="sunset"], [data-design="plaza"]) .town-income-celebration { animation: townIncomeLight 700ms ease-out both; }
-html:is([data-design="sunset"], [data-design="plaza"]) .town-construction-arrival { animation: townIncomeLight 650ms ease-out both; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-landmark-completion { animation: townLandmarkLight calc(850ms * var(--effect-speed-scale, 1)) ease-out both; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-building-landmark-arrival { animation: townLandmarkArrival calc(850ms * var(--effect-speed-scale, 1)) ease-out both; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-income-celebration { animation: townIncomeLight calc(700ms * var(--effect-speed-scale, 1)) ease-out both; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-construction-arrival { animation: townIncomeLight calc(650ms * var(--effect-speed-scale, 1)) ease-out both; }
 html:is([data-design="sunset"], [data-design="plaza"]) .town-event-caption {
     position: absolute;
     z-index: 3;
@@ -9599,7 +9599,7 @@ html[data-design="cardboard"] body.accessibility-high-contrast #cardboardActionS
     position: fixed; z-index: 1200; pointer-events: none;
     padding: 3px 7px; border-radius: 12px; background: #f5d36f; color: #25372d;
     font-size: 15px; font-weight: 800; line-height: 1.2;
-    animation: plazaCoinTravel 850ms ease-out both;
+    animation: plazaCoinTravel calc(850ms * var(--effect-speed-scale, 1)) ease-out both;
 }
 .plaza-coin-payment { background: #ff8f9c; color: #492833; }
 .plaza-coin-static { animation: none; transform: translate(-50%, -50%); }
@@ -10958,7 +10958,7 @@ html[data-design="cardboard"] .cardboard-card-newly-built {
     will-change: transform, opacity;
     --cardboard-arrival-shadow: 0 0 0 3px #e8b92b, 0 4px 12px #72551c55;
     box-shadow: var(--cardboard-arrival-shadow);
-    animation: cardboard-card-arrival 860ms cubic-bezier(.2, .8, .25, 1) both;
+    animation: cardboard-card-arrival calc(860ms * var(--effect-speed-scale, 1)) cubic-bezier(.2, .8, .25, 1) both;
 }
 html[data-design="cardboard"] body.accessibility-reduced-motion .cardboard-card-newly-built { animation: none !important; outline: 3px solid #1766bd; outline-offset: -3px; }
 html[data-design="cardboard"] .cardboard-cards .cardboard-card { scroll-snap-align: start; }
@@ -11140,7 +11140,7 @@ html[data-design="cardboard"] .cardboard-landmark-copy { display: flex; flex: 1 
 html[data-design="cardboard"] .cardboard-landmark .cardboard-name { display: -webkit-box; max-height: 2.1em; padding: 0 2px; font-size: 11px; line-height: 1.05; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 html[data-design="cardboard"] .cardboard-landmark-status { min-width: 0; font-size: 10px; line-height: 1.1; white-space: nowrap; }
 html[data-design="cardboard"] .cardboard-landmark-built { background: #f8df83; border-style: solid; font-weight: 800; box-shadow: inset 0 -2px #b99b56; }
-html[data-design="cardboard"] .cardboard-landmark-newly-built { position: relative; z-index: 1; animation: cardboard-landmark-complete 1100ms cubic-bezier(.2, .8, .25, 1) both; }
+html[data-design="cardboard"] .cardboard-landmark-newly-built { position: relative; z-index: 1; animation: cardboard-landmark-complete calc(1100ms * var(--effect-speed-scale, 1)) cubic-bezier(.2, .8, .25, 1) both; }
 @keyframes cardboard-landmark-complete {
     0% { transform: scale(.92); box-shadow: 0 0 0 0 #e4aa2a00; }
     38% { transform: scale(1.1); box-shadow: 0 0 0 5px #f3c64c, 0 0 24px #e3a91eaa; }
@@ -11500,13 +11500,13 @@ html[data-design="cardboard"] body.accessibility-reduced-motion #cardboardAction
     html[data-design="cardboard"] #cardboardActionSlot #diceResult:has(.rolling) .dice-face { width: 60px; height: 60px; padding: 8px; }
     html[data-design="cardboard"] #cardboardActionSlot #diceResult:has(.rolling)::after { margin-top: 6px; font-size: 11px; }
 }
-html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) .plaza-receipt-dice { animation: cardboard-roll-reveal 900ms ease-out both; color: #103f7a; text-shadow: 0 1px #fff; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) .plaza-receipt-dice { animation: cardboard-roll-reveal calc(900ms * var(--effect-speed-scale, 1)) ease-out both; color: #103f7a; text-shadow: 0 1px #fff; }
 html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) #diceResult.dice-result-arrival .dice-face:not(.rolling) {
-    animation: cardboard-dice-land 520ms cubic-bezier(.18, .78, .25, 1) both;
+    animation: cardboard-dice-land calc(520ms * var(--effect-speed-scale, 1)) cubic-bezier(.18, .78, .25, 1) both;
 }
 html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) #diceResult.dice-result-arrival .dice-face:nth-child(2) { animation-delay: 75ms; }
-html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) .cardboard-card-activated { animation: cardboard-card-activate 760ms cubic-bezier(.2, .8, .25, 1) both; animation-delay: var(--cardboard-event-lead, 0ms); }
-html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) :is(.cardboard-activation-step-1, .cardboard-activation-step-2, .cardboard-activation-step-3, .cardboard-activation-step-4) { animation-delay: var(--cardboard-activation-delay, 0ms); }
+html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) .cardboard-card-activated { animation: cardboard-card-activate calc(760ms * var(--effect-speed-scale, 1)) cubic-bezier(.2, .8, .25, 1) both; animation-delay: calc(var(--cardboard-event-lead, 0ms) * var(--effect-speed-scale, 1)); }
+html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) :is(.cardboard-activation-step-1, .cardboard-activation-step-2, .cardboard-activation-step-3, .cardboard-activation-step-4) { animation-delay: calc(var(--cardboard-activation-delay, 0ms) * var(--effect-speed-scale, 1)); }
 html[data-design="cardboard"] .cardboard-transfers { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
 html[data-design="cardboard"] .cardboard-transfer { position: absolute; max-width: min(260px, calc(100vw - 24px)); overflow: hidden; padding: 4px 8px; border: 1px solid #a57919; border-radius: 16px; background: #ffeb9d; color: #563a00; box-shadow: 0 3px 9px #5e420033; font-size: 14px; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
 html[data-design="cardboard"] .cardboard-transfer[data-flow="incoming"] { border-color: #287a50; background: #d7f4df; color: #155634; }
@@ -14977,8 +14977,8 @@ html[data-design="cardboard"] body.pwa-banner-open #cardboardBoard.cardboard-car
 /* Short landscape keeps four owners beside the market to use the screen width. */
 /* Only newly confirmed income pulses after a reroll or special choice. */
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-card.cardboard-card-additional-activation {
-    animation: cardboard-card-activate 760ms cubic-bezier(.2, .8, .25, 1) both;
-    animation-delay: var(--cardboard-additional-activation-delay, 0ms);
+    animation: cardboard-card-activate calc(760ms * var(--effect-speed-scale, 1)) cubic-bezier(.2, .8, .25, 1) both;
+    animation-delay: calc(var(--cardboard-additional-activation-delay, 0ms) * var(--effect-speed-scale, 1));
 }
 html[data-design="cardboard"] body.accessibility-reduced-motion #cardboardBoard.cardboard-card-table .cardboard-card.cardboard-card-additional-activation {
     animation: none;
@@ -15081,8 +15081,8 @@ html[data-design="cardboard"] #cardboardEventDetails.cardboard-preview-playing .
     inset: 0;
     display: grid;
     opacity: 0;
-    animation: cardboard-preview-step 700ms linear forwards;
-    animation-delay: var(--cardboard-preview-delay, 0ms);
+    animation: cardboard-preview-step calc(700ms * var(--effect-speed-scale, 1)) linear forwards;
+    animation-delay: calc(var(--cardboard-preview-delay, 0ms) * var(--effect-speed-scale, 1));
 }
 html[data-design="cardboard"] #cardboardEventDetails.cardboard-preview-playing .cardboard-event-preview-card:last-child {
     animation-name: cardboard-preview-last;
@@ -15115,8 +15115,8 @@ html[data-design="cardboard"] .cardboard-preview-progress { font-variant-numeric
 
 /* Match the real card's pulse to the facility currently introduced in the HUD. */
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table:has(#cardboardEventDetails.cardboard-preview-playing) .cardboard-card-activated {
-    animation: var(--cardboard-chain-animation, none) 650ms cubic-bezier(.2, .8, .25, 1) both;
-    animation-delay: calc(var(--cardboard-event-lead, 0ms) + var(--cardboard-chain-delay, 0ms));
+    animation: var(--cardboard-chain-animation, none) calc(650ms * var(--effect-speed-scale, 1)) cubic-bezier(.2, .8, .25, 1) both;
+    animation-delay: calc(calc(var(--cardboard-event-lead, 0ms) + var(--cardboard-chain-delay, 0ms)) * var(--effect-speed-scale, 1));
 }
 html[data-design="cardboard"] body.accessibility-reduced-motion #cardboardBoard.cardboard-card-table:has(#cardboardEventDetails.cardboard-preview-playing) .cardboard-card-activated {
     animation: none;
@@ -15151,7 +15151,7 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardDic
     font-weight: 900;
     line-height: 1.2;
     white-space: nowrap;
-    animation: cardboard-dice-confirmation 500ms linear forwards;
+    animation: cardboard-dice-confirmation calc(500ms * var(--effect-speed-scale, 1)) linear forwards;
 }
 html[data-design="cardboard"] .cardboard-confirmation-faces {
     display: flex;
@@ -15759,7 +15759,7 @@ html[data-design="cardboard"] #cardboardBoard #cardboardBuildNotice {
     background: #fff9e9f5;
     color: #244c42;
     box-shadow: 0 4px 16px #082e4866;
-    animation: cardboard-construction-notice-in 180ms ease-out;
+    animation: cardboard-construction-notice-in calc(180ms * var(--effect-speed-scale, 1)) ease-out;
 }
 html[data-design="cardboard"] .cardboard-build-notice-art { flex: 0 0 76px; height: 60px; }
 html[data-design="cardboard"] .cardboard-build-notice-art svg { display: block; width: 100%; height: 100%; }
@@ -16212,4 +16212,16 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSea
     text-align: right;
     font-size: 11px;
     pointer-events: none;
+}
+
+/* Device-local effect timing. Do not alter action scheduling or CPU timing. */
+:root { --effect-speed-scale: 1; }
+:root[data-animation-speed="fast"] { --effect-speed-scale: 0.5; }
+:root[data-animation-speed="minimal"] { --effect-speed-scale: 0.001; }
+:root[data-animation-speed="minimal"] [data-cardboard-replay-result] { display: none !important; }
+#animationSpeedHelp, #animationSpeedStatus { grid-column: 1 / -1; }
+/* Reduced motion must also eliminate staggered delays, not just durations. */
+.accessibility-reduced-motion :is(.cardboard-card-activated, .cardboard-card-additional-activation, .cardboard-event-preview-card) { animation-delay: 0ms !important; }
+@media (prefers-reduced-motion: reduce) {
+    :is(.cardboard-card-activated, .cardboard-card-additional-activation, .cardboard-event-preview-card) { animation-delay: 0ms !important; }
 }

@@ -876,6 +876,14 @@ const CardBoardField = (() => {
         }).filter(Boolean);
     }
 
+    function effectSpeed() {
+        return document.documentElement.getAttribute('data-animation-speed');
+    }
+
+    function effectScale() {
+        return typeof DesignTheme !== 'undefined' ? DesignTheme.animationSpeed.scale(effectSpeed()) : 1;
+    }
+
     function reducedMotionEnabled() {
         return document.body.classList.contains('accessibility-reduced-motion') ||
             window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -1230,14 +1238,14 @@ const CardBoardField = (() => {
 
     function showAdditionalActivationCue(card, order) {
         clearAdditionalActivationCue(card);
-        if (!Number.isInteger(order) || order < 0 || order >= 8) return;
+        if (effectSpeed() === 'minimal' || !Number.isInteger(order) || order < 0 || order >= 8) return;
         const delay = order * 700;
         card.style.setProperty('--cardboard-additional-activation-delay', `${delay}ms`);
         card.classList.add('cardboard-card-additional-activation');
         const listener = event => {
             if (event.target === card && event.animationName === 'cardboard-card-activate') clearAdditionalActivationCue(card);
         };
-        const timer = setTimeout(() => clearAdditionalActivationCue(card), delay + 800);
+        const timer = setTimeout(() => clearAdditionalActivationCue(card), (delay + 800) * effectScale());
         card.addEventListener('animationend', listener);
         additionalActivationCues.set(card, { timer, listener });
     }
@@ -1820,6 +1828,14 @@ const CardBoardField = (() => {
             updateMotionFeedback(event.matches || reducedMotionEnabled());
         });
         new MutationObserver(() => updateMotionFeedback()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        new MutationObserver(() => {
+            if (effectSpeed() !== 'minimal') return;
+            activeReplayGuard = null;
+            activationTags?.clear();
+            transfers?.clear();
+            clearAdditionalActivationCues();
+            node('cardboardEventDetails')?.classList.remove('cardboard-preview-playing');
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-animation-speed'] });
         new MutationObserver(clearHiddenFeedback).observe(node('gameScreen'), { attributes: true, attributeFilter: ['style'] });
         node('cardboardRoster').addEventListener('click', event => {
             const button = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (event.target).closest('[data-cardboard-player-index]'));
@@ -1978,6 +1994,7 @@ const CardBoardField = (() => {
     }
 
     function playResultReplay() {
+        if (effectSpeed() === 'minimal') return;
         const result = replayResult;
         const game = facts?.game;
         if (!result || result.game !== game || result.session !== session || result.turn !== game.turnCount ||
@@ -2009,7 +2026,7 @@ const CardBoardField = (() => {
             game.log === log && log.length === length && log[0] === firstEntry && log[log.length - 1] === lastEntry;
         activeReplayGuard = stillCurrent;
         const begin = () => {
-            if (activeReplayGuard !== stillCurrent || !stillCurrent() ||
+            if (effectSpeed() === 'minimal' || activeReplayGuard !== stillCurrent || !stillCurrent() ||
                     (fitted && (viewport.dataset.tableMode !== 'overview' || !node('cardboardEventDetails')?.hasAttribute('open')))) return;
             const details = node('cardboardEventDetails');
             details?.classList.remove('cardboard-preview-playing');
@@ -2020,9 +2037,9 @@ const CardBoardField = (() => {
             if (!activationTags && typeof CardBoardActivationTags !== 'undefined') {
                 activationTags = CardBoardActivationTags.create({ container: node('cardboardBoard'), viewport: node('cardboardTableViewport') });
             }
-            activationTags?.play({ events: result.events, players: game.players, reducedMotion: reducedMotionEnabled(), delayMs: 0,
+            activationTags?.play({ events: result.events, players: game.players, reducedMotion: reducedMotionEnabled(), delayMs: 0, speedScale: effectScale(),
                 isCurrent: () => activeReplayGuard === stillCurrent && stillCurrent() });
-            transfers?.play({ container: node('cardboardBoard'), summaryContainer: node('cardboardDiceReceipt'), events: result.events, delayMs: 0 });
+            transfers?.play({ container: node('cardboardBoard'), summaryContainer: node('cardboardDiceReceipt'), events: result.events, delayMs: 0, speedScale: effectScale() });
         };
         if (fitted) globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(begin));
         else begin();
@@ -2443,7 +2460,8 @@ const CardBoardField = (() => {
                 }
                 activationTags?.clear();
                 transfers?.play({ container: node('cardboardBoard'), overlayRoot: document.body, summaryContainer: node('cardboardDiceReceipt'),
-                    events: freshEvents, simultaneous: true, delayMs: 0 });
+                    events: freshEvents, simultaneous: true, delayMs: 0, speedScale: effectScale(),
+                    reducedMotion: effectSpeed() === 'minimal' });
             });
         }
         if (newRoll) {
