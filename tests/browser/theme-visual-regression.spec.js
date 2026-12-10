@@ -187,6 +187,42 @@ test.describe('4テーマのゲーム画面ビジュアル回帰', () => {
                     expect(control.rect.right, `${control.id} right edge`).toBeLessThanOrEqual(viewport.width + 1);
                 }
 
+                // Verify the new pre-roll UI independently of the screenshot.
+                // Keep the full screenshot unchanged (no mask or relaxed threshold).
+                const prediction = page.locator('#rollIncomePreview');
+                await expect(prediction).toBeVisible();
+                await expect(prediction.locator('.roll-income-outcomes li')).toHaveCount(6);
+                await expect(prediction.locator('summary')).toBeVisible();
+                const predictionLayout = await prediction.evaluate(element => {
+                    const roll = document.getElementById('btnRoll');
+                    const table = document.getElementById('cardboardTableViewport');
+                    const geometry = node => {
+                        const box = node?.getBoundingClientRect();
+                        return box ? [box.x, box.y, box.width, box.height] : null;
+                    };
+                    const rollBounds = roll.getBoundingClientRect();
+                    const previewBounds = element.getBoundingClientRect();
+                    const originalTable = geometry(table);
+                    const originalRoll = geometry(roll);
+                    // Measure layout only; restore in the same task, before
+                    // screenshot capture and before the resize observer runs.
+                    element.hidden = true;
+                    const withoutPreview = { table: geometry(table), roll: geometry(roll) };
+                    element.hidden = false;
+                    return {
+                        originalTable, originalRoll, withoutPreview,
+                        overlapsRoll: Math.min(rollBounds.right, previewBounds.right) >
+                            Math.max(rollBounds.left, previewBounds.left) &&
+                            Math.min(rollBounds.bottom, previewBounds.bottom) >
+                            Math.max(rollBounds.top, previewBounds.top),
+                    };
+                });
+                expect(predictionLayout.overlapsRoll).toBe(false);
+                if (theme === 'cardboard') {
+                    expect(predictionLayout.originalTable).toEqual(predictionLayout.withoutPreview.table);
+                    expect(predictionLayout.originalRoll).toEqual(predictionLayout.withoutPreview.roll);
+                }
+
                 // This baseline represents the resting board; turn-event
                 // animation is covered separately, not frozen mid-announcement.
                 await expect(page.locator('#turnAnnouncer')).toBeHidden();
