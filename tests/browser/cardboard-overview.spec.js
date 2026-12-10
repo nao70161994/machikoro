@@ -166,6 +166,32 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }
     });
 }
 
+// Pre-roll predictions must not participate in the fixed-height table grid.
+test('収支予測の表示と詳細開閉でカード卓の表示領域と倍率を変えない', async ({ page }) => {
+    for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+        await prepare(page, viewport);
+        await expectWholeTable(page, 4);
+        const preview = page.locator('#rollIncomePreview');
+        await expect(preview).toBeVisible();
+        await expect(preview.locator('.roll-income-outcomes li')).toHaveCount(6);
+        const before = await snapshot(page);
+        const table = page.locator('#cardboardTableViewport');
+        const geometry = () => table.evaluate(node => ({
+            width: node.clientWidth, height: node.clientHeight, scale: node.dataset.tableScale,
+        }));
+        const initial = await geometry();
+        const summary = preview.locator('summary');
+        await summary.click();
+        await expect(preview.locator('details')).toHaveAttribute('open', '');
+        await expect.poll(geometry).toEqual(initial);
+        await summary.click();
+        await expect(preview.locator('details')).not.toHaveAttribute('open', '');
+        await expect.poll(geometry).toEqual(initial);
+        await expectWholeTable(page, 4);
+        expect(await snapshot(page)).toEqual(before);
+    }
+});
+
 async function expectWholeTable(page, count) {
     await expect(page.locator('#cardboardTableCanvas > #cardboardSeats .cardboard-player')).toHaveCount(count);
     await expect(page.locator('#cardboardSeats #cardboardCenter #cardboardMarket')).toHaveCount(1);
