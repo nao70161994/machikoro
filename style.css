@@ -16312,5 +16312,41 @@ html[data-design="plaza"] #gameScreen .game-action-panel > #rollIncomePreview {
     overflow: auto;
     z-index: 1;
 }
+/* On a narrow upright table the owner's cards occupy the centre of the
+   bottom edge. Keep the always-visible prediction in the side gutter;
+   only an explicit detail opening may temporarily use the wider overlay. */
+@media (max-width: 600px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #rollIncomePreview {
+        left: 4px;
+        right: auto;
+        width: clamp(98px, 30%, 160px);
+        padding: 4px;
+        font-size: 11px;
+    }
+    html[data-design="cardboard"] #rollIncomePreview h3 { font-size: 11px; }
+    html[data-design="cardboard"] #rollIncomePreview .roll-income-group { flex-basis: 100%; }
+    html[data-design="cardboard"] #rollIncomePreview .roll-income-outcomes {
+        grid-template-columns: repeat(auto-fit, minmax(min(42px, 100%), 1fr));
+    }
+    html[data-design="cardboard"] #rollIncomePreview .roll-income-outcomes li {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #rollIncomePreview:has(details[open]) {
+        width: min(360px, calc(100% - 8px));
+    }
+}
+/* Leave the player's central town and the left-hand field controls visible
+   in the plaza dock, particularly at short landscape sizes. */
+@media (max-height: 500px) and (orientation: landscape) {
+    html[data-design="plaza"] #gameScreen .game-action-panel > #rollIncomePreview {
+        width: min(300px, calc(100% - 16px));
+    }
+}
+@media (max-width: 390px) and (orientation: portrait) {
+    html[data-design="plaza"] #gameScreen .game-action-panel > #rollIncomePreview {
+        width: min(190px, calc(100% - 16px));
+    }
+}
 body.accessibility-high-contrast #rollIncomePreview { background: #000; color: #fff; border-color: #fff; }
 body.accessibility-high-contrast #rollIncomePreview .roll-income-mark { color: #fff; }
