@@ -1,0 +1,143 @@
+name: Issue 12 corrected viewport comparison and exact headed regression
+on:
+  push:
+    branches: ['diagnostics/issue12-fixed-viewport-validation-20261210']
+    paths: ['.github/workflows/issue12-fixed-viewport-validation.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.repository == 'nao70161994/machikoro' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostics/issue12-fixed-viewport-validation-20261210' && github.run_number == 1 && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --ipc=host --init
+    env:
+      NODE_ENV: test
+      NTFY_TOPIC: ''
+      NTFY_CI_TOPIC: ''
+      NTFY_ACCESS_TOKEN: ''
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        id: source
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version: '20'
+      - name: Install locked packages and verify pinned browser
+        run: |
+          npm ci
+          node scripts/check-playwright-container.js
+      - name: Run corrected viewport A/B and fixed headed set
+        shell: bash
+        env:
+          CHECKOUT_SHA: ${{ steps.source.outputs.commit }}
+          PUSH_PARENT_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$PUSH_PARENT_SHA" = 'cf9c4ee431b145e9f14e1cd8d10a2855dce7a2f1'
+          test "$CHECKOUT_SHA" = "$PUSH_HEAD_SHA"
+          mkdir -p artifacts/issue12-headed
+          out="$PWD/artifacts/issue12-headed"
+          cat > "$out/exact-tests.txt" <<'EXACT_LIST'
+          [mobile-webkit] › cardboard-compositing.spec.js:5:1 › 発動カードの合成ヒントは実演出条件だけで有効になり市場と静止時には残らない
+          [mobile-webkit] › cardboard-market-regression.spec.js:113:1 › 専用市場と旧市場は各1つで4ビュー往復とログ開閉が正本を変えない
+          [mobile-webkit] › cardboard-market-regression.spec.js:265:1 › 市場の全38施設は4画面で価格と在庫と建設不可理由をカード内に分けて表示する
+          [mobile-webkit] › guide-market-click.spec.js:6:5 › ガイド表示中も市場ショートカットから実購入できる cardboard
+          [mobile-webkit] › lobby-table.spec.js:71:1 › にぎわい広場の320×568待機室ではルーム操作と参加席を早めに見せる
+          [mobile-webkit] › mobile-webkit.spec.js:367:1 › mobile WebKitでService Worker二世代の待機・適用・cache移行が実動作する
+          [mobile-webkit] › mobile-webkit.spec.js:865:1 › 320pxから480pxで長い手番名と終盤player情報が枠内に収まる
+          [mobile-webkit] › mobile-webkit.spec.js:1058:1 › 320pxから480pxで建設カードの判断情報が欠けずに収まる
+          [mobile-webkit] › mobile-webkit.spec.js:1091:1 › 320pxから480pxで頻用補助操作のtap領域が重ならずに収まる
+          [mobile-webkit] › mobile-webkit.spec.js:1149:1 › 320pxから480pxで建設filterがカード範囲だけを安全に追従する
+          [mobile-webkit] › mobile-webkit.spec.js:1257:1 › 320pxから480pxで建設shortcutが既存menuへ移動しPWA表示時も収まる
+          [mobile-webkit] › mobile-webkit.spec.js:1305:1 › 異なるデザインの2クライアントが準備完了後にonline開始・再読込復帰できる
+          [mobile-webkit] › cardboard-cpu-results.spec.js:13:1 › 標準CPUの一括結果は7収支routeを手番内に完走する 320px
+          [mobile-webkit] › cardboard-cpu-results.spec.js:13:1 › 標準CPUの一括結果は7収支routeを手番内に完走する 844px 終盤
+          [mobile-webkit] › cardboard-cpu-results.spec.js:13:1 › 標準CPUの一括結果は7収支routeを手番内に完走する 320px 終盤
+          [mobile-webkit] › cardboard-economy.spec.js:19:5 › 所有38施設の基本効果は固定寸法で全文を収め状態帯と正面表示を守る 320
+          [mobile-webkit] › cardboard-economy.spec.js:19:5 › 所有38施設の基本効果は固定寸法で全文を収め状態帯と正面表示を守る 390
+          [mobile-webkit] › cardboard-owner-names.spec.js:10:5 › 全所有者名は全文と所属を守り再描画と購入Undoで正本を維持する 320
+          [mobile-webkit] › plaza-log-guide.spec.js:4:5 › 広場390pxではログ中だけガイドを隠し展開状態を復元する
+          [mobile-webkit] › cardboard-view.spec.js:317:34 › 12の出目では建設候補を市場内の見える位置へ送る 390px
+          [mobile-webkit] › cardboard-view.spec.js:969:1 › 終盤の購入とUndoはReduced Motionで移動演出を作らない
+          [mobile-webkit] › cardboard-view.spec.js:1328:1 › 確定した大収益を縦横PCで読めて再描画では演出を増やさない
+          [mobile-webkit] › cardboard-view.spec.js:1618:1 › 明示した発動確認は全所有者を順に示し再描画とテーマ復帰で再生しない 320px
+          [mobile-webkit] › cardboard-view.spec.js:1948:5 › 実ロール後の新規建設通知は4画面で読めて正本を変更しない 320px
+          [mobile-webkit] › cardboard-view.spec.js:1948:5 › 実ロール後の新規建設通知は4画面で読めて正本を変更しない 390px
+          [mobile-webkit] › cardboard-view.spec.js:1948:5 › 実ロール後の新規建設通知は4画面で読めて正本を変更しない 320px 更新通知あり
+          [mobile-webkit] › cardboard-view.spec.js:2269:1 › 320pxの初回貸金業建設通知は所有施設と名前と市場操作を覆わない
+          [mobile-webkit] › visual-art-review.spec.js:110:1 › 初期画面は遊ぶ導線を優先し、その他からデザインを切り替えられる
+          [mobile-webkit] › visual-art-review.spec.js:366:1 › クイック開始から2人のCPU戦へ進める
+          [mobile-webkit] › visual-art-review.spec.js:796:1 › 必要なら詳細設定を開いて人数を変え、その設定で開始できる
+          EXACT_LIST
+          printf '%s  %s\n' 'cb5d1b2d167d3aeffe289b72b31f96cd3d9f322627e0aebdca161b6ac180c33c' "$out/exact-tests.txt" | sha256sum --check
+          test "$(wc -l < "$out/exact-tests.txt")" -eq 30
+          title='320pxから480pxで長い手番名と終盤player情報が枠内に収まる$'
+          target=(./node_modules/.bin/playwright test mobile-webkit.spec.js --project=mobile-webkit --grep "$title" --workers=1 --repeat-each=3 --retries=0)
+          "${target[@]}" --list --reporter=line | tee "$out/target-inventory.txt"
+          grep -Fxq 'Total: 3 tests in 1 file' "$out/target-inventory.txt"
+          headless_rc=0
+          PLAYWRIGHT_JSON_OUTPUT_NAME="$out/target-headless.json" "${target[@]}" --output="$out/target-headless-browser" --reporter=line,json || headless_rc=$?
+          headed_rc=0
+          PLAYWRIGHT_JSON_OUTPUT_NAME="$out/target-headed.json" xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' "${target[@]}" --headed --output="$out/target-headed-browser" --reporter=line,json || headed_rc=$?
+          printf '{"target_headless":%d,"target_headed":%d}\n' "$headless_rc" "$headed_rc" > "$out/target-exit-codes.json"
+          pw=(./node_modules/.bin/playwright test --test-list "$out/exact-tests.txt" --project=mobile-webkit --headed --workers=1 --fully-parallel --retries=1)
+          "${pw[@]}" --list --reporter=line | tee "$out/inventory.txt"
+          grep -Fxq 'Total: 30 tests in 11 files' "$out/inventory.txt"
+          cli=0
+          PLAYWRIGHT_JSON_OUTPUT_NAME="$out/raw.json" xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' "${pw[@]}" --reporter=line,json || cli=$?
+          python3 - "$out" "$cli" <<'PY'
+          import collections, json, pathlib, re, sys
+          out, cli = pathlib.Path(sys.argv[1]), int(sys.argv[2])
+          expected = collections.Counter()
+          for line in (out / 'exact-tests.txt').read_text(encoding='utf-8').splitlines():
+              pat = r'^\[mobile-webkit\] › ([^:]+):(\d+):(\d+) › (.+)$'
+              m = re.fullmatch(pat, line)
+              assert m is not None, line
+              expected[(m[1], int(m[2]), int(m[3]), m[4])] += 1
+          raw = out / 'raw.json'
+          report = json.loads(raw.read_text(encoding='utf-8')) if raw.is_file() else {}
+          def suites(entries):
+              for entry in entries:
+                  yield from entry.get('specs', [])
+                  yield from suites(entry.get('suites', []))
+          selected = collections.Counter()
+          passes = {'initial': [], 'retry': []}
+          for spec in suites(report.get('suites', [])):
+              for test in spec.get('tests', []):
+                  assert test['projectName'] == 'mobile-webkit'
+                  key = (pathlib.Path(spec['file']).name, spec['line'], spec['column'], spec['title'])
+                  selected[key] += 1
+                  for result in test.get('results', []):
+                      retry = result['retry']
+                      assert retry in (0, 1)
+                      passes['initial' if retry == 0 else 'retry'].append({
+                          'file': key[0], 'line': key[1], 'column': key[2], 'title': key[3],
+                          'status': result['status'], 'duration_ms': result['duration'], 'retry': retry,
+                          'expected_status': test['expectedStatus'], 'final_status': test['status'],
+                      })
+          meta = {'source_sha': 'cf9c4ee431b145e9f14e1cd8d10a2855dce7a2f1',
+                  'project': 'mobile-webkit', 'headed_requested': True, 'target_count': 30,
+                  'exit_code': cli, 'identity_match': selected == expected}
+          for kind, rows in passes.items():
+              payload = dict(meta, partition=kind, attempts=len(rows),
+                             counts=dict(collections.Counter(r['status'] for r in rows)), results=rows)
+              (out / (kind + '.json')).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+              print(kind, payload['attempts'], payload['counts'])
+          assert selected == expected and len(passes['initial']) == 30, 'Incomplete/mismatched 30-case run'
+          assert not report.get('errors'), 'Playwright global error; inspect raw.json'
+          sys.exit(cli)
+          PY
+      - name: Upload local diagnostic reports only
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: issue12-headed-webkit
+          path: artifacts/issue12-headed/
+          if-no-files-found: error
+          retention-days: 5
