@@ -22,12 +22,93 @@ const UiIncomePreviewPanel = (() => {
     }
     function fingerprint(game) {
         return JSON.stringify([game.currentPlayerIndex, game.turnCount, game.phase,
-            [...(game.enabledLandmarks || [])], game.players.map(player => {
+            [...(game.enabledLandmarks || [])], game.marketSupply, game.lastDice1,
+            game.lastDice2, game.lastDiceResult, game.usedReroll, game.builtThisTurn,
+            game.hadAmusementParkAtRoll, game.players.map(player => {
                 const dormant = new Set(player.dormantCards || []);
                 return [player.name, player.coins, player.itVentureCoins, player.hasYakusho,
-                    player.landmarks, player.cards.map(card => [card.name, dormant.has(card)])];
+                    player.landmarks, player.cards.map(card => [card.name, card.effect, dormant.has(card)])];
             })]);
     }
+    // The engine clones canonical cards by name, copies seat/card order, balances,
+    // dormant identity, landmarks, city hall, IT and game settings; it resets
+    // pending effects and overwrites the simulated dice and roller. Keep the
+    // state key separate from the chosen roller/dice/harbor/target conditions.
+    function createCache(preview) {
+        let signature = null;
+        const results = new Map();
+        return Object.freeze({
+            evaluate(game, options) {
+                const next = fingerprint(game);
+                if (signature !== next) {
+                    results.clear();
+                    signature = next;
+                }
+                const key = JSON.stringify([options.rollerIndex, options.diceCount,
+                    options.harborBonus === true, options.playerIndex]);
+                if (!results.has(key)) results.set(key, preview.evaluate(game, options));
+                return results.get(key);
+            },
+        });
+    }
+
+    function buildCompactRows(result) {
+        if (!result?.available || !result.rows.length) return '<p>この状態では予測できません。</p>';
+        const means = result.rows.map(row => Math.round(row.target.mean * 100) / 100);
+        const best = Math.max(...means), worst = Math.min(...means);
+        return '<ul class="roll-income-outcomes">' + result.rows.map((row, index) => {
+            const mark = best === worst ? '' : means[index] === best ? '▲' : means[index] === worst ? '▼' : '';
+            const label = mark === '▲' ? ' 最良' : mark === '▼' ? ' 最悪' : '';
+            const range = row.target.min !== row.target.max ? '（平均）' : '';
+            return `<li aria-label="出目${row.dice}、${escape(amount(row.target.mean))}コイン${range}${label}"><span>${row.dice} →</span><strong>${escape(amount(row.target.mean))}</strong><span aria-hidden="true" class="roll-income-mark">${mark}</span></li>`;
+        }).join('') + '</ul>' + (best === worst ? '<small>全出目同じ収支</small>' : '');
+    }
+
+    function buildAllPlayersHtml(result, players) {
+        if (!result?.available) return '';
+        const headers = players.map((player, index) => `<th scope="col">席${index + 1} ${escape(player.name)}</th>`).join('');
+        const rows = result.rows.map(row => `<tr><th scope="row">${row.dice}</th><td>${escape(amount(row.probability * 100)) .replace(/^\\+/, '')}%</td>${row.players.map(value => {
+            const range = value.min !== value.max ? `<small>範囲 ${escape(amount(value.min))}〜${escape(amount(value.max))}</small>` : '';
+            return `<td>${escape(amount(value.mean))}${range}</td>`;
+        }).join('')}</tr>`).join('');
+        return `<div class="income-preview-table-scroll" tabindex="0" role="region" aria-label="全員の出目別収支"><table><caption>全員の予測純収支（コイン）</caption><thead><tr><th scope="col">出目</th><th scope="col">確率</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    function createCompact(dependencies) {
+        const d = dependencies;
+        let signature = null;
+        function refresh(game, eligible) {
+            const root = d.document.getElementById('rollIncomePreview');
+            if (!root) return false;
+            if (!eligible || !game?.players?.[game.currentPlayerIndex]) {
+                root.hidden = true;
+                if (signature !== null) root.innerHTML = '';
+                signature = null;
+                return false;
+            }
+            const next = fingerprint(game);
+            if (signature === next && !root.hidden) return false;
+            const playerIndex = game.currentPlayerIndex;
+            const player = game.players[playerIndex];
+            const counts = player.landmarks[d.stationName] ? [1, 2] : [1];
+            const results = counts.map(diceCount => d.preview.evaluate(game, {
+                playerIndex, rollerIndex: playerIndex, diceCount, harborBonus: false,
+            }));
+            const compact = results.map((result, index) =>
+                `<div class="roll-income-group"><b>${counts[index]}個振り</b>${buildCompactRows(result)}</div>`).join('');
+            const detail = results.map((result, index) =>
+                `<section><h4>${counts[index]}個振り</h4>${buildResultHtml(result)}${buildAllPlayersHtml(result, game.players)}</section>`).join('');
+            const harbor = counts.length === 2 && player.landmarks[d.harborName]
+                ? ' 港の+2を選ばない場合。' : '';
+            const open = root.querySelector('details')?.open === true;
+            root.innerHTML = `<h3>ロール前の収支予測（自分・コイン）</h3><div class="roll-income-groups">${compact}</div><small>▲最良 ▼最悪・別ダイスは平均。選択効果は未解決。${harbor}</small><details${open ? ' open' : ''}><summary>詳しい予測（確率・全員の収支・範囲）</summary><div class="roll-income-detail">${detail}</div></details>`;
+            root.hidden = false;
+            signature = next;
+            return true;
+        }
+        return Object.freeze({ refresh });
+    }
+
     function create(dependencies) {
         const d = dependencies || {};
         if (!d.document || typeof d.document.getElementById !== 'function' ||
@@ -125,7 +206,7 @@ const UiIncomePreviewPanel = (() => {
         }
         return Object.freeze({ init, refresh });
     }
-    return Object.freeze({ create, buildResultHtml });
+    return Object.freeze({ create, createCache, createCompact, fingerprint, buildCompactRows, buildResultHtml, buildAllPlayersHtml });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = UiIncomePreviewPanel;
 if (typeof window !== 'undefined') window.UiIncomePreviewPanel = UiIncomePreviewPanel;
