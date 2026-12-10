@@ -189,6 +189,8 @@ runTest('主導線は許可局面だけを評価し、駅の1個と2個を比較
     assert.ok(root.innerHTML.includes('▲'));
     assert.ok(root.innerHTML.includes('▼'));
     assert.ok(root.innerHTML.includes('全員の予測純収支'));
+    assert.ok(root.innerHTML.includes('16.67%'));
+    assert.ok(!root.innerHTML.includes('+16.67%'));
     assert.ok(root.innerHTML.includes('&lt;あなた&gt;'));
     assert.ok(!root.innerHTML.includes('<あなた>'));
     preview.refresh(f.game, true);
