@@ -7,6 +7,7 @@ const {
     summarizeTargetChoices,
     targetDistributionDistance,
     selectModelPair,
+    countExhaustedGames,
 } = require('./review-rl-candidate-screen.js');
 
 const REQUIRED_PLAYER_COUNTS = Object.freeze([3, 4, 5, 10]);
@@ -100,7 +101,7 @@ function buildPromotionReview(options) {
     const specialCoverage = candidateSpecial.total > 0 && candidateSpecial.total === baselineSpecial.total;
     const specialRegressionScenarios = newSpecialFailures(candidateSpecial, baselineSpecial);
     const specialRegression = candidateSpecial.passed < baselineSpecial.passed || specialRegressionScenarios.length > 0;
-    const exhausted = rows.reduce((sum, row) => sum + row.exhausted, 0);
+    const exhausted = countExhaustedGames(lineups, headToHead);
     const deltas = rows.map(row => row.lineupDelta);
     const averageLineupDelta = average(deltas);
     const minimumLineupDelta = Math.min(...deltas);

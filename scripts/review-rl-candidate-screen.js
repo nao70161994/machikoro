@@ -274,6 +274,13 @@ function lineupComparison(candidate, baseline) {
     };
 }
 
+function countExhaustedGames(lineups, headToHead) {
+    const sum = entries => (entries || []).reduce((total, entry) => total + Number(entry.exhausted || 0), 0);
+    // Older reports can omit one source. Never add the same direct match twice.
+    const direct = Math.max(Number(headToHead.totals?.exhausted || 0), sum(headToHead.entries));
+    return lineups.reduce((total, model) => total + sum(model.summaries), direct);
+}
+
 function buildReview(options) {
     const scope = options.scope;
     if (scope !== '2p' && scope !== 'mp') throw new Error('scope must be 2p or mp');
@@ -318,9 +325,7 @@ function buildReview(options) {
     const seatCycleCoverage = gameCounts.length > 0 && gameCounts.every(games => (
         Number.isSafeInteger(games) && games >= 50 && games % pairedPlayerCount === 0
     ));
-    const exhausted = lineups.reduce((sum, item) => sum + (item.summaries || []).reduce(
-        (entrySum, summary) => entrySum + Number(summary.exhausted || 0), 0
-    ), Number(headToHead.totals && headToHead.totals.exhausted || 0));
+    const exhausted = countExhaustedGames(lineups, headToHead);
     const direct = headToHead.totals && headToHead.totals.directAdvantage || {};
     const directCoverage = Object.prototype.hasOwnProperty.call(direct, 'candidateAdvantageSignificant') &&
         Object.prototype.hasOwnProperty.call(direct, 'baselineAdvantageSignificant');
@@ -455,6 +460,7 @@ module.exports = {
     modelEvidence,
     readTrainingEvidence,
     selectModelPair,
+    countExhaustedGames,
     buildReview,
     renderText,
 };

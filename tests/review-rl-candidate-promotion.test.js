@@ -74,6 +74,7 @@ function writePromotionFixture(options = {}) {
                     : { lower: 0.4, upper: 0.6 },
         },
     }));
+    if (options.extraExhausted) entries.push({ ...entries[1], exhausted: 1, lineup: ['candidate', 'baseline', 'normal', 'normal'] });
     const directAdvantage = options.omitAggregateDirect ? {} : {
         candidateAdvantageSignificant: Boolean(options.candidateSignificant),
         baselineAdvantageSignificant: Boolean(options.aggregateBaselineSignificant),
@@ -85,7 +86,7 @@ function writePromotionFixture(options = {}) {
         maxSteps: options.maxSteps ?? 1200,
         entries,
         totals: {
-            exhausted: options.exhausted ?? 0,
+            exhausted: options.directExhausted ?? options.exhausted ?? 0,
             directAdvantage,
         },
     }));
@@ -105,6 +106,15 @@ function withFixture(options, callback) {
         fs.rmSync(dir, { recursive: true, force: true });
     }
 }
+
+runTest('昇格判定は同人数の追加構成と集計欄の枯渇を見落とさず重複計上しない', () => {
+    for (const options of [{ extraExhausted: true }, { directExhausted: 1 }, { extraExhausted: true, directExhausted: 1 }]) {
+        withFixture({ ...options, games: 300, candidateSignificant: true }, review => {
+            assert.strictEqual(review.recommendation, 'reject-exhaustion');
+            assert.strictEqual(review.exhausted, 1);
+        });
+    }
+});
 
 runTest('review candidate promotion: 100戦以上の全人数帯直接優位を300戦へ進める', () => {
     withFixture({ games: 120, candidateSignificant: true }, review => {
