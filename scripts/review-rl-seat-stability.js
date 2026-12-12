@@ -32,7 +32,7 @@ function addArrays(target, values) {
 }
 
 function seatRange(rates, games) {
-    const seatRates = rates.filter((_, index) => games[index] > 0);
+    const seatRates = games ? rates.filter((_, index) => games[index] > 0) : rates;
     if (seatRates.length === 0) return { min: 0, max: 0, gap: 0 };
     const min = Math.min(...seatRates);
     const max = Math.max(...seatRates);

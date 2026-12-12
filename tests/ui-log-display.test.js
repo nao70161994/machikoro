@@ -433,3 +433,9 @@ undefined);
     game.log.push(income);
     assert.strictEqual(read(), null, '復元直後の差分は再生しない');
 }
+
+assert.strictEqual(UiLogDisplay.extractLogDetails('🚚 麦畑をあをいに渡して+4コイン').target, 'あをい');
+assert.strictEqual(UiLogDisplay.extractLogDetails('👤 ほのかのターン').actor, 'ほのか');
+assert.deepStrictEqual(UiLogDisplay.extractLogDetails('🌽 ほのかのコーン畑発動 → +2コイン'), {
+    actor: 'ほのか', target: '', subject: 'コーン畑', amount: '+2',
+});

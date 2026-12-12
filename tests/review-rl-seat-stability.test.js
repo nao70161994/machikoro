@@ -5,6 +5,7 @@ const { runTest } = require('./helpers/test-utils');
 const {
     parseArgs,
     buildSeatStabilityReport,
+    seatRange,
     renderText,
 } = require('../scripts/review-rl-seat-stability.js');
 
@@ -93,4 +94,9 @@ runTest('旧形式で末尾席が欠けても最小試合数に未対戦席を�
     assert.deepStrictEqual(report.lineups[0].seatGames, [2, 0, 0]);
     assert.strictEqual(report.minGamesPerSeat, 0);
     assert.strictEqual(report.maxSeatGap, 0);
+});
+
+runTest('seatRange は従来の勝率配列だけの呼び出しにも対応する', () => {
+    assert.deepStrictEqual(seatRange([0.25, 0.75]), { min: 0.25, max: 0.75, gap: 0.5 });
+    assert.deepStrictEqual(seatRange([]), { min: 0, max: 0, gap: 0 });
 });
