@@ -148,6 +148,38 @@ runTest('eval-rl-head-to-head はpaired seed blockをまとめて再標本化す
     assert.ok(renderText(report).includes('pairedBootstrap blocks=4'));
 });
 
+runTest('eval-rl-head-to-head は中断指定時のみ枯渇した構成までを集計して後続を実行しない', () => {
+    const lineups = [
+        ['candidate', 'baseline', 'normal'],
+        ['candidate', 'baseline', 'strong'],
+        ['candidate', 'baseline', 'expert'],
+    ];
+    for (const abortOnExhaustion of [true, false]) {
+        const calls = [];
+        const report = evaluateHeadToHead({
+            candidateModel: model,
+            baselineModel: model,
+            lineups,
+            games: 3,
+            abortOnExhaustion,
+        }, options => {
+            calls.push(options.players[2]);
+            const exhausted = options.players[2] === 'strong' ? 1 : 0;
+            return {
+                games: exhausted && abortOnExhaustion ? 1 : 3,
+                wins: {},
+                exhausted,
+                matchLog: [],
+                buildStatsByDifficulty: {},
+            };
+        });
+        assert.deepStrictEqual(calls, abortOnExhaustion ? ['normal', 'strong'] : ['normal', 'strong', 'expert']);
+        assert.strictEqual(report.entries.length, calls.length);
+        assert.strictEqual(report.totals.games, abortOnExhaustion ? 4 : 9);
+        assert.strictEqual(report.totals.exhausted, 1);
+    }
+});
+
 runTest('eval-rl-head-to-head はseed 0をpaired評価へそのまま渡す', () => {
     const calls = [];
     evaluateHeadToHead({
