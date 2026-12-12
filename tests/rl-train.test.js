@@ -1341,6 +1341,22 @@ cur.landmarks["駅"] = cur.landmarks["港"] = True
 dormant._proc_red(cur, 0, 5)
 revived_french = owner.dormant["高級フレンチ"]
 
+from scripts.rl.game_env import ACT_BUY_LM_BASE, LANDMARK_ORDER, PHASE_BUILD
+for venture in (False, True):
+    final = MachikoroEnv(enabled_lm=LANDMARK_ORDER[:1])
+    final.phase = PHASE_BUILD
+    final.players[0].coins = 100
+    if venture:
+        final._add_one_card(final.players[0], "ITベンチャー")
+    turn = final.turn_count
+    assert final.step(ACT_BUY_LM_BASE) == (True, 0)
+    assert final.current == 0 and final.turn_count == turn and not final.pending_it
+
+cutoff = MachikoroEnv(player_count=2, max_turns=1)
+cutoff.players[0].coins = 100
+cutoff._do_next_turn()
+assert cutoff.done and cutoff.winner is None
+
 winery = MachikoroEnv(player_count=2)
 wp = winery.players[0]
 wp.cards["ワイナリー"] = 2

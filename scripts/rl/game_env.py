@@ -403,11 +403,11 @@ class MachikoroEnv:
                         if p.has_won(self.enabled_lm):
                             built_winning_landmark = True
 
-            winner_index = self.current if built_winning_landmark else None
-            self._next_turn()
             if built_winning_landmark:
                 self.done = True
-                self.winner = winner_index
+                self.winner = self.current
+            else:
+                self._next_turn()
 
         return self.done, self.winner
 
@@ -750,12 +750,9 @@ class MachikoroEnv:
         self.turn_count += 1
         self._reset_turn()
         if self.turn_count >= self.max_turns:
-            self.done   = True
-            coins = [pl.coins for pl in self.players]
-            if coins.count(max(coins)) > 1:
-                self.winner = None
-            else:
-                self.winner = coins.index(max(coins))
+            # A simulation cutoff does not satisfy the landmark win condition.
+            self.done = True
+            self.winner = None
 
     def _reset_turn(self):
         self.phase         = PHASE_ROLL
