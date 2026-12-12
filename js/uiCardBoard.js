@@ -39,9 +39,10 @@ const UiCardBoard = (() => {
             art: options.renderFacilityArt || (typeof UiBuildMenu !== 'undefined' ? UiBuildMenu.renderFacilityArt : () => ''),
         };
     }
-    function constructionOwner(player, options) {
+    function playerLabel(player, players, index) {
+        if (!players) return player.name;
         const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
-        return display.seatDisplayName(options.players, options.playerIndex) || player.name;
+        return display.seatDisplayName(players, index) || player.name;
     }
     function buildConstructionReceiptHtml(player, options = {}) {
         if (!player || typeof options.name !== 'string' || !options.name) return '';
@@ -56,7 +57,7 @@ const UiCardBoard = (() => {
         const detail = landmark ? `ランドマーク完成 · 目標 ${built}/${names.length}` : `建設完了 · 現在の所有 ×${count}`;
         const action = landmark ? 'showLandmarkDetail' : 'showCardDetail';
         const subjectAttribute = landmark ? 'data-landmark-name' : 'data-card-name';
-        const owner = constructionOwner(player, options);
+        const owner = playerLabel(player, options.players, options.playerIndex);
         const detailHtml = landmark
             ? `<span class="cardboard-build-receipt-detail">ランドマーク完成</span><span class="cardboard-build-receipt-progress"><span>目標</span><strong>${built}/${names.length}</strong></span>`
             : `<span class="cardboard-build-receipt-detail">${escape(detail)}</span>`;
@@ -67,7 +68,7 @@ const UiCardBoard = (() => {
         const card = (player?.cards || []).find(candidate => candidate.name === options.name);
         if (!card || !Number.isSafeInteger(card.cost) || card.cost < 0) return '';
         const { escape, art } = helpers(options);
-        return `<span class="cardboard-build-notice-art">${art(card.name, false, card.category)}</span><span class="cardboard-build-notice-copy"><span class="cardboard-build-notice-owner">${escape(constructionOwner(player, options))}が建設</span><strong>${escape(card.name)}</strong><span class="cardboard-build-notice-price">建設費 ${card.cost}コイン</span></span>`;
+        return `<span class="cardboard-build-notice-art">${art(card.name, false, card.category)}</span><span class="cardboard-build-notice-copy"><span class="cardboard-build-notice-owner">${escape(playerLabel(player, options.players, options.playerIndex))}が建設</span><strong>${escape(card.name)}</strong><span class="cardboard-build-notice-price">建設費 ${card.cost}コイン</span></span>`;
     }
 
     function landmarkNames(player, options) {
@@ -144,7 +145,7 @@ const UiCardBoard = (() => {
             let transferred = false;
             const endpoint = index => index === null ? '銀行'
                 : Number.isInteger(index) && index >= 0 && index < players.length ? `席${index + 1}` : null;
-            const recipient = players[group.owner].name || `席${group.owner + 1}`;
+            const recipient = playerLabel(players[group.owner], players, group.owner) || `席${group.owner + 1}`;
             for (const event of validEvents) {
                 if (event.owner !== group.owner || event.subject !== group.name) continue;
                 if (event.amount > 0) transferred = true;
@@ -153,7 +154,7 @@ const UiCardBoard = (() => {
                 routes.set(JSON.stringify([from, to]), { from, to });
             }
             const paths = completeRoutes && transferred ? [...routes.values()] : [];
-            const caption = transferred ? `${recipient} ${signed}コイン` : '0コイン · 移動なし';
+            const caption = transferred ? `${recipient} ${signed}コイン` : `${recipient} 0コイン · 移動なし`;
             const accessibleLabel = paths.length ? `${label}。確定した送金経路：${paths.map(path => `${path.from}から${path.to}`).join('、')}` : label;
             previews.push(`<span class="cardboard-event-preview-card" style="--cardboard-preview-delay:${previews.length * 700}ms" role="group" data-player-index="${group.owner}" data-card-name="${escape(group.name)}" title="${escape(accessibleLabel)}" aria-label="${escape(accessibleLabel)}"><span class="cardboard-event-preview-art" aria-hidden="true">${art(group.name, false, category)}</span><span class="cardboard-event-preview-name">${groups.size > 1 ? `<span class="cardboard-preview-progress" aria-hidden="true">${previews.length + 1}/${groups.size} </span>` : ''}${escape(group.name)}</span><span class="cardboard-event-preview-owner">${escape(caption)}</span></span>`);
             if (previews.length === limit) break;
@@ -261,7 +262,7 @@ const UiCardBoard = (() => {
         const nextLandmarkGuide = options.winnerCollection !== true && index === options.selfIndex
             ? nextLandmarkGuideHtml(player, unbuiltLandmarks, options, escape) : '';
         const ownedCardCount = Array.isArray(player.cards) ? player.cards.length : 0;
-        const facilityShelfLabel = `${player.name}の施設、${grouped.size}種類、合計${ownedCardCount}枚`;
+        const facilityShelfLabel = `${playerLabel(player, options.players, index)}の施設、${grouped.size}種類、合計${ownedCardCount}枚`;
         const townScenery = grouped.size > 0 && grouped.size <= 2 && ownedCardCount <= 4 &&
             typeof options.renderTownScenery === 'function'
             ? `<div class="cardboard-town-vignette" aria-hidden="true"><span class="cardboard-town-vignette-caption">街の風景</span>${options.renderTownScenery(player, new Set(names))}</div>` : '';
@@ -278,7 +279,7 @@ const UiCardBoard = (() => {
         if (options.winnerCollection === true) {
             // A static final collection: never carry activation events or scenery
             // into a result presentation. Cards keep their shared detail actions.
-            return `<section class="cardboard-winner-collection" tabindex="0" aria-label="${escape(player.name)}の最終所有カード"><h2>${escape(heading)}</h2><p class="cardboard-winner-scroll-help">上下にスクロールして全カードを確認 · カードを選ぶと詳細</p><h3 class="cardboard-landmark-heading">完成ランドマーク <span>${builtCount}/${names.length}</span></h3><div class="cardboard-landmarks">${landmarks || '<p class="cardboard-empty">対象ランドマークなし</p>'}</div>${facilityHeading}<div class="cardboard-cards" role="group" aria-label="${escape(facilityShelfLabel)}">${cards || '<p class="cardboard-empty">所有施設なし</p>'}</div></section>`;
+            return `<section class="cardboard-winner-collection" tabindex="0" aria-label="${escape(playerLabel(player, options.players, index))}の最終所有カード"><h2>${escape(heading)}</h2><p class="cardboard-winner-scroll-help">上下にスクロールして全カードを確認 · カードを選ぶと詳細</p><h3 class="cardboard-landmark-heading">完成ランドマーク <span>${builtCount}/${names.length}</span></h3><div class="cardboard-landmarks">${landmarks || '<p class="cardboard-empty">対象ランドマークなし</p>'}</div>${facilityHeading}<div class="cardboard-cards" role="group" aria-label="${escape(facilityShelfLabel)}">${cards || '<p class="cardboard-empty">所有施設なし</p>'}</div></section>`;
         }
         if (options.contentOnly === true) return content;
         return `<section class="cardboard-player${index === options.selfIndex ? ' cardboard-player-self' : ''}${index === options.currentIndex ? ' cardboard-player-current' : ''}" data-cardboard-player-index="${index}">${content}</section>`;
@@ -326,11 +327,12 @@ const UiCardBoard = (() => {
             const showingDetails = options.focusMode === true && index === options.selectedIndex;
             // Keep short trailing identifiers visible when a common name prefix
             // is ellipsized. Preserve the exact name and its accessible label.
+            const duplicateName = playerLabel(player, players, index) !== player.name;
             const nameParts = typeof player.name === 'string' ? player.name.match(/^(.*)(・[0-9]{1,2})$/u) : null;
             const rosterName = nameParts
                 ? `<span class="cardboard-roster-name-main">${escape(nameParts[1])}</span><span class="cardboard-roster-name-id">${escape(nameParts[2])}</span>`
                 : escape(player.name);
-            return `<button type="button" class="cardboard-roster-seat${facilityCount >= 100 ? ' cardboard-roster-three-digits' : ''}${index === options.selfIndex ? ' cardboard-roster-self' : ''}${activationCount ? ' cardboard-roster-activated' : ''}" data-cardboard-player-index="${index}" tabindex="${index === rovingIndex ? '0' : '-1'}" title="席${index + 1}・${escape(player.name)}" aria-pressed="${index === options.selectedIndex}" aria-label="席${index + 1}・${escape(player.name)}${roleLabels}${showingDetails ? '、施設カードを選択中' : ''}${kindLabel ? `、${escape(kindLabel)}` : ''}、${escape(player.coins)}コイン、施設 ${facilityCount}枚、目標 ${built}/${names.length}${nearWin ? '、勝利まであと1棟' : ''}${activationCount ? `、今回施設発動 ${activationCount}回` : ''}"${index === options.currentIndex ? ' aria-current="true"' : ''}><strong><span class="cardboard-roster-seat-number">席${index + 1}</span>${kindIcon}<span class="cardboard-roster-name${nameParts ? ' cardboard-roster-name-with-id' : ''}">${rosterName}</span>${roles}${activationBadge}</strong><span class="cardboard-roster-summary"><span class="cardboard-roster-summary-text"><b class="cardboard-roster-coins">${escape(player.coins)}<span>コイン</span></b><span class="cardboard-roster-facilities"><span>施設</span><b>${facilityCount}</b>枚</span><span class="cardboard-roster-progress"><span> · 目標 </span><b>${built}/${names.length}</b></span></span></span><small class="cardboard-roster-trend">${trend}</small><span aria-hidden="true" class="seat-skyline${nearWin ? ' seat-near-win' : ''}">${progress}</span></button>`;
+            return `<button type="button" class="cardboard-roster-seat${facilityCount >= 100 ? ' cardboard-roster-three-digits' : ''}${index === options.selfIndex ? ' cardboard-roster-self' : ''}${activationCount ? ' cardboard-roster-activated' : ''}" data-cardboard-player-index="${index}" tabindex="${index === rovingIndex ? '0' : '-1'}" title="席${index + 1}・${escape(player.name)}" aria-pressed="${index === options.selectedIndex}" aria-label="席${index + 1}・${escape(player.name)}${roleLabels}${showingDetails ? '、施設カードを選択中' : ''}${kindLabel ? `、${escape(kindLabel)}` : ''}、${escape(player.coins)}コイン、施設 ${facilityCount}枚、目標 ${built}/${names.length}${nearWin ? '、勝利まであと1棟' : ''}${activationCount ? `、今回施設発動 ${activationCount}回` : ''}"${index === options.currentIndex ? ' aria-current="true"' : ''}><strong><span class="cardboard-roster-seat-number${duplicateName ? ' cardboard-duplicate-seat' : ''}">席${index + 1}</span>${kindIcon}<span class="cardboard-roster-name${nameParts ? ' cardboard-roster-name-with-id' : ''}">${rosterName}</span>${roles}${activationBadge}</strong><span class="cardboard-roster-summary"><span class="cardboard-roster-summary-text"><b class="cardboard-roster-coins">${escape(player.coins)}<span>コイン</span></b><span class="cardboard-roster-facilities"><span>施設</span><b>${facilityCount}</b>枚</span><span class="cardboard-roster-progress"><span> · 目標 </span><b>${built}/${names.length}</b></span></span></span><small class="cardboard-roster-trend">${trend}</small><span aria-hidden="true" class="seat-skyline${nearWin ? ' seat-near-win' : ''}">${progress}</span></button>`;
         }).join('')}</nav>`;
     }
     return Object.freeze({ townStage, buildPlayerHtml, buildRosterHtml, buildConstructionReceiptHtml, buildFacilityConstructionNoticeHtml, buildActivationPreviewHtml, selectTableIndices, eventFocusSeatIndex });

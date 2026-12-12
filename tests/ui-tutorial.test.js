@@ -232,3 +232,11 @@ runTest('カード卓のガイドは開始時と横持ちでも全文を折り�
         }
     }
 });
+
+runTest('オンラインの操作待ちガイドは同名の手番を席で案内する', () => {
+    const options = makeOptions({ isOnlineGame: true, myPlayerIndex: 1 });
+    options.game.players = [{ name: 'Alice' }, { name: 'Alice' }];
+    const waiting = UiTutorial.getMessage(options);
+    assert.ok(waiting.body.includes('席1 · Aliceの操作待ち'));
+    assert.strictEqual(waiting.tags[0], '席1 · Alice');
+});

@@ -1,5 +1,5 @@
 'use strict';
-/* global PlazaField */
+/* global PlazaField, UiPlayerDisplay */
 
 const UiBuildMenu = (() => {
     // Retain buttons and loaded SVGs across income, inventory and turn updates.
@@ -880,8 +880,9 @@ const UiBuildMenu = (() => {
                     ? players[entry.playerIndex] : null;
                 const turn = Number.isSafeInteger(entry && entry.turnCount) && entry.turnCount >= 0
                     ? `${entry.turnCount + 1}ターン目` : '';
+                const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
                 const actor = player && typeof player.name === 'string'
-                    ? `${escapeText(player.name)}の建設後` : '';
+                    ? `${escapeText(display.seatDisplayName(players, entry.playerIndex))}の建設後` : '';
                 const context = [turn, actor].filter(Boolean).join('・');
                 return `<li>${context ? `<span class="market-refill-context">${context}</span>` : ''}${summary || '補充カードなし'}</li>`;
             }).join('')}</ol></details>`

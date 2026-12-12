@@ -463,3 +463,13 @@ runTest('背景は初期街・重複購入・建設・Undoと有効ランドマ�
     town.landmarks['駅'] = false;
     assert.strictEqual(UiCardBoard.townStage(town, enabled), 'street');
 });
+
+runTest('同名の森林は0コインでも発動表示の所有席を区別する', () => {
+    const players = [{ name: '街' }, { name: '街' }];
+    const activations = players.map((_, owner) => ({
+        facility: true, owner, subject: '森林', from: null, to: owner, amount: owner,
+    }));
+    const html = UiCardBoard.buildActivationPreviewHtml({ activations }, players, { cards: [forest] });
+    assert.ok(html.includes('席1 · 街 0コイン · 移動なし'));
+    assert.ok(html.includes('席2 · 街 +1コイン'));
+});

@@ -156,7 +156,8 @@ function evaluateHeadToHead(options = {}, runner = runSeries) {
     const lineups = options.lineups && options.lineups.length > 0
         ? options.lineups
         : [['candidate', 'baseline']];
-    const entries = lineups.map((lineup, index) => {
+    const entries = [];
+    for (const [index, lineup] of lineups.entries()) {
         const players = roleLineup(lineup);
         assertRlModelLineupCompatible(candidateModel, [players], 'candidate model');
         assertRlModelLineupCompatible(baselineModel, [players], 'baseline model');
@@ -178,11 +179,12 @@ function evaluateHeadToHead(options = {}, runner = runSeries) {
                 ? progress => options.onProgress({ ...progress, lineup: lineup.slice(), index })
                 : null,
         });
-        return summarizeResult(lineup, result, {
+        entries.push(summarizeResult(lineup, result, {
             bootstrapIterations: options.bootstrapIterations,
             bootstrapSeed: (options.seed ?? 1) + index,
-        });
-    });
+        }));
+        if (options.abortOnExhaustion === true && result.exhausted > 0) break;
+    }
     const totals = {
         games: entries.reduce((sum, entry) => sum + entry.games, 0),
         candidateWins: entries.reduce((sum, entry) => sum + entry.candidateWins, 0),

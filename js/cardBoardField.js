@@ -1394,7 +1394,7 @@ const CardBoardField = (() => {
         if (!dialog?.open) return;
         const player = facts?.game?.players?.[townIndex];
         if (!enabled() || !player) { closeTown(false); return; }
-        node('cardboardTownHeading').textContent = `${player.name}の街`;
+        node('cardboardTownHeading').textContent = `${UiPlayerDisplay.seatDisplayName(facts.game.players, townIndex)}の街`;
         replaceHtml(node('cardboardTownContent'), UiBuildMenu.renderTownHtml(player, facts.enabledLandmarks));
         const owned = new Map();
         for (const card of player.cards || []) owned.set(card.name, (owned.get(card.name) || 0) + 1);
@@ -1915,12 +1915,12 @@ const CardBoardField = (() => {
                 const change = entry.income - entry.payment;
                 const player = game.players[entry.index];
                 return player && Number.isSafeInteger(change) && change !== 0
-                    ? [`${player.name} ${change > 0 ? '+' : ''}${change}コイン`] : [];
+                    ? [`${UiPlayerDisplay.seatDisplayName(game.players, entry.index)} ${change > 0 ? '+' : ''}${change}コイン`] : [];
             });
             if (changes.length) parts.push(changes.join('、'));
             else if (!events.incomplete) parts.push('コインの増減なし');
         }
-        if (constructionName) parts.push(`${game.players[construction.actorIndex]?.name || 'プレイヤー'}が${constructionName}${construction.kind === 'landmark' ? 'を完成' : 'を建設'}`);
+        if (constructionName) parts.push(`${UiPlayerDisplay.seatDisplayName(game.players, construction.actorIndex) || 'プレイヤー'}が${constructionName}${construction.kind === 'landmark' ? 'を完成' : 'を建設'}`);
         if (events.incomplete) parts.push('一部の収支は内訳で確認');
         result.textContent = parts.join(' · ');
         result.hidden = !events.dice && !constructionName;
@@ -1994,7 +1994,7 @@ const CardBoardField = (() => {
             const announcer = node('buildStatusAnnouncer');
             if (announcer) {
                 const announcements = buildMilestones.map(build => {
-                    const playerName = game.players[build.playerIndex]?.name || `席${build.playerIndex + 1}`;
+                    const playerName = UiPlayerDisplay.seatDisplayName(game.players, build.playerIndex) || `席${build.playerIndex + 1}`;
                     return build.landmark
                         ? `${playerName}がランドマーク「${build.name}」を完成させました`
                         : `${playerName}が施設「${build.name}」を建設しました`;
@@ -2030,7 +2030,7 @@ const CardBoardField = (() => {
         const validIndex = index => Number.isInteger(index) && index >= 0 && index < game.players.length;
         const currentIndex = validIndex(game.currentPlayerIndex) ? game.currentPlayerIndex : 0;
         const turnLabel = node('cardboardTurnLabel');
-        const turnName = `${game.players[currentIndex].name}の手番`;
+        const turnName = `${UiPlayerDisplay.seatDisplayName(game.players, currentIndex)}の手番`;
         if (turnLabel && turnLabel.textContent !== turnName) turnLabel.textContent = turnName;
         if (buildNoticeContext && (buildNoticeContext.session !== session || buildNoticeContext.turn !== game.turnCount ||
                 buildNoticeContext.actor !== currentIndex || facts.replaying || game.phase !== GAME_PHASES.BUILD)) {
@@ -2149,7 +2149,7 @@ const CardBoardField = (() => {
             panel.classList.toggle('cardboard-player-selected', index === selectedIndex);
             /** @type {HTMLElement} */ (panel).dataset.seatPosition = position;
             replacePlayerHtml(panel, UiCardBoard.buildPlayerHtml(game.players[index], {
-                index, selfIndex, currentIndex, enabledLandmarks, escapeHtml, events, contentOnly: true,
+                index, players: game.players, selfIndex, currentIndex, enabledLandmarks, escapeHtml, events, contentOnly: true,
                 playerSettings: facts.playerSettings,
                 renderPlayerKindIcon: UiPlayerDisplay.renderPlayerKindIcon,
                 playerKindAccessibleLabel: UiPlayerDisplay.playerKindAccessibleLabel,

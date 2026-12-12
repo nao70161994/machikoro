@@ -529,5 +529,6 @@ runTest('同名のローカル対戦で手番表示と送金の読み上げに�
     });
     assert.strictEqual(view.coinChangeAnnouncement, '席1 · 空 -2コイン、席2 · 空 +2コイン');
     assert.strictEqual(view.turnPlayerName, '席2 · 空');
+    assert.strictEqual(view.turnTransition.name, '席2 · 空');
     assert.ok(view.statusText.includes('席2 · 空のターン'));
 });
