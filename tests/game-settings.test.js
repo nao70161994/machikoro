@@ -44,7 +44,10 @@ runTest('game settings はonline RL model欠落と未知IDだけを拒否対象�
 });
 
 runTest('game settings はCPU速度と有効カードの既存fallbackを維持する', () => {
-    assert.strictEqual(settings.normalizeCpuSpeed('bad'), 1500);
+    for (const invalid of ['bad', ' ', null, true, [500], { toString: null }]) {
+        assert.strictEqual(settings.normalizeCpuSpeed(invalid), 1500);
+    }
+    assert.strictEqual(settings.normalizeCpuSpeed('1234.9'), 1234);
     assert.strictEqual(settings.normalizeCpuSpeed(-1), 0);
     assert.strictEqual(settings.normalizeCpuSpeed(1234.9), 1234);
     assert.strictEqual(settings.normalizeCpuSpeed(99999), 5000);
