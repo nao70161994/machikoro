@@ -1,6 +1,6 @@
 'use strict';
 
-const { leaveRoomMembership } = require('./roomSocketRuntime');
+const { leaveRoomMembership, stageHostChange, commitHostChange } = require('./roomSocketRuntime');
 
 function makeExistingRoomRestoreRuntime(dependencies = {}) {
     const required = [
@@ -50,10 +50,7 @@ function makeExistingRoomRestoreRuntime(dependencies = {}) {
             },
             isHostConnected: () => dependencies.isHostConnected(input),
             setHostPlayer: () => {
-                // Stage the epoch and payload together so a failed write can be retried.
-                const room = { ...input.room };
-                if (room.gameStartPayload) room.gameStartPayload = { ...room.gameStartPayload };
-                candidate = { ...input, room };
+                candidate = { ...input, room: stageHostChange(input.room) };
                 dependencies.setHostPlayer(candidate);
             },
             emitHostChanged: () => dependencies.emitHostChanged(input),
@@ -64,10 +61,7 @@ function makeExistingRoomRestoreRuntime(dependencies = {}) {
                     if (player?.id === input.socket.id) player.id = null;
                     leaveRoomMembership(input.socket, input.roomId);
                 } else {
-                    // Existing rejoin consumers retain the original start payload.
-                    const { gameStartPayload, ...committed } = candidate.room;
-                    Object.assign(input.room, committed);
-                    if (gameStartPayload) Object.assign(input.room.gameStartPayload, gameStartPayload);
+                    commitHostChange(input.room, candidate.room);
                 }
                 return persistence;
             },

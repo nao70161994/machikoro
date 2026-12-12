@@ -1,5 +1,21 @@
 'use strict';
 
+const { leaveRoomMembership, stageHostChange, commitHostChange } = require('./roomSocketRuntime');
+
+// Only failed rejoin writes can be retried here. Unrelated canonical failures
+// (including a rejected action write) must remain closed.
+const pendingRejoinWrites = new WeakSet();
+
+function blockRejoinWrite(room) {
+    room.canonicalStateUnavailable = true;
+    pendingRejoinWrites.add(room);
+}
+
+function detachFailedRejoin(socket, roomId, player) {
+    if (player.id === socket.id) player.id = null;
+    leaveRoomMembership(socket, roomId);
+}
+
 const ONLINE_REMATCH_IDENTITY_EVENT = 'onlineRematchIdentity';
 
 function isPreviousGenerationToken(room, player, payloadGeneration, presentedTokenHash) {
@@ -25,7 +41,7 @@ function consumePreviousGenerationToken(roomId, room, player, persistRoomCanonic
     delete player.previousReconnectTokenGeneration;
     const persistence = persistRoomCanonicalState(roomId, room, 'rematch-reconnect-token-consumed');
     if (persistence && persistence.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
-        room.canonicalStateUnavailable = true;
+        blockRejoinWrite(room);
         return false;
     }
     return true;
@@ -52,10 +68,7 @@ function deliverPreviousGenerationIdentity(socket, roomId, room, player, persist
                 roomId, room, player, persistRoomCanonicalState
             );
             if (consumed === false && room.canonicalStateUnavailable === true) {
-                player.id = null;
-                if (typeof socket.leave === 'function') socket.leave(roomId);
-                if (socket.roomId === roomId) delete socket.roomId;
-                if (socket.playerIndex === playerIndex) delete socket.playerIndex;
+                detachFailedRejoin(socket, roomId, player);
                 emitAppError(socket, 'CANONICAL_STATE_UNAVAILABLE');
             }
         });
@@ -115,7 +128,7 @@ function registerRejoinSocketHandler(socket, dependencies) {
         if (!isValidRoomId(roomId)) { emitAppError(socket, 'ROOM_NOT_FOUND'); return; }
         const room = rooms[roomId];
         if (!room) { emitAppError(socket, 'ROOM_NOT_FOUND'); return; }
-        if (room.canonicalStateUnavailable === true) {
+        if (room.canonicalStateUnavailable === true && !pendingRejoinWrites.has(room)) {
             emitAppError(socket, 'CANONICAL_STATE_UNAVAILABLE');
             return;
         }
@@ -184,6 +197,19 @@ function registerRejoinSocketHandler(socket, dependencies) {
         socket.gameSchemaCapabilities = schemaResolution.capabilities;
         const admission = admitRejoin(socket, roomId, playerIndex);
         if (!admission.ok) { emitAppError(socket, admission.message); return; }
+        if (pendingRejoinWrites.has(room)) {
+            // Re-save the last safe state after authentication and rate limits.
+            // Never reinstate a consumed token or expose a tentative host.
+            const recovered = { ...room };
+            delete recovered.canonicalStateUnavailable;
+            const retry = persistRoomCanonicalState(roomId, recovered, 'rejoin-recovery');
+            if (retry?.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
+                emitAppError(socket, retry.errorCode);
+                return;
+            }
+            pendingRejoinWrites.delete(room);
+            delete room.canonicalStateUnavailable;
+        }
         const renewToken = usesPreviousGenerationToken && !tokenPlayer.reconnectToken;
         if (renewToken) {
             const previousHashes = room.gameStartPayload.reconnectTokenHashes;
@@ -218,16 +244,19 @@ function registerRejoinSocketHandler(socket, dependencies) {
         if (usesPreviousGenerationToken) {
             if (!deliverPreviousGenerationIdentity(
                 socket, roomId, room, player, persistRoomCanonicalState, emitAppError
-            )) return;
+            ) || room.canonicalStateUnavailable === true) return;
         }
         if (!isRoomHostConnected(room)) {
-            setRoomHostPlayerIndex(room, playerIndex);
-            const persistence = persistRoomCanonicalState(roomId, room, 'host-reselected');
-            if (persistence && persistence.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
-                room.canonicalStateUnavailable = true;
-                emitAppError(socket, 'CANONICAL_STATE_UNAVAILABLE');
+            const candidate = stageHostChange(room);
+            setRoomHostPlayerIndex(candidate, playerIndex);
+            const persistence = persistRoomCanonicalState(roomId, candidate, 'host-reselected');
+            if (persistence?.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
+                blockRejoinWrite(room);
+                detachFailedRejoin(socket, roomId, player);
+                emitAppError(socket, persistence.errorCode);
                 return;
             }
+            commitHostChange(room, candidate);
             emitRoomHostChanged(roomId, room, io);
             log(`ホスト再選出: ${roomId} → プレイヤー${room.hostPlayerIndex}`);
         }
@@ -236,6 +265,7 @@ function registerRejoinSocketHandler(socket, dependencies) {
         if (!usesPreviousGenerationToken) {
             const consumed = consumePreviousGenerationToken(roomId, room, player, persistRoomCanonicalState);
             if (consumed === false && room.canonicalStateUnavailable === true) {
+                detachFailedRejoin(socket, roomId, player);
                 emitAppError(socket, 'CANONICAL_STATE_UNAVAILABLE');
                 return;
             }
