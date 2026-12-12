@@ -109,3 +109,29 @@ for (const sample of [
         expect(await page.locator('#pwaUpdateBanner').evaluate(banner => banner.parentElement === document.body)).toBe(true);
     });
 }
+
+test('同名の勝者と他席を320pxの結果画面で識別できる', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await stubAds(page);
+    await page.goto('/');
+    await selectDesignTheme(page, 'cardboard');
+    await page.evaluate(() => {
+        startGameNow(3, ['空', '陸', '空'].map(name => ({ type: 'human', name })));
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.players[0].name = game.players[2].name = '空';
+        game.players[1].name = '陸';
+        game.currentPlayerIndex = 2;
+        for (const name of getEnabledLandmarkSelection()) {
+            if (Player.isKnownLandmark(name)) game.currentPlayer().landmarks[name] = true;
+        }
+        render();
+    });
+    const title = page.locator('.winner-title-name');
+    await expect(title).toHaveText('席3 · 空');
+    await expect(title).toBeInViewport();
+    await expect(page.locator('.winner-stats')).toContainText('席1 · 空');
+    await expect(page.locator('.winner-stats')).toContainText('席3 · 空');
+    const screenshot = testInfo.outputPath('winner-duplicate-seats.png');
+    await page.screenshot({ path: screenshot, animations: 'disabled' });
+    await testInfo.attach('winner-duplicate-seats', { path: screenshot, contentType: 'image/png' });
+});

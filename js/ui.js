@@ -499,7 +499,7 @@ function renderWinnerState(winner) {
     const isCPUWinner = !!currentCpuPlayerAt(winnerIdx);
     let streakState = UiWinner.streakRuntime.snapshot();
     if (!winSoundPlayed) {
-        streakState = UiWinner.streakRuntime.recordWinner(winner.name);
+        streakState = UiWinner.streakRuntime.recordWinner(UiWinner.seatDisplayName(currentGame.players, winner));
         safeUiStorageSet('winStreak', streakState.winStreak);
         safeUiStorageSet('lastWinnerName', streakState.lastWinnerName);
     }
@@ -545,6 +545,7 @@ function renderWinnerState(winner) {
         escapeHtml,
     });
     const winnerStatusText = UiWinner.buildWinnerStatusText({
+        players: currentGame.players,
         winner,
         isCpuWinner: isCPUWinner,
         turnCount: currentGame.turnCount + 1,
@@ -852,7 +853,7 @@ function renderActiveGameState(current) {
         isCpuTurn: isCPUTurn,
         humanPlayerCount,
         playerIndex: currentGame.currentPlayerIndex,
-        playerName: current.name,
+        playerName: UiWinner.seatDisplayName(currentGame.players, current),
     });
     plazaFeedback?.refresh();
     if (handoff.visible) applyHotseatHandoff(handoff);

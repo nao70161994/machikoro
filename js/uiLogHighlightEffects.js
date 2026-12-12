@@ -6,7 +6,7 @@ const UiLogHighlightEffects = (() => {
      * @typedef {{ name?: string } | null} Player
      * @typedef {{ players?: Player[] } | null} Game
      * @typedef {{
-     *   document: Pick<Document, 'querySelectorAll' | 'getElementById'> & { body: HTMLElement | null },
+     *   document: Pick<Document, 'querySelectorAll' | 'getElementById'> & { body: HTMLElement | null, defaultView?: Window | null },
      *   getGame: () => Game,
      *   getTimer: () => number | null,
      *   setTimer: (timer: number | null) => void,
@@ -79,8 +79,8 @@ const UiLogHighlightEffects = (() => {
             const first = matches[0];
             if (!first) return false;
             if (typeof first.scrollIntoView === 'function') {
-                const reduceMotion = document.body &&
-                    document.body.classList.contains('accessibility-reduced-motion');
+                const reduceMotion = document.body?.classList.contains('accessibility-reduced-motion') ||
+                    document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
                 first.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
             }
             dependencies.setTimer(dependencies.schedule(() => {

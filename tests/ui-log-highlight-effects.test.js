@@ -54,6 +54,11 @@ runTest('UI log highlight effectsは関連player/cardを開きmotion設定でscr
     assert.strictEqual(player.classes.has('log-related-highlight'), false);
     assert.strictEqual(card.classes.has('log-related-highlight'), false);
     assert.strictEqual(timer, null);
+    document.body.classList.contains = () => false;
+    document.defaultView = { matchMedia: query => ({ matches: query === '(prefers-reduced-motion: reduce)' }) };
+    player.scrollOptions = null;
+    effects.highlight('Alice');
+    assert.strictEqual(player.scrollOptions.behavior, 'auto');
 });
 
 runTest('UI log highlight effectsは関連項目なし・gameなしをfalseで返す', () => {
