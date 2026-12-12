@@ -29,7 +29,9 @@ runTest('reconnect identity はtoken hashと期待hashの既存優先順位を�
         },
     };
 
-    assert.strictEqual(identity.hashReconnectToken(''), '');
+    for (const invalid of ['', null, undefined, 1, true, [], {}]) {
+        assert.strictEqual(identity.hashReconnectToken(invalid), '');
+    }
     assert.strictEqual(identity.getExpectedReconnectTokenHash(room, 0, 'Alice'), directHash);
     assert.strictEqual(identity.getExpectedReconnectTokenHash(room, 1, 'Bob'), identity.hashReconnectToken('legacy-token'));
     assert.strictEqual(identity.getExpectedReconnectTokenHash(room, 2, 'Carol'), 'd'.repeat(64));

@@ -11,7 +11,8 @@ module.exports = function makeReconnectIdentity(options = {}) {
     }
 
     function hashReconnectToken(token) {
-        return token ? crypto.createHash('sha256').update(String(token)).digest('hex') : '';
+        if (typeof token !== 'string' || !token) return '';
+        return crypto.createHash('sha256').update(token).digest('hex');
     }
 
     function getExpectedReconnectTokenHash(room, playerIndex, playerName) {
