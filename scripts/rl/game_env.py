@@ -975,4 +975,5 @@ class MachikoroEnv:
                               if k not in ("players",)})
         env.players = [pl.clone() for pl in self.players]
         env.shop_stock = dict(self.shop_stock)
+        env.pending_action_queue = list(self.pending_action_queue)
         return env
