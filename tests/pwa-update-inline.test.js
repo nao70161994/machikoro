@@ -94,6 +94,19 @@ function createRuntime(options = {}) {
     };
 }
 
+runTest('オンライン配信エラーの操作記録と送信内容にURLの検索とフラグメントを含めない', async () => {
+    const { context } = createRuntime();
+    const reports = [];
+    context.location = new URL('https://example.test/play?query=private#fragment');
+    context.markClientFlowCheckpoint = (_name, details) => reports.push(details);
+    context.reportClientError = report => reports.push(report);
+    context.ClientReporting = require('../js/clientReporting').ClientReporting;
+    await context.window.__machikoroCheckOnlineDelivery();
+    assert.strictEqual(reports.length, 2);
+    assert.strictEqual(reports[0].href, 'https://example.test/play');
+    assert.doesNotMatch(JSON.stringify(reports), /private|fragment/);
+});
+
 function createWorker() {
     const messages = [];
     return {

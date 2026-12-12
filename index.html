@@ -1097,16 +1097,17 @@
           _showPwaUpdateBanner('古いバージョンです。修正済みバグを避けるため更新してください。', { versionMismatch: true });
         }
         function _reportOnlineDeliveryIssue(reason, details = {}) {
+          const href = typeof ClientReporting !== 'undefined' ? ClientReporting.clientUrl(location) : location.origin;
           const el = document.getElementById('onlineStatus');
           if (el && !el.textContent) el.textContent = '⚠️ オンライン機能を読み込めません。サーバーURLから開いてください。';
           if (typeof markClientFlowCheckpoint === 'function') {
-            markClientFlowCheckpoint('online-delivery-check-failed', Object.assign({ reason, href: location.href, origin: location.origin }, details));
+            markClientFlowCheckpoint('online-delivery-check-failed', Object.assign({ reason, href, origin: location.origin }, details));
           }
           if (typeof reportClientError === 'function') {
             reportClientError({
               source: 'online-delivery-check',
               message: 'Online delivery check failed: ' + reason,
-              stack: 'href=' + location.href + '\norigin=' + location.origin + '\nreason=' + reason,
+              stack: 'href=' + href + '\norigin=' + location.origin + '\nreason=' + reason,
             });
           }
         }

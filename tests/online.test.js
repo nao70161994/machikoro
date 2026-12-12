@@ -1174,6 +1174,8 @@ runTest('Socket.IO欠落通知stateはregistry controllerだけが所有する',
 
 runTest('initSocket はSocket.IO script未読込時に診断を送る', () => {
     const localRt = loadOnlineRuntime({ withoutIo: true });
+    localRt.location = new URL('https://example.test/play?query=private#fragment');
+    localRt.ClientReporting = require('../js/clientReporting').ClientReporting;
 
     assert.strictEqual(localRt.initSocket(), false);
     assert.strictEqual(localRt.initSocket(), false);
@@ -1182,6 +1184,9 @@ runTest('initSocket はSocket.IO script未読込時に診断を送る', () => {
     assert.strictEqual(localRt.getClientFlowCheckpoints()[0].name, 'socket-io-unavailable');
     assert.strictEqual(localRt.getClientErrorReports().length, 1);
     assert.strictEqual(localRt.getClientErrorReports()[0].source, 'socket-io-unavailable');
+    const payloads = JSON.stringify([localRt.getClientFlowCheckpoints(), localRt.getClientErrorReports()]);
+    assert.ok(payloads.includes('https://example.test/play'));
+    assert.doesNotMatch(payloads, /private|fragment/);
 });
 
 runTest('onChangeOnlinePlayerType はRL選択時にモデルを先読みする', async () => {
