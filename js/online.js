@@ -953,14 +953,6 @@ function _onlineRoomStorageKeys(key, roomId = onlineSessionSnapshot().myRoomId) 
     return onlineStorage.roomStorageKeys(key, roomId);
 }
 
-function _writeOnlineRoomStorageJson(key, value, roomId = onlineSessionSnapshot().myRoomId) {
-    return onlineStorage.writeRoomStorageJson(key, value, roomId);
-}
-
-function _removeOnlineRoomStorageItem(key, roomId = onlineSessionSnapshot().myRoomId) {
-    return onlineStorage.removeRoomStorageItem(key, roomId);
-}
-
 function _writeOnlineRestoreStorageJson(key, value, roomId = onlineSessionSnapshot().myRoomId) {
     return onlineStorage.writeRestoreStorageJson(key, value, roomId);
 }
@@ -977,20 +969,8 @@ function _removeOnlineSessionStorageItem(roomId = onlineSessionSnapshot().myRoom
     return onlineStorage.removeSessionStorageItem(roomId);
 }
 
-function _readOnlineStorageJson(key, fallback = null) {
-    return onlineStorage.readStorageJson(key, fallback);
-}
-
 function _readOnlineRoomStorageJson(key, fallback = null, roomId = onlineSessionSnapshot().myRoomId) {
     return onlineStorage.readRoomStorageJson(key, fallback, roomId);
-}
-
-function _writeOnlineStorageJson(key, value) {
-    return onlineStorage.writeStorageJson(key, value);
-}
-
-function _removeOnlineStorageItem(key) {
-    return onlineStorage.removeStorageItem(key);
 }
 
 function _normalizeOnlineRestoreRoomIndexEntry(entry) {
@@ -1023,6 +1003,12 @@ function _removeOnlineRestoreRoomIndexEntry(roomId = onlineSessionSnapshot().myR
 
 function _pruneOnlineRestoreRoomIndex() {
     return onlineStorage.pruneRestoreRoomIndex();
+}
+
+function clearCurrentOnlineRoomStorage() {
+    if (!onlineSessionSnapshot().myRoomId) return;
+    _clearOnlineRestoreBundle();
+    _removeOnlineSessionStorageItem();
 }
 
 function _clearOnlineRestoreBundle() {
@@ -1139,8 +1125,9 @@ function _handleOnlineRejoinResponseTimeout() {
         _finishRejoinRetryTimeout();
         return;
     }
-    const session = typeof readOnlineSession === 'function' ? readOnlineSession() : null;
-    _emitOnlineRejoinRequest(session);
+    const saved = !onlineSessionSnapshot().myRoomId && typeof readOnlineSession === 'function'
+        ? readOnlineSession() : null;
+    _emitOnlineRejoinRequest(saved);
 }
 
 function _armOnlineRejoinResponseTimeout() {
@@ -1256,6 +1243,7 @@ function _emitOnlineRejoinRequest(sessionOverride = null) {
         playerIndex: currentSession.myOriginalPlayerIndex,
         playerName: currentSession.myPlayerName,
         reconnectToken: currentSession.reconnectToken,
+        gameGeneration: currentSession.gameGeneration,
     };
     let planSelection = _onlineReconnectRequestPlanSelection(session);
     if (planSelection.plan.decision === OnlineRetryPolicy.requestDecisions.REJECT) {
@@ -1945,7 +1933,8 @@ function _saveActionLog(action, data, options = {}) {
                 _writeOnlineGameStartPatch({ actionSeq });
             },
             buildCompactionSnapshot() {
-                return buildOnlineSnapshot();
+                // A signed base may be the only replay source for the pruned prefix.
+                return _readOnlineRestoreAudit() ? null : buildOnlineSnapshot();
             },
             writeStateSnapshot(snapshot) {
                 _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.stateSnapshot, snapshot);
@@ -1987,8 +1976,7 @@ function _savePendingOutboundAction(action, data) {
     const memoryKey = _normalizeOnlineRoomId(entry.roomId) || '';
     _pendingOutboundState.store(entry, memoryKey);
     try {
-        _writeOnlineStorageJson(ONLINE_STORAGE_KEYS.pendingAction, entry);
-        _writeOnlineRoomStorageJson(ONLINE_STORAGE_KEYS.pendingAction, entry, entry.roomId);
+        _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.pendingAction, entry, entry.roomId);
     } catch (e) {}
     return entry;
 }
@@ -2096,8 +2084,7 @@ function _clearPendingOutboundAction(roomId = onlineSessionSnapshot().myRoomId) 
     const memoryKey = _normalizeOnlineRoomId(roomId) || '';
     _pendingOutboundState.remove(memoryKey);
     try {
-        _removeOnlineStorageItem(ONLINE_STORAGE_KEYS.pendingAction);
-        _removeOnlineRoomStorageItem(ONLINE_STORAGE_KEYS.pendingAction, roomId);
+        _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.pendingAction, roomId);
     } catch (e) {}
 }
 

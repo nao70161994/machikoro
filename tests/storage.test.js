@@ -456,7 +456,9 @@ runTest('storage deleteOnlineSession は確認後に onlineSession と復元bund
     rt.localStorage.setItem('onlinePendingAction:room:ROOM01', '{"ok":true}');
     rt.localStorage.setItem('onlineGameStart:room:ROOM02', '{"ok":true}');
 
+    rt.localStorage.setItem('onlineRestoreBundleStatus:room:ROOM02', '{}');
     rt.deleteOnlineSession();
+    assert.strictEqual(rt.localStorage.getItem('onlineRestoreBundleStatus:room:ROOM02'), null);
 
     assert.strictEqual(rt.localStorage.getItem('onlineSession'), null);
     assert.strictEqual(rt.localStorage.getItem('onlineSession:room:ROOM01'), null);
@@ -496,7 +498,10 @@ runTest('storage reconnectOnline は壊れたセッションを破棄して aler
     rt.localStorage.setItem('onlineSession', '{broken');
     rt.localStorage.setItem('onlineGameStart', '{"ok":true}');
 
+    const preserved = ['onlineSession:room:ROOM02', 'onlineActionLog:room:ROOM02', 'onlineRestoreRoomIndex'];
+    for (const key of preserved) rt.localStorage.setItem(key, '[]');
     rt.reconnectOnline();
+    for (const key of preserved) assert.strictEqual(rt.localStorage.getItem(key), '[]');
 
     assert.strictEqual(rt.localStorage.getItem('onlineSession'), null);
     assert.strictEqual(rt.localStorage.getItem('onlineGameStart'), null);

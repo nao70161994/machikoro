@@ -39,7 +39,7 @@ runTest('online action log planはcanonical entryと入力非破壊appendを構�
     assert.strictEqual(plan.patchAfterCompaction, null);
 });
 
-runTest('online action log executorはcompactとserver Snapshot採用の既存effect順を固定する', () => {
+runTest('online action log executorはserver Snapshot採用時の重複したローカル保存を省く', () => {
     const serverSnapshot = { actionSeq: 2, phase: 'build' };
     const restoreAudit = { kind: 'snapshot' };
     const plan = OnlineActionLog.planAppend({
@@ -76,9 +76,6 @@ runTest('online action log executorはcompactとserver Snapshot採用の既存ef
 
     assert.deepStrictEqual(calls, [
         ['patch', 3],
-        ['build-compact'],
-        ['write-snapshot', compactSnapshot],
-        ['remove-audit'],
         ['write-snapshot', serverSnapshot],
         ['write-audit', restoreAudit],
         ['patch', 3],
@@ -86,9 +83,6 @@ runTest('online action log executorはcompactとserver Snapshot採用の既存ef
     ]);
     assert.deepStrictEqual(result.effects, [
         'patch-game-start',
-        'build-compaction-snapshot',
-        'write-state-snapshot',
-        'remove-restore-audit',
         'write-state-snapshot',
         'write-restore-audit',
         'patch-game-start',

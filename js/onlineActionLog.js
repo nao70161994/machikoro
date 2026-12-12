@@ -42,7 +42,8 @@ function planOnlineActionLogAppend(input = {}) {
         seq,
         entry,
         finalLog: Object.freeze(finalLog),
-        compactRequested: sourceLog.length >= input.actionLogLimit && input.hasGame === true,
+        compactRequested: !adoptServerSnapshot && input.hasGame === true &&
+            sourceLog.length >= input.actionLogLimit && sourceLog.length % input.actionLogLimit === 0,
         patchBeforeCompaction: hasExplicitSeq && options.alreadyApplied === true ? seq : null,
         patchAfterCompaction: hasExplicitSeq && options.alreadyApplied !== true ? seq : null,
         adoptServerSnapshot,

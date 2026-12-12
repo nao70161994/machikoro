@@ -8,12 +8,14 @@
 
 1. ゲーム開始時にクライアントが `onlineGameStart` を保存する。
 2. action 適用ごとに `onlineActionLog` を保存する。
-3. action log が長くなると、クライアントは `onlineStateSnapshot` に圧縮して log を空にする。
+3. 署名付きのサーバー snapshot を受け取ったときだけ、その連番までのログを除く。未署名のローカル snapshot はログが200件増えるごとの補助保存に使い、ログ全体と既存の署名付き復元基準を維持する。
 4. サーバーも `stateSnapshot` と `actionLog` を持ち、長い log は canonical mirror state に圧縮する。
 5. 再接続時は `gameStartPayload` で初期化し、`stateSnapshot` を復元し、残り `actionLog` を replay する。
 6. サーバー再起動後はホストが `recreateRoom` で保存済み bundle を送り、サーバーが検証済み canonical snapshot に畳み直す。
 
 ## localStorage Keys
+
+部屋別のキーには `:room:部屋ID` が付く。共通キーは旧形式との互換用で、別室のセッションが所有する場合は復元候補に含めない。再参加の再試行には実行中の部屋の認証情報を使う。共通セッションの破損時にも部屋別の記録と索引を維持する。
 
 | key | 所有者 | 内容 | 破棄条件 |
 | --- | --- | --- | --- |

@@ -3199,6 +3199,27 @@ runTest('sendAction はack timeoutでpendingを残して再同期する', () => 
         hostlessRestoreVersion: 1,
         marketRuleVersion: 1,
     });
+    rt.readOnlineSession = () => ({ roomId: 'ROOM02', playerIndex: 1, playerName: 'Bob', reconnectToken: 'other' });
+    const attempts = rt.getSocketEmits().length;
+    vm.runInContext('_handleOnlineRejoinResponseTimeout()', rt);
+    assert.strictEqual(rt.getSocketEmits().length, attempts + 1);
+    assert.deepStrictEqual(rt.getSocketEmits().at(-1).payload, rejoin.payload);
+});
+
+runTest('対戦の退出は別タブの共通セッションと部屋別の履歴を残す', () => {
+    const rt = loadOnlineRuntime();
+    rt.setOnlineState({ myRoomId: 'ROOM01' });
+    for (const key of ['onlineSession', 'onlineActionLog']) {
+        rt.localStorage.setItem(key, '{"roomId":"ROOM02"}');
+        rt.localStorage.setItem(key + ':room:ROOM01', '{"roomId":"ROOM01"}');
+        rt.localStorage.setItem(key + ':room:ROOM02', '{"roomId":"ROOM02"}');
+    }
+    vm.runInContext('clearCurrentOnlineRoomStorage()', rt);
+    for (const key of ['onlineSession', 'onlineActionLog']) {
+        assert.strictEqual(rt.localStorage.getItem(key + ':room:ROOM01'), null);
+        assert.strictEqual(rt.localStorage.getItem(key), '{"roomId":"ROOM02"}');
+        assert.strictEqual(rt.localStorage.getItem(key + ':room:ROOM02'), '{"roomId":"ROOM02"}');
+    }
 });
 
 runTest('resetOnlineState は room-scoped pending outbound copy も消す', () => {
@@ -4087,7 +4108,15 @@ runTest('_saveActionLog はしきい値超過時も署名済みactionLogを維�
     assert.strictEqual(log.length, 201);
     assert.strictEqual(log[200].action, 'buildLandmark');
     assert.strictEqual(snapshot.players[0].coins, 9);
+    game.currentPlayer().coins = 10;
+    rt._saveActionLog('nextTurn', {});
+    assert.strictEqual(rt._readOnlineActionLog().length, 202);
     assert.strictEqual(rt.localStorage.getItem('onlineRestoreAudit'), null);
+    rt.localStorage.setItem('onlineRestoreAudit', '{"kind":"snapshot"}');
+    rt.localStorage.setItem('onlineActionLog', JSON.stringify(log.slice(0, 200)));
+    rt._saveActionLog('nextTurn', {});
+    assert.strictEqual(rt.localStorage.getItem('onlineRestoreAudit'), '{"kind":"snapshot"}');
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineStateSnapshot')).players[0].coins, 9);
 });
 
 runTest('_saveActionLog は restore bundle 更新を room-scoped key にも保存する', () => {

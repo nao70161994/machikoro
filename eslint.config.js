@@ -66,7 +66,7 @@ const mainCompositionGlobals = Object.freeze(Object.fromEntries([
     'replaceEnabledLandmarkSelection', 'replaceMarketRuleSelection', 'resetFullLog',
     'resetOnlineState', 'resetStatsRecorded', 'resumeOnlineReconnectAfterPageActivation',
     'saveSettings', 'saveUndoState', 'syncCardSelectStateFromRuntime', 'switchOnlineTab',
-    'switchTab', 'updateGameSelectionSummary', 'refreshPwaUpdateState', 'clearOnlineSessionStorage',
+    'switchTab', 'updateGameSelectionSummary', 'refreshPwaUpdateState', 'clearCurrentOnlineRoomStorage',
 ].map(name => [name, 'readonly'])));
 const mainEnvironmentGlobals = Object.freeze(Object.fromEntries([
     'Blob', 'GAME_ACTIONS', 'GameRuntimeState', 'GameSetupState', 'GameSnapshot',
