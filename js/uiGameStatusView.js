@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 function buildTurnStatusText(current, designTheme = 'classic', isHumanTurn = false) {
     if (designTheme === 'sunset') return `${current.name}のターン · ${current.coins}コイン`;
@@ -98,6 +99,7 @@ function buildCoinChangeAnnouncement({
     isReplaying,
 }) {
     if (isReplaying === true) return '';
+    const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
     const playerList = Array.isArray(players) ? players : [];
     const cpuIndexes = new Set(Array.isArray(cpuPlayerIndexes) ? cpuPlayerIndexes : []);
     return (Array.isArray(coinChanges) ? coinChanges : [])
@@ -109,7 +111,7 @@ function buildCoinChangeAnnouncement({
             const player = playerList[change.playerIndex];
             if (!player || typeof player.name !== 'string' || !player.name) return '';
             const sign = change.diff > 0 ? '+' : '';
-            return `${player.name} ${sign}${change.diff}コイン`;
+            return `${display.seatDisplayName(playerList, change.playerIndex)} ${sign}${change.diff}コイン`;
         })
         .filter(Boolean)
         .join('、');
@@ -337,6 +339,8 @@ function createWatchdogActivityController(options = {}) {
 
 function buildActiveGameView(facts) {
     const players = Array.isArray(facts.players) ? facts.players : [];
+    const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+    const name = display.seatDisplayName(players, facts.currentPlayerIndex) || facts.current?.name || '';
     const previousCoins = facts.previousCoins;
     const coinChanges = previousCoins
         ? players.map((player, playerIndex) => Object.freeze({
@@ -345,8 +349,8 @@ function buildActiveGameView(facts) {
         })).filter(change => change.diff !== 0)
         : [];
     return Object.freeze({
-        statusText: buildTurnStatusText(facts.current, facts.designTheme, facts.isHumanTurn),
-        turnPlayerName: facts.current?.name || '',
+        statusText: buildTurnStatusText({ name, coins: facts.current.coins }, facts.designTheme, facts.isHumanTurn),
+        turnPlayerName: name,
         turnPlayerCoins: facts.current?.coins,
         rollButton: buildRollButtonView(facts.canRoll),
         skipButton: buildSkipButtonView({

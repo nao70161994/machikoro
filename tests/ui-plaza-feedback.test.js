@@ -109,3 +109,11 @@ runTest('明示resetは演出timerと建設receiptを消し再開をbaselineに�
     assert.strictEqual(f.milestones().length, 0);
     assert.deepStrictEqual(f.controller.refresh(), []);
 });
+
+runTest('広場の建設通知は同名の建設者を席で区別する', () => {
+    const f = fixture();
+    f.game.players.push({ name: '人', cards: [], landmarks: {} });
+    f.controller.refresh();
+    f.game.players[1].cards.push({ name: '森林' });
+    assert.strictEqual(f.controller.refresh()[0].message, '席2 · 人：森林を建設');
+});

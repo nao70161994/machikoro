@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 function createStreakController(initial = {}) {
     const state = {
@@ -75,8 +76,8 @@ function seatDisplayName(players, player) {
     const name = String(player?.name || '');
     if (!name || !Array.isArray(players)) return name;
     const seat = players.indexOf(player);
-    return seat >= 0 && players.some((other, index) => index !== seat && other?.name === name)
-        ? `席${seat + 1} · ${name}` : name;
+    const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+    return seat >= 0 ? display.seatDisplayName(players, seat) : name;
 }
 
 function buildWinnerStatsRows(players, winner, escapeHtml, options = {}) {

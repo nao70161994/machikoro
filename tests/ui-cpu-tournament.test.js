@@ -73,3 +73,17 @@ runTest('CPU大会結果UIは実行状態に応じて操作とstatusを同期す
     assert.strictEqual(elements.startButton.disabled, false);
     assert.strictEqual(elements.status.textContent, '3試合で中止しました');
 });
+
+runTest('CPU大会リプレイは端末またはアプリで動き軽減を選ぶと即時スクロールする', () => {
+    for (const [app, os] of [[true, false], [false, true], [false, false]]) {
+        const target = {
+            ownerDocument: {
+                body: { classList: { contains: name => app && name === 'accessibility-reduced-motion' } },
+                defaultView: { matchMedia: query => ({ matches: os && query === '(prefers-reduced-motion: reduce)' }) },
+            },
+            scrollIntoView(options) { this.scroll = options; },
+        };
+        UiCpuTournament.showReplay(target, { seed: 7, winner: 0, turns: 9, difficulties: ['strong', 'weak'], trace: [] });
+        assert.deepStrictEqual(target.scroll, { block: 'start', behavior: app || os ? 'auto' : 'smooth' });
+    }
+});

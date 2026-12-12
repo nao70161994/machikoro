@@ -54,6 +54,10 @@ runTest('建設通知は施設枚数・目標進捗・詳細操作を安全に�
     assert.ok(facility.includes('data-test-art="facility"'));
     assert.ok(facility.includes('class="cardboard-build-receipt-name">&lt;施設&quot;名&gt;</strong>'));
     assert.ok(facility.includes('&lt;街の主&gt;の街に'));
+    const duplicate = UiCardBoard.buildConstructionReceiptHtml(fixture, {
+        ...presentation, players: [{ name: fixture.name }, fixture], playerIndex: 1,
+    });
+    assert.ok(duplicate.includes('席2 · &lt;街の主&gt;の街に'));
     assert.ok(facility.includes('建設完了 · 現在の所有 ×2'));
     assert.ok(!facility.includes(name));
     const landmark = UiCardBoard.buildConstructionReceiptHtml(fixture, { ...presentation, name: landmarkName, landmark: true });

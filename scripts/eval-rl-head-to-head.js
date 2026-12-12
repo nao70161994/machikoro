@@ -64,9 +64,9 @@ function roleLineup(lineup) {
     return lineup.map(role => ROLE_NAMES[role] || role);
 }
 
-function seatSummary(matchLog, role) {
-    const games = [];
-    const wins = [];
+function seatSummary(matchLog, role, seatCount = matchLog?.[0]?.lineup?.length || 0) {
+    const games = Array(seatCount).fill(0);
+    const wins = Array(seatCount).fill(0);
     for (const match of matchLog || []) {
         const seat = Array.isArray(match.lineup) ? match.lineup.indexOf(role) : -1;
         if (seat < 0) continue;
@@ -143,8 +143,8 @@ function summarizeResult(lineup, result, options = {}) {
         ))),
         averageTurns: result.averageTurns || 0,
         exhausted: result.exhausted || 0,
-        candidateSeats: seatSummary(result.matchLog, ROLE_NAMES.candidate),
-        baselineSeats: seatSummary(result.matchLog, ROLE_NAMES.baseline),
+        candidateSeats: seatSummary(result.matchLog, ROLE_NAMES.candidate, lineup.length),
+        baselineSeats: seatSummary(result.matchLog, ROLE_NAMES.baseline, lineup.length),
         candidateBuildStats: result.buildStatsByDifficulty[ROLE_NAMES.candidate] || null,
         baselineBuildStats: result.buildStatsByDifficulty[ROLE_NAMES.baseline] || null,
     };

@@ -100,6 +100,12 @@ const UiPlayerDisplay = (() => {
         return `<span class="landmark-badge ${built ? 'built' : ''}" aria-label="${safeLabel}">${icon} ${safeName}</span>`;
     }
 
+    function seatDisplayName(players, index) {
+        const name = players?.[index]?.name || '';
+        return name && players.some((other, seat) => seat !== index && other?.name === name)
+            ? `席${index + 1} · ${name}` : name;
+    }
+
     function playerBoxId(index) {
         return `playerBox${index}`;
     }
@@ -108,11 +114,11 @@ const UiPlayerDisplay = (() => {
         if (!Array.isArray(players) || players.length < 5 || typeof options.escapeHtml !== 'function') {
             return '';
         }
-        const playerLinks = players.map((player, index) => {
+        const playerLinks = players.map((_, index) => {
             const isActive = index === options.currentPlayerIndex;
             const isSelf = index === options.myPlayerIndex;
             const marker = isActive ? '▶ ' : (isSelf ? '自分：' : '');
-            const label = `${marker}${player?.name || `プレイヤー${index + 1}`}`;
+            const label = `${marker}${seatDisplayName(players, index) || `プレイヤー${index + 1}`}`;
             const current = isActive ? ' aria-current="true"' : '';
             return `<a class="player-navigation-link${isActive ? ' active' : ''}${isSelf ? ' self' : ''}" href="#${playerBoxId(index)}"${current}>${options.escapeHtml(label)}</a>`;
         }).join('');
@@ -146,7 +152,7 @@ const UiPlayerDisplay = (() => {
         return `<div class="player-next-landmark">次のランドマーク：${options.escapeHtml(next.name)}（${next.cost}コイン・${status}）</div>`;
     }
 
-    function buildPlayerHtml(player, index, options = {}) {
+    function buildPlayerHtml(player, index, options = {}, displayName = player.name) {
         const isActive = index === options.currentPlayerIndex;
         const isSelf = Number.isInteger(options.myPlayerIndex) && options.myPlayerIndex >= 0 &&
             index === options.myPlayerIndex;
@@ -158,7 +164,7 @@ const UiPlayerDisplay = (() => {
             ? options.renderPlayerKindIcon(setting, index, isActive ? 'turn' : 'idle')
             : cpuLabel;
         const playerSummary = options.escapeHtml(
-            `${player.name}、${isActive ? '現在の手番' : '待機中'}、${playerKindAccessibleLabel(setting)}`
+            `${displayName}、${isActive ? '現在の手番' : '待機中'}、${playerKindAccessibleLabel(setting)}`
         );
         const landmarks = Object.entries(player.landmarks)
             .filter(([name, built]) => options.enabledLandmarks.has(name) && built)
@@ -210,7 +216,7 @@ const UiPlayerDisplay = (() => {
         const town = typeof options.buildTownHtml === 'function' ? options.buildTownHtml(player, index) : '';
         const miniTown = options.plaza && !isSelf
             ? `<div class="plaza-opponent-town">${town}</div><div class="plaza-owned-cards">${cardHtml || '施設なし'}</div>` : '';
-        const header = `<div class="player-header"><div class="player-name-row"><span class="player-icon">${playerIcon}</span><span class="player-name" title="${options.escapeHtml(player.name)}">${isActive ? '▶ ' : ''}${options.escapeHtml(player.name)}</span>${selfBadge}${reachBadge}</div><div class="player-coin-row"><span class="player-coins">${coinMark} ${player.coins}${coinAccessibleLabel}</span>${itCoins}${loanBadge}</div></div>${options.plaza ? assetSummary : ''}${miniTown}`;
+        const header = `<div class="player-header"><div class="player-name-row"><span class="player-icon">${playerIcon}</span><span class="player-name" title="${options.escapeHtml(displayName)}">${isActive ? '▶ ' : ''}${options.escapeHtml(displayName)}</span>${selfBadge}${reachBadge}</div><div class="player-coin-row"><span class="player-coins">${coinMark} ${player.coins}${coinAccessibleLabel}</span>${itCoins}${loanBadge}</div></div>${options.plaza ? assetSummary : ''}${miniTown}`;
         const detail = `<div class="player-detail">${town}<div class="player-landmarks">${landmarks}</div><div class="player-cards">${cardHtml}</div></div>`;
         const playerClasses = `player-box${isActive ? ' active' : ''}${isSelf ? ' player-box-self' : ''}`;
         if (compact) {
@@ -220,7 +226,7 @@ const UiPlayerDisplay = (() => {
     }
 
     function buildPlayersHtml(players, options = {}) {
-        return players.map((player, index) => buildPlayerHtml(player, index, options)).join('');
+        return players.map((player, index) => buildPlayerHtml(player, index, options, seatDisplayName(players, index))).join('');
     }
 
     function buildCoinAnimationView(diff, useSunsetIcons = false) {
@@ -259,6 +265,7 @@ const UiPlayerDisplay = (() => {
         playerKindAccessibleLabel,
         resolvePlayerSetting,
         buildLandmarkBadgeHtml,
+        seatDisplayName,
         playerBoxId,
         buildPlayerNavigationHtml,
         buildNextLandmarkGuide,

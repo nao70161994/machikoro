@@ -3085,7 +3085,17 @@ function getOnlineAppErrorRuntime() {
     return onlineAppErrorRuntime;
 }
 
+const onlineRematchErrors = Object.freeze({
+    REMATCH_UNAVAILABLE: 'この対戦では再戦できません。',
+    REMATCH_INVALID_VOTE: '再戦の回答が受け付けられませんでした。',
+    REMATCH_PLAYERS_MISSING: '接続していない参加者がいるため再戦できません。',
+});
+
 function handleAppError(msg) {
+    if (typeof msg === 'string' && Object.prototype.hasOwnProperty.call(onlineRematchErrors, msg)) {
+        onlineDomEffects.setRematchStatusText(onlineRematchErrors[msg]);
+        return;
+    }
     return getOnlineAppErrorRuntime().handleAppError(msg);
 }
 
@@ -3399,22 +3409,26 @@ function sendAction(action, data = {}) {
     return !session.isOnlineGame;
 }
 
-function requestOnlineRematch() {
+function sendOnlineRematchVote(approved) {
     const session = onlineSessionSnapshot();
-    if (!session.socket || session.socket.connected === false ||
-            !UiWinner.gameOriginRuntime.wasOnline()) return false;
-    onlineSocketEffects.requestOnlineRematch({ approved: true }, session.socket);
-    onlineDomEffects.setRematchStatusText('再戦の同意を送信しました。全員の同意を待っています。');
+    if (!UiWinner.gameOriginRuntime.wasOnline()) return false;
+    if (!session.socket || session.socket.connected === false) {
+        onlineDomEffects.setRematchStatusText('接続が切れているため再戦の回答を送信できません。');
+        return false;
+    }
+    onlineDomEffects.setRematchStatusText(approved
+        ? '再戦の同意を送信しました。全員の同意を待っています。'
+        : 'オンライン再戦を辞退しました。');
+    onlineSocketEffects.requestOnlineRematch({ approved }, session.socket);
     return true;
 }
 
+function requestOnlineRematch() {
+    return sendOnlineRematchVote(true);
+}
+
 function declineOnlineRematch() {
-    const session = onlineSessionSnapshot();
-    if (!session.socket || session.socket.connected === false ||
-            !UiWinner.gameOriginRuntime.wasOnline()) return false;
-    onlineSocketEffects.requestOnlineRematch({ approved: false }, session.socket);
-    onlineDomEffects.setRematchStatusText('オンライン再戦を辞退しました。');
-    return true;
+    return sendOnlineRematchVote(false);
 }
 
 let onlineRestoreRequestRuntime = null;

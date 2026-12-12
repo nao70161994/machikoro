@@ -1,8 +1,10 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 // Presentation snapshots only; never adopts state, submits actions, or moves a camera.
 const UiPlazaFeedback = (() => {
     function create(options) {
+        const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
         const documentRef = options.document;
         const schedule = options.setTimeout || setTimeout;
         const cancel = options.clearTimeout || clearTimeout;
@@ -79,7 +81,7 @@ const UiPlazaFeedback = (() => {
                     pulse(wallet, 'plaza-wallet-purchase');
                     pulse(options.getMarketCard?.(name, landmark), 'plaza-market-purchased');
                     const milestone = { playerIndex: index, name, landmark, winner: won,
-                        message: `${game.players[index].name}：${name}${landmark ? 'が完成' : 'を建設'}` };
+                        message: `${display.seatDisplayName(game.players, index)}：${name}${landmark ? 'が完成' : 'を建設'}` };
                     milestones.push(milestone);
                     if (landmark && !won) {
                         pulse(options.getReceipt?.(), 'plaza-landmark-feedback');

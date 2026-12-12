@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 /* global UiBuildMenu, Player */
 
 // Read-only card board. Rules, selected seats, and event boundaries belong to callers.
@@ -38,6 +39,10 @@ const UiCardBoard = (() => {
             art: options.renderFacilityArt || (typeof UiBuildMenu !== 'undefined' ? UiBuildMenu.renderFacilityArt : () => ''),
         };
     }
+    function constructionOwner(player, options) {
+        const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+        return display.seatDisplayName(options.players, options.playerIndex) || player.name;
+    }
     function buildConstructionReceiptHtml(player, options = {}) {
         if (!player || typeof options.name !== 'string' || !options.name) return '';
         const { escape, art } = helpers(options);
@@ -51,17 +56,18 @@ const UiCardBoard = (() => {
         const detail = landmark ? `ランドマーク完成 · 目標 ${built}/${names.length}` : `建設完了 · 現在の所有 ×${count}`;
         const action = landmark ? 'showLandmarkDetail' : 'showCardDetail';
         const subjectAttribute = landmark ? 'data-landmark-name' : 'data-card-name';
+        const owner = constructionOwner(player, options);
         const detailHtml = landmark
             ? `<span class="cardboard-build-receipt-detail">ランドマーク完成</span><span class="cardboard-build-receipt-progress"><span>目標</span><strong>${built}/${names.length}</strong></span>`
             : `<span class="cardboard-build-receipt-detail">${escape(detail)}</span>`;
-        return `<button type="button" class="cardboard-build-receipt plaza-important-event plaza-important-${landmark ? 'landmark' : 'build'}" data-kind="${landmark ? 'landmark' : 'facility'}" data-action="${action}" ${subjectAttribute}="${escape(name)}" aria-label="${escape(`${player.name}の${name}。${detail}。詳しい効果を表示`)}"><span class="cardboard-build-receipt-art" aria-hidden="true">${art(name, landmark, card?.category || '')}</span><span class="cardboard-build-receipt-copy"><span class="cardboard-build-receipt-player">${escape(player.name)}の街に</span><strong class="cardboard-build-receipt-name">${escape(name)}</strong>${detailHtml}</span><span class="cardboard-build-receipt-more" aria-hidden="true">›</span></button>`;
+        return `<button type="button" class="cardboard-build-receipt plaza-important-event plaza-important-${landmark ? 'landmark' : 'build'}" data-kind="${landmark ? 'landmark' : 'facility'}" data-action="${action}" ${subjectAttribute}="${escape(name)}" aria-label="${escape(`${owner}の${name}。${detail}。詳しい効果を表示`)}"><span class="cardboard-build-receipt-art" aria-hidden="true">${art(name, landmark, card?.category || '')}</span><span class="cardboard-build-receipt-copy"><span class="cardboard-build-receipt-player">${escape(owner)}の街に</span><strong class="cardboard-build-receipt-name">${escape(name)}</strong>${detailHtml}</span><span class="cardboard-build-receipt-more" aria-hidden="true">›</span></button>`;
     }
 
     function buildFacilityConstructionNoticeHtml(player, options = {}) {
         const card = (player?.cards || []).find(candidate => candidate.name === options.name);
         if (!card || !Number.isSafeInteger(card.cost) || card.cost < 0) return '';
         const { escape, art } = helpers(options);
-        return `<span class="cardboard-build-notice-art">${art(card.name, false, card.category)}</span><span class="cardboard-build-notice-copy"><span class="cardboard-build-notice-owner">${escape(player.name)}が建設</span><strong>${escape(card.name)}</strong><span class="cardboard-build-notice-price">建設費 ${card.cost}コイン</span></span>`;
+        return `<span class="cardboard-build-notice-art">${art(card.name, false, card.category)}</span><span class="cardboard-build-notice-copy"><span class="cardboard-build-notice-owner">${escape(constructionOwner(player, options))}が建設</span><strong>${escape(card.name)}</strong><span class="cardboard-build-notice-price">建設費 ${card.cost}コイン</span></span>`;
     }
 
     function landmarkNames(player, options) {
