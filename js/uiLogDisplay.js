@@ -40,17 +40,26 @@ const UiLogDisplay = (() => {
         return `<svg class="log-type-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#${icon}"></use></svg>`;
     }
 
-    function extractLogDetails(entry) {
+    function extractLogDetails(entry, options = {}) {
         const detail = { actor: '', target: '', amount: '', subject: '' };
         if (!entry) return detail;
-        const entryMessage = entry.message || entry;
+        const entryMessage = typeof entry === 'string' ? entry : String(entry.message || '');
+        const exchange = entryMessage.match(/^🔄 (.+) ⇔ (.+)の(.+) を交換しました$/u);
+        if (exchange) return {
+            actor: entry.turnActor || options.turnPlayerName || '', target: exchange[2],
+            subject: exchange[1] + ' ⇔ ' + exchange[3], amount: '',
+        };
+        const tv = entryMessage.match(/^📺 (.+)から(\d+)コイン奪いました$/u);
+        if (tv) return {
+            actor: entry.turnActor || options.turnPlayerName || '', target: tv[1],
+            subject: 'テレビ局', amount: '+' + tv[2],
+        };
         const amountMatch = entryMessage.match(/([+-]?\d+)コイン/);
         if (amountMatch) detail.amount = amountMatch[1];
 
         const actorPatterns = [
             /^(?:🌾|🏪|🐟|💸|🍸|🍽️|📰|🏛️)\s+([^の\s]+)の/,
             /^(?:📺|🚚)\s+([^か\s]+)から/,
-            /^(?:🔄)\s+([^ ]+)/,
             /^(?:👤)\s+([^の]+)のターン/,
         ];
         for (const pattern of actorPatterns) {
@@ -63,7 +72,6 @@ const UiLogDisplay = (() => {
 
         const targetPatterns = [
             /^🚚\s+.+を(.+)に渡して[+]4コイン$/u,
-            /^🔄\s+.+ ⇔ (.+)の.+ を交換しました$/u,
             /^📺\s+.+から(.+)に\d+コイン$/u,
             /^(?:📺|📰|🏛️)\s+(.+)から\d+コイン/u,
         ];
@@ -300,6 +308,33 @@ const UiLogDisplay = (() => {
         return balanceHtml + heading + buildLogEntriesHtml(recent, display, escapeHtml, options);
     }
 
+    function summaryDetails(entry, cls, options) {
+        const detail = extractLogDetails(entry, options);
+        const resolution = entry.coinResolution;
+        const transfer = resolution?.transfers?.length === 1 ? resolution.transfers[0] : null;
+        const players = options.players;
+        if (transfer && players && Number.isInteger(transfer.to) && Number.isSafeInteger(transfer.amount)) {
+            const payment = cls === 'log-lose';
+            const actor = players[payment ? transfer.from : transfer.to];
+            const other = players[payment ? transfer.to : transfer.from];
+            if (actor) return {
+                actor: actor.name, target: other?.name || '', subject: resolution.subject,
+                amount: (payment ? '-' : '+') + transfer.amount,
+            };
+        }
+        const message = String(entry.message || '');
+        if (detail.subject === 'テレビ局' && detail.amount) return detail;
+        const amounts = Array.from(message.matchAll(/([+-]?\d+)コイン/g));
+        const amount = amounts[amounts.length - 1]?.[1];
+        detail.amount = '';
+        if (amount && (cls === 'log-gain' || cls === 'log-lose' ||
+                (['log-special', 'log-build'].includes(cls) && /[+-]\d+コイン$/.test(message)))) {
+            const sign = cls === 'log-lose' ? '-' : '+';
+            detail.amount = /^[+-]/.test(amount) ? amount : sign + amount;
+        }
+        return detail;
+    }
+
     function buildLogSummaryHtml(currentLog, display, escapeHtml, options = {}) {
         if (!Array.isArray(currentLog) || typeof escapeHtml !== 'function') return '';
         const counts = { "収入": 0, "支払い": 0, "建設": 0, "特殊": 0, "ダイス": 0 };
@@ -311,18 +346,13 @@ const UiLogDisplay = (() => {
         const latest = currentLog[currentLog.length - 1];
         if (latest) {
             parts.push(`<span class="log-chip highlight">最新: ${escapeHtml(visibleLogMessage(latest.message, options))}</span>`);
-            const details = extractLogDetails(latest);
+            const details = summaryDetails(latest, classifyLogEntry(latest, display).cls, options);
             const detailCards = [];
             if (details.actor) detailCards.push(`<span class="log-detail-card"><span class="log-detail-label">主体</span><span class="log-detail-value">${escapeHtml(details.actor)}</span></span>`);
             if (details.subject) detailCards.push(`<span class="log-detail-card"><span class="log-detail-label">対象カード</span><span class="log-detail-value">${escapeHtml(details.subject)}</span></span>`);
             if (details.target) detailCards.push(`<span class="log-detail-card"><span class="log-detail-label">相手/対象</span><span class="log-detail-value">${escapeHtml(details.target)}</span></span>`);
-            const { cls } = classifyLogEntry(latest, display);
-            const amounts = Array.from(String(latest.message || '').matchAll(/([+-]?\d+)コイン/g));
-            const amount = amounts[amounts.length - 1]?.[1];
-            if (amount && (cls === 'log-gain' || cls === 'log-lose' ||
-                    (['log-special', 'log-build'].includes(cls) && /[+-]\d+コイン$/.test(latest.message)))) {
-                const sign = cls === 'log-lose' ? '-' : '+';
-                const amountText = `${/^[+-]/.test(amount) ? '' : sign}${amount}コイン`;
+            if (details.amount) {
+                const amountText = details.amount + 'コイン';
                 detailCards.push(`<span class="log-detail-card"><span class="log-detail-label">コイン変動</span><span class="log-detail-value">${escapeHtml(amountText)}</span></span>`);
             }
             if (detailCards.length > 0) parts.push(`<div class="log-detail-row">${detailCards.join('')}</div>`);

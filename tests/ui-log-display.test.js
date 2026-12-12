@@ -39,6 +39,11 @@ assert.deepStrictEqual(UiLogDisplay.extractLogDetails({
     amount: '5',
     subject: 'AliceからBobに5コイン',
 });
+assert.deepStrictEqual(UiLogDisplay.extractLogDetails({
+    message: '🔄 麦畑 ⇔ Aliceの牧場 を交換しました',
+}, { turnPlayerName: 'Bob' }), {
+    actor: 'Bob', target: 'Alice', subject: '麦畑 ⇔ 牧場', amount: '',
+});
 assert.deepStrictEqual(UiLogDisplay.extractLogDetails(null), {
     actor: '',
     target: '',
@@ -76,6 +81,16 @@ assert.match(UiLogDisplay.buildLogSummaryHtml([
 assert.doesNotMatch(UiLogDisplay.buildLogSummaryHtml([
     { type: 'system', message: '👤 +5コインのターン' },
 ], display, escapeHtml), /コイン変動/);
+for (const [type, subject, message, delta] of [
+    ['special', 'テレビ局', '📺 Bobから5コイン奪いました', '+5'],
+    ['lose', 'カフェ', '💸 Bobのカフェ発動 → 5コイン獲得', '-5'],
+]) {
+    const payment = type === 'lose';
+    const coinResolution = { subject, transfers: [{ from: payment ? 0 : 1, to: payment ? 1 : 0, amount: 5 }] };
+    const html = UiLogDisplay.buildLogSummaryHtml([{ type, message, coinResolution }], display, escapeHtml,
+        { players: [{ name: 'Alice' }, { name: 'Bob' }] });
+    for (const text of ['Alice', 'Bob', subject, delta + 'コイン']) assert.ok(html.includes('>' + text + '</span>'), text);
+}
 const summary = UiLogDisplay.buildLogSummaryHtml([{
     type: 'gain',
     message: '🌾 Aliceの麦畑発動 +2コイン',
