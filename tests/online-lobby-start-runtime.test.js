@@ -287,3 +287,67 @@ runTest('旧形式の対戦開始はタイトルの選択を継がず全カー�
     assert.deepStrictEqual(harness.calls.find(call => call[0] === 'replaceEnabledCards'),
         ['replaceEnabledCards', ['麦畑', 'パン屋']]);
 });
+
+runTest('初戦・再戦の開始情報は保存と復元送信を経ても元の署名を検証できる', () => {
+    const crypto = require('crypto');
+    const secret = 'snapshot-roundtrip-fixture';
+    const roomId = 'ROOM01';
+    const audit = require('../server/restoreAuditGateway')({
+        ...require('../server/restoreAudit'),
+        ...require('../server/restoreAuditPayload')({
+            normalizePlayerSettings: settings => settings,
+            canonicalizeActionData: (_action, data) => data,
+            normalizeClientActionId: id => id,
+        }),
+        restoreAuditBuildOptions: () => ({ crypto, secret }),
+        restoreAuditVerificationOptions: id => ({ crypto, secret, roomId: id }),
+    });
+    const { buildGameStartPayload } = require('../server/gameStartPayload')({
+        ...require('../server/roomProjection')(),
+        gameSchemaStartMetadata: () => ({ actionVersion: 1, snapshotVersion: 1 }),
+    });
+    const codec = require('../js/recreateRoomPayload');
+    let wire;
+    const request = require('../js/onlineRestoreRequestRuntime').create({
+        getSession: () => ({ myRoomId: roomId, socket: { connected: true } }),
+        encodeRecreateRoomPayload: value => codec.encode(true, value),
+        recreateRoom: value => { wire = JSON.parse(JSON.stringify(value)); },
+    });
+    const stateSnapshot = { actionSeq: 42, coins: [3, 5] };
+    for (const generation of [undefined, 0, 1]) {
+        const start = buildGameStartPayload(new Map(), {
+            ...startPayload({ gameGeneration: generation }),
+            players: [{ index: 0, name: 'Alice', id: 'a' }],
+        }, () => 0.5);
+        assert.strictEqual(start.gameGeneration, generation);
+        const harness = createHarness();
+        harness.runtime.handle(start);
+        const stored = harness.calls.find(call => call[0] === 'writeRestoreJson' && call[1] === 'game-start')[2];
+        stored.actionSeq = 43;
+        request.sendRecreateRoomFromBundle({ gameStartPayload: stored, actionLog: [] });
+        assert.strictEqual(wire.schemaVersion, codec.schemaVersion);
+        assert.strictEqual(wire.recreateRoom.gameStartPayload.schemaVersion, undefined);
+        assert.strictEqual(wire.recreateRoom.gameStartPayload.actionSeq, 43);
+        assert.deepStrictEqual(wire.recreateRoom.gameStartPayload.gameSchema, start.gameSchema);
+        const restoreAudit = audit.buildRestoreSnapshotAudit(roomId, start, stateSnapshot);
+        request.sendRecreateRoomFromBundle({ gameStartPayload: stored, stateSnapshot, restoreAudit, actionLog: [] });
+        assert.strictEqual(stored.schemaVersion, 2);
+        assert.strictEqual(stored.actionSeq, 43);
+        const sent = codec.decode(true, wire).value;
+        assert.strictEqual(sent.gameStartPayload.actionSeq, start.actionSeq);
+        const verify = (patch = {}, snapshot = sent.stateSnapshot, record = sent.restoreAudit) =>
+            audit.isVerifiedClientRestoreSnapshot(roomId, { ...sent.gameStartPayload, ...patch }, snapshot, record);
+        assert.strictEqual(verify(), true);
+        assert.strictEqual(verify({ gameGeneration: generation === 1 ? 0 : 1 }), false);
+        assert.strictEqual(verify({ hostEpoch: 7 }), false);
+        assert.strictEqual(verify({ enabledCards: ['牧場'] }), false);
+        assert.strictEqual(verify({ gameSchema: { actionVersion: 2, snapshotVersion: 1 } }), false);
+        assert.strictEqual(verify({}, { ...stateSnapshot, coins: [5, 3] }), false);
+        assert.strictEqual(verify({}, stateSnapshot, { ...restoreAudit, signature: '00' }), false);
+        // Older log-only restores left the storage version in the next signed start.
+        const oldRecord = audit.buildRestoreSnapshotAudit(roomId,
+            { ...sent.gameStartPayload, schemaVersion: 2 }, stateSnapshot);
+        assert.strictEqual(verify({}, stateSnapshot, oldRecord), true);
+        assert.strictEqual(verify({ actionSeq: 43 }, stateSnapshot, oldRecord), false);
+    }
+});

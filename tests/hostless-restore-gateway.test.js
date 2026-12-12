@@ -257,3 +257,28 @@ runTest('gatewayはpayload limit・room・game start・auditを既存validator�
         validateRestoreAuditRecord: () => ({ ok: false }),
     }).prepareCandidate({}, candidatePayload()).reason, 'restore-audit');
 });
+
+runTest('初戦の世代0補完と省略は同じ署名を検証して同じ復元候補になる', () => {
+    const secret = 'hostless-generation-fixture';
+    const audit = require('../server/restoreAuditGateway')({
+        buildSignedRestoreAuditRecord,
+        verifySignedRestoreAuditRecord,
+        buildRestoreSnapshotAuditPayload: (gameStartPayload, stateSnapshot) => ({ gameStartPayload, stateSnapshot }),
+        buildRestoreActionAuditPayload: entry => entry,
+        restoreAuditBuildOptions: () => ({ crypto, secret }),
+        restoreAuditVerificationOptions: roomId => ({ roomId, crypto, secret }),
+    });
+    const gateway = makeGateway({ validateRestoreAuditRecord, isVerifiedClientRestoreSnapshot: audit.isVerifiedClientRestoreSnapshot });
+    const start = gateway.canonicalGameStartPayload(startPayload());
+    const snapshot = { actionSeq: 7 };
+    const restoreAudit = audit.buildRestoreSnapshotAudit('ROOM01', start, snapshot);
+    const candidate = gameStartPayload => gateway.prepareCandidate({}, candidatePayload({
+        gameStartPayload, stateSnapshot: snapshot, restoreAudit,
+    }));
+    const rejoined = candidate(start);
+    const continuous = candidate({ ...start, gameGeneration: 0 });
+    assert.strictEqual(rejoined.ok, true);
+    assert.strictEqual(continuous.ok, true);
+    assert.strictEqual(rejoined.candidate.canonicalHash, continuous.candidate.canonicalHash);
+    assert.strictEqual(candidate({ ...start, gameGeneration: 1 }).ok, false);
+});
