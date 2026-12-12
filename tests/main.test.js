@@ -3757,7 +3757,9 @@ runTest('PWA と TWA の更新検知に必要な安全弁がある', () => {
     assert.ok(css.includes('body.modal-open'));
     assert.ok(css.includes('body.modal-open #titleScreen'));
     assert.ok(uiSource.includes('function isVisibleFocusableElement'));
-    assert.ok(uiSource.includes("header.setAttribute('aria-expanded'"));
+    const logEffectsSource = fs.readFileSync(path.join(__dirname, '..', 'js/uiLogHighlightEffects.js'), 'utf8');
+    assert.ok(uiSource.includes('UiLogHighlightEffects.createLogPanel('));
+    assert.ok(logEffectsSource.includes("header.setAttribute('aria-expanded'"));
     assert.ok(css.includes('overscroll-behavior: contain'));
     assert.ok(sw.includes("event.data?.type === 'SKIP_WAITING'"));
     assert.match(sw, /const CACHE_NAME = 'machikoro-v\d+';/);

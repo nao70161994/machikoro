@@ -177,7 +177,8 @@ function registerRejoinSocketHandler(socket, dependencies) {
         socket.gameSchemaCapabilities = schemaResolution.capabilities;
         const admission = admitRejoin(socket, roomId, playerIndex);
         if (!admission.ok) { emitAppError(socket, admission.message); return; }
-        if (usesPreviousGenerationToken && !tokenPlayer.reconnectToken) {
+        const renewToken = usesPreviousGenerationToken && !tokenPlayer.reconnectToken;
+        if (renewToken) {
             const previousHashes = room.gameStartPayload.reconnectTokenHashes;
             const previousCurrentHash = tokenPlayer.reconnectTokenHash;
             tokenPlayer.reconnectToken = generateReconnectToken();
@@ -232,8 +233,18 @@ function registerRejoinSocketHandler(socket, dependencies) {
                 return;
             }
         }
-        socket.emit('rejoinData', buildRejoinDataPayload(room, playerIndex));
-        io.to(roomId).emit('playerRejoined', { playerIndex, playerName });
+        const rejoinData = buildRejoinDataPayload(room, playerIndex);
+        socket.emit('rejoinData', rejoinData);
+        const notice = { playerIndex, playerName };
+        if (renewToken) {
+            notice.gameGeneration = room.gameGeneration ?? 0;
+            notice.reconnectTokenHashes = room.gameStartPayload.reconnectTokenHashes;
+            if (rejoinData.restoreAudit?.signed) {
+                notice.restoreAudit = rejoinData.restoreAudit;
+                notice.snapshotSeq = room.stateSnapshot?.actionSeq;
+            }
+        }
+        io.to(roomId).emit('playerRejoined', notice);
         log(`再接続: ${playerName} (ルーム: ${roomId})`);
     });
 }

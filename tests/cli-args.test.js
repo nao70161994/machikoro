@@ -25,9 +25,21 @@ runTest('cli-args parseIntegerList は最小値未満と不正値を除外する
     assert.deepStrictEqual(parseIntegerList('0,2', { min: 0 }), [0, 2]);
 });
 
-runTest('cli-args parseLineups は rl を含む 2人以上の lineup だけを返す', () => {
+runTest('RL対戦相手の未知名と空欄を拒否する', () => {
+    for (const script of ['eval-rl-models', 'eval-rl-vs-js']) {
+        const { parseArgs } = require('../scripts/' + script);
+        for (const value of ['strnog', 'normal,', '']) {
+            assert.throws(() => parseArgs(['--opponents', value]), /Invalid --opponents/);
+        }
+    }
+});
+
+runTest('cli-args parseLineups は不正な編成を黙って除外しない', () => {
+    for (const value of ['RL,normal,strong', 'rl,weak;normal,strong', 'rl', 'rl,,normal', 'rl,typo', '']) {
+        assert.throws(() => parseLineups(value), /Invalid --lineups/);
+    }
     assert.deepStrictEqual(
-        parseLineups('rl,weak,normal; normal,strong ; rl ; weak,rl '),
+        parseLineups('rl,weak,normal; weak,rl '),
         [['rl', 'weak', 'normal'], ['weak', 'rl']]
     );
 });

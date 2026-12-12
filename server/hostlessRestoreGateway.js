@@ -70,6 +70,7 @@ function makeHostlessRestoreGateway(options = {}) {
             'hostPlayerIndex',
             'hostEpoch',
             'actionSeq',
+            'gameGeneration',
             'versions',
             'gameSchema',
             'reconnectTokenHashes',

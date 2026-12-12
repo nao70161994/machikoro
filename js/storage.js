@@ -82,6 +82,7 @@ const STORAGE_ONLINE_STORAGE_KEYS = typeof ONLINE_STORAGE_KEYS !== 'undefined'
         stateSnapshot: 'onlineStateSnapshot',
         restoreAudit: 'onlineRestoreAudit',
         pendingAction: 'onlinePendingAction',
+        restoreBundleStatus: 'onlineRestoreBundleStatus',
     });
 const STORAGE_ONLINE_RESTORE_ROOM_INDEX_KEY = typeof ONLINE_RESTORE_ROOM_INDEX_KEY !== 'undefined'
     ? ONLINE_RESTORE_ROOM_INDEX_KEY
@@ -92,7 +93,7 @@ const ONLINE_RESTORE_BUNDLE_KEYS = Object.freeze([
     STORAGE_ONLINE_STORAGE_KEYS.stateSnapshot,
     STORAGE_ONLINE_STORAGE_KEYS.restoreAudit,
     STORAGE_ONLINE_STORAGE_KEYS.pendingAction,
-    STORAGE_ONLINE_RESTORE_ROOM_INDEX_KEY,
+    STORAGE_ONLINE_STORAGE_KEYS.restoreBundleStatus,
 ]);
 let storageOnlineStorageFacade = null;
 
@@ -131,6 +132,7 @@ function clearOnlineRestoreBundleStorage() {
     if (typeof _clearOnlineRestoreBundle === 'function') {
         _clearOnlineRestoreBundle();
     }
+    safeStorageRemove(STORAGE_ONLINE_RESTORE_ROOM_INDEX_KEY);
     for (const key of ONLINE_RESTORE_BUNDLE_KEYS) {
         removeOnlineRestoreBundleStorageKeyVariants(key);
     }
@@ -265,7 +267,8 @@ function reconnectOnline() {
     const session = readOnlineSession();
     if (!session) {
         if (safeStorageGet(STORAGE_ONLINE_SESSION_KEY)) {
-            clearOnlineSessionStorage();
+            safeStorageRemove(STORAGE_ONLINE_SESSION_KEY);
+            ONLINE_RESTORE_BUNDLE_KEYS.forEach(safeStorageRemove);
             updateResumeButton();
             showNotice('再接続データの読み込みに失敗しました');
         }

@@ -46,9 +46,16 @@ function createOnlineStorageFacade(options = {}) {
         return `${key}${roomKeySeparator}${normalizedRoomId}`;
     }
 
+    function commonBelongsToOtherRoom(roomId) {
+        const current = normalizeRoomId(roomId);
+        const owner = normalizeRoomId(readStorageJson(sessionKey)?.roomId);
+        return !!current && !!owner && current !== owner;
+    }
+
     function roomStorageKeys(key, roomId = getCurrentRoomId()) {
         const scopedKey = roomStorageKey(key, roomId);
-        return scopedKey === key ? [key] : [key, scopedKey];
+        if (scopedKey === key) return [key];
+        return commonBelongsToOtherRoom(roomId) ? [scopedKey] : [key, scopedKey];
     }
 
     function readStorageJson(key, fallback = null) {
@@ -76,6 +83,7 @@ function createOnlineStorageFacade(options = {}) {
         if (scopedKey !== key) {
             const scopedValue = readStorageJson(scopedKey, storageMissing);
             if (scopedValue !== storageMissing) return scopedValue;
+            if (commonBelongsToOtherRoom(roomId)) return fallback;
         }
         return readStorageJson(key, fallback);
     }
@@ -107,14 +115,72 @@ function createOnlineStorageFacade(options = {}) {
     }
 
     function writeSessionStorageJson(value, roomId = getCurrentRoomId()) {
-        writeStorageJson(sessionKey, value);
         const scopedKey = roomStorageKey(sessionKey, roomId);
         if (scopedKey !== sessionKey) writeStorageJson(scopedKey, value);
+        const switching = commonBelongsToOtherRoom(roomId);
+        if (switching) {
+            // Older installations may have only the common keys. Finish the
+            // migration before removing anything, even if storage is full.
+            const owner = normalizeRoomId(readStorageJson(sessionKey)?.roomId);
+            for (const key of [sessionKey, ...Object.values(storageKeys)]) {
+                if (readScopedStorageJson(key, owner, storageMissing) !== storageMissing) continue;
+                const legacy = readStorageJson(key, storageMissing);
+                if (legacy !== storageMissing) writeStorageJson(roomStorageKey(key, owner), legacy);
+            }
+            refreshRestoreRoomIndex(owner);
+            // Clear the old mirror before publishing its new owner. If a write
+            // fails, remaining keys can only belong to the published session.
+            for (const key of Object.values(storageKeys)) removeStorageItem(key);
+        }
+        writeStorageJson(sessionKey, value);
+        if (switching) {
+            for (const key of Object.values(storageKeys)) {
+                const scoped = readScopedStorageJson(key, roomId, storageMissing);
+                if (scoped !== storageMissing) writeStorageJson(key, scoped);
+            }
+        }
         refreshRestoreRoomIndex(roomId);
     }
 
+    function persistHostState(runtimeSession, hostPlayerIndex, hostEpoch, restoreMetadata) {
+        const roomId = normalizeRoomId(runtimeSession.myRoomId);
+        if (!roomId) return;
+        const common = readStorageJson(sessionKey, null);
+        const ownsCommon = normalizeRoomId(common?.roomId) === roomId;
+        const read = key => readScopedStorageJson(key, roomId,
+            ownsCommon ? readStorageJson(key, null) : null);
+        const session = read(sessionKey);
+        if (normalizeRoomId(session?.roomId) === roomId) {
+            session.isRoomHost = runtimeSession.isRoomHost;
+            session.reconnectToken = runtimeSession.reconnectToken || session.reconnectToken || '';
+            try {
+                if (ownsCommon) writeSessionStorageJson(session, roomId);
+                else writeRoomStorageJson(sessionKey, session, roomId);
+            } catch (_) {
+                // Session/index quota errors must not prevent the independent epoch update.
+            }
+        }
+        try {
+            const status = read(storageKeys.restoreBundleStatus);
+            if (status?.schemaVersion === 1 && status.status === 'incomplete') return;
+            const gameStartPayload = read(storageKeys.gameStart);
+            if (gameStartPayload) {
+                const mirrorStart = ownsCommon || (!common &&
+                    JSON.stringify(gameStartPayload) === JSON.stringify(readStorageJson(storageKeys.gameStart, null)));
+                if (Number.isInteger(hostPlayerIndex)) {
+                    gameStartPayload.hostPlayerIndex = hostPlayerIndex;
+                }
+                gameStartPayload.hostEpoch = restoreMetadata.isNonnegativeSafeInteger(hostEpoch)
+                    ? hostEpoch
+                    : restoreMetadata.incrementEpoch(gameStartPayload.hostEpoch);
+                if (mirrorStart) writeRestoreStorageJson(storageKeys.gameStart, gameStartPayload, roomId);
+                else writeRoomStorageJson(storageKeys.gameStart, gameStartPayload, roomId);
+            }
+        } catch (_) {}
+    }
+
     function removeSessionStorageItem(roomId = getCurrentRoomId()) {
-        removeStorageItem(sessionKey);
+        if (!commonBelongsToOtherRoom(roomId)) removeStorageItem(sessionKey);
         const scopedKey = roomStorageKey(sessionKey, roomId);
         if (scopedKey !== sessionKey) removeStorageItem(scopedKey);
         refreshRestoreRoomIndex(roomId);
@@ -157,7 +223,11 @@ function createOnlineStorageFacade(options = {}) {
             .map(normalizeRestoreRoomIndexEntry)
             .filter(Boolean)
             .sort((a, b) => b.updatedAt - a.updatedAt || a.roomId.localeCompare(b.roomId));
-        writeStorageJson(roomIndexKey, normalizedEntries);
+        try {
+            writeStorageJson(roomIndexKey, normalizedEntries);
+        } catch (_) {
+            // The derived room list is best effort. Preserve the underlying session and replay.
+        }
     }
 
     function readScopedStorageJson(key, roomId, fallback = null) {
@@ -233,6 +303,7 @@ function createOnlineStorageFacade(options = {}) {
         writeRestoreStorageJson,
         removeRestoreStorageItem,
         writeSessionStorageJson,
+        persistHostState,
         removeSessionStorageItem,
         normalizeRestoreRoomIndexEntry,
         readRestoreRoomIndex,

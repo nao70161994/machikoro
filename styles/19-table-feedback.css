@@ -51,6 +51,12 @@
 
 /* Overview keeps the full card footprint and enlarges short, high-value labels. */
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card .cardboard-dice[data-dice-count="1"] {
+    /* WebKit reserves 31px for a 25px numeral. Center the band across the
+       top frame and art inset while retaining the common card footprint. */
+    height: 32px;
+    min-height: 32px;
+    margin-block: -2px;
+    line-height: 32px;
     font-size: 25px;
     letter-spacing: .03em;
 }
@@ -62,4 +68,17 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTab
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-effect::before {
     font-size: 12px;
     font-weight: 800;
+}
+
+/* Keep the numeral line inside its band even when the system Japanese font
+   reserves extra vertical space for ideographs. No network font is required. */
+@font-face {
+    font-family: "Table Numerals";
+    src: local("Roboto Bold"), local("Arial Bold"), local("Liberation Sans Bold"), local("DejaVu Sans Condensed Bold");
+    font-weight: 900;
+    ascent-override: 85%;
+    descent-override: 20%;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card :is(.cardboard-dice, .cardboard-count-value) {
+    font-family: "Table Numerals", sans-serif;
 }

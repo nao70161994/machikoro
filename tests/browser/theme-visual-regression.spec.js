@@ -105,6 +105,10 @@ test.describe('4テーマのゲーム画面ビジュアル回帰', () => {
                     document.documentElement.classList.add('visual-regression-capture');
                 }, theme);
                 await expect(page.locator('html')).toHaveAttribute('data-design', theme);
+                if (theme === 'sunset' && viewport.width <= 390) {
+                    await expect(page.locator('#btnRoll')).toBeInViewport({ ratio: 0.95 });
+                    await expect(page.locator('.game-action-panel #turnIncomeForecast')).toBeVisible();
+                }
                 if (theme === 'plaza') {
                     await expect(page.locator('#plazaPlayerHud button[data-player-index]')).toHaveCount(4);
                     await expect(page.locator('#plazaPlayerHud')).toContainText('街1');

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { integerOrDefault, parseIntegerOrDefault } = require(path.join(__dirname, 'cli-args.js'));
+const { integerOrDefault, parseIntegerOrDefault, parseLineups, parseRlOpponents } = require(path.join(__dirname, 'cli-args.js'));
 const { runSeries, SERIES_SEED_POLICIES } = require(path.join(__dirname, 'selfplay.js'));
 
 const RL_EVAL_SIMULATION_MODE = Object.freeze({
@@ -46,12 +46,9 @@ function parseArgs(argv) {
         else if (arg === '--paired-seats') pairedSeats = true;
         else if (arg === '--progress-every') progressEvery = parseIntegerOrDefault(argv[++i], 0);
         else if (arg === '--abort-on-exhaustion') abortOnExhaustion = true;
-        else if (arg === '--opponents') opponents = (argv[++i] || 'weak,normal,strong,expert').split(',').filter(Boolean);
+        else if (arg === '--opponents') opponents = parseRlOpponents(argv[++i]);
         else if (arg === '--lineups') {
-            lineups = (argv[++i] || '')
-                .split(';')
-                .map(part => part.split(',').map(item => item.trim()).filter(Boolean))
-                .filter(lineup => lineup.includes('rl') && lineup.length >= 2);
+            lineups = parseLineups(argv[++i]);
         }
     }
 
@@ -161,8 +158,8 @@ function summarizeEvaluationEntry(entry) {
     let rlFirstWins = 0;
     let rlSecondGames = 0;
     let rlSecondWins = 0;
-    const seatGames = [];
-    const seatWins = [];
+    const seatGames = Array(players?.length || 0).fill(0);
+    const seatWins = Array(seatGames.length).fill(0);
     for (const match of matchLog) {
         const lineup = Array.isArray(match.lineup) ? match.lineup : [];
         const rlSeats = lineup.flatMap((difficulty, index) => difficulty === 'rl' ? [index] : []);

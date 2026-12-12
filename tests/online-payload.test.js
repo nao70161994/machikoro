@@ -240,10 +240,11 @@ runTest('online payload はpending outbound actionのwire/storage形を参照維
         roomId: 'ROOM01',
         seq: 7,
         clientActionId: 'client-7',
+        gameGeneration: 0,
     });
     assert.strictEqual(entry.data, data);
     assert.deepStrictEqual(Object.keys(entry), [
-        'action', 'data', 'playerIndex', 'roomId', 'seq', 'clientActionId',
+        'action', 'data', 'playerIndex', 'roomId', 'seq', 'clientActionId', 'gameGeneration',
     ]);
 });
 
@@ -741,4 +742,21 @@ runTest('online payload restore abort authorityはlegacy完全一致時だけpur
             fallbackReason: 'abort-plan-mismatch',
         }
     );
+});
+
+runTest('再戦の未受理操作は保存後も同じ世代にだけ復元する', () => {
+    const entry = OnlinePayload.buildPendingOutboundAction('nextTurn', {}, 0, 'ROOM01', 1, 'id', 2);
+    const options = {
+        normalizeRoomId: value => value,
+        isKnownAction: () => true,
+        currentRoomId: 'ROOM01',
+        gameGeneration: 2,
+    };
+    const saved = OnlinePayload.normalizePendingOutboundAction(JSON.parse(JSON.stringify(entry)), options);
+    assert.deepStrictEqual(saved, entry);
+    assert.deepStrictEqual(OnlinePayload.appendPendingForRestore([], saved, options), [entry]);
+    for (const gameGeneration of [undefined, 0, 1, 3]) {
+        assert.deepStrictEqual(OnlinePayload.appendPendingForRestore([], { ...saved, gameGeneration }, options), []);
+    }
+    assert.strictEqual(OnlinePayload.normalizePendingOutboundAction({ ...entry, gameGeneration: -1 }, options), null);
 });

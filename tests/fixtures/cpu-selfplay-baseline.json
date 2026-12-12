@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "e073cb54bff16c628ded44d509b013d962a020e0",
+  "sourceCommit": "04d2ffea8ed7446e246ae7b8ce351b10c26347ae",
   "maxSteps": 1800,
   "difficulties": [
     "weak",
@@ -169,7 +169,7 @@
       "playerCount": 2,
       "seed": 1722,
       "winner": 1,
-      "turns": 73,
+      "turns": 77,
       "exhausted": false
     },
     {
@@ -177,7 +177,7 @@
       "playerCount": 3,
       "seed": 1732,
       "winner": 1,
-      "turns": 88,
+      "turns": 97,
       "exhausted": false
     },
     {

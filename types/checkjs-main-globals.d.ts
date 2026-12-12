@@ -136,7 +136,7 @@ declare var updateGameSelectionSummary: (() => string) | undefined;
 declare var isOnlineReconnectInputBlocked: (() => boolean) | undefined;
 declare var resumeOnlineReconnectAfterPageActivation: (() => boolean) | undefined;
 declare var saveUndoState: (() => void) | undefined;
-declare var clearOnlineSessionStorage: (() => void) | undefined;
+declare var clearCurrentOnlineRoomStorage: (() => void) | undefined;
 
 interface Document {
     getElementById(elementId: 'cityCanvas'): HTMLCanvasElement;

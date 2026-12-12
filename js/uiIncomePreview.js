@@ -99,14 +99,25 @@ const UiIncomePreview = (() => {
             if (!built) return { available: false, owned };
             const after = clone.players[playerIndex];
             const combos = [];
+            const conditional = new Set();
+            function describePayment(item) {
+                const describe = d.conditionalPayments?.[item.effect];
+                if (typeof describe !== 'function') return false;
+                if (!conditional.has(item.name)) {
+                    combos.push({ name: item.name, condition: describe(item) });
+                    conditional.add(item.name);
+                }
+                return true;
+            }
             const income = (item, owner, state) => state.constructor.calcCardIncome(item, owner, state);
             for (const item of new Set(before.cards.map(item => item.name))) {
                 const existing = before.cards.find(candidate => candidate.name === item);
+                if (describePayment(existing)) continue;
                 const previous = income(existing, before, game);
                 const next = income(existing, after, clone);
                 if (previous !== next) combos.push({ name: item, previous, next });
             }
-            if (!landmark) {
+            if (!landmark && !describePayment(card)) {
                 const next = income(card, after, clone);
                 if (next !== card.income) combos.push({ name, previous: card.income, next });
             }

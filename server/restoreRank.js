@@ -58,6 +58,9 @@ function restorePayloadRank(gameStartPayload, stateSnapshot, actionLog) {
 }
 
 function isIncomingRestoreNewer(room, gameStartPayload, stateSnapshot, actionLog) {
+    // Only a server-side rematch can advance an existing room to another game.
+    const generation = room.gameGeneration ?? room.gameStartPayload?.gameGeneration ?? 0;
+    if ((gameStartPayload?.gameGeneration ?? 0) !== generation) return false;
     const currentRank = restorePayloadRank(room.gameStartPayload, room.stateSnapshot, room.actionLog);
     const current = {
         hostEpoch: Number.isSafeInteger(room.hostEpoch) && room.hostEpoch >= 0

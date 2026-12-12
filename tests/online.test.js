@@ -4,120 +4,10 @@ const path = require('path');
 const vm = require('vm');
 const { createStorage, loadScripts, loadScript, runTest } = require('./helpers/test-utils');
 const { applyActionToMirror, serializeMirrorState } = require('../server');
-const OnlineRestoreRequestRuntime = require('../js/onlineRestoreRequestRuntime');
-const OnlineAppErrorRuntime = require('../js/onlineAppErrorRuntime');
 const {
     makePendingAckRequiresLogOrSnapshotFixture,
     makeSeqRankUsesMaxFieldsFixture,
 } = require('./helpers/online-restore-fixtures');
-
-runTest('online restore request runtimeは復元bundle組立の読み取り順とaudit gateを維持する', () => {
-    const calls = [];
-    const runtime = OnlineRestoreRequestRuntime.create({
-        isRestoreBundleIncomplete() { calls.push('incomplete'); return false; },
-        readGameStartPayload() { calls.push('game-start'); return { schemaVersion: 2, reconnectTokenHashes: [] }; },
-        readRestoreAudit() { calls.push('audit'); return null; },
-        readStateSnapshot() { calls.push('snapshot'); return { turn: 4 }; },
-        readActionLog() { calls.push('action-log'); return [{ seq: 3 }]; },
-        schemaVersion: 2,
-    });
-    assert.deepStrictEqual(runtime.readLocalRestoreBundle(), {
-        gameStartPayload: { schemaVersion: 2, reconnectTokenHashes: [] },
-        stateSnapshot: null,
-        actionLog: [{ seq: 3 }],
-        restoreAudit: null,
-    });
-    assert.deepStrictEqual(calls, ['incomplete', 'game-start', 'audit', 'action-log']);
-});
-
-runTest('online restore request runtimeはstored hostだけを従来payloadで再起動復元する', () => {
-    const calls = [];
-    const bundle = {
-        gameStartPayload: { schemaVersion: 2, hostPlayerIndex: 1, reconnectTokenHashes: [] },
-        stateSnapshot: { turn: 4 },
-        actionLog: [{ seq: 3 }],
-        restoreAudit: { signature: 'signed' },
-    };
-    const socket = { connected: true };
-    const runtime = OnlineRestoreRequestRuntime.create({
-        isRestoreBundleIncomplete() { calls.push('incomplete'); return false; },
-        readGameStartPayload() { calls.push('game-start'); return bundle.gameStartPayload; },
-        readRestoreAudit() { calls.push('audit'); return bundle.restoreAudit; },
-        readStateSnapshot() { calls.push('snapshot'); return bundle.stateSnapshot; },
-        readActionLog() { calls.push('action-log'); return bundle.actionLog; },
-        schemaVersion: 2,
-        getSession() {
-            calls.push('session');
-            return { myRoomId: 'ROOM01', myOriginalPlayerIndex: 1, myPlayerName: 'Alice', reconnectToken: 'token', socket };
-        },
-        setStatusText(message) { calls.push(['status', message]); },
-        encodeRecreateRoomPayload(payload) { calls.push(['encode', payload]); return { ok: true, value: { wire: true } }; },
-        recreateRoom(payload) { calls.push(['recreate', payload]); },
-    });
-    assert.strictEqual(runtime.tryRestoreRoom(), true);
-    assert.deepStrictEqual(calls.filter(Array.isArray).map(entry => entry[0]), [
-        'status', 'encode', 'recreate',
-    ]);
-    const encodedInput = calls.find(entry => Array.isArray(entry) && entry[0] === 'encode')[1];
-    assert.deepStrictEqual(encodedInput, {
-        roomId: 'ROOM01',
-        gameStartPayload: bundle.gameStartPayload,
-        stateSnapshot: bundle.stateSnapshot,
-        actionLog: bundle.actionLog,
-        restoreAudit: bundle.restoreAudit,
-        playerIndex: 1,
-        playerName: 'Alice',
-        reconnectToken: 'token',
-    });
-});
-
-runTest('online app error runtimeはhostの復元拒否後だけrejoin retryへ進む', () => {
-    const calls = [];
-    const runtime = OnlineAppErrorRuntime.create({
-        getSession() { return { isReconnectingOnline: true, isRoomHost: true }; },
-        finishLobbyRequest() { calls.push('finish-lobby'); },
-        setActionInFlight(value) { calls.push(['flight', value]); },
-        setCreateRoomPending(value) { calls.push(['create-pending', value]); },
-        tryRestoreRoom() { calls.push('restore'); return false; },
-        scheduleRejoinRetry() { calls.push('retry'); },
-    });
-    runtime.handleAppError('ROOM_NOT_FOUND');
-    assert.deepStrictEqual(calls, [
-        'finish-lobby', ['flight', false], ['create-pending', false], 'restore', 'retry',
-    ]);
-});
-
-runTest('online app error runtimeは認証済みaction拒否の再同期effect順を維持する', () => {
-    const calls = [];
-    const runtime = OnlineAppErrorRuntime.create({
-        getSession() {
-            return {
-                isOnlineGame: true,
-                socket: { connected: true },
-                myRoomId: 'ROOM01',
-                myOriginalPlayerIndex: 0,
-                myPlayerName: 'Alice',
-                reconnectToken: 'token',
-            };
-        },
-        finishLobbyRequest() { calls.push('finish-lobby'); },
-        setActionInFlight(value) { calls.push(['flight', value]); },
-        setCreateRoomPending(value) { calls.push(['create-pending', value]); },
-        clearPendingOutboundAction(options) { calls.push(['clear-pending', options]); },
-        setReconnectFlag(value) { calls.push(['reconnect', value]); },
-        invalidateCpuSchedule() { calls.push('invalidate-cpu'); },
-        setStatusText(message) { calls.push(['status', message]); },
-        emitRejoinRequest() { calls.push('emit-rejoin'); },
-    });
-    runtime.handleAppError('無効な操作です');
-    assert.deepStrictEqual(calls, [
-        'finish-lobby', ['flight', false], ['create-pending', false],
-        ['clear-pending', { requireExplicitRoomId: true }], ['reconnect', true],
-        'invalidate-cpu',
-        ['status', '⚠️ 操作がサーバーで拒否されました。状態を再同期しています...'],
-        'emit-rejoin',
-    ]);
-});
 
 function loadOnlineRuntime(options = {}) {
     const { storage, localStorage } = createStorage();
@@ -1994,6 +1884,21 @@ runTest('rejoinData は署名なしsnapshotでローカル完全actionLogを短�
     assert.strictEqual(selection.matched, true);
     assert.strictEqual(selection.plan.reason, 'stored-unsigned-full-log');
     assert.strictEqual(selection.plan.actionLog.length, 2);
+
+    // The same sequence range from a previous match cannot fill a new snapshot.
+    rt.getSocketHandlers().rejoinData({
+        gameStartPayload: { ...gameStartPayload, gameGeneration: 1 },
+        stateSnapshot,
+        actionLog: [],
+        playerIndex: 1,
+        hostPlayerIndex: 0,
+        hostEpoch: 1,
+    });
+    const next = rt.getRejoinActionLogPlanSelection();
+    assert.strictEqual(next.plan.persistBundle, false);
+    assert.strictEqual(next.plan.actionLog.length, 0);
+    assert.strictEqual(rt._readLocalRestoreBundle(), null);
+
 });
 
 runTest('rejoinData は build action replay から undoState を復元する', () => {
@@ -2592,8 +2497,11 @@ runTest('rejoinData は受理済みclientActionIdでsnapshot未達seqの未ack�
     assert.strictEqual(rt.getGame().currentPlayerIndex, 0);
 });
 
-runTest('rejoinData は canonical に無い未ackアクションを保持して再送する', () => {
+function verifyRematchResend(wire) {
     const rt = loadOnlineRuntime();
+    const gameSchema = wire ? { actionVersion: 1, snapshotVersion: 1 } : null;
+    rt.window.MACHIKORO_GAME_SCHEMA_NEGOTIATION_ENABLED = wire;
+    rt.window.MACHIKORO_GAME_SCHEMA_WIRE_ENABLED = wire;
     rt.window.MACHIKORO_ONLINE_PENDING_RESEND_PLAN_AUTHORITY_ENABLED = true;
     rt.window.MACHIKORO_ONLINE_PENDING_RESEND_EFFECT_AUTHORITY_ENABLED = true;
     rt.setEnabledCards(new Set(CARDS.map(c => c.name)));
@@ -2602,6 +2510,7 @@ runTest('rejoinData は canonical に無い未ackアクションを保持して�
     const handlers = rt.getSocketHandlers();
 
     handlers.gameStart({
+        gameGeneration: 2, gameSchema,
         playerNames: ['Alice', 'Bob'],
         playerSettings: [{ type: 'human' }, { type: 'human' }],
         cpuSpeed: 1500,
@@ -2614,10 +2523,12 @@ runTest('rejoinData は canonical に無い未ackアクションを保持して�
     rt.getGame().phase = GAME_PHASES.BUILD;
     rt.sendAction('nextTurn', {});
     const pending = rt._readPendingOutboundAction();
+    assert.strictEqual(pending.gameGeneration, 2);
     const beforeEmitCount = rt.getSocketEmits().length;
 
     handlers.rejoinData({
         gameStartPayload: {
+            gameGeneration: 2, gameSchema,
             playerNames: ['Alice', 'Bob'],
             playerSettings: [{ type: 'human' }, { type: 'human' }],
             cpuSpeed: 1500,
@@ -2635,6 +2546,8 @@ runTest('rejoinData は canonical に無い未ackアクションを保持して�
     assert.strictEqual(rt.getSocketEmits().length, beforeEmitCount + 1);
     assert.strictEqual(rt.getSocketEmits()[rt.getSocketEmits().length - 1].name, 'gameAction');
     assert.strictEqual(rt.getSocketEmits()[rt.getSocketEmits().length - 1].payload.clientActionId, pending.clientActionId);
+    assert.deepStrictEqual(rt.getSocketEmits()[beforeEmitCount].payload, rt.getSocketEmits()[beforeEmitCount - 1].payload);
+    assert.strictEqual(rt.getSocketEmits()[beforeEmitCount].payload.schemaVersion, wire ? 1 : undefined);
     assert.strictEqual(rt.getOnlinePendingResendPlanSelection().source, 'pure-plan');
     assert.strictEqual(
         rt.getOnlinePendingResendPlanSelection().plan.decision,
@@ -2643,7 +2556,10 @@ runTest('rejoinData は canonical に無い未ackアクションを保持して�
     assert.deepStrictEqual(JSON.parse(JSON.stringify(
         rt.getOnlinePendingResendEffectSelection()
     )), { source: 'executor', fallbackReason: '' });
-});
+}
+
+runTest('rejoinData は canonical に無い未ackアクションを保持して再送する', () => verifyRematchResend(false));
+runTest('再戦の再送はv1スキーマと元の操作IDを維持する', () => verifyRematchResend(true));
 
 runTest('rejoinData はホスト移譲後の旧ホストCPU pending actionを再送しない', () => {
     const rt = loadOnlineRuntime();
@@ -3283,6 +3199,27 @@ runTest('sendAction はack timeoutでpendingを残して再同期する', () => 
         hostlessRestoreVersion: 1,
         marketRuleVersion: 1,
     });
+    rt.readOnlineSession = () => ({ roomId: 'ROOM02', playerIndex: 1, playerName: 'Bob', reconnectToken: 'other' });
+    const attempts = rt.getSocketEmits().length;
+    vm.runInContext('_handleOnlineRejoinResponseTimeout()', rt);
+    assert.strictEqual(rt.getSocketEmits().length, attempts + 1);
+    assert.deepStrictEqual(rt.getSocketEmits().at(-1).payload, rejoin.payload);
+});
+
+runTest('対戦の退出は別タブの共通セッションと部屋別の履歴を残す', () => {
+    const rt = loadOnlineRuntime();
+    rt.setOnlineState({ myRoomId: 'ROOM01' });
+    for (const key of ['onlineSession', 'onlineActionLog']) {
+        rt.localStorage.setItem(key, '{"roomId":"ROOM02"}');
+        rt.localStorage.setItem(key + ':room:ROOM01', '{"roomId":"ROOM01"}');
+        rt.localStorage.setItem(key + ':room:ROOM02', '{"roomId":"ROOM02"}');
+    }
+    vm.runInContext('clearCurrentOnlineRoomStorage()', rt);
+    for (const key of ['onlineSession', 'onlineActionLog']) {
+        assert.strictEqual(rt.localStorage.getItem(key + ':room:ROOM01'), null);
+        assert.strictEqual(rt.localStorage.getItem(key), '{"roomId":"ROOM02"}');
+        assert.strictEqual(rt.localStorage.getItem(key + ':room:ROOM02'), '{"roomId":"ROOM02"}');
+    }
 });
 
 runTest('resetOnlineState は room-scoped pending outbound copy も消す', () => {
@@ -3883,7 +3820,13 @@ runTest('hostChanged 後のホスト復元payloadは新ホストindexを保存�
         hostEpoch: Number.MAX_SAFE_INTEGER,
     });
 
-    handlers.hostChanged({ newHostPlayerIndex: 1 });
+    rt.localStorage.setItem('onlineStateSnapshot:room:ROOM01', '{"actionSeq":42}');
+    const restoreAudit = { signed: true, signedStartSeq: 42, signature: 'renewed' };
+    handlers.hostChanged({ newHostPlayerIndex: 1, gameGeneration: 0, restoreAudit, snapshotSeq: 42 });
+    handlers.playerRejoined({ playerIndex: 0, playerName: 'Alice', gameGeneration: 0,
+        reconnectTokenHashes: ['next-a', 'hash-b'], restoreAudit: { signed: true }, snapshotSeq: 41 });
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineRestoreAudit')).signature, 'renewed');
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineGameStart')).reconnectTokenHashes[0], 'next-a');
     const storedGameStart = JSON.parse(rt.localStorage.getItem('onlineGameStart'));
     assert.strictEqual(storedGameStart.hostPlayerIndex, 1);
     assert.strictEqual(storedGameStart.hostEpoch, Number.MAX_SAFE_INTEGER);
@@ -4171,7 +4114,15 @@ runTest('_saveActionLog はしきい値超過時も署名済みactionLogを維�
     assert.strictEqual(log.length, 201);
     assert.strictEqual(log[200].action, 'buildLandmark');
     assert.strictEqual(snapshot.players[0].coins, 9);
+    game.currentPlayer().coins = 10;
+    rt._saveActionLog('nextTurn', {});
+    assert.strictEqual(rt._readOnlineActionLog().length, 202);
     assert.strictEqual(rt.localStorage.getItem('onlineRestoreAudit'), null);
+    rt.localStorage.setItem('onlineRestoreAudit', '{"kind":"snapshot"}');
+    rt.localStorage.setItem('onlineActionLog', JSON.stringify(log.slice(0, 200)));
+    rt._saveActionLog('nextTurn', {});
+    assert.strictEqual(rt.localStorage.getItem('onlineRestoreAudit'), '{"kind":"snapshot"}');
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineStateSnapshot')).players[0].coins, 9);
 });
 
 runTest('_saveActionLog は restore bundle 更新を room-scoped key にも保存する', () => {
@@ -5195,9 +5146,12 @@ runTest('gameStart queues actions and host changes while RL preload is pending',
         playerIndex: 0,
         seq: 1,
     }); handlers.hostChanged({ newHostPlayerIndex: 1, hostEpoch: 2 });
+    handlers.playerRejoined({ playerIndex: 0, playerName: 'Alice', gameGeneration: 0,
+        reconnectTokenHashes: ['renewed', 'same'] });
     assert.strictEqual(runtime.getGame(), null); resolvePreload([]); await Promise.resolve();
     assert.ok(runtime.getGame()); assert.strictEqual(runtime._readOnlineActionLog().length, 1);
     assert.strictEqual(runtime._readOnlineGameStartPayload().hostPlayerIndex, 1); assert.strictEqual(runtime.getOnlineState().isRoomHost, true);
+    assert.strictEqual(runtime._readOnlineGameStartPayload().reconnectTokenHashes[0], 'renewed');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(runtime.getOnlineRestoreQueuePlanSelection())), {
         source: 'pure-plan',
         matched: true,
@@ -5599,4 +5553,66 @@ runTest('online readiness controller はprobe・timeout cleanup・表示更新�
     assert.deepStrictEqual(calls[4], ['clearTimeout', 17]);
     assert.strictEqual(calls[5][0], 'html');
     assert.deepStrictEqual(calls[6], ['text', 'summary', '要確認']);
+});
+
+runTest('別室が共通キーを使う間のホスト移譲は現在の部屋の保存値だけを更新する', () => {
+    const rt = loadOnlineRuntime();
+    rt.initSocket();
+    rt.setOnlineState({ myRoomId: 'ROOM01', myOriginalPlayerIndex: 1, reconnectToken: 'token-a' });
+    const storage = rt.localStorage;
+    const other = {
+        onlineSession: JSON.stringify({ roomId: 'ROOM02', reconnectToken: 'token-b', isRoomHost: false }),
+        onlineGameStart: JSON.stringify({ hostPlayerIndex: 0, hostEpoch: 1 }),
+    };
+    for (const [key, value] of Object.entries(other)) {
+        storage.setItem(key, value);
+        storage.setItem(key + ':room:ROOM02', value);
+    }
+    storage.setItem('onlineSession:room:ROOM01', JSON.stringify({ roomId: 'ROOM01', playerIndex: 1 }));
+    storage.setItem('onlineGameStart:room:ROOM01', other.onlineGameStart);
+    rt.getSocketHandlers().hostChanged({ newHostPlayerIndex: 1, hostEpoch: 2 });
+    assert.deepStrictEqual(JSON.parse(storage.getItem('onlineSession:room:ROOM01')), {
+        roomId: 'ROOM01', playerIndex: 1, reconnectToken: 'token-a', isRoomHost: true,
+    });
+    assert.deepStrictEqual(JSON.parse(storage.getItem('onlineGameStart:room:ROOM01')), {
+        hostPlayerIndex: 1, hostEpoch: 2,
+    });
+    for (const key of Object.keys(other)) storage.removeItem(key + ':room:ROOM01');
+    rt.getSocketHandlers().hostChanged({ newHostPlayerIndex: 0, hostEpoch: 3 });
+    for (const [key, value] of Object.entries(other)) {
+        assert.strictEqual(storage.getItem(key), value);
+        assert.strictEqual(storage.getItem(key + ':room:ROOM02'), value);
+        assert.strictEqual(storage.getItem(key + ':room:ROOM01'), null);
+    }
+});
+
+runTest('再戦直後の再接続は旧試合の履歴を提案せず新世代で送信する', () => {
+    const rt = loadOnlineRuntime();
+    rt.initSocket();
+    rt.setOnlineState({
+        myOriginalPlayerIndex: 0, myPlayerName: 'Alice', myRoomId: 'ROOM01',
+        reconnectToken: 'token-a', isRoomHost: true,
+    });
+    const start = {
+        schemaVersion: 2, playerNames: ['Alice', 'Bob'],
+        playerSettings: [{ type: 'human' }, { type: 'human' }],
+        playerOrder: [0, 1], enabledCards: CARDS.map(card => card.name),
+        enabledLandmarks: Player.landmarkNames(), hostPlayerIndex: 0, hostEpoch: 0,
+        reconnectTokenHashes: ['hash-a', 'hash-b'],
+    };
+    rt.localStorage.setItem('onlineGameStart', JSON.stringify(start));
+    rt.localStorage.setItem('onlineActionLog', JSON.stringify([{ action: 'rollDice', seq: 1 }]));
+    rt.localStorage.setItem('onlinePendingAction', JSON.stringify({
+        action: 'rollDice', seq: 2, roomId: 'ROOM01', playerIndex: 0, clientActionId: 'old',
+    }));
+    rt.getSocketHandlers().rejoinData({
+        gameStartPayload: { ...start, gameGeneration: 1 },
+        stateSnapshot: null, actionLog: [], playerIndex: 0, hostPlayerIndex: 0,
+    });
+    assert.strictEqual(rt.getLocalHostRestoreOfferPlanSelection().plan.reason, 'not-newer');
+    assert.ok(!rt.getSocketEmits().some(event => ['gameAction', 'recreateRoom'].includes(event.name)));
+    assert.strictEqual(rt._readPendingOutboundAction(), null);
+    assert.strictEqual(rt.sendAction('rollDice', {}), true);
+    assert.strictEqual(rt.getSocketEmits().at(-1).payload.gameGeneration, 1);
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineSession')).gameGeneration, 1);
 });

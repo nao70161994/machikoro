@@ -1687,10 +1687,14 @@ test('卓の出目と枚数は長い出目でも重ならず施設アートを�
             const countText = range.getBoundingClientRect();
             const contains = (outer, inner) => inner.left >= outer.left && inner.right <= outer.right &&
                 inner.top >= outer.top && inner.bottom <= outer.bottom;
+            // Only a single number is enlarged in overview. Multi-value labels retain the shorter sizes.
+            const overview = dice.closest('#cardboardTableViewport').dataset.tableMode === 'overview';
+            const expectedDiceFont = dice.dataset.diceCount === '1' && overview ? '25px'
+                : dice.dataset.diceCount === '3' ? '18px' : '22px';
             // Unrotated seat 0 allows direct text separation checks in screen coordinates.
             const checks = {
                 width: card.offsetWidth === 160, height: card.offsetHeight === 134,
-                diceFont: getComputedStyle(dice).fontSize === (dice.dataset.diceCount === '3' ? '18px' : '22px'),
+                diceFont: getComputedStyle(dice).fontSize === expectedDiceFont,
                 countFont: getComputedStyle(badge).fontSize === '16px', countHeight: badge.offsetHeight === 22,
                 stack: (badge.dataset.multiple === 'true') === (Number(value.textContent.slice(1)) > 1),
                 stackVisible: (getComputedStyle(badge).boxShadow !== 'none') === (badge.dataset.multiple === 'true'),

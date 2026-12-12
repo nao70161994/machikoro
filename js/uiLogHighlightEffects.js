@@ -192,7 +192,60 @@ const UiLogHighlightEffects = (() => {
         return Object.freeze({ pulse, clear: clearTownCoinEffects, showAmount: showTownCoinAmount });
     }
 
-    return Object.freeze({ create, createTownCoinEffects });
+    function createLogPanel({ document, buildLogToggleView, closeDisclosures, isMobile }) {
+        let gameLogPresentationInitialized = false;
+
+        function setLogCollapsed(collapsed) {
+            const log = document.getElementById('log');
+            const icon = document.getElementById('logToggleIcon');
+            const header = document.querySelector('.log-header');
+            if (!log || !icon || !header || !log.classList || !header.classList) return false;
+            if (log.classList.contains('collapsed') !== (collapsed === true)) {
+                log.classList.toggle('collapsed');
+            }
+            if (document.documentElement?.dataset?.design === 'cardboard') {
+                document.getElementById('gameLogContainer')?.classList.toggle('cardboard-panel-open', !collapsed);
+                if (!collapsed) closeDisclosures();
+                document.getElementById('cardboardLogToggle')?.setAttribute('aria-expanded', String(!collapsed));
+            }
+            const view = buildLogToggleView(collapsed);
+            icon.textContent = view.iconText;
+            header.classList.toggle('collapsed', view.collapsed);
+            if (typeof header.setAttribute === 'function') header.setAttribute('aria-expanded', view.ariaExpanded);
+            return true;
+        }
+
+        function syncInitialGameLogPresentation() {
+            const gameScreen = document.getElementById('gameScreen');
+            if (!gameScreen || gameScreen.style?.display !== 'block') {
+                gameLogPresentationInitialized = false;
+                return;
+            }
+            if (gameLogPresentationInitialized) return;
+            gameLogPresentationInitialized = true;
+            const isSunsetMobile = ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design) &&
+                isMobile();
+            setLogCollapsed(isSunsetMobile || document.documentElement?.dataset?.design === 'cardboard');
+        }
+
+        function toggleLog() {
+            if (document.documentElement?.dataset?.design === 'cardboard') {
+                const open = document.getElementById('gameLogContainer')?.classList.contains('cardboard-panel-open');
+                if (!setLogCollapsed(Boolean(open))) return false;
+                const target = document.querySelector(open ? '#cardboardMoreMenu > summary' : '#gameLogContainer .log-header');
+                target?.focus?.({ preventScroll: true });
+                return true;
+            }
+            const log = document.getElementById("log");
+            if (!log || !log.classList) return false;
+            const collapsed = log.classList.toggle("collapsed");
+            return setLogCollapsed(collapsed);
+        }
+
+        return Object.freeze({ setLogCollapsed, syncInitialGameLogPresentation, toggleLog });
+    }
+
+    return Object.freeze({ create, createTownCoinEffects, createLogPanel });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = UiLogHighlightEffects;

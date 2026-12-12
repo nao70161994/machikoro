@@ -743,8 +743,8 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
     focusTitle: () => UiScreenFocus.focusTitle(document),
     gameRuntime: GameRuntimeState.runtime,
     playerCount: UiPlayerCount,
-    getClearOnlineSessionStorage: () => typeof clearOnlineSessionStorage === 'function'
-        ? clearOnlineSessionStorage
+    getClearOnlineSessionStorage: () => typeof clearCurrentOnlineRoomStorage === 'function'
+        ? clearCurrentOnlineRoomStorage
         : null,
     refreshPwaUpdateState() {
         if (typeof refreshPwaUpdateState === 'function') refreshPwaUpdateState();

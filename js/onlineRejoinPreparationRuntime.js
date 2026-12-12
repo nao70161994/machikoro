@@ -230,6 +230,7 @@ const OnlineRejoinPreparationRuntime = (() => {
                 input.stateSnapshot,
                 replayActionLog
             );
+            dependencies.setGameGeneration?.(gameStartPayload.gameGeneration);
             const pendingResult = reconcilePending({
                 acceptedClientActions: input.acceptedClientActions,
                 replayActionLog,
@@ -265,7 +266,7 @@ const OnlineRejoinPreparationRuntime = (() => {
 
         function persistRestoreBundle(prepared) {
             try {
-                const storedActionLog = dependencies.readActionLog();
+                const storedActionLog = dependencies.readActionLog(prepared.gameStartPayload);
                 const legacyPlan = dependencies.payload.planRejoinActionLogPersistence(
                     prepared.stateSnapshot,
                     prepared.restoreAudit,

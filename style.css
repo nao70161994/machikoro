@@ -10689,7 +10689,7 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
         grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.2fr);
         align-items: center;
         column-gap: clamp(12px, 3vw, 28px);
-        row-gap: 2px;
+        row-gap: 0;
         max-width: 980px;
         padding: 6px clamp(16px, 4vw, 40px);
         box-sizing: border-box;
@@ -10698,8 +10698,8 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-trophy-art {
         grid-column: 1;
         grid-row: 1;
-        width: 56px;
-        height: 56px;
+        width: 36px;
+        height: 36px;
         margin: 0 auto;
     }
 
@@ -10743,14 +10743,14 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
         grid-column: 1;
         grid-row: 5;
         width: 100%;
-        margin-top: 4px;
+        margin-top: 2px;
     }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-primary-action {
         grid-column: 1;
         grid-row: 6;
         width: 100%;
-        margin-top: 4px;
+        margin-top: 2px;
     }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-share-actions {
@@ -10759,7 +10759,7 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
         grid-template-columns: repeat(2, minmax(0, 1fr));
         width: 100%;
         gap: 4px;
-        margin-top: 4px;
+        margin-top: 2px;
     }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > #winnerRestartButton {
@@ -10775,7 +10775,7 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
     }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-review-details {
-        margin-top: 4px;
+        margin-top: 2px;
     }
 }
 html[data-design="cardboard"] #cardboardBoard {
@@ -16472,7 +16472,10 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardB
     }
     html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat > strong {
         gap: 1px;
-        padding-right: 21px;
+        padding-right: 26px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-three-digits > strong {
+        padding-right: 32px;
     }
     .cardboard-roster-kind .player-kind-level { display: none; }
 }
@@ -16515,6 +16518,16 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardB
     0%, 100% { transform: rotate(-9deg); }
     35% { transform: translateY(-3px) rotate(12deg); }
     70% { transform: translateY(-1px) rotate(-14deg); }
+}
+
+/* Keep the near-win marker and the complete balance on the same narrow row. */
+@container cardboard-seat (max-width: 76px) {
+    .cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b {
+        padding-inline: 1px;
+    }
+    .cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b::before {
+        font-size: 8px;
+    }
 }
 
 /* Secondary feedback stays on the existing roll, replay and purchase clocks. */
@@ -16570,6 +16583,12 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardB
 
 /* Overview keeps the full card footprint and enlarges short, high-value labels. */
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card .cardboard-dice[data-dice-count="1"] {
+    /* WebKit reserves 31px for a 25px numeral. Center the band across the
+       top frame and art inset while retaining the common card footprint. */
+    height: 32px;
+    min-height: 32px;
+    margin-block: -2px;
+    line-height: 32px;
     font-size: 25px;
     letter-spacing: .03em;
 }
@@ -16581,6 +16600,19 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTab
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-effect::before {
     font-size: 12px;
     font-weight: 800;
+}
+
+/* Keep the numeral line inside its band even when the system Japanese font
+   reserves extra vertical space for ideographs. No network font is required. */
+@font-face {
+    font-family: "Table Numerals";
+    src: local("Roboto Bold"), local("Arial Bold"), local("Liberation Sans Bold"), local("DejaVu Sans Condensed Bold");
+    font-weight: 900;
+    ascent-override: 85%;
+    descent-override: 20%;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card :is(.cardboard-dice, .cardboard-count-value) {
+    font-family: "Table Numerals", sans-serif;
 }
 
 #tableReactions[hidden], #reactionNotice:empty { display: none !important; }

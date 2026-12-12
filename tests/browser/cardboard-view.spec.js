@@ -2512,6 +2512,17 @@ test('席の顔と建設状況は10人の所有者に一致し街の発展と表
     expect(await table.evaluate(el => getComputedStyle(el).backgroundImage)).not.toContain('svg');
 });
 
+test('狭い画面で座席をキーボード選択すると選択先までスクロールする', async ({ page }) => {
+    await prepare(page, { width: 320, height: 568 }, 10, false);
+    const seats = page.locator('#cardboardRoster .cardboard-roster-seat');
+    await seats.first().focus();
+    for (const [key, seat] of [['End', seats.last()], ['Home', seats.first()], ['ArrowLeft', seats.last()]]) {
+        await page.keyboard.press(key);
+        await expect(seat).toBeFocused();
+        await expect(seat).toBeInViewport({ ratio: 0.9 });
+    }
+});
+
 test('大きめの文字でも予測・目標・購入詳細を320pxで読める', async ({ page }) => {
     await prepare(page, { width: 320, height: 568 }, 2, false);
     const forecast = page.locator('#cardboardEventDetails .roll-forecast');

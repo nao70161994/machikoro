@@ -335,8 +335,8 @@ runTest('summarizeEvaluationEntry は複数RL席の勝利を実際の席に計�
             matchLog: [{ lineup: ['rl', 'rl', 'normal'], winnerIndex: 1, winnerDifficulty: 'rl' }],
         },
     });
-    assert.deepStrictEqual(summary.rlSeatGamesByIndex, [1, 1]);
-    assert.deepStrictEqual(summary.rlSeatWinsByIndex, [0, 1]);
+    assert.deepStrictEqual(summary.rlSeatGamesByIndex, [1, 1, 0]);
+    assert.deepStrictEqual(summary.rlSeatWinsByIndex, [0, 1, 0]);
 });
 
 runTest('printEvaluation は text 形式で seat 指標を出力する', () => {
@@ -473,4 +473,14 @@ runTest('printEvaluation は5人lineupの人数と席別指標を出力する', 
     assert.ok(lines[0].includes('rl vs rl+weak+normal+strong+expert'));
     assert.ok(lines[0].includes('players=5'));
     assert.ok(lines[0].includes('seat(0=100.0%,1=0.0%,2=0.0%,3=100.0%,4=0.0%)'));
+});
+
+runTest('1戦だけでも未対戦席をゼロで出力する', () => {
+    const lineup = ['rl', 'normal', 'strong'];
+    const summary = summarizeEvaluationEntry({ lineup, opponent: 'normal+strong', result: {
+        games: 1, wins: { rl: 1 }, matchLog: [{ lineup, winnerIndex: 0 }],
+    } });
+    assert.deepStrictEqual(summary.rlSeatGamesByIndex, [1, 0, 0]);
+    assert.deepStrictEqual(summary.rlSeatWinsByIndex, [1, 0, 0]);
+    assert.strictEqual(summary.rlSeatWinRateRange.gap, 0);
 });

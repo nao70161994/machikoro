@@ -25,6 +25,7 @@ const {
 
 runTest('全席RLを順位評価に混入させずキャッシュ再利用前に検出する', () => {
     for (const evaluate of [evaluateModelSpecs, evaluateModelSpecsParallel]) {
+        assert.throws(() => evaluate([], { lineups: [['rl', 'rl', 'normal']] }), /exactly one/);
         assert.throws(() => evaluate([], { lineups: [['rl', 'normal'], ['rl', 'rl', 'rl']] }), /self-play/);
         assert.throws(() => evaluate([], { opponents: ['rl'] }), /self-play/);
     }
@@ -331,6 +332,10 @@ runTest('eval-rl-models はSHAと評価条件が一致する結果だけを再�
         assert.strictEqual(calls, 0);
         assert.strictEqual(reused[0].id, 'renamed');
         assert.strictEqual(reused[0].reusedFrom, cachePath);
+        fs.writeFileSync(cachePath, JSON.stringify([{ ...initial[0], evaluatorSha256: 'old' }]));
+        const updated = evaluateModelSpecs([spec], { ...args, reuseResults: cachePath }, () => [entry('normal', 0.8)]);
+        assert.strictEqual(updated[0].reusedFrom, undefined);
+        fs.writeFileSync(cachePath, JSON.stringify(initial));
 
         fs.writeFileSync(modelPath, '{"model":2}');
         evaluateModelSpecs([spec], { ...args, reuseResults: cachePath }, () => {

@@ -403,11 +403,11 @@ class MachikoroEnv:
                         if p.has_won(self.enabled_lm):
                             built_winning_landmark = True
 
-            winner_index = self.current if built_winning_landmark else None
-            self._next_turn()
             if built_winning_landmark:
                 self.done = True
-                self.winner = winner_index
+                self.winner = self.current
+            else:
+                self._next_turn()
 
         return self.done, self.winner
 
@@ -543,6 +543,16 @@ class MachikoroEnv:
             cd = CARD_DEF[name]
             if cd.color != "green" or dice not in cd.dice_nums:
                 continue
+            if cd.effect == WINERY:
+                # 営業していた個体だけが収入を得て休業し、休業中の個体は再開する。
+                count = p.active(name)
+                p.coins += p.cards["ブドウ園"] * cd.income * count
+                p.dormant[name] = count
+                for index, card in enumerate(p.card_order):
+                    if card == name:
+                        p.card_order_dormant[index] = not p.card_order_dormant[index]
+                continue
+
             would_activate = cd.effect != FEWLANDMARK or p.built_lm_count() <= 1
             count = self._activation_count(p, name, would_activate)
             if count == 0:
@@ -564,13 +574,6 @@ class MachikoroEnv:
                 loan_activation_count = count
                 continue  # ダイスによるペナルティは下で処理
 
-            if cd.effect == WINERY:
-                earn = p.cards["ブドウ園"] * cd.income * count
-                p.coins += earn
-                p.dormant[name] = count
-                self._sync_card_order(p)
-                continue
-
             earn = self._calc_green(cd, p, count)
             p.coins += earn
 
@@ -587,7 +590,8 @@ class MachikoroEnv:
         if ef == FURNITURE:
             return (p.cards["森林"] + p.cards["鉱山"]) * cd.income * count
         if ef == MARKET:
-            return p.total_owned_by_cat(FARM) * cd.income * count
+            base = p.total_owned_by_cat(FARM) * cd.income * count
+            return base + (count if p.landmarks[LM_MALL] else 0)
         if ef == FLOWER:
             base = p.cards["花畑"] * cd.income * count
             return base + (count if p.landmarks[LM_MALL] else 0)
@@ -746,12 +750,9 @@ class MachikoroEnv:
         self.turn_count += 1
         self._reset_turn()
         if self.turn_count >= self.max_turns:
-            self.done   = True
-            coins = [pl.coins for pl in self.players]
-            if coins.count(max(coins)) > 1:
-                self.winner = None
-            else:
-                self.winner = coins.index(max(coins))
+            # A simulation cutoff does not satisfy the landmark win condition.
+            self.done = True
+            self.winner = None
 
     def _reset_turn(self):
         self.phase         = PHASE_ROLL

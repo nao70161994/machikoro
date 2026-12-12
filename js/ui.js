@@ -39,6 +39,10 @@ const plazaIncomePreviewPanel = typeof UiIncomePreviewPanel !== 'undefined' ? Ui
         cloneCard: card => createCardByName(card.name),
         defaultLandmarks: () => Player.landmarkNames(), cards: CARDS,
         tunaEffect: CARD_EFFECTS.TUNA, harborName: LANDMARK_NAMES.HARBOR,
+        conditionalPayments: {
+            [CARD_EFFECTS.FRENCHR]: card => getEffectText(card) + '（相手の残金が上限）',
+            [CARD_EFFECTS.MEMBERBAR]: card => getEffectText(card) + '（支払い時の残金）',
+        },
     }),
     stationName: LANDMARK_NAMES.STATION, harborName: LANDMARK_NAMES.HARBOR,
 }) : null;
@@ -97,7 +101,13 @@ if (plazaFeedback && typeof MutationObserver !== 'undefined') {
 }
 /** @type {number | null} */
 let logRelatedHighlightTimer = null;
-let gameLogPresentationInitialized = false;
+const gameLogPanel = UiLogHighlightEffects.createLogPanel({
+    document,
+    buildLogToggleView: UiLogDisplay.buildLogToggleView,
+    closeDisclosures: () => { if (typeof CardBoardField !== 'undefined') CardBoardField.closeDisclosures(); },
+    isMobile: () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+        window.matchMedia('(max-width: 480px)').matches,
+});
 const uiLogHighlightEffects = UiLogHighlightEffects.create({
     document,
     getGame: () => uiGameRuntimeSnapshot().game,
@@ -208,7 +218,12 @@ function renderLog() {
     if (countLabel) countLabel.textContent = `ログ (${history.entryCount})`;
     else titleEl.textContent = `📋 ログ (${history.entryCount})`;
 
-    logEl.innerHTML = UiLogDisplay.buildLogEntriesHtml(
+    const active = document.activeElement;
+    const focusedLog = active && logEl.contains?.(active) ? active.getAttribute('data-log-message') : null;
+    let scrollTop = logEl.scrollTop;
+    const readingHistory = logEl.clientHeight > 0 &&
+        (focusedLog || scrollTop + logEl.clientHeight < logEl.scrollHeight - 1);
+    const logHtml = UiLogDisplay.buildLogEntriesHtml(
         UiLogDisplay.groupCoinEvents(UiLogDisplay.projectHistoryActors(history.entries,
             LOG_TYPE_DISPLAY, logDisplayOptions), LOG_TYPE_DISPLAY,
             Object.assign({}, logDisplayOptions, { turnPlayerName: '' })),
@@ -216,6 +231,26 @@ function renderLog() {
         escapeHtml,
         logDisplayOptions
     );
+    if (logEl.innerHTML !== logHtml) {
+        const anchor = focusedLog ? active : readingHistory
+            ? Array.from(logEl.children).find(child => child.getBoundingClientRect().bottom > logEl.getBoundingClientRect().top)
+            : null;
+        const oldTop = anchor?.getBoundingClientRect().top;
+        const anchorIndex = anchor ? Array.from(logEl.children).indexOf(anchor) : -1;
+        logEl.innerHTML = logHtml;
+        if (anchor && oldTop !== undefined) {
+            const matches = child => child?.textContent === anchor.textContent &&
+                child.getAttribute('data-log-message') === anchor.getAttribute('data-log-message');
+            // Once the history limit is reached, the same entry shifts toward the start.
+            const rows = Array.from(logEl.children);
+            const target = /** @type {HTMLElement | undefined} */ (matches(rows[anchorIndex])
+                ? rows[anchorIndex] : rows.find(matches));
+            if (target) {
+                scrollTop = logEl.scrollTop + target.getBoundingClientRect().top - oldTop;
+                if (focusedLog) target.focus({ preventScroll: true });
+            }
+        }
+    }
     summaryEl.innerHTML = UiLogDisplay.buildLogSummaryHtml(cur, LOG_TYPE_DISPLAY, escapeHtml, logDisplayOptions);
     const receipt = document.getElementById('plazaDiceReceipt');
     if (receipt && typeof UiTurnEvents !== 'undefined') {
@@ -245,7 +280,7 @@ function renderLog() {
         history.entries, cur,
         LOG_TYPE_DISPLAY, escapeHtml, logDisplayOptions
     );
-    logEl.scrollTop = logEl.scrollHeight;
+    logEl.scrollTop = readingHistory ? scrollTop : logEl.scrollHeight;
 }
 
 function captureTurnCoinBalance(currentGame, session, replaying) {
@@ -411,37 +446,11 @@ function render() {
 }
 
 function setLogCollapsed(collapsed) {
-    const log = document.getElementById('log');
-    const icon = document.getElementById('logToggleIcon');
-    const header = document.querySelector('.log-header');
-    if (!log || !icon || !header || !log.classList || !header.classList) return false;
-    if (log.classList.contains('collapsed') !== (collapsed === true)) {
-        log.classList.toggle('collapsed');
-    }
-    if (document.documentElement?.dataset?.design === 'cardboard') {
-        document.getElementById('gameLogContainer')?.classList.toggle('cardboard-panel-open', !collapsed);
-        if (!collapsed && typeof CardBoardField !== 'undefined') CardBoardField.closeDisclosures();
-        document.getElementById('cardboardLogToggle')?.setAttribute('aria-expanded', String(!collapsed));
-    }
-    const view = UiLogDisplay.buildLogToggleView(collapsed);
-    icon.textContent = view.iconText;
-    header.classList.toggle('collapsed', view.collapsed);
-    if (typeof header.setAttribute === 'function') header.setAttribute('aria-expanded', view.ariaExpanded);
-    return true;
+    return gameLogPanel.setLogCollapsed(collapsed);
 }
 
 function syncInitialGameLogPresentation() {
-    const gameScreen = document.getElementById('gameScreen');
-    if (!gameScreen || gameScreen.style?.display !== 'block') {
-        gameLogPresentationInitialized = false;
-        return;
-    }
-    if (gameLogPresentationInitialized) return;
-    gameLogPresentationInitialized = true;
-    const isSunsetMobile = ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design) &&
-        typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
-        window.matchMedia('(max-width: 480px)').matches;
-    setLogCollapsed(isSunsetMobile || document.documentElement?.dataset?.design === 'cardboard');
+    gameLogPanel.syncInitialGameLogPresentation();
 }
 
 function _render() {
@@ -1298,7 +1307,9 @@ function renderPlayers() {
         escapeHtml,
     });
     if (navigation) {
-        navigation.innerHTML = navigationHtml;
+        const activeLink = document.activeElement;
+        const focusedHref = activeLink && navigation.contains?.(activeLink) ? activeLink.getAttribute('href') : null;
+        if (navigation.innerHTML !== navigationHtml) navigation.innerHTML = navigationHtml;
         navigation.style.display = navigationHtml ? 'flex' : 'none';
         const playerArea = document.querySelector('.player-area');
         const gameScreen = document.getElementById('gameScreen');
@@ -1310,6 +1321,9 @@ function renderPlayers() {
         if (navigationParent && navigationAnchor &&
                 (navigation.parentElement !== navigationParent || navigation.nextElementSibling !== navigationAnchor)) {
             navigationParent.insertBefore(navigation, navigationAnchor);
+        }
+        if (focusedHref && document.activeElement !== activeLink) {
+            Array.from(navigation.querySelectorAll('a')).find(link => link.getAttribute('href') === focusedHref)?.focus();
         }
     }
     const container = document.getElementById("players");
@@ -1372,6 +1386,9 @@ function renderPlayers() {
                 if (panel.open) openPanelIds.add(panel.id);
             });
         }
+        const focusedSummary = document.activeElement;
+        const focusedPanelId = sameGame && focusedSummary?.tagName === 'SUMMARY' &&
+            container.contains?.(focusedSummary) ? focusedSummary.parentElement?.id : null;
         container.innerHTML = html;
         if (['sunset', 'plaza'].includes(document.documentElement?.dataset?.design) && !onlineState.isReplaying) {
             animateNewTownBuildings(container, previous?.townSession === townSession
@@ -1382,6 +1399,7 @@ function renderPlayers() {
         );
         panels.forEach(panel => {
             if (openPanelIds.has(panel.id)) panel.open = true;
+            if (panel.id === focusedPanelId) panel.querySelector('summary')?.focus({ preventScroll: true });
         });
         playerPanelDisclosureCache.set(container, {
             turnCount: currentGame.turnCount,
@@ -1405,6 +1423,7 @@ function renderPlayers() {
     const rollForecast = rolling ? plazaIncomePreviewPanel?.rollForecast(currentGame) || '' : '';
     const preview = document.getElementById('turnIncomeForecast');
     if (preview) {
+        plazaIncomePreviewPanel?.positionForecast();
         const html = document.documentElement?.dataset?.design === 'cardboard' ? '' : rollForecast;
         if (preview.innerHTML !== html) preview.innerHTML = html;
         preview.hidden = !html;
@@ -2443,14 +2462,7 @@ function toggleLandmark(name) {
 }
 
 function toggleLog() {
-    if (document.documentElement?.dataset?.design === 'cardboard') {
-        const open = document.getElementById('gameLogContainer')?.classList.contains('cardboard-panel-open');
-        return setLogCollapsed(Boolean(open));
-    }
-    const log = document.getElementById("log");
-    if (!log || !log.classList) return false;
-    const collapsed = log.classList.toggle("collapsed");
-    return setLogCollapsed(collapsed);
+    return gameLogPanel.toggleLog();
 }
 
 function buildLandmarkDetailContent(name) {

@@ -1,5 +1,5 @@
 'use strict';
-/* global queueMicrotask, GAME_PHASES, LOG_TYPES, MutationObserver, CardTableCamera, CardTableLayout, CardBoardTransfers, CardBoardActivationTags, CardBoardFeedback, UiCardBoard, UiTurnEvents, UiTurnReceipt, UiBuildMenu, UiPlayerDisplay, UiDiceDisplay, PlazaField, DesignTheme, CARDS, Player */
+/* global UiCompactMarket, queueMicrotask, GAME_PHASES, LOG_TYPES, MutationObserver, CardTableCamera, CardTableLayout, CardBoardTransfers, CardBoardActivationTags, CardBoardFeedback, UiCardBoard, UiTurnEvents, UiTurnReceipt, UiBuildMenu, UiPlayerDisplay, UiDiceDisplay, PlazaField, DesignTheme, CARDS, Player */
 
 const CARDBOARD_ROLL_FEEDBACK_MS = 1400;
 
@@ -1582,18 +1582,8 @@ const CardBoardField = (() => {
             const target = /** @type {HTMLElement | null} */ (details.querySelector('button[aria-pressed="true"]') || details.querySelector('button:not(:disabled)') || summary);
             target?.focus({ preventScroll: true });
         });
-        node('cardboardMarket')?.addEventListener('keydown', event => {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-            const source = /** @type {HTMLElement} */ (event.target);
-            const shelf = source.closest?.('.compact-market-facilities');
-            if (!shelf || shelf.scrollWidth <= shelf.clientWidth + 1) return;
-            const firstItem = shelf.querySelector('.compact-market-item');
-            const step = Math.max(160, Math.round(firstItem?.getBoundingClientRect?.().width || shelf.clientWidth * 0.8));
-            const direction = event.key === 'ArrowRight' ? 1 : -1;
-            const motion = reducedMotionEnabled() ? 'auto' : 'smooth';
-            event.preventDefault();
-            shelf.scrollBy({ left: direction * step, behavior: /** @type {ScrollBehavior} */ (motion) });
-        });
+        node('cardboardMarket')?.addEventListener('keydown', event =>
+            UiCompactMarket.navigateShelf(event, reducedMotionEnabled()));
         const onDisclosureToggle = event => {
             const details = /** @type {HTMLDetailsElement} */ (event.target);
             if (details.matches?.('.compact-market-goal-disclosure')) syncMarketSections();
@@ -1607,7 +1597,7 @@ const CardBoardField = (() => {
         const clearHiddenFeedback = () => {
             if (document.hidden || node('gameScreen')?.style.display === 'none') {
                 closeTown(false);
-                closeMarket(false);
+                if (!suspendedMarketDetail || node('gameScreen')?.style.display === 'none') closeMarket(false);
                 previousChoice = null;
                 choiceInitialized = false;
                 clearFeedback();
@@ -1706,6 +1696,9 @@ const CardBoardField = (() => {
             const nextSeat = /** @type {HTMLButtonElement | undefined} */ (seats[nextIndex]);
             nextSeat?.focus({ preventScroll: true });
             nextSeat?.click();
+            // Selection redraws the roster and restores its old horizontal offset.
+            const selected = node('cardboardRoster').querySelectorAll('.cardboard-roster-seat')[nextIndex];
+            selected?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         });
         const captureThemeFocus = () => {
             const active = /** @type {HTMLElement | null} */ (document.activeElement);

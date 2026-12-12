@@ -75,3 +75,22 @@ runTest('seat stability shell は5seedと10人lineupを既定にする', () => {
     for (const lineup of lineupMatch[1].split(';')) assert.strictEqual(lineup.split(',').length, 10);
     assert.match(source, /review-rl-seat-stability\.js/);
 });
+
+runTest('未対戦席は試合数に残し、席ごとの勝率差から除く', () => {
+    const input = document(1, [1, 0, 1]);
+    const summary = input.results[0].summaries[0];
+    summary.rlSeatGamesByIndex[1] = 0;
+    summary.games = 4;
+    const report = buildSeatStabilityReport([input]);
+    assert.strictEqual(report.minGamesPerSeat, 0);
+    assert.strictEqual(report.maxSeatGap, 0);
+    assert.strictEqual(report.lineups[0].seedRates[0].seatGap, 0);
+});
+
+runTest('旧形式で末尾席が欠けても最小試合数に未対戦席を含める', () => {
+    const input = document(1, [1]);
+    const report = buildSeatStabilityReport([input]);
+    assert.deepStrictEqual(report.lineups[0].seatGames, [2, 0, 0]);
+    assert.strictEqual(report.minGamesPerSeat, 0);
+    assert.strictEqual(report.maxSeatGap, 0);
+});

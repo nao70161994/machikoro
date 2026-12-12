@@ -589,6 +589,7 @@ runTest('rejoin handlerは復元後に旧tokenで戻った席の新tokenを通�
     const fixture = makeFixture({
         getExpectedReconnectTokenHash() { return 'missed-hash'; },
         generateReconnectToken() { return 'replacement'; },
+        buildRejoinDataPayload() { return { restoreAudit: { signed: true, signature: 'renewed' } }; },
         hashReconnectToken(token) { return token + '-hash'; },
         resolveRejoinPlayer(room, _index, _name, token, socketId) {
             assert.strictEqual(token, 'replacement');
@@ -603,6 +604,7 @@ runTest('rejoin handlerは復元後に旧tokenで戻った席の新tokenを通�
         },
     });
     fixture.room.gameGeneration = 2;
+    fixture.room.stateSnapshot = { actionSeq: 42 };
     fixture.room.gameStartPayload = { reconnectTokenHashes: ['host-hash', 'missed-hash'] };
     fixture.room.players = [{
         id: null, index: 1, name: 'Bob', reconnectToken: '',
@@ -611,6 +613,12 @@ runTest('rejoin handlerは復元後に旧tokenで戻った席の新tokenを通�
     }];
     fixture.handlers.rejoinRoom({ ...validPayload, reconnectToken: 'old', gameGeneration: 1 });
     assert.deepStrictEqual(reasons, ['rematch-reconnect-token-renewed', 'rematch-reconnect-token-consumed']);
+    const notice = fixture.events.find(event => event[0] === 'io.emit' && event[1] === 'playerRejoined')[2];
+    assert.deepStrictEqual(notice, {
+        playerIndex: 1, playerName: 'Bob', gameGeneration: 2, snapshotSeq: 42,
+        reconnectTokenHashes: ['host-hash', 'replacement-hash'],
+        restoreAudit: { signed: true, signature: 'renewed' },
+    });
     assert.ok(fixture.events.some(event => event[0] === 'socket.emit' &&
         event[1] === 'onlineRematchIdentity' && event[2].reconnectToken === 'replacement'));
 });

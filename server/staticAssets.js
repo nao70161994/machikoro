@@ -21,20 +21,67 @@ const PUBLIC_STATIC_DIRS = Object.freeze([
     Object.freeze({ route: '/models/rl_model/portfolio', directory: 'models/rl_model/portfolio' }),
 ]);
 
+function hashDistribution(root, indexOptions) {
+    const fs = require('fs');
+    const hash = require('crypto').createHash('sha256');
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    hash.update(JSON.stringify(buildIndexBootstrapScripts('', indexOptions)));
+
+    function addFile(relativePath) {
+        const fd = fs.openSync(defaultPath.join(root, relativePath), 'r');
+        try {
+            hash.update(JSON.stringify([relativePath, fs.fstatSync(fd).size]));
+            let length;
+            while ((length = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) {
+                hash.update(buffer.subarray(0, length));
+            }
+        } finally {
+            fs.closeSync(fd);
+        }
+    }
+
+    function addDirectory(directory) {
+        const entries = fs.readdirSync(defaultPath.join(root, directory), { withFileTypes: true });
+        entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+        for (const entry of entries) {
+            if (entry.name.startsWith('.')) continue;
+            const relativePath = directory + '/' + entry.name;
+            if (entry.isDirectory()) addDirectory(relativePath);
+            else if (entry.isFile()) addFile(relativePath);
+        }
+    }
+
+    // Runtime-only deployments may omit the npm lockfile and optional RL models.
+    function present(relativePath) {
+        return fs.statSync(defaultPath.join(root, relativePath), { throwIfNoEntry: false }) !== undefined;
+    }
+    for (const file of ['index.html', ...PUBLIC_ROOT_FILES, 'server.js']) addFile(file);
+    for (const file of ['package.json', 'package-lock.json']) {
+        if (present(file)) addFile(file);
+    }
+    for (const { directory } of PUBLIC_STATIC_DIRS) {
+        if (directory === 'models/rl_model/portfolio' && !present(directory)) continue;
+        addDirectory(directory);
+    }
+    addDirectory('server');
+    return hash.digest('hex').slice(0, 16);
+}
+
 function resolveBuildHash(options = {}) {
     const env = options.env || process.env;
     if (env.BUILD_HASH) return env.BUILD_HASH;
     const execSync = typeof options.execSync === 'function'
         ? options.execSync
         : defaultExecSync;
-    const now = typeof options.now === 'function' ? options.now : Date.now;
     try {
-        return execSync('git rev-parse --short HEAD', { timeout: 3000 })
+        const revision = execSync('git rev-parse --short HEAD', { timeout: 3000 })
             .toString()
             .trim();
+        if (revision) return revision;
     } catch (_) {
-        return now().toString(36);
+        // Source archives can be deployed without Git metadata.
     }
+    return hashDistribution(options.root || defaultPath.resolve(__dirname, '..'), options.indexOptions);
 }
 
 function injectServiceWorkerBuildHash(content, buildHash) {

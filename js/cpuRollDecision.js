@@ -48,6 +48,23 @@ function recordHarborScoreDecision(cpu, keepScore, bonusScore, threshold, choice
     }, choice);
 }
 
+function chooseRerollDiceCount(cpu, game) {
+    if (cpu.difficulty !== 'strong' && cpu.difficulty !== 'expert') return game.lastDice2 > 0;
+    if (!game.currentPlayer?.().landmarks[LANDMARK_NAMES.STATION]) return false;
+    if (game.phase !== GAME_PHASES.REROLL_CONFIRM) return game.lastDice2 > 0;
+    const selection = cpu._cloneGame(game);
+    selection.rerollDice();
+    return cpu.chooseDiceCount(selection);
+}
+
+function applyRerollOutcome(clone, outcome) {
+    const tunaDice = [outcome.dice1, outcome.dice2 || outcome.dice1];
+    clone.rerollDice(outcome.total, tunaDice);
+    if (clone.phase === GAME_PHASES.SELECT_DICE) {
+        clone.selectDiceCount(outcome.dice2 > 0, outcome.dice1, outcome.dice2 || null, tunaDice);
+    }
+}
+
 const CPURollDecision = Object.freeze({
     chooseDiceCount(cpu, game) {
         return cpu._profileDecision("chooseDiceCount", () => {
@@ -155,7 +172,7 @@ const CPURollDecision = Object.freeze({
         return cpu._profileDecision("chooseReroll", () => {
             if (largeCrowdRollMode(cpu, game) === "normal") {
                 const currentScore = cpu._estimateRollScore(game, game.lastDiceResult);
-                const rerollScore = cpu._expectedDiceScore(game, game.lastDice2 > 0);
+                const rerollScore = cpu._expectedDiceScore(game, chooseRerollDiceCount(cpu, game));
                 return recordRerollScoreDecision(cpu, currentScore, rerollScore, 1.2, rerollScore > currentScore + 1.2);
             }
             if (cpu._isExpertV2Simple()) {
@@ -163,14 +180,17 @@ const CPURollDecision = Object.freeze({
                     return recordScoreDecision(cpu, CPUReasonCodes.RANDOM_CHOICE, { optionCount: 2 }, Math.random() < 0.5);
                 }
                 const dice = game.lastDiceResult;
-                const usingTwoDice = game.lastDice2 > 0;
                 const keepScore = (currentDice => {
                     if (game.currentPlayer().landmarks[LANDMARK_NAMES.HARBOR] && currentDice >= 10) {
                         return Math.max(cpu._estimateRiskAdjustedRollScore(game, currentDice), cpu._estimateRiskAdjustedRollScore(game, currentDice + 2));
                     }
                     return cpu._estimateRiskAdjustedRollScore(game, currentDice);
                 })(dice);
-                const rerollScore = cpu._expectedDiceScoreWithHarbor(game, usingTwoDice);
+                const randomCount = cpu.expertDiceMode === "random" &&
+                    game.currentPlayer().landmarks[LANDMARK_NAMES.STATION];
+                const rerollScore = randomCount
+                    ? (cpu._expectedDiceScoreWithHarbor(game, false) + cpu._expectedDiceScoreWithHarbor(game, true)) / 2
+                    : cpu._expectedDiceScoreWithHarbor(game, chooseRerollDiceCount(cpu, game));
                 return recordRerollScoreDecision(cpu, keepScore, rerollScore, cpu.expertRerollMargin, rerollScore > keepScore + cpu.expertRerollMargin);
             }
             cpu._syncExpertTuningForGame(game);
@@ -181,12 +201,12 @@ const CPURollDecision = Object.freeze({
             if (cpu.difficulty === "expert") {
                 if (cpu._expertCrowdNormalPlan(game)) {
                     const currentScore = cpu._estimateRollScore(game, dice);
-                    const usingTwoDice = game.lastDice2 > 0;
+                    const usingTwoDice = chooseRerollDiceCount(cpu, game);
                     const rerollScore = cpu._expectedDiceScore(game, usingTwoDice);
                     return recordRerollScoreDecision(cpu, currentScore, rerollScore, 1.2, rerollScore > currentScore + 1.2);
                 }
                 const focusIndex = game.currentPlayerIndex;
-                const usingTwoDice = game.lastDice2 > 0;
+                const usingTwoDice = chooseRerollDiceCount(cpu, game);
                 const keepScore = cpu._expectedExpertChoiceValue(
                     game,
                     focusIndex,
@@ -197,7 +217,7 @@ const CPURollDecision = Object.freeze({
                     game,
                     focusIndex,
                     cpu._diceOutcomeWeights(usingTwoDice),
-                    (clone, outcome) => clone.rerollDice(outcome.total, [outcome.dice1, outcome.dice2 || outcome.dice1])
+                    applyRerollOutcome
                 );
                 if (cpu._expertFlagEnabled("rerollCloserDiscipline")) {
                     const current = game.players[focusIndex];
@@ -212,7 +232,7 @@ const CPURollDecision = Object.freeze({
             if (cpu.difficulty === "strong") {
                 if (cpu._strongLiteUseHeuristicChoices()) {
                     const currentScore = cpu._estimateRollScore(game, dice);
-                    const usingTwoDice = game.lastDice2 > 0;
+                    const usingTwoDice = chooseRerollDiceCount(cpu, game);
                     const rerollScore = cpu._expectedDiceScoreWithHarbor(game, usingTwoDice);
                     if (game.players.length >= 4) {
                         if (!usingTwoDice && dice <= 6 && cpu._strongCrowdOneDieOpponents(game) >= 2) {
@@ -224,7 +244,7 @@ const CPURollDecision = Object.freeze({
                 }
                 if (game.players.length >= 4) {
                     const currentScore = cpu._estimateRollScore(game, dice);
-                    const usingTwoDice = game.lastDice2 > 0;
+                    const usingTwoDice = chooseRerollDiceCount(cpu, game);
                     const rerollScore = cpu._expectedDiceScore(game, usingTwoDice);
                     if (!usingTwoDice && dice <= 6 && cpu._strongCrowdOneDieOpponents(game) >= 2) {
                         return recordRerollScoreDecision(cpu, currentScore, rerollScore, 2.2, rerollScore > currentScore + 2.2);
@@ -232,7 +252,7 @@ const CPURollDecision = Object.freeze({
                     return recordRerollScoreDecision(cpu, currentScore, rerollScore, 1.2, rerollScore > currentScore + 1.2);
                 }
                 const focusIndex = game.currentPlayerIndex;
-                const usingTwoDice = game.lastDice2 > 0;
+                const usingTwoDice = chooseRerollDiceCount(cpu, game);
                 const keepScore = cpu._profileMeasure("strong.chooseReroll.keepScore", () =>
                     cpu._expectedStrongChoiceValue(
                         game,
@@ -246,7 +266,7 @@ const CPURollDecision = Object.freeze({
                         game,
                         focusIndex,
                         cpu._diceOutcomeWeights(usingTwoDice),
-                        (clone, outcome) => clone.rerollDice(outcome.total, [outcome.dice1, outcome.dice2 || outcome.dice1])
+                        applyRerollOutcome
                     )
                 );
                 return recordRerollScoreDecision(cpu, keepScore, rerollScore, 0.2, rerollScore > keepScore + 0.2);

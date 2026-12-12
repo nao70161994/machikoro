@@ -91,10 +91,22 @@ const UiIncomePreviewPanel = (() => {
             if (focusedField) query(`[data-income-field="${focusedField}"]`)?.focus({ preventScroll: true });
             return true;
         }
+        const phone = d.document.defaultView?.matchMedia?.('(max-width: 600px) and (orientation: portrait)');
+        function positionForecast() {
+            const preview = d.document.getElementById('turnIncomeForecast');
+            const players = d.document.getElementById('players');
+            if (!preview || !players?.parentElement) return;
+            const afterControls = phone?.matches && d.document.documentElement.dataset.design === 'sunset';
+            const parent = afterControls ? d.document.querySelector('.game-action-panel') : players.parentElement;
+            if (!parent || preview.parentElement === parent) return;
+            parent.insertBefore(preview, afterControls ? null : players);
+        }
+
         function init() {
             if (initialized) return true;
             root = d.document.getElementById('plazaPlayerInsightsIncome');
             if (!root) return false;
+            phone?.addEventListener?.('change', positionForecast);
             root.addEventListener('change', () => {
                 const game = d.getGame();
                 if (!game?.players?.length) return;
@@ -152,12 +164,13 @@ const UiIncomePreviewPanel = (() => {
                 const roller = row.rollerIndex === playerIndex ? '本人' : escape(game.players[row.rollerIndex].name);
                 return `<li>${roller}が${row.diceCount}個振るとき　${row.previous === null ? '解禁' : amount(row.previous)} → ${amount(row.next)}</li>`;
             }).join('');
-            const combos = result.combos.map(item =>
-                `<li>${escape(item.name)}の発動額（1枚） ${item.previous} → ${item.next}</li>`
+            const combos = result.combos.map(item => item.condition
+                ? `<li>${escape(item.name)}　${escape(item.condition)}</li>`
+                : `<li>${escape(item.name)}の発動額（1枚） ${item.previous} → ${item.next}</li>`
             ).join('');
             return `<section class="build-forecast"><strong>${escape(game.players[playerIndex].name)}の建設後　残金 ${result.coins}コイン</strong>${owned ? `<div>${owned} → ${result.owned + 1}枚（休業含む）</div>` : ''}${combos ? `<h4>施設の組み合わせ・条件補正</h4><ul>${combos}</ul>` : ''}<h4>建設前 → 建設後の平均収支（試算）</h4><ul>${rows}</ul><small>現在の盤面で各1回振った場合の即時収支。港の加算・選択効果・振り直し・追加手番は含みません。</small></section>`;
         }
-        return Object.freeze({ init, refresh, rollForecast, buildForecast });
+        return Object.freeze({ init, refresh, rollForecast, buildForecast, positionForecast });
     }
     return Object.freeze({ create, buildResultHtml });
 })();

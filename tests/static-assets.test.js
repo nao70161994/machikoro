@@ -71,7 +71,7 @@ runTest('static assets は公開directory routeとindexのlocal asset参照を�
     }
 });
 
-runTest('static assets はbuild hashを環境変数・Git・時刻fallback順で決める', () => {
+runTest('static assets はbuild hashを環境変数・Git・配布内容順で決める', () => {
     const calls = [];
     assert.strictEqual(resolveBuildHash({
         env: { BUILD_HASH: 'release-1' },
@@ -95,15 +95,43 @@ runTest('static assets はbuild hashを環境変数・Git・時刻fallback順で
         { timeout: 3000 },
     ]]);
 
-    assert.strictEqual(resolveBuildHash({
+    const options = {
+        root: fs.mkdtempSync(path.join(require('os').tmpdir(), 'build-hash-')),
         env: {},
-        execSync() {
-            throw new Error('git unavailable');
-        },
-        now() {
-            return 1700000000000;
-        },
-    }), (1700000000000).toString(36));
+        execSync() { throw new Error('git unavailable'); },
+    };
+    try {
+        for (const file of ['index.html', ...PUBLIC_ROOT_FILES, 'server.js', 'package-lock.json']) {
+            fs.writeFileSync(path.join(options.root, file), file);
+        }
+        for (const directory of ['server', ...PUBLIC_STATIC_DIRS.map(item => item.directory)]) {
+            fs.mkdirSync(path.join(options.root, directory), { recursive: true });
+        }
+        const first = resolveBuildHash(options);
+        assert.match(first, /^[a-f0-9]{16}$/);
+        assert.strictEqual(resolveBuildHash({ ...options, execSync: () => '' }), first);
+        assert.notStrictEqual(resolveBuildHash({
+            ...options, indexOptions: { gameSchemaWireEnabled: true },
+        }), first);
+        const script = path.join(options.root, 'js', 'main.js');
+        fs.writeFileSync(script, 'a');
+        const added = resolveBuildHash(options);
+        assert.notStrictEqual(added, first);
+        fs.writeFileSync(script, 'b');
+        assert.notStrictEqual(resolveBuildHash(options), added);
+        fs.unlinkSync(path.join(options.root, 'package-lock.json'));
+        const portfolio = path.join(options.root, 'models/rl_model/portfolio');
+        fs.rmdirSync(portfolio);
+        const minimal = resolveBuildHash(options);
+        assert.strictEqual(resolveBuildHash(options), minimal);
+        fs.mkdirSync(portfolio);
+        fs.writeFileSync(path.join(portfolio, 'model.json'), '{}');
+        assert.notStrictEqual(resolveBuildHash(options), minimal);
+        const sw = fs.readFileSync(path.join(repoRoot, 'sw.js'), 'utf8');
+        assert.ok(injectServiceWorkerBuildHash(sw, first).includes('machikoro-' + first));
+    } finally {
+        fs.rmSync(options.root, { recursive: true, force: true });
+    }
 });
 
 runTest('static asset handlers はindex responseと公開root allowlistを維持する', () => {
