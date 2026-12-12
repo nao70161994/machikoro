@@ -160,3 +160,59 @@ runTest('CPU.jsのroll判断public APIは専用境界へ委譲する', () => {
         assert.match(source, new RegExp(`${name}\\(game\\) \\{\\s*return this\\._withStableEvaluationSignature\\(game, \\(\\) =>\\s*CPURollDecision\\.${name}\\(this, game\\)\\s*\\);\\s*\\}`));
     }
 });
+
+runTest('駅と電波塔の振り直し評価は選び直した個数の実出目と収入を解決する', () => {
+    const { CPU, GameManager, LANDMARK_NAMES, GAME_PHASES } = require('./helpers/runtime-loaders').loadCPURuntime();
+    for (const difficulty of ['strong', 'expert']) {
+        for (const useTwo of [false, true]) {
+            const game = new GameManager(2);
+            const player = game.currentPlayer();
+            player.landmarks[LANDMARK_NAMES.STATION] = true;
+            player.landmarks[LANDMARK_NAMES.RADIO_TOWER] = true;
+            game.rollDice();
+            game.selectDiceCount(!useTwo, 4, 2);
+            assert.strictEqual(game.phase, GAME_PHASES.REROLL_CONFIRM);
+            const cpu = new CPU(difficulty);
+            const results = [];
+            cpu.chooseDiceCount = selection => {
+                assert.strictEqual(selection.phase, GAME_PHASES.SELECT_DICE);
+                assert.strictEqual(selection.usedReroll, true);
+                return useTwo;
+            };
+            const score = clone => {
+                if (clone.usedReroll) {
+                    assert.strictEqual(clone.phase, GAME_PHASES.BUILD);
+                    results.push(clone.lastDiceResult);
+                    if (clone.lastDiceResult === 1) assert.strictEqual(clone.currentPlayer().coins, player.coins + 1);
+                }
+                return clone.lastDiceResult;
+            };
+            cpu._scoreStrongChoiceState = score;
+            cpu._scoreExpertChoiceState = score;
+            cpu.chooseReroll(game);
+            assert.strictEqual(Math.min(...results), useTwo ? 2 : 1, difficulty);
+            assert.strictEqual(Math.max(...results), useTwo ? 12 : 6, difficulty);
+            assert.strictEqual(game.phase, GAME_PHASES.REROLL_CONFIRM);
+            assert.strictEqual(game.lastDiceResult, useTwo ? 4 : 6);
+        }
+    }
+});
+
+runTest('多人数の簡易評価も振り直し後の個数で期待値を選ぶ', () => {
+    const { CPU, GameManager, LANDMARK_NAMES, GAME_PHASES } = require('./helpers/runtime-loaders').loadCPURuntime();
+    const game = new GameManager(4);
+    const cpu = new CPU('strong');
+    const player = game.currentPlayer();
+    player.landmarks[LANDMARK_NAMES.STATION] = true;
+    player.landmarks[LANDMARK_NAMES.RADIO_TOWER] = true;
+    game.rollDice();
+    game.selectDiceCount(false, 1);
+    cpu.chooseDiceCount = selection => {
+        assert.strictEqual(selection.phase, GAME_PHASES.SELECT_DICE);
+        return true;
+    };
+    cpu._estimateRollScore = () => 4;
+    cpu._expectedDiceScore = cpu._expectedDiceScoreWithHarbor = (_, two) => two ? 10 : 0;
+    assert.strictEqual(cpu.chooseReroll(game), true);
+    assert.strictEqual(game.lastDiceResult, 1);
+});
