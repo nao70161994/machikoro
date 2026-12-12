@@ -54,13 +54,14 @@ const UiLogDisplay = (() => {
             actor: entry.turnActor || options.turnPlayerName || '', target: tv[1],
             subject: 'テレビ局', amount: '+' + tv[2],
         };
-        const amountMatch = entryMessage.match(/([+-]?\d+)コイン/);
-        if (amountMatch) detail.amount = amountMatch[1];
+        const amounts = Array.from(entryMessage.matchAll(/([+-]?\d+)コイン/g));
+        if (amounts.length) detail.amount = amounts[amounts.length - 1][1];
 
+        const activation = entryMessage.match(/^(?:🌾|🏪|🌽|🐟|💸|🍸|🍽️|📰|🏛️)\s+(.+)の([^\s]+)発動/u);
+        if (activation) return { ...detail, actor: activation[1], subject: activation[2] };
         const actorPatterns = [
-            /^(?:🌾|🏪|🐟|💸|🍸|🍽️|📰|🏛️)\s+([^の\s]+)の/,
-            /^(?:📺|🚚)\s+([^か\s]+)から/,
-            /^(?:👤)\s+([^の]+)のターン/,
+            /^(?:📺|🚚)\s+(.+)から/u,
+            /^👤\s+(.+)のターン$/u,
         ];
         for (const pattern of actorPatterns) {
             const match = entryMessage.match(pattern);
@@ -71,7 +72,7 @@ const UiLogDisplay = (() => {
         }
 
         const targetPatterns = [
-            /^🚚\s+.+を(.+)に渡して[+]4コイン$/u,
+            /^🚚\s+.+?を(.+)に渡して[+]4コイン$/u,
             /^📺\s+.+から(.+)に\d+コイン$/u,
             /^(?:📺|📰|🏛️)\s+(.+)から\d+コイン/u,
         ];
@@ -324,8 +325,7 @@ const UiLogDisplay = (() => {
         }
         const message = String(entry.message || '');
         if (detail.subject === 'テレビ局' && detail.amount) return detail;
-        const amounts = Array.from(message.matchAll(/([+-]?\d+)コイン/g));
-        const amount = amounts[amounts.length - 1]?.[1];
+        const amount = detail.amount;
         detail.amount = '';
         if (amount && (cls === 'log-gain' || cls === 'log-lose' ||
                 (['log-special', 'log-build'].includes(cls) && /[+-]\d+コイン$/.test(message)))) {
