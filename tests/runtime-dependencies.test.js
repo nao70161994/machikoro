@@ -66,7 +66,7 @@ runTest('productionと主要runtimeは抽出moduleをconsumerより先に読み�
             ['js/cpuBuildPolicyRuntime.js', 'js/CPU.js'],
             ['js/cpuSimulation.js', 'js/CPU.js'],
             ['js/cpuLookaheadRuntime.js', 'js/CPU.js'],
-            ['js/cpuEvaluation.js', 'js/CPU.js'],
+            ['js/cpuProfile.js', 'js/cpuEvaluation.js', 'js/CPU.js'],
             ['js/cpuRollDecision.js', 'js/CPU.js'],
             ['js/cpuPendingDecision.js', 'js/CPU.js'],
             ['js/actionContract.js', 'js/gameEngine.js'],
@@ -243,7 +243,7 @@ runTest('productionと主要runtimeは抽出moduleをconsumerより先に読み�
             ['js/cpuBuildPolicyRuntime.js', 'js/CPU.js'],
             ['js/cpuSimulation.js', 'js/CPU.js'],
             ['js/cpuLookaheadRuntime.js', 'js/CPU.js'],
-            ['js/cpuEvaluation.js', 'js/CPU.js']
+            ['js/cpuProfile.js', 'js/cpuEvaluation.js', 'js/CPU.js']
         ]],
         ['tests/helpers/runtime-loaders.js', [
             ['js/actionContract.js', 'js/pendingActionQueue.js', 'js/gameTurnPolicy.js', 'js/gameDicePolicy.js', 'js/gameCardActivationPolicy.js', 'js/gameBuildPolicy.js', 'js/gameCoinTransaction.js', 'js/gamePendingTransition.js', 'js/gamePendingResolutionPolicy.js', 'js/GameManager.js'],
@@ -267,7 +267,7 @@ runTest('productionと主要runtimeは抽出moduleをconsumerより先に読み�
             ['js/cpuBuildPolicyRuntime.js', 'js/CPU.js'],
             ['js/cpuSimulation.js', 'js/CPU.js'],
             ['js/cpuLookaheadRuntime.js', 'js/CPU.js'],
-            ['js/cpuEvaluation.js', 'js/CPU.js']
+            ['js/cpuProfile.js', 'js/cpuEvaluation.js', 'js/CPU.js']
         ]],
         ['tests/helpers/integration-runtime.js', [
             ['js/Card.js', 'js/Player.js', 'js/gameSelectionState.js', 'js/gameSetupState.js', 'js/onlineRuntimeState.js', 'js/onlineSetupState.js', 'js/online.js'],
@@ -297,7 +297,7 @@ runTest('productionと主要runtimeは抽出moduleをconsumerより先に読み�
             ['js/cpuBuildPolicyRuntime.js', 'js/CPU.js'],
             ['js/cpuSimulation.js', 'js/CPU.js'],
             ['js/cpuLookaheadRuntime.js', 'js/CPU.js'],
-            ['js/cpuEvaluation.js', 'js/CPU.js'],
+            ['js/cpuProfile.js', 'js/cpuEvaluation.js', 'js/CPU.js'],
             ['js/cpuRollDecision.js', 'js/CPU.js'],
             ['js/cpuPendingDecision.js', 'js/CPU.js'],
             ['js/clientStorage.js', 'js/appShellStorage.js'],

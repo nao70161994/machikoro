@@ -15,9 +15,7 @@ class RLCPU {
         this.allowLegacyVocabulary = options.allowLegacyVocabulary === true ||
             modelData.legacyVocabulary === true;
         this.requireFormatVersion = options.requireFormatVersion === true;
-        this._validateSchemaCompatibility();
-        this._validateVocabularyCompatibility();
-        this._validateModel();
+        validateRlCpuModel(this);
     }
 
     static _inferTargetSlots(layers) {
@@ -125,120 +123,6 @@ class RLCPU {
     static validateModelData(modelData, options = {}) {
         new RLCPU(modelData, options);
         return modelData;
-    }
-
-    _validateSchemaCompatibility() {
-        const expectedStateSchema = RLCPU.stateSchemaForDim(this.stateDim);
-        if (this.schema.state !== expectedStateSchema) {
-            throw new Error(`RLCPU state schema mismatch: expected ${expectedStateSchema}, got ${this.schema.state}`);
-        }
-        if (this.schema.action !== RLCPU.ACTION_SCHEMAS.LEGACY_FLAT_V1) {
-            throw new Error(`RLCPU unsupported action schema: ${this.schema.action}`);
-        }
-        if ((this.hasExplicitActionSchema || this.schema.state !== RLCPU.STATE_SCHEMAS.CUSTOM) && this.numActions !== RLCPU.NUM_ACTIONS) {
-            throw new Error(`RLCPU action count mismatch: expected ${RLCPU.NUM_ACTIONS}, got ${this.numActions}`);
-        }
-        if (this.schema.state !== RLCPU.STATE_SCHEMAS.CUSTOM && this.numCards !== CARDS.length) {
-            throw new Error(`RLCPU card count mismatch: expected ${CARDS.length}, got ${this.numCards}`);
-        }
-    }
-
-    _validateVocabularyCompatibility() {
-        if (this.schema.state === RLCPU.STATE_SCHEMAS.CUSTOM) return;
-        const cardNames = this.model.cardNames;
-        const landmarkNames = this.model.landmarkNames;
-        if (!Array.isArray(cardNames) || !Array.isArray(landmarkNames)) {
-            if ((this.allowLegacyVocabulary && this.model.formatVersion !== 2) || this.model.formatVersion === 1 ||
-                    this.model.formatVersion === undefined) return;
-            throw new Error("RLCPU model vocabulary metadata is missing");
-        }
-        const expectedCards = CARDS.map(card => card.name);
-        const expectedLandmarks = RLCPU.LANDMARK_ORDER;
-        if (cardNames.length !== expectedCards.length ||
-                cardNames.some((name, index) => name !== expectedCards[index])) {
-            throw new Error("RLCPU card vocabulary mismatch");
-        }
-        if (landmarkNames.length !== expectedLandmarks.length ||
-                landmarkNames.some((name, index) => name !== expectedLandmarks[index])) {
-            throw new Error("RLCPU landmark vocabulary mismatch");
-        }
-        const expectedFingerprint = RLCPU.vocabularyFingerprint(expectedCards, expectedLandmarks);
-        if (this.model.formatVersion === 2 &&
-                this.model.vocabularyFingerprint !== expectedFingerprint) {
-            throw new Error("RLCPU vocabulary fingerprint mismatch");
-        }
-    }
-
-    _validateModel() {
-        if (this.requireFormatVersion) {
-            if (![1, 2].includes(this.model.formatVersion)) {
-                throw new Error("RLCPU invalid model metadata: formatVersion");
-            }
-            if (!Number.isSafeInteger(this.model.schemaVersion) || this.model.schemaVersion <= 0) {
-                throw new Error("RLCPU invalid model metadata: schemaVersion");
-            }
-        }
-        for (const [label, value] of [
-            ["stateDim", this.stateDim],
-            ["hiddenSize", this.hiddenSize],
-            ["numActions", this.numActions],
-            ["numCards", this.numCards],
-        ]) {
-            if (!Number.isSafeInteger(value) || value <= 0) {
-                throw new Error(`RLCPU invalid model metadata: ${label}`);
-            }
-        }
-        if (!Number.isSafeInteger(this.numTargetSlots) || this.numTargetSlots < 0) {
-            throw new Error("RLCPU invalid model metadata: numTargetSlots");
-        }
-        if (![0, 1].includes(this.businessSkipGateVersion)) {
-            throw new Error("RLCPU invalid model metadata: businessSkipGateVersion");
-        }
-        const shared = this.model.layers.shared || [];
-        if (shared.length !== 2) {
-            throw new Error("RLCPU expects 2 shared layers");
-        }
-        this._validateLayer(shared[0], this.stateDim, this.hiddenSize, "shared[0]");
-        this._validateLayer(shared[1], this.hiddenSize, this.hiddenSize, "shared[1]");
-        this._validateLayer(this.model.layers.policyHead, this.hiddenSize, this.numActions, "policyHead");
-        this._validateLayer(this.model.layers.valueHead, this.hiddenSize, 1, "valueHead");
-        this._validateLayer(this.model.layers.businessGiveHead, this.hiddenSize, this.numCards, "businessGiveHead");
-        this._validateLayer(this.model.layers.businessTakeHead, this.hiddenSize, this.numCards, "businessTakeHead");
-        this._validateOptionalTargetLayer(this.model.layers.tvTargetHead, "tvTargetHead");
-        this._validateOptionalTargetLayer(this.model.layers.businessTargetHead, "businessTargetHead");
-        this._validateOptionalTargetLayer(this.model.layers.moverTargetHead, "moverTargetHead");
-    }
-
-    _validateLayer(layer, input, output, label) {
-        if (!layer || !Array.isArray(layer.weights) || !Array.isArray(layer.bias)) {
-            throw new Error(`RLCPU invalid layer: ${label}`);
-        }
-        if (layer.shape && (layer.shape.input !== input ||
-                layer.shape.output !== output)) {
-            throw new Error(`RLCPU layer metadata mismatch: ${label}`);
-        }
-        if (layer.weights.length !== input) {
-            throw new Error(`RLCPU layer input mismatch: ${label}`);
-        }
-        if (layer.bias.length !== output) {
-            throw new Error(`RLCPU layer output mismatch: ${label}`);
-        }
-        for (const row of layer.weights) {
-            if (!Array.isArray(row) || row.length !== output) {
-                throw new Error(`RLCPU layer shape mismatch: ${label}`);
-            }
-            if (row.some(value => !Number.isFinite(value))) {
-                throw new Error(`RLCPU layer contains non-finite weights: ${label}`);
-            }
-        }
-        if (layer.bias.some(value => !Number.isFinite(value))) {
-            throw new Error(`RLCPU layer contains non-finite bias: ${label}`);
-        }
-    }
-
-    _validateOptionalTargetLayer(layer, label) {
-        if (!layer) return;
-        this._validateLayer(layer, this.hiddenSize, this.numTargetSlots, label);
     }
 
     _matVec(layer, input) {
@@ -1080,3 +964,130 @@ class RLCPU {
         }
     }
 }
+
+// Model validation is shared by preloading and CPU creation.
+const validateRlCpuModel = (() => {
+    /** @param {RLCPU} cpu */
+    function validateRlSchemaCompatibility(cpu) {
+        const expectedStateSchema = RLCPU.stateSchemaForDim(cpu.stateDim);
+        if (cpu.schema.state !== expectedStateSchema) {
+            throw new Error(`RLCPU state schema mismatch: expected ${expectedStateSchema}, got ${cpu.schema.state}`);
+        }
+        if (cpu.schema.action !== RLCPU.ACTION_SCHEMAS.LEGACY_FLAT_V1) {
+            throw new Error(`RLCPU unsupported action schema: ${cpu.schema.action}`);
+        }
+        if ((cpu.hasExplicitActionSchema || cpu.schema.state !== RLCPU.STATE_SCHEMAS.CUSTOM) && cpu.numActions !== RLCPU.NUM_ACTIONS) {
+            throw new Error(`RLCPU action count mismatch: expected ${RLCPU.NUM_ACTIONS}, got ${cpu.numActions}`);
+        }
+        if (cpu.schema.state !== RLCPU.STATE_SCHEMAS.CUSTOM && cpu.numCards !== CARDS.length) {
+            throw new Error(`RLCPU card count mismatch: expected ${CARDS.length}, got ${cpu.numCards}`);
+        }
+    }
+
+    /** @param {RLCPU} cpu */
+    function validateRlVocabularyCompatibility(cpu) {
+        if (cpu.schema.state === RLCPU.STATE_SCHEMAS.CUSTOM) return;
+        const cardNames = cpu.model.cardNames;
+        const landmarkNames = cpu.model.landmarkNames;
+        if (!Array.isArray(cardNames) || !Array.isArray(landmarkNames)) {
+            if ((cpu.allowLegacyVocabulary && cpu.model.formatVersion !== 2) || cpu.model.formatVersion === 1 ||
+                    cpu.model.formatVersion === undefined) return;
+            throw new Error("RLCPU model vocabulary metadata is missing");
+        }
+        const expectedCards = CARDS.map(card => card.name);
+        const expectedLandmarks = RLCPU.LANDMARK_ORDER;
+        if (cardNames.length !== expectedCards.length ||
+                cardNames.some((name, index) => name !== expectedCards[index])) {
+            throw new Error("RLCPU card vocabulary mismatch");
+        }
+        if (landmarkNames.length !== expectedLandmarks.length ||
+                landmarkNames.some((name, index) => name !== expectedLandmarks[index])) {
+            throw new Error("RLCPU landmark vocabulary mismatch");
+        }
+        const expectedFingerprint = RLCPU.vocabularyFingerprint(expectedCards, expectedLandmarks);
+        if (cpu.model.formatVersion === 2 &&
+                cpu.model.vocabularyFingerprint !== expectedFingerprint) {
+            throw new Error("RLCPU vocabulary fingerprint mismatch");
+        }
+    }
+
+    /** @param {RLCPU} cpu */
+    function validateRlModel(cpu) {
+        if (cpu.requireFormatVersion) {
+            if (![1, 2].includes(cpu.model.formatVersion)) {
+                throw new Error("RLCPU invalid model metadata: formatVersion");
+            }
+            if (!Number.isSafeInteger(cpu.model.schemaVersion) || cpu.model.schemaVersion <= 0) {
+                throw new Error("RLCPU invalid model metadata: schemaVersion");
+            }
+        }
+        for (const [label, value] of [
+            ["stateDim", cpu.stateDim],
+            ["hiddenSize", cpu.hiddenSize],
+            ["numActions", cpu.numActions],
+            ["numCards", cpu.numCards],
+        ]) {
+            if (!Number.isSafeInteger(value) || value <= 0) {
+                throw new Error(`RLCPU invalid model metadata: ${label}`);
+            }
+        }
+        if (!Number.isSafeInteger(cpu.numTargetSlots) || cpu.numTargetSlots < 0) {
+            throw new Error("RLCPU invalid model metadata: numTargetSlots");
+        }
+        if (![0, 1].includes(cpu.businessSkipGateVersion)) {
+            throw new Error("RLCPU invalid model metadata: businessSkipGateVersion");
+        }
+        const shared = cpu.model.layers.shared || [];
+        if (shared.length !== 2) {
+            throw new Error("RLCPU expects 2 shared layers");
+        }
+        validateRlLayer(shared[0], cpu.stateDim, cpu.hiddenSize, "shared[0]");
+        validateRlLayer(shared[1], cpu.hiddenSize, cpu.hiddenSize, "shared[1]");
+        validateRlLayer(cpu.model.layers.policyHead, cpu.hiddenSize, cpu.numActions, "policyHead");
+        validateRlLayer(cpu.model.layers.valueHead, cpu.hiddenSize, 1, "valueHead");
+        validateRlLayer(cpu.model.layers.businessGiveHead, cpu.hiddenSize, cpu.numCards, "businessGiveHead");
+        validateRlLayer(cpu.model.layers.businessTakeHead, cpu.hiddenSize, cpu.numCards, "businessTakeHead");
+        validateOptionalTargetLayer(cpu, cpu.model.layers.tvTargetHead, "tvTargetHead");
+        validateOptionalTargetLayer(cpu, cpu.model.layers.businessTargetHead, "businessTargetHead");
+        validateOptionalTargetLayer(cpu, cpu.model.layers.moverTargetHead, "moverTargetHead");
+    }
+
+    function validateRlLayer(layer, input, output, label) {
+        if (!layer || !Array.isArray(layer.weights) || !Array.isArray(layer.bias)) {
+            throw new Error(`RLCPU invalid layer: ${label}`);
+        }
+        if (layer.shape && (layer.shape.input !== input ||
+                layer.shape.output !== output)) {
+            throw new Error(`RLCPU layer metadata mismatch: ${label}`);
+        }
+        if (layer.weights.length !== input) {
+            throw new Error(`RLCPU layer input mismatch: ${label}`);
+        }
+        if (layer.bias.length !== output) {
+            throw new Error(`RLCPU layer output mismatch: ${label}`);
+        }
+        for (const row of layer.weights) {
+            if (!Array.isArray(row) || row.length !== output) {
+                throw new Error(`RLCPU layer shape mismatch: ${label}`);
+            }
+            if (row.some(value => !Number.isFinite(value))) {
+                throw new Error(`RLCPU layer contains non-finite weights: ${label}`);
+            }
+        }
+        if (layer.bias.some(value => !Number.isFinite(value))) {
+            throw new Error(`RLCPU layer contains non-finite bias: ${label}`);
+        }
+    }
+
+    function validateOptionalTargetLayer(cpu, layer, label) {
+        if (!layer) return;
+        validateRlLayer(layer, cpu.hiddenSize, cpu.numTargetSlots, label);
+    }
+
+    /** @param {RLCPU} cpu */
+    return function validate(cpu) {
+        validateRlSchemaCompatibility(cpu);
+        validateRlVocabularyCompatibility(cpu);
+        validateRlModel(cpu);
+    };
+})();

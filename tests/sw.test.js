@@ -70,7 +70,9 @@ function loadServiceWorker(options = {}) {
                 addAllCalls.push(assets.slice());
                 return Promise.resolve();
             },
-            add(asset) {
+            add(request) {
+                assert.strictEqual(request.cache, 'reload');
+                const asset = new URL(request.url).pathname;
                 addCalls.push(asset);
                 if (options.addReject && options.addReject(asset)) return Promise.reject(new Error('add failed: ' + asset));
                 entries.set(asset, makeResponse(`${name}:${asset}`));
@@ -91,8 +93,10 @@ function loadServiceWorker(options = {}) {
         Date: options.now ? { now: options.now } : Date,
         URL,
         Response,
+        Request,
         console,
         self: {
+            location: new URL('https://example.test/sw.js'),
             addEventListener(type, listener) {
                 listeners[type] = listener;
             },
@@ -121,9 +125,13 @@ function loadServiceWorker(options = {}) {
                 return Promise.resolve(true);
             },
             match(request, options = {}) {
-                const key = request.url || request;
+                const url = new URL(request.url || request, 'https://example.test');
+                if (options.ignoreSearch) url.search = '';
+                const key = url.href;
                 if (options.cacheName) {
-                    return Promise.resolve(cacheStores.get(options.cacheName)?.get(key));
+                    const entries = cacheStores.get(options.cacheName);
+                    return Promise.resolve(entries?.get(key) || (url.origin === context.self.location.origin
+                        ? entries?.get(url.pathname + url.search) : undefined));
                 }
                 for (const entries of cacheStores.values()) {
                     if (entries.has(key)) return Promise.resolve(entries.get(key));
@@ -245,7 +253,7 @@ function dispatchMessage(runtime, data) {
     });
 
     await runTest('静的配信のService Workerも直前バージョンとcacheを分ける', async () => {
-        const oldCache = 'machikoro-v371';
+        const oldCache = 'machikoro-v377';
         const oldShell = makeResponse('old-shell');
         const runtime = loadServiceWorker({
             cacheStores: { [oldCache]: [['/index.html', oldShell]] },
@@ -371,6 +379,40 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.fetchCalls.length, 1);
     });
 
+    await runTest('更新待ちに新HTMLが配信され途中で通信が切れても起動資産は稼働中の世代で揃う', async () => {
+        const shell = ['/', '/index.html', '/js/main.js', '/style.css'];
+        const runtime = loadServiceWorker({
+            buildHash: 'active',
+            cacheStores: {
+                'machikoro-waiting': shell.map(asset => [asset, makeResponse('waiting:' + asset)]),
+            },
+            fetchResponse: request => request.url.includes('/js/')
+                ? Promise.reject(new Error('offline'))
+                : makeResponse('new-build'),
+        });
+        await dispatchInstall(runtime);
+        for (const asset of [...shell, '/?room=ABCDE', '/index.html?source=pwa']) {
+            const url = new URL(asset, 'https://example.test');
+            const { response, waitUntilPromises } = await dispatchFetch(runtime, makeRequest(url.href));
+            await Promise.all(waitUntilPromises);
+            assert.strictEqual(response.label, 'machikoro-active:' + url.pathname);
+        }
+        assert.strictEqual(runtime.fetchCalls.length, 0);
+        assert.strictEqual(runtime.putCalls.length, 0);
+        const version = await dispatchFetch(runtime, makeRequest('https://example.test/api/version'));
+        assert.strictEqual(version.response.label, 'new-build');
+    });
+
+    await runTest('起動用キャッシュ削除後は通信で復旧しても旧世代へ単独の資産を書き戻さない', async () => {
+        const request = makeRequest('https://example.test/js/main.js');
+        const network = makeResponse('new-build');
+        const runtime = loadServiceWorker({ fetchResponse: () => network });
+        const { response, waitUntilPromises } = await dispatchFetch(runtime, request);
+        await Promise.all(waitUntilPromises);
+        assert.strictEqual(response, network);
+        assert.strictEqual(runtime.putCalls.length, 0);
+    });
+
     await runTest('Service Worker は更新待ちのキャッシュを参照しない', async () => {
         const request = makeRequest('https://example.test/js/main.js');
         const runtime = loadServiceWorker({
@@ -428,7 +470,7 @@ function dispatchMessage(runtime, data) {
 
 
 runTest('cached HTML/JS/CSS/model return after stalled-network deadline without late cache overwrite', async () => {
-    for (const pathname of ['/index.html', '/js/main.js', '/style.css', '/models/rl_model/portfolio/example.browser.json']) {
+    for (const pathname of ['/privacy.html', '/external.js', '/external.css', '/models/rl_model/portfolio/example.browser.json']) {
         const url = 'https://example.test' + pathname;
         const timers = new Map();
         let nextTimer = 0;
@@ -459,7 +501,7 @@ runTest('cached HTML/JS/CSS/model return after stalled-network deadline without 
 });
 
 runTest('cached network success clears deadline and uncached requests get no deadline', async () => {
-    const url = 'https://example.test/js/main.js';
+    const url = 'https://example.test/rules.html';
     for (const hasCache of [true, false]) {
         const timers = new Map();
         let nextTimer = 0;
@@ -480,15 +522,15 @@ runTest('cached network success clears deadline and uncached requests get no dea
 });
 
 
-runTest('one stalled deadline short-circuits subsequent cached scripts until retry cooldown ends', async () => {
-    const first = 'https://example.test/index.html';
-    const second = 'https://example.test/js/main.js';
+runTest('one stalled deadline short-circuits subsequent cached optional pages until retry cooldown ends', async () => {
+    const first = 'https://example.test/privacy.html';
+    const second = 'https://example.test/rules.html';
     let now = 1000;
     let deadline;
     let recovered = false;
     const runtime = loadServiceWorker({
         now: () => now,
-        cacheEntries: [[first, makeResponse('cached-html')], [second, makeResponse('cached-js')]],
+        cacheEntries: [[first, makeResponse('cached-html')], [second, makeResponse('cached-rules')]],
         fetchResponse: () => recovered ? makeResponse('recovered-network') : new Promise(() => {}),
         setTimeout(fn) { deadline = fn; return 1; },
         clearTimeout() {},
@@ -498,8 +540,8 @@ runTest('one stalled deadline short-circuits subsequent cached scripts until ret
     deadline();
     assert.strictEqual((await initial).response.label, 'cached-html');
     const cached = await dispatchFetch(runtime, makeRequest(second));
-    assert.strictEqual(cached.response.label, 'cached-js');
-    assert.strictEqual(runtime.fetchCalls.length, 1, 'next parser script must not wait another three seconds');
+    assert.strictEqual(cached.response.label, 'cached-rules');
+    assert.strictEqual(runtime.fetchCalls.length, 1, 'next optional page must not wait another three seconds');
     now += 30001;
     recovered = true;
     const fresh = await dispatchFetch(runtime, makeRequest(second));
@@ -510,7 +552,7 @@ runTest('one stalled deadline short-circuits subsequent cached scripts until ret
 });
 
 runTest('cached scripts also fall back when headers arrive but response body stalls', async () => {
-    const url = 'https://example.test/js/main.js';
+    const url = 'https://example.test/external.js';
     const cached = makeResponse('cached');
     const timers = new Map();
     let resolveBody;

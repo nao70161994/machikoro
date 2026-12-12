@@ -90,6 +90,10 @@ function buildRlEvalRunSeriesOptions(options, lineup, seed, rlModelData) {
     };
 }
 
+function isRlSelfPlay(lineup) {
+    return Array.isArray(lineup) && lineup.length >= 2 && lineup.every(player => player === 'rl');
+}
+
 function evaluateRlVsJs(options = {}) {
     const modelPath = options.modelPath || path.join(__dirname, '..', 'models', 'rl_model', 'portfolio', 'seed71-top3.browser.json');
     const rlModelData = options.rlModelData || loadModel(modelPath);
@@ -101,7 +105,8 @@ function evaluateRlVsJs(options = {}) {
     const baseSeed = integerOrDefault(options.seed, 1);
     const results = [];
     for (const [index, lineup] of lineups.entries()) {
-        const opponent = lineup.length === 2 ? lineup.find(player => player !== 'rl') : lineup.join('+');
+        const opponent = isRlSelfPlay(lineup) ? 'self-play'
+            : lineup.length === 2 ? lineup.find(player => player !== 'rl') : lineup.join('+');
         const runOptions = buildRlEvalRunSeriesOptions(
             options,
             lineup,
@@ -150,6 +155,8 @@ function summarizeEvaluationEntry(entry) {
     const opponentWins = nonRlWins(entry);
     const draws = Math.max(0, games - rlWins - opponentWins);
     const matchLog = Array.isArray(entry.result.matchLog) ? entry.result.matchLog : [];
+    const players = entry.lineup || entry.result.players || matchLog[0]?.lineup || null;
+    const selfPlay = isRlSelfPlay(players);
     let rlFirstGames = 0;
     let rlFirstWins = 0;
     let rlSecondGames = 0;
@@ -202,12 +209,12 @@ function summarizeEvaluationEntry(entry) {
         gap: Math.max(...observedSeatRates) - Math.min(...observedSeatRates),
     } : { min: 0, max: 0, gap: 0 };
     return {
-        opponent: entry.opponent,
+        opponent: selfPlay ? 'self-play' : entry.opponent,
         games,
         rlWins,
         opponentWins,
         draws,
-        rlWinRate: games > 0 ? rlWins / games : 0,
+        rlWinRate: selfPlay ? null : (games > 0 ? rlWins / games : 0),
         drawRate: games > 0 ? draws / games : 0,
         averageTurns: entry.result.averageTurns || 0,
         exhausted: entry.result.exhausted || 0,
@@ -248,7 +255,7 @@ function summarizeEvaluationEntry(entry) {
         } : null,
         rlTargetStats: rlTargetStats ? JSON.parse(JSON.stringify(rlTargetStats)) : null,
         modelInfo: entry.modelInfo || null,
-        lineup: entry.lineup || entry.result.players || null,
+        lineup: players,
     };
 }
 
@@ -342,9 +349,12 @@ function printEvaluation(entries, options = {}) {
         const seatText = lineup.length > 2
             ? `seat(${summary.rlSeatWinRatesByIndex.map((rate, index) => `${index}=${(rate * 100).toFixed(1)}%`).join(',')})`
             : `seat(first=${(summary.rlSeatWinRates.first * 100).toFixed(1)}%,second=${(summary.rlSeatWinRates.second * 100).toFixed(1)}%)`;
+        const headline = isRlSelfPlay(lineup)
+            ? `rl self-play: games=${summary.games} draws=${summary.draws} `
+            : `rl vs ${summary.opponent}: rl=${summary.rlWins} ${summary.opponent}=${summary.opponentWins} ` +
+                `draws=${summary.draws} winRate=${(summary.rlWinRate * 100).toFixed(1)}% `;
         console.log(
-            `rl vs ${summary.opponent}: rl=${summary.rlWins} ${summary.opponent}=${summary.opponentWins} ` +
-            `draws=${summary.draws} winRate=${(summary.rlWinRate * 100).toFixed(1)}% ` +
+            headline +
             `players=${lineup.length || 2} ` +
             `${seatText} ` +
             `avgTurns=${summary.averageTurns.toFixed(1)} exhausted=${summary.exhausted}`
@@ -405,6 +415,7 @@ module.exports = {
     RL_EVAL_SIMULATION_MODE,
     assertRlModelLineupCompatible,
     buildRlEvalRunSeriesOptions,
+    isRlSelfPlay,
     evaluateRlVsJs,
     summarizeEvaluationEntry,
     printEvaluation,

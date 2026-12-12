@@ -39,7 +39,7 @@ jobs:
               run: |
                   npm run test:static
                   npm test
-                  npm run test:pwa
+                  npm run test:pwa -- --after-unit
                   npm run test:release
 
             - name: TWA 静的検証

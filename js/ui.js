@@ -1156,128 +1156,31 @@ const playerPanelRenderCache = new WeakMap();
 const playerPanelDisclosureCache = new WeakMap();
 const playerPanelDisclosureListeners = new WeakSet();
 const playerPanelDisclosureClickListeners = new WeakSet();
-const townCoinEventCache = new WeakMap();
-const townCoinEffects = new Set();
-const townCoinPulses = new Set();
-let townCoinVisibilityObserver = null;
+
+const townCoinHistory = UiLogDisplay.createTownCoinHistory(LOG_TYPE_DISPLAY);
+const townCoinEffects = UiLogHighlightEffects.createTownCoinEffects({
+    document,
+    getView: () => window,
+    Observer: typeof MutationObserver === 'undefined' ? null : MutationObserver,
+    schedule: (callback, delay) => setTimeout(callback, delay),
+    cancel: timer => clearTimeout(timer),
+});
 
 function clearTownCoinEffects() {
-    for (const effect of townCoinEffects) {
-        clearTimeout(effect.timer);
-        effect.clear();
-    }
     townCoinEffects.clear();
-    for (const effect of townCoinPulses) {
-        clearTimeout(effect.timer);
-        effect.clear();
-    }
-    townCoinPulses.clear();
 }
 
 function showTownCoinAmount(source, wallet, amount, payment) {
-    if (townCoinEffects.size >= 6 || !wallet?.getBoundingClientRect || !document.body?.appendChild) return;
-    const target = wallet.getBoundingClientRect();
-    const origin = source?.getBoundingClientRect?.();
-    const hud = document.getElementById('plazaPlayerHud')?.getBoundingClientRect?.();
-    const opponentBounds = wallet.closest?.('.plaza-hud-opponents')?.getBoundingClientRect?.();
-    const walletViewport = opponentBounds?.width > 0 && opponentBounds?.height > 0
-        ? opponentBounds : hud;
-    const viewport = document.getElementById('plazaViewport')?.getBoundingClientRect?.();
-    const screen = document.getElementById('gameScreen');
-    const visible = (rect, bounds) => rect && bounds && rect.width > 0 && rect.height > 0 &&
-        rect.left < bounds.right && rect.right > bounds.left &&
-        rect.top < bounds.bottom && rect.bottom > bounds.top;
-    const screenBounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-    if (!visible(target, hud) || !visible(target, walletViewport) ||
-            !visible(target, screenBounds) || screen?.style.display === 'none') return;
-    const reduced = document.body.classList?.contains('accessibility-reduced-motion') ||
-        (typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const staticAmount = reduced || payment || !visible(origin, viewport) || !visible(origin, screenBounds);
-    const marker = document.createElement('span');
-    marker.className = `plaza-coin-amount${staticAmount ? ' plaza-coin-static' : ''}${payment ? ' plaza-coin-payment' : ''}`;
-    marker.textContent = `${payment ? '-' : '+'}${amount}`;
-    marker.setAttribute('aria-hidden', 'true');
-    const start = staticAmount ? target : origin;
-    marker.style.left = `${start.left + start.width / 2}px`;
-    marker.style.top = `${start.top + start.height / 2}px`;
-    marker.style.setProperty('--coin-dx', `${target.left + target.width / 2 - start.left - start.width / 2}px`);
-    marker.style.setProperty('--coin-dy', `${target.top + target.height / 2 - start.top - start.height / 2}px`);
-    document.body.appendChild(marker);
-    const effect = { clear: () => marker.remove(), timer: null };
-    effect.timer = setTimeout(() => { effect.clear(); townCoinEffects.delete(effect); }, 900);
-    townCoinEffects.add(effect);
-    if (!townCoinVisibilityObserver && typeof MutationObserver !== 'undefined') {
-        townCoinVisibilityObserver = new MutationObserver(() => {
-            if (document.documentElement?.dataset?.design !== 'plaza' || screen.style.display === 'none') {
-                clearTownCoinEffects();
-            }
-        });
-        townCoinVisibilityObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-design'] });
-        townCoinVisibilityObserver.observe(screen, { attributes: true, attributeFilter: ['style'] });
-    }
+    townCoinEffects.showAmount(source, wallet, amount, payment);
 }
 
 function animateTownCoinEvents(container, currentGame, session, replaying) {
-    const entries = Array.isArray(currentGame.log) ? currentGame.log : [];
-    const signatures = entries.map(entry => `${entry.type}\u0000${entry.message}`);
-    const previous = townCoinEventCache.get(container);
-    townCoinEventCache.set(container, {
-        session, replaying, turnCount: currentGame.turnCount,
-        playerIndex: currentGame.currentPlayerIndex, signatures,
-    });
-    // Rehydrate/replay/Undo/reroll establish a fresh visual baseline. Only append
-    // events in the same live turn may animate; rendering twice never repeats it.
-    if (!previous || previous.session !== session || replaying || previous.replaying ||
-            previous.turnCount !== currentGame.turnCount ||
-            previous.playerIndex !== currentGame.currentPlayerIndex ||
-            previous.signatures.length > signatures.length ||
-            previous.signatures.some((value, index) => value !== signatures[index])) {
-        clearTownCoinEffects();
-        return;
-    }
-    const pulse = (index, subject, cls, amount) => {
-        const panel = container.querySelector(`#playerBox${index}`);
-        if (!panel) return;
-        const targets = Array.from(panel.querySelectorAll('[data-town-building]'))
-            .filter(element => element.dataset.townBuilding === `card:${subject}` ||
-                element.dataset.townBuilding === `landmark:${subject}`);
-        if (cls === 'town-payment-pulse') {
-            const coins = panel.querySelector('.player-coins');
-            if (coins) targets.push(coins);
-        }
-        if (document.documentElement?.dataset?.design === 'plaza') {
-            const hudCoins = document.getElementById('plazaPlayerHud')?.querySelector(
-                `[data-player-index="${index}"] .plaza-player-coins`);
-            if (hudCoins) targets.push(hudCoins);
-            if (hudCoins) showTownCoinAmount(targets[0] || hudCoins, hudCoins, amount,
-                cls === 'town-payment-pulse');
-        }
-        for (const element of targets) {
-            element.classList.add(cls);
-            const effect = { clear: () => element.classList.remove(cls), timer: null };
-            effect.timer = setTimeout(() => { effect.clear(); townCoinPulses.delete(effect); }, 1200);
-            townCoinPulses.add(effect);
-        }
-    };
-    const players = currentGame.players;
-    const options = { players, turnPlayerName: players[currentGame.currentPlayerIndex]?.name || '' };
-    const grouped = new Map();
-    for (const entry of entries.slice(previous.signatures.length)) {
-        const event = UiLogDisplay.coinEvent(entry, LOG_TYPE_DISPLAY, options);
-        if (!event || event.amount <= 0) continue;
-        const indices = players.map((player, index) => player.name === event.actor ? index : -1)
-            .filter(index => index >= 0);
-        if (indices.length !== 1) continue;
-        const key = JSON.stringify([indices[0], event.subject, event.payment, event.transfer]);
-        const previousEvent = grouped.get(key);
-        const amount = (previousEvent?.amount || 0) + event.amount;
-        if (Number.isSafeInteger(amount)) grouped.set(key, { ...event, index: indices[0], amount });
-    }
-    for (const event of grouped.values()) {
-        pulse(event.index, event.subject, event.payment && !event.transfer
+    const events = townCoinHistory.read(container, currentGame, session, replaying);
+    if (!events) return clearTownCoinEffects();
+    for (const event of events) {
+        townCoinEffects.pulse(container, event.index, event.subject, event.payment && !event.transfer
             ? 'town-payment-pulse' : 'town-income-pulse', event.amount);
-        if (event.transfer) pulse(currentGame.currentPlayerIndex, event.subject, 'town-payment-pulse', event.amount);
+        if (event.transfer) townCoinEffects.pulse(container, currentGame.currentPlayerIndex, event.subject, 'town-payment-pulse', event.amount);
     }
 }
 

@@ -43,10 +43,10 @@ jobs:
         run: npm test
 
       - name: PWA test gate
-        run: npm run test:pwa
+        run: npm run test:pwa -- --after-unit
 
       - name: Online sync and reconnect E2E gate
-        run: npm run test:online
+        run: npm run test:online -- --after-unit
 
       - name: Release pseudo E2E gate
         run: npm run test:release

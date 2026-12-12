@@ -1527,6 +1527,36 @@ runTest('storage loadSettings は旧設定にもローカル名の初期値を�
     assert.strictEqual(rt.elements.cpuSpeed.getAttribute('aria-valuetext'), '超高速');
 });
 
+runTest('storage resumeGame は再起動後に保存されたRLモデルを読み込み実CPUを復元する', async () => {
+    const rt = loadStorageRuntime();
+    const requests = [];
+    const runtime = vm.createContext({
+        fetch: async path => {
+            requests.push(path);
+            return { json: async () => require('../' + path) };
+        },
+    });
+    loadScripts(runtime, ['js/Card.js', 'js/Player.js', 'js/RLCPU.js', 'js/rlModelCatalog.js', 'js/RLModelPortfolio.js']);
+    const portfolio = vm.runInContext('RLModelPortfolio', runtime);
+    const model = portfolio.eligibleModels(2)[0];
+    rt.RLModelPortfolio = portfolio;
+    let restored;
+    rt.createCpuPlayer = (difficulty, options) => {
+        restored = portfolio.createRandomCpu(options);
+        return restored;
+    };
+    const saved = makeSavedGameState({
+        cpuSettings: [null, { difficulty: 'rl', rlModelId: model.id }],
+    });
+    rt.localStorage.setItem('savedGame', JSON.stringify(saved));
+
+    assert.strictEqual(rt.resumeGame(), true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepStrictEqual(requests, [model.path]);
+    assert.strictEqual(restored.modelId, model.id);
+    assert.strictEqual(rt.renderCount, 1);
+});
+
 runTest('storage resumeGame はRL preload中の連打を一度だけ復元する', async () => {
     const rt = loadStorageRuntime();
     let resolvePreload;
@@ -1780,6 +1810,7 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
         const ids = { playerName: 'name', roomId: 'room', cpuSpeed: 'speed', createButton: 'create', joinButton: 'join', rlStatus: 'rl' };
         const setup = { selectedCount: 2, playerSettings: settings, cpuSpeed: 1500 };
         const lobby = LobbyRuntime.createRuntime({
+            getSession: () => ({}), confirmLeave() {}, leaveWaitingRoom() {}, completeLeave() {},
             controller: LobbyState.createController(), ids, playerSettings: PlayerSettings,
             setupRuntime: { snapshot: () => setup, setCpuSpeed: () => setup, replaceSettings() {} },
             ensureSocketReady: ensureReady,

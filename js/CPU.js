@@ -179,35 +179,15 @@ class CPU {
     }
 
     _rollEvaluationCache(game) {
-        return this._signatureCache("_cachedRollEvaluation", game, signature => ({
-                signature,
-                rollScores: Object.create(null),
-                expectedDiceScores: Object.create(null),
-                expectedDiceScoresWithHarbor: Object.create(null),
-            })
-        );
+        return CPUEvaluationCache.rollEntry(this, game);
     }
 
     _stateEvaluationCache(game) {
-        return this._signatureCache("_cachedStateEvaluation", game, signature => ({
-            signature,
-            playerTurnValues: Object.create(null),
-            playerTurnScorePairs: Object.create(null),
-            stableIncomes: Object.create(null),
-            progressIncomes: Object.create(null),
-            winDistances: Object.create(null),
-            redPressures: Object.create(null),
-            opponentThreats: Object.create(null),
-            purchasePlanValues: Object.create(null),
-        }));
+        return CPUEvaluationCache.stateEntry(this, game);
     }
 
     _estimateRollScoreCached(game, dice) {
-        const cache = this._rollEvaluationCache(game);
-        if (!(dice in cache.rollScores)) {
-            cache.rollScores[dice] = this._estimateRollScore(game, dice);
-        }
-        return cache.rollScores[dice];
+        return CPUEvaluationCache.rollScore(this, game, dice);
     }
 
     _traceV2Simple(key, amount = 1) {

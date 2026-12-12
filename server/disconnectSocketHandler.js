@@ -1,5 +1,7 @@
 'use strict';
 
+const { leaveRoomMembership } = require('./roomSocketRuntime');
+
 function pruneExpiredWaitingReservations(room, now = Date.now()) {
     if (!room || room.started || !Array.isArray(room.players)) return [];
     const removed = [];
@@ -69,13 +71,20 @@ function createDisconnectSocketHandler(dependencies) {
     const logError = typeof dependencies.logError === 'function' ? dependencies.logError : console.error;
 
     function removeWaitingRoomSocket(targetIo, roomId, room, socket) {
+        const playerIndex = socket.playerIndex;
+        leaveRoomMembership(socket, roomId);
         room.players = room.players.filter(player => player.id !== socket.id);
         if (room.players.length === 0) {
             delete rooms[roomId];
             return { removedRoom: true };
         }
-        if (socket.playerIndex === room.hostPlayerIndex) {
-            const remaining = getRemainingConnectedPlayers(room, targetIo.sockets.sockets, socket.id)
+        const playerList = publishWaitingDeparture(targetIo, roomId, room, playerIndex, socket.id);
+        return { removedRoom: false, playerList };
+    }
+
+    function publishWaitingDeparture(targetIo, roomId, room, playerIndex, socketId) {
+        if (playerIndex === room.hostPlayerIndex) {
+            const remaining = getRemainingConnectedPlayers(room, targetIo.sockets.sockets, socketId)
                 .sort((left, right) => left.index - right.index);
             if (remaining.length > 0) {
                 setRoomHostPlayerIndex(room, remaining[0].index);
@@ -84,22 +93,13 @@ function createDisconnectSocketHandler(dependencies) {
         }
         const playerList = buildPlayerList(room);
         targetIo.to(roomId).emit('playerList', playerList, buildLobbyState(room));
-        return { removedRoom: false, playerList };
+        return playerList;
     }
 
     function reserveWaitingRoomSocket(targetIo, roomId, room, socket) {
         const player = reserveWaitingPlayerEffect(room, socket, now(), waitingReservationTtlMs);
         if (!player) return { ignored: true };
-        if (socket.playerIndex === room.hostPlayerIndex) {
-            const remaining = getRemainingConnectedPlayers(room, targetIo.sockets.sockets, socket.id)
-                .sort((left, right) => left.index - right.index);
-            if (remaining.length > 0) {
-                setRoomHostPlayerIndex(room, remaining[0].index);
-                emitRoomHostChanged(roomId, room, targetIo);
-            }
-        }
-        const playerList = buildPlayerList(room);
-        targetIo.to(roomId).emit('playerList', playerList, buildLobbyState(room));
+        const playerList = publishWaitingDeparture(targetIo, roomId, room, socket.playerIndex, socket.id);
         return { ignored: false, player, playerList };
     }
 

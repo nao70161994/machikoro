@@ -21,6 +21,47 @@ const CPUProfile = Object.freeze({
         return playerCount === 3;
     },
 
+    expertLookaheadSteps(playerCount, remainingLandmarks, phase, buildPhase, simulationMode, baseSteps) {
+        let steps = Math.max(2, baseSteps);
+        if (remainingLandmarks <= 1) steps += playerCount * 2;
+        else if (remainingLandmarks <= 2) steps += playerCount;
+        if (phase === buildPhase) steps += 1;
+        if (playerCount >= 4 && remainingLandmarks >= 4) steps = Math.max(2, steps - playerCount);
+        if (simulationMode === 'fast') steps = Math.max(2, Math.round(steps * 0.8));
+        if (simulationMode === 'lite') steps = Math.max(2, Math.round(steps * 0.65));
+        return steps;
+    },
+
+    strongLiveSearchPlan(facts = {}) {
+        const candidateCount = Math.max(0, Number.isFinite(facts.candidateCount)
+            ? facts.candidateCount
+            : 0);
+        const totalCardCount = Math.max(0, Number.isFinite(facts.totalCardCount)
+            ? facts.totalCardCount
+            : 0);
+        const estimatedCloneWork = candidateCount * Math.max(1, totalCardCount);
+        const useHeuristic = facts.difficulty === 'strong' &&
+            facts.simulationMode === 'realtime' &&
+            estimatedCloneWork >= 900;
+        return Object.freeze({
+            candidateCount,
+            totalCardCount,
+            estimatedCloneWork,
+            useHeuristic,
+        });
+    },
+
+    shouldUseExpertChoiceLookahead(playerCount, remainingLandmarks, phase, buildPhase, simulationMode) {
+        if (simulationMode === 'realtime') {
+            if (playerCount >= 4) return false;
+            return phase === buildPhase && remainingLandmarks <= 1;
+        }
+        if (simulationMode === 'lite') return remainingLandmarks <= 1 && phase === buildPhase;
+        if (simulationMode === 'fast') return phase === buildPhase || remainingLandmarks <= 2;
+        if (playerCount >= 4) return phase === buildPhase && remainingLandmarks <= 2;
+        return phase === buildPhase || remainingLandmarks <= 2;
+    },
+
     playerCountProfileName(playerCount) {
         if (Number.isInteger(playerCount) && playerCount >= 8) return 'largeCrowd';
         if (Number.isInteger(playerCount) && playerCount >= 4) return 'crowd';

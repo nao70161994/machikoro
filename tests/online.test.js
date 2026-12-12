@@ -1670,6 +1670,73 @@ runTest('待機室退出は確認後にsocketと資格情報を片付けroom ID�
     assert.match(rt.elements.onlineStatus.textContent, /再参加する場合は参加ボタン/);
 });
 
+function prepareLobbyLeave() {
+    const runtime = loadOnlineRuntime();
+    runtime.document.getElementById('playerNameInput').value = 'Alice';
+    runtime.showCreateRoom();
+    runtime.getSocketHandlers().roomCreated({ roomId: 'ROOM01', playerIndex: 0, reconnectToken: 'token-1' });
+    const socket = runtime.getOnlineState().socket;
+    const stored = runtime.localStorage.getItem('onlineSession');
+    assert.ok(stored);
+    const callbacks = [];
+    socket.emit = (event, payload, acknowledge) => {
+        assert.strictEqual(event, 'leaveWaitingRoom');
+        callbacks.push(acknowledge);
+    };
+    runtime.leaveOnlineLobby();
+    return {
+        runtime,
+        socket,
+        callbacks,
+        confirm: runtime.getConfirmRequests().at(-1).onOk,
+        assertPreserved() {
+            assert.strictEqual(runtime.getSocketDisconnected(), false);
+            assert.strictEqual(runtime.localStorage.getItem('onlineSession'), stored);
+            assert.doesNotMatch(runtime.elements.onlineStatus.textContent, /退出しました/);
+        },
+    };
+}
+
+runTest('待機室退出の拒否・無応答・期限後の成功は復帰情報を削除しない', () => {
+    for (const timeout of [false, true]) {
+        const leave = prepareLobbyLeave();
+        leave.confirm();
+        const timer = leave.runtime.getTimeoutHandlers().find(entry => entry.ms === 1000);
+        if (timeout) timer.handler();
+        else leave.callbacks[0](false);
+        leave.callbacks[0](true);
+        leave.assertPreserved();
+        assert.match(leave.runtime.elements.onlineStatus.textContent, /退出を確認できません/);
+    }
+});
+
+runTest('待機室退出は確認中の開始や切断後に送信しない', () => {
+    for (const change of [
+        leave => leave.runtime.setOnlineState({ isOnlineGame: true }),
+        leave => leave.runtime.setOnlineState({ socket: null }),
+        leave => { leave.socket.connected = false; },
+    ]) {
+        const leave = prepareLobbyLeave();
+        change(leave);
+        leave.confirm();
+        assert.strictEqual(leave.callbacks.length, 0);
+        assert.ok(!leave.runtime.getTimeoutHandlers().some(entry => entry.ms === 1000));
+        leave.assertPreserved();
+    }
+});
+
+runTest('待機室退出の応答は対戦開始や別セッションに作用しない', () => {
+    for (const change of [{ isOnlineGame: true }, { socket: {} }, { myRoomId: 'ROOM02' },
+        { myOriginalPlayerIndex: 1 }, { reconnectToken: 'token-2' }]) {
+        const leave = prepareLobbyLeave();
+        leave.confirm();
+        leave.runtime.setOnlineState(change);
+        leave.callbacks[0](true);
+        leave.assertPreserved();
+        assert.strictEqual(leave.runtime.getOnlineState().socket, change.socket || leave.socket);
+    }
+});
+
 runTest('待機室退出はゲーム開始後とroom identityなしでは実行しない', () => {
     const rt = loadOnlineRuntime();
     assert.strictEqual(rt.leaveOnlineLobby(), false);

@@ -193,6 +193,24 @@ runTest('CPU evaluation cache helper はsignatureごとにentryを再利用し�
     assert.strictEqual(pruneCpu._pruneCache.size, runtime.CPU_EVALUATION_CACHE_LIMIT);
 });
 
+runTest('出目と局面の評価は同じ盤面では再利用し、所持金が変化すれば両方を更新する', () => {
+    const cpu = new CPU('strong');
+    const game = new GameManager(2);
+    const roll = cpu._rollEvaluationCache(game);
+    const state = cpu._stateEvaluationCache(game);
+    assert.notStrictEqual(roll, state);
+    assert.strictEqual(roll.signature, state.signature);
+    let calls = 0;
+    cpu._estimateRollScore = () => calls++;
+    assert.strictEqual(cpu._estimateRollScoreCached(game, 3), 0);
+    assert.strictEqual(cpu._estimateRollScoreCached(game, 3), 0);
+    assert.strictEqual(cpu._estimateRollScoreCached(game, 4), 1);
+    assert.strictEqual(cpu._stateEvaluationCache(game), state);
+    game.currentPlayer().coins++;
+    assert.notStrictEqual(cpu._stateEvaluationCache(game), state);
+    assert.strictEqual(cpu._estimateRollScoreCached(game, 3), 2);
+});
+
 runTest('CPU evaluation cacheは不変評価scope内で重い盤面署名を一度だけ作る', () => {
     const cpu = new CPU('strong');
     const game = new GameManager(2);

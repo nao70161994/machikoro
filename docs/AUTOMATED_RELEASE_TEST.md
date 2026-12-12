@@ -66,4 +66,6 @@ Triggers:
 - `push` to `main`: catches regressions after merge.
 - `workflow_dispatch`: lets maintainers re-run the gate manually.
 
+The release and APK workflows pass `-- --after-unit` to PWA and online groups following a successful unit run. This skips files already run by that job. Independent and nightly runs retain their full groups.
+
 The release workflow uses Node.js 20, Python 3.12, `npm ci`, `pip install -r scripts/rl/requirements-ci.txt`, `npm run test:static`, `npm test`, `npm run test:pwa`, `npm run test:online`, and `npm run test:release`; the separate `mobile-webkit` job runs `npm run test:browser-e2e`. Python is needed because RL parity fixtures import `scripts/rl/encode.py` and require `numpy`. Release tests do not send real ntfy notifications because `/api/client-error-test` uses a mocked `fetchImpl`. The APK validation workflow runs static, unit, PWA, release, and APK validation gates before any optional signed build. The nightly workflow runs release, PWA, and online tests; it posts to `NTFY_CI_TOPIC` only on failure.

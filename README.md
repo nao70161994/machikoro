@@ -2,7 +2,7 @@
 
 バニラ JavaScript で実装したダイスシティ Web アプリです。ローカル対戦、CPU 対戦、Socket.IO を使ったオンライン対戦、PWA 配布に対応しています。
 
-開発・保守の現在地は [現在の状態](docs/CURRENT_STATUS.md) を参照してください。
+変更手順と資料の索引は [保守ガイド](docs/README.md)、開発・保守の現在地は [現在の状態](docs/CURRENT_STATUS.md) を参照してください。
 
 ## 起動方法
 
@@ -61,7 +61,7 @@ node server.js
 npm test
 ```
 
-simulation 系も含めた全体確認:
+全グループの Node テスト（simulation、オンライン完走、soak、release を含む）をファイル単位で重複排除して実行します。ブラウザ試験は別途実行します。`npm run test:batch` は静的検査も先に実行します。`node tests/run-all.js all --list` で対象一覧を確認できます。
 
 ```bash
 npm run test:all
@@ -407,7 +407,7 @@ npm run report-rl-registry -- --format markdown --output models/rl_model/reports
 主要ファイル:
 
 - `index.html`: アプリ本体とスクリプトロード順
-- `style.css`: 全スタイル
+- `styles/*.css`: 番号順の編集用スタイル。`npm run sync:assets` で配信用 `style.css` を生成。
 - `server.js`: Express + Socket.IO サーバー、オンライン検証、復元
 - `sw.js`: Service Worker
 - `manifest.json` / `manifest.webmanifest`: PWA マニフェスト

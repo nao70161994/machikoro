@@ -2,7 +2,7 @@
  * Service Worker - オフラインキャッシュ
  * バージョンを上げるとキャッシュが更新される
  */
-const CACHE_NAME = 'machikoro-v377';
+const CACHE_NAME = 'machikoro-v378';
 
 const STATIC_ASSETS = [
   '/',
@@ -70,15 +70,13 @@ const STATIC_ASSETS = [
   '/icons/facility-art-images/winery.svg',
   // END GENERATED FACILITY ART IMAGES
   '/icons/interface-ui.svg',
-  '/js/designTheme.js',
-  '/js/plazaTownLayout.js',
-  '/js/sharedMarketMount.js',
-  '/js/plazaField.js',
   '/manifest.json',
   '/manifest.webmanifest',
+  // BEGIN GENERATED CLIENT SCRIPTS
+  '/js/designTheme.js',
+  '/js/socketIoDelivery.js',
   '/js/Card.js',
   '/js/marketSupply.js',
-  '/js/socketIoDelivery.js',
   '/js/Player.js',
   '/js/gameSelectionState.js',
   '/js/gameSetupState.js',
@@ -128,12 +126,12 @@ const STATIC_ASSETS = [
   '/js/cpuStateEvaluationRuntime.js',
   '/js/cpuBuildPolicyRuntime.js',
   '/js/cpuSimulation.js',
-  '/js/cpuTournament.js',
   '/js/cpuLookaheadRuntime.js',
   '/js/cpuPendingResolution.js',
   '/js/cpuPendingDecision.js',
   '/js/cpuRollDecision.js',
   '/js/CPU.js',
+  '/js/cpuTournament.js',
   '/js/RLCPU.js',
   '/js/rlModelCatalog.js',
   '/js/RLModelPortfolio.js',
@@ -163,6 +161,7 @@ const STATIC_ASSETS = [
   '/js/onlineLobbyRequestRuntime.js',
   '/js/onlineGameInitializer.js',
   '/js/onlineRoomShare.js',
+  '/js/onlineReadiness.js',
   '/js/onlineLobbyStartRuntime.js',
   '/js/onlineLobbySelectionRuntime.js',
   '/js/onlineSocketDisconnect.js',
@@ -179,7 +178,6 @@ const STATIC_ASSETS = [
   '/js/onlineRejoinActivationRuntime.js',
   '/js/onlineRejoinRuntime.js',
   '/js/onlinePlayerSettings.js',
-  '/js/onlineReadiness.js',
   '/js/onlineLobbyRequestState.js',
   '/js/onlineHostlessRestoreState.js',
   '/js/onlineRestoreRank.js',
@@ -198,6 +196,7 @@ const STATIC_ASSETS = [
   '/js/onlineSocketEffects.js',
   '/js/onlineComposition.js',
   '/js/uiScreenFocus.js',
+  '/js/roomQrCode.js',
   '/js/online.js',
   '/js/uiNotice.js',
   '/js/uiLogDisplay.js',
@@ -208,21 +207,25 @@ const STATIC_ASSETS = [
   '/js/uiPlazaFeedback.js',
   '/js/uiIncomePreview.js',
   '/js/uiIncomePreviewPanel.js',
-  '/js/cardBoardTransfers.js',
-  '/js/cardBoardActivationTags.js',
+  '/js/uiLogHighlightEffects.js',
+  '/js/uiCardOrder.js',
   '/js/uiMarketTarget.js',
+  '/js/uiPlayerDisplay.js',
+  '/js/uiPlayerInsights.js',
+  '/js/plazaTownLayout.js',
+  '/js/sharedMarketMount.js',
+  '/js/plazaField.js',
+  '/js/uiInputPolicy.js',
+  '/js/uiBuildMenu.js',
   '/js/uiCompactMarket.js',
   '/js/uiCardBoard.js',
+  '/js/cardBoardTransfers.js',
+  '/js/cardBoardActivationTags.js',
   '/js/cardBoardFeedback.js',
   '/js/cardTableLayout.js',
   '/js/cardTableCamera.js',
+  '/js/uiDiceDisplay.js',
   '/js/cardBoardField.js',
-  '/js/uiPlayerInsights.js',
-  '/js/uiLogHighlightEffects.js',
-  '/js/uiCardOrder.js',
-  '/js/uiPlayerDisplay.js',
-  '/js/uiInputPolicy.js',
-  '/js/uiBuildMenu.js',
   '/js/uiPendingMenu.js',
   '/js/uiPendingEffects.js',
   '/js/uiCardDetail.js',
@@ -231,7 +234,6 @@ const STATIC_ASSETS = [
   '/js/uiTutorialSettings.js',
   '/js/uiTutorial.js',
   '/js/uiDiceChoice.js',
-  '/js/uiDiceDisplay.js',
   '/js/uiTurnAnnouncer.js',
   '/js/uiModalPolicy.js',
   '/js/uiModalOpen.js',
@@ -247,6 +249,7 @@ const STATIC_ASSETS = [
   '/js/uiCpuTournament.js',
   '/js/uiRuntimeSnapshot.js',
   '/js/uiRenderRuntime.js',
+  '/js/uiTurnPrivacy.js',
   '/js/ui.js',
   '/js/snapshotInventoryValidation.js',
   '/js/savedGameValidation.js',
@@ -257,6 +260,8 @@ const STATIC_ASSETS = [
   '/js/localResumeEffects.js',
   '/js/localResumePreloadRuntime.js',
   '/js/storedOnlineReconnect.js',
+  '/js/uiRangeControl.js',
+  '/js/undoPreview.js',
   '/js/storage.js',
   '/js/uiStatsView.js',
   '/js/stats.js',
@@ -291,9 +296,6 @@ const STATIC_ASSETS = [
   '/js/appDiagnostics.js',
   '/js/appBackup.js',
   '/js/gameSetupPresets.js',
-  '/js/roomQrCode.js',
-  '/js/undoPreview.js',
-  '/js/uiTurnPrivacy.js',
   '/js/actionUiRegistry.js',
   '/js/appShell.js',
   '/js/localPlayerSettings.js',
@@ -313,10 +315,10 @@ const STATIC_ASSETS = [
   '/js/localActionPolicy.js',
   '/js/mainHumanActionRuntime.js',
   '/js/uiEventDelegation.js',
-  '/js/uiRangeControl.js',
   '/js/mainUiEventRuntime.js',
   '/js/citySkyline.js',
   '/js/main.js',
+  // END GENERATED CLIENT SCRIPTS
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];
@@ -338,7 +340,9 @@ function isOptionalPrecacheAsset(asset) {
 
 function precacheStaticAssets(cache) {
   const results = STATIC_ASSETS.map((asset) => {
-    return cache.add(asset).then(() => ({ asset, ok: true })).catch((error) => ({ asset, ok: false, error }));
+    // Bypass the HTTP cache when installing each generation.
+    const request = new Request(new URL(asset, self.location), { cache: 'reload' });
+    return cache.add(request).then(() => ({ asset, ok: true })).catch((error) => ({ asset, ok: false, error }));
   });
   return Promise.all(results).then((entries) => {
     const failedCritical = entries.filter((entry) => !entry.ok && !isOptionalPrecacheAsset(entry.asset));
@@ -420,8 +424,7 @@ async function networkFirst(event, cacheable) {
   const deadline = new Promise((resolve) => {
     timer = setTimeout(() => {
       expired = true;
-      // Parser-ordered scripts share this short circuit, so one stalled
-      // connection costs one deadline rather than one per launch asset.
+      // Share the retry delay across cached network-first requests.
       cachedNetworkRetryAfter = Date.now() + CACHED_NETWORK_RETRY_COOLDOWN_MS;
       controller?.abort();
       resolve(cached);
@@ -434,8 +437,20 @@ async function networkFirst(event, cacheable) {
   }
 }
 
+// Activate the installed shell as a unit. A network-first refresh per file
+// could write the next release's HTML over the current one before its scripts
+// have installed. Room invitation parameters do not change the shell.
+async function installedShell(event) {
+  const cached = await caches.match(event.request, { cacheName: CACHE_NAME, ignoreSearch: true });
+  if (cached) return cached;
+  // Storage may have been cleared. Do not insert a single unversioned asset
+  // into the running generation while recovering online.
+  return networkFirst(event, false);
+}
+
 // フェッチ戦略:
-//   JS / CSS / HTML → ネットワーク優先（失敗時はキャッシュ）
+//   起動用のHTML / JS / CSS → 有効なSWのインストール時キャッシュを優先
+//   任意ページ・API → ネットワーク優先（失敗時はキャッシュ）
 //   画像・アイコン  → キャッシュ優先（失敗時はネットワーク）
 //   RLモデルJSON   → 選択時に取得してruntime cache（install/updateでは先読みしない）
 //   socket.io      → キャッシュしない
@@ -443,7 +458,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  const isStaticAssetRequest = STATIC_ASSETS.includes(url.pathname);
+  const isStaticAssetRequest = url.origin === self.location.origin && STATIC_ASSETS.includes(url.pathname);
 
   if (url.pathname.startsWith('/socket.io')) return;
 
@@ -453,6 +468,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isAsset = /\.(png|jpg|jpeg|gif|svg|ico|webp|woff2?)$/.test(url.pathname);
+
+  if (isStaticAssetRequest && !isAsset && !isOptionalPrecacheAsset(url.pathname)) {
+    event.respondWith(installedShell(event));
+    return;
+  }
 
   if (isAsset) {
     // キャッシュ優先（画像は変わらないので高速配信）
@@ -468,7 +488,6 @@ self.addEventListener('fetch', (event) => {
       })
     );
   } else {
-    // ネットワーク優先（JS/CSS/HTMLは常に最新を取得、オフライン時はキャッシュ）
     event.respondWith(networkFirst(event, isStaticAssetRequest));
   }
 });

@@ -127,3 +127,22 @@ runTest('削除buttonと未選択card toggleは文字・境界を薄いopacity�
     assert.ok(contrastRatio('#a7a9be', '#1a1a2e') >= 4.5, 'off toggle text contrast');
     assert.ok(contrastRatio('#6a7a8a', '#1a1a2e') >= 3, 'off toggle boundary contrast');
 });
+
+runTest('カード卓のタイトル装飾とオンライン設定は淡い背景でも本文を読み取れる', () => {
+    const prefix = 'html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen ';
+    function declaration(selector, property) {
+        const start = css.indexOf(prefix + selector + ' {');
+        assert.ok(start >= 0, selector);
+        const rule = css.slice(start, css.indexOf('}', start));
+        const match = rule.match(new RegExp('(?:^|[;{])\\s*' + property + ':\\s*([^;]+);'));
+        assert.ok(match, rule);
+        return match[1];
+    }
+    assert.strictEqual(declaration('.title-logo-deco span', 'color'), 'inherit');
+    assert.ok(contrastRatio(declaration('.title-logo-deco', 'color'),
+        declaration('.title-logo-deco', 'background')) >= 4.5);
+    const background = declaration('.online-advanced-settings', 'background');
+    assert.ok(contrastRatio(declaration('.online-advanced-settings', 'color'), background) >= 4.5);
+    assert.ok(contrastRatio(declaration(':is(.online-advanced-copy small, .online-advanced-current, .online-advanced-separator)', 'color'),
+        background) >= 4.5);
+});

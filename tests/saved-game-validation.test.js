@@ -60,14 +60,14 @@ runTest('saved game validatorは現行保存shapeと旧CPU設定を保持する'
         players: state.players,
         cpuSettings: ['strong'],
     }), [
-        { difficulty: 'strong' },
-        { difficulty: 'normal' },
+        { type: 'cpu', difficulty: 'strong' },
+        { type: 'cpu', difficulty: 'normal' },
     ]);
     assert.deepStrictEqual(SavedGameValidation.normalizeCpuSettings({
         players: state.players,
         cpuSettings: [{ difficulty: 'rl', modelId: 'legacy-model' }, null],
     }), [
-        { difficulty: 'rl', rlModelId: 'legacy-model' },
+        { type: 'cpu', difficulty: 'rl', rlModelId: 'legacy-model' },
         null,
     ]);
 });

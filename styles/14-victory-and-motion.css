@@ -1,0 +1,669 @@
+/* Victory keeps rematch beside a compact, fully scrollable card collection. */
+html[data-design="cardboard"] #status .winner-card-achievement {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    margin: 8px 0;
+    padding: 12px 8px;
+    box-sizing: border-box;
+    gap: 6px 12px;
+    border-block: 1px solid #d7bd72;
+    color: #315c48;
+    background: linear-gradient(90deg, transparent, #fff2c7, transparent);
+}
+html[data-design="cardboard"] #status .winner-card-achievement > strong {
+    font-size: 28px;
+    line-height: 1.1;
+}
+html[data-design="cardboard"] #status .winner-card-achievement > strong > span {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 500;
+}
+html[data-design="cardboard"] #status .winner-card-achievement-caption {
+    grid-column: 1 / -1;
+    font-size: 12px;
+}
+/* Keep phrases together without preventing wrapping at larger text sizes. */
+html[data-design="cardboard"] #status .winner-card-achievement-caption > span {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+html[data-design="cardboard"] #status .cardboard-winner-collection .cardboard-cards {
+    grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr));
+    gap: 8px;
+}
+html[data-design="cardboard"] #status .cardboard-winner-scroll-help {
+    margin: 0 0 12px;
+    color: inherit;
+    font-size: 12px;
+    line-height: 1.5;
+}
+html[data-design="cardboard"] #status .cardboard-winner-collection .cardboard-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 142px;
+    height: auto;
+}
+html[data-design="cardboard"] #status .cardboard-winner-collection .cardboard-card .cardboard-art {
+    flex: 0 0 58px;
+    width: 100%;
+    height: 58px;
+    min-height: 58px;
+}
+html[data-design="cardboard"] #status .cardboard-winner-collection .cardboard-card .cardboard-name {
+    min-height: 30px;
+    white-space: normal;
+    overflow: visible;
+}
+html[data-design="cardboard"] #status .cardboard-winner-collection:focus-visible {
+    outline: 3px solid #efc858;
+    outline-offset: 3px;
+}
+@media (max-width: 360px) {
+    html[data-design="cardboard"] #status .cardboard-winner-collection .cardboard-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    html[data-design="cardboard"] #status .cardboard-winner-collection .cardboard-card {
+        min-width: 0;
+    }
+}
+@media (min-width: 1100px) and (min-height: 700px) {
+    html[data-design="cardboard"] #status .cardboard-winner-collection .cardboard-cards {
+        grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    }
+    html[data-design="cardboard"] #status .winner-card-summary {
+        position: sticky;
+        top: 12px;
+    }
+    html[data-design="cardboard"] #status .cardboard-winner-collection {
+        max-height: calc(100dvh - 72px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-color: #d5c599 #185f64;
+        scrollbar-width: thin;
+    }
+}
+@media (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
+    html[data-design="cardboard"] #status .winner-card-achievement {
+        margin: 3px 0;
+        padding: 5px;
+        gap: 3px;
+    }
+    html[data-design="cardboard"] #status .winner-card-achievement > strong {
+        font-size: 20px;
+    }
+    html[data-design="cardboard"] #status .winner-card-achievement-caption {
+        font-size: 10px;
+    }
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #status .winner-card-achievement {
+    color: #fff;
+    background: #000;
+    border-color: #fff;
+}
+
+/* Activity belongs to the action dock, never over a player identity. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #gameConnectivityPanel.cardboard-docked-connectivity {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    position: static;
+    inset: auto;
+    transform: none;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 0;
+    max-height: 64px;
+    margin: 0;
+    padding: 2px 4px;
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr) auto;
+    overflow: auto;
+    gap: 3px;
+}
+html[data-design="cardboard"] #cardboardActionSlot #gameConnectivityPanel.cardboard-docked-connectivity .game-activity-status {
+    min-height: 22px;
+    margin: 0;
+    padding: 2px 4px;
+    font-size: 11px;
+}
+
+/* During a healthy local CPU turn, use the disabled action area rather than
+   taking another row from the table. Enabled controls and recovery messages
+   always retain their ordinary layout. The owner and phase stay visible. */
+@media (orientation: landscape) and (min-width: 601px) and (max-height: 600px) {
+    html[data-design="cardboard"] #cardboardActionSlot .game-action-panel:has(> #gameConnectivityPanel.is-local-cpu-activity) #status.cardboard-docked-status .cardboard-turn-status-name {
+        white-space: nowrap;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel:has(> #gameConnectivityPanel.is-local-cpu-activity):not(:has(> .buttons :enabled:not([hidden]))) > #gameConnectivityPanel.cardboard-docked-connectivity {
+        grid-column: 3;
+        grid-row: 1;
+        align-self: stretch;
+        width: auto;
+        height: 44px;
+        max-height: 44px;
+        padding: 0;
+        overflow: hidden;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel:has(> #gameConnectivityPanel.is-local-cpu-activity):not(:has(> .buttons :enabled:not([hidden]))) > .buttons {
+        visibility: hidden;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel:has(> #gameConnectivityPanel.is-local-cpu-activity):not(:has(> .buttons :enabled:not([hidden]))) .game-activity-status {
+        box-sizing: border-box;
+        height: 44px;
+        min-height: 44px;
+        flex-wrap: wrap;
+        align-content: center;
+        justify-content: flex-start;
+        gap: 1px 4px;
+        padding: 3px 6px;
+        text-align: left;
+    }
+    html[data-design="cardboard"] #cardboardActionSlot #gameConnectivityPanel.is-local-cpu-activity #gameActivityStatusLabel {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    html[data-design="cardboard"] #cardboardActionSlot #gameConnectivityPanel.is-local-cpu-activity .game-activity-detail {
+        flex: 0 0 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardCameraButtons > [data-cardboard-camera="overview"] {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    flex-shrink: 0;
+}
+
+/* A fresh purchase briefly acknowledges the real card without taking input. */
+html[data-design="cardboard"] #cardboardBoard #cardboardBuildNotice {
+    position: fixed;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    width: min(290px, calc(100vw - 32px));
+    min-height: 76px;
+    padding: 7px 10px;
+    box-sizing: border-box;
+    gap: 10px;
+    pointer-events: none;
+    border: 2px solid #c4a650;
+    border-radius: 12px;
+    background: #fff9e9f5;
+    color: #244c42;
+    box-shadow: 0 4px 16px #082e4866;
+    animation: cardboard-construction-notice-in calc(180ms * var(--effect-speed-scale, 1)) ease-out;
+}
+html[data-design="cardboard"] .cardboard-build-notice-art { flex: 0 0 76px; height: 60px; }
+html[data-design="cardboard"] .cardboard-build-notice-art svg { display: block; width: 100%; height: 100%; }
+html[data-design="cardboard"] .cardboard-build-notice-copy { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+html[data-design="cardboard"] .cardboard-build-notice-copy > strong { font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
+html[data-design="cardboard"] .cardboard-build-notice-owner { font-size: 11px; overflow-wrap: anywhere; }
+html[data-design="cardboard"] .cardboard-build-notice-price { font-size: 12px; font-weight: 700; }
+@keyframes cardboard-construction-notice-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+html[data-design="cardboard"] body.accessibility-reduced-motion #cardboardBoard #cardboardBuildNotice { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+    html[data-design="cardboard"] #cardboardBoard #cardboardBuildNotice { animation: none; }
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardBoard #cardboardBuildNotice { color: #fff; background: #000; border-color: #fff; }
+
+/* A purchased card travels only between visible, current screen locations. */
+html[data-design="cardboard"] #cardboardBoard #cardboardBuildFlight {
+    position: fixed;
+    /* Only the short-lived moving card needs its own compositing surface. */
+    will-change: transform, opacity;
+    z-index: 11;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 20px minmax(0, 1fr) 26px;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
+    overflow: hidden;
+    transform-origin: 0 0;
+    pointer-events: none;
+    border: 2px solid #d2ae4d;
+    border-radius: 8px;
+    background: #fff8e7;
+    color: #234c47;
+    box-shadow: 0 5px 18px #082e4855;
+    animation: none;
+}
+html[data-design="cardboard"] #cardboardBuildFlight > .cardboard-dice {
+    display: block;
+    position: static;
+    grid-row: 1;
+    padding: 1px 5px;
+    font-size: 16px;
+    line-height: 18px;
+    text-align: left;
+    color: #fff;
+    background: #315f6c;
+}
+html[data-design="cardboard"] #cardboardBuildFlight > .cardboard-art {
+    display: block;
+    position: static;
+    grid-row: 2;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+html[data-design="cardboard"] #cardboardBuildFlight > .cardboard-art svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+html[data-design="cardboard"] #cardboardBuildFlight > .cardboard-name {
+    display: block;
+    position: static;
+    grid-row: 3;
+    padding: 2px 4px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 20px;
+    white-space: nowrap;
+    color: #fff;
+    background: #315f6c;
+}
+html[data-design="cardboard"] #cardboardBuildFlight > :is(.cardboard-count, .cardboard-category, .cardboard-effect, .cardboard-dormant, .cardboard-activation) { display: none; }
+html[data-design="cardboard"] #cardboardBuildFlight.cardboard-card-blue > :is(.cardboard-dice, .cardboard-name) { background: #2a76b9; }
+html[data-design="cardboard"] #cardboardBuildFlight.cardboard-card-green > :is(.cardboard-dice, .cardboard-name) { background: #31865e; }
+html[data-design="cardboard"] #cardboardBuildFlight.cardboard-card-red > :is(.cardboard-dice, .cardboard-name) { background: #b94d58; }
+html[data-design="cardboard"] #cardboardBuildFlight.cardboard-card-purple > :is(.cardboard-dice, .cardboard-name) { background: #8653a4; }
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardBoard #cardboardBuildFlight { border-color: #fff; background: #000; color: #fff; }
+
+/* Opposite-seat overview: spend the horizontal rim on completed landmarks. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > .cardboard-player[data-table-landmark-rail="true"] {
+    display: grid;
+    grid-template-columns: var(--table-facility-width) var(--table-landmark-width);
+    grid-template-rows: auto auto auto;
+    column-gap: 16px;
+    align-content: start;
+    align-items: start;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-table-landmark-rail="true"] > .cardboard-header { grid-column: 1 / -1; grid-row: 1; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-table-landmark-rail="true"] > .cardboard-facility-heading { grid-column: 1; grid-row: 2; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-table-landmark-rail="true"] > .cardboard-cards { grid-column: 1; grid-row: 3; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-table-landmark-rail="true"] > .cardboard-landmark-heading { grid-column: 2; grid-row: 2; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-table-landmark-rail="true"] > .cardboard-landmarks {
+    grid-column: 2;
+    grid-row: 3;
+    flex-wrap: nowrap;
+    align-self: start;
+}
+
+/* Automatic results share a short overview; explicit review alone uses
+   the ordered facility sequence. */
+html[data-design="cardboard"] #cardboardEventDetails:not(.cardboard-preview-playing) .cardboard-event-preview-card { display: none; }
+html[data-design="cardboard"] #cardboardEventDetails.cardboard-preview-playing .cardboard-result-overview { display: none; }
+html[data-design="cardboard"] #cardboardEventDetails [data-cardboard-replay-result] { min-height: 44px; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-new-roll:not(.cardboard-roll-reviewed) .cardboard-card-activated { animation-delay: 0ms; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-card.cardboard-card-additional-activation { animation-delay: 0ms; }
+
+/* Parallel routes carry coins, while readable amounts belong to owners.
+   Ordinary explicit review keeps its original amount-bearing route label. */
+html[data-design="cardboard"] .cardboard-transfer[data-mode="parallel"] {
+    box-sizing: border-box; width: 16px; height: 16px; min-width: 0;
+    padding: 0; border: 1px solid #986d13; border-radius: 50%;
+    background: #f8d675; color: #775019; box-shadow: 0 1px 3px #5e420044;
+    font-size: 11px; line-height: 14px; text-align: center;
+}
+html[data-design="cardboard"] .cardboard-owner-net {
+    position: absolute; box-sizing: border-box; height: 26px;
+    padding: 3px 7px; border: 1px solid #8a6c28; border-radius: 6px;
+    background: #fff5cb; color: #49370c; font-size: 12px; line-height: 18px;
+    font-weight: 800; white-space: nowrap; pointer-events: none;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast .cardboard-owner-net {
+    border-color: #fff; background: #000; color: #ffeb3b;
+}
+
+html[data-design="cardboard"] .cardboard-transfer[data-mode="parallel"]::after { display: none; }
+
+/* Keep automatic money feedback outside the transformed card table's paint
+   subtree. Its fixed bounds still match the current board, below dialogs. */
+html[data-design="cardboard"] .cardboard-transfers.cardboard-transfers-viewport {
+    position: fixed;
+    inset: auto;
+    contain: layout paint;
+    isolation: isolate;
+    transform: translateZ(0);
+}
+
+
+#titleScreen .friend-local-action {
+    display: block;
+    min-height: 44px;
+    margin: 10px auto;
+}
+
+#status .winner-decisive-landmark {
+    margin: 12px 0;
+    font-size: 1.05em;
+}
+
+#status .winner-collection-details > summary {
+    padding: 12px 0;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+
+html[data-design="cardboard"] {
+    --city-paper: #fff9e9;
+    --city-ink: #244c42;
+    --city-action: #28654b;
+    --city-action-edge: #17482f;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(
+    #titleScreen .setup-primary-cta,
+    #cardboardActionSlot .buttons button:enabled,
+    #status .winner-primary-action
+) {
+    background: var(--city-action);
+    border-color: var(--city-action-edge);
+    color: #fff;
+    font-weight: 700;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(
+    #titleScreen .friend-local-action,
+    #status .winner-collection-details > summary
+) {
+    color: var(--city-ink);
+    background: var(--city-paper);
+    border: 1px solid #9eb09c;
+    border-radius: 10px;
+    padding-inline: 12px;
+}
+
+#tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .friend-local-action {
+    display: none;
+}
+
+html[data-design="cardboard"] #titleScreen .tab-bar {
+    display: grid;
+    grid-template-columns: 1.4fr 1.4fr .75fr .75fr;
+}
+
+#titleScreen .tab-bar .tab-btn {
+    min-width: 0;
+    padding-inline: 3px;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .new-game-divider {
+    color: var(--city-ink);
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardViewHint > #cardboardTurnLabel {
+        flex: 1;
+        color: inherit;
+        font-weight: 700;
+        text-align: end;
+    }
+    html[data-design="cardboard"] #cardboardTableViewport[data-table-own-view="true"] #cardboardMarket {
+        visibility: hidden;
+    }
+    html[data-design="cardboard"] #cardboardCameraButtons > button {
+        padding-inline: 5px;
+    }
+}
+
+
+#cardboardViewHint > #cardboardTurnLabel {
+    display: none;
+}
+
+#onlineWaitingPanel .room-invite-copy-btn {
+    min-height: 44px;
+    width: 100%;
+    margin-block: 8px 2px;
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardViewHint > #cardboardTurnLabel {
+        display: block;
+    }
+}
+
+/* Full-size purchasing is separate from the movable table camera. */
+html[data-design="cardboard"] #cardboardPurchaseMarket {
+    background: #f8e7ba;
+    border-color: #b79a58;
+    color: #344d3c;
+    font-weight: 800;
+}
+@media (max-width: 600px) {
+    html[data-design="cardboard"] #cardboardCameraButtons {
+        scrollbar-width: thin;
+        scrollbar-color: #688b80 transparent;
+    }
+}
+html[data-design="cardboard"] #cardboardMarketSections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+}
+html[data-design="cardboard"] #cardboardMarketSections > button {
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid #789080;
+    border-radius: 7px;
+    color: #244b40;
+    background: #fffdf5;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+html[data-design="cardboard"] #cardboardMarketSections > button[aria-pressed="true"] {
+    background: #245d50;
+    border-color: #245d50;
+    color: #fff;
+    font-weight: 800;
+}
+/* Use the dialog's available space instead of leaving an empty lower band.
+   Keep the existing 44px detail targets and readable price/name text. */
+@media (min-height: 700px) {
+    html[data-design="cardboard"] #cardboardMarketDialog .compact-market-facilities {
+        max-height: min(70dvh, 680px);
+    }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-art {
+        height: 80px;
+    }
+    html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-price {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+}
+@media (min-width: 375px) and (max-width: 600px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardMarketDialog .compact-market-facilities {
+        grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+    }
+}
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-goal-disclosure > summary,
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market:has(.compact-market-goal-disclosure[open]) > :is(.compact-market-facilities, .compact-market-filter-disclosure, .compact-market-browse-guidance) {
+    display: none;
+}
+html[data-design="cardboard"] .compact-market-goal-disclosure > summary {
+    width: auto;
+    min-width: 44px;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-goal-disclosure > summary {
+    box-sizing: border-box;
+    width: 44px;
+    min-width: 44px;
+    padding: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Keep the primary camera actions and purchase reachable even with the guide.
+   The hint shares the existing controls row instead of covering the table. */
+@media (max-width: 360px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table {
+        grid-template-areas: "roster roster" "camera camera" "hint controls" "table table" "actions actions";
+    }
+    html[data-design="cardboard"] #cardboardCameraButtons > button {
+        min-width: 44px;
+        padding-inline: 3px;
+    }
+    html[data-design="cardboard"] #cardboardViewHint {
+        align-self: center;
+        margin-inline: 2px;
+        gap: 0;
+    }
+    /* The instruction matters on a 320px screen; this label only repeats the
+       table below and otherwise forces the instruction into an ellipsis. */
+    html[data-design="cardboard"] #cardboardViewHint > strong {
+        display: none;
+    }
+}
+html[data-design="cardboard"] body.accessibility-high-contrast :is(#cardboardPurchaseMarket, #cardboardMarketSections > button) {
+    background: #000;
+    color: #fff;
+    border-color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketSections > button[aria-pressed="true"] {
+    background: #ffe66d;
+    color: #000;
+}
+
+
+/* Short phone landscape: reclaim decorative spacing, never the 44px controls. */
+@media (min-width: 601px) and (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table {
+        row-gap: 2px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardViewHint {
+        height: 14px;
+        line-height: 14px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport {
+        border-width: 4px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel {
+        padding-block: 2px;
+    }
+}
+
+
+html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardTurnLabel {
+    display: none;
+}
+
+/* ===== UI/UX 第1段：不足額・リーチ・次のランドマーク ===== */
+.card-shortage {
+    font-size: 11px;
+    font-weight: bold;
+    color: #ff9a86;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-shortage {
+    color: #b23a26;
+}
+
+.player-reach-badge {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+    border: 1px solid rgba(255, 122, 89, 0.65);
+    border-radius: 999px;
+    background: rgba(216, 75, 53, 0.18);
+    color: #ff9a86;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .player-reach-badge {
+    background: rgba(216, 75, 53, 0.12);
+    color: #b23a26;
+}
+
+.player-next-landmark {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #f0c040;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .player-next-landmark {
+    color: #6f451d;
+}
+
+html[data-design="cardboard"] .cardboard-reach-badge {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #d84b35;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+html[data-design="cardboard"] body.accessibility-high-contrast .cardboard-reach-badge {
+    border: 1px solid currentColor;
+    background: #000;
+    color: #ffe66d;
+}
+
+html[data-design="cardboard"] .cardboard-next-landmark {
+    margin: 4px 0 0;
+    color: var(--cardboard-ink);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* UI/UX 第1段修正：カード盤面（card-table）ではガイドをフローから外す。
+   盤面はパネルの実寸を計測してレイアウトを決めるため、ガイドの行高が
+   自席パネルを縦に伸ばすと、計測ジオメトリ全体が main からずれてしまう。
+   HUD（コイン・目標・リーチバッジ）が盤面で非表示なのと同じ理由で、
+   ガイドはヘッダー帯右端へのオーバーレイ表示にし、計測に影響させない。
+   盤面以外（通常表示）では従来どおりヘッダー直下の行として表示する。 */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-next-landmark {
+    position: absolute;
+    top: 3px;
+    right: 8px;
+    margin: 0;
+    max-width: 62%;
+    text-align: right;
+    font-size: 11px;
+    pointer-events: none;
+}
+
+/* Device-local effect timing. Do not alter action scheduling or CPU timing. */
+:root { --effect-speed-scale: 1; }
+:root[data-animation-speed="fast"] { --effect-speed-scale: 0.5; }
+:root[data-animation-speed="minimal"] { --effect-speed-scale: 0.001; }
+:root[data-animation-speed="minimal"] [data-cardboard-replay-result] { display: none !important; }
+#animationSpeedHelp, #animationSpeedStatus { grid-column: 1 / -1; }
+/* Reduced motion must also eliminate staggered delays, not just durations. */
+.accessibility-reduced-motion :is(.cardboard-card-activated, .cardboard-card-additional-activation, .cardboard-event-preview-card) { animation-delay: 0ms !important; }
+@media (prefers-reduced-motion: reduce) {
+    :is(.cardboard-card-activated, .cardboard-card-additional-activation, .cardboard-event-preview-card) { animation-delay: 0ms !important; }
+}

@@ -5,6 +5,42 @@ const os = require('os');
 const fs = require('fs');
 const { runTest } = require('./helpers/test-utils');
 
+runTest('rl train: 複数RL席のログとCSVは勝者indexを使い全席RLを順位から除く', () => {
+    runPython(`
+from scripts.rl.train import _build_metrics_rows, _format_js_eval_summary, _score_js_entries
+lineup = ["rl", "rl", "normal"]
+entries = [{"opponent": "rl+rl+normal", "lineup": lineup, "result": {
+    "games": 1, "wins": {"rl": 1}, "matchLog": [
+        {"lineup": lineup, "winnerIndex": 1, "winnerDifficulty": "rl"}
+    ],
+}}]
+assert "p0=0%,p1=100%" in _format_js_eval_summary(entries)
+row = _build_metrics_rows(*([0] * 12), entries)[1]
+assert row["js_first_rate"] == 0 and row["js_second_rate"] == 1
+assert _score_js_entries(entries) == 1
+try:
+    _score_js_entries([{"lineup": ["rl", "rl"], "result": {"games": 1, "wins": {"rl": 1}}}])
+except ValueError as error:
+    assert "self-play" in str(error)
+else:
+    raise AssertionError("expected rejection")
+`);
+});
+
+runTest('rl train: 全席RLの対戦はJS勝率として集計しない', () => {
+    runPython(`
+from scripts.rl.train import _validate_js_eval_opponents, eval_vs_js_cpu
+_validate_js_eval_opponents([], [["rl", "rl", "normal"]])
+for opponents, lineups in [(["rl"], []), ([], [["rl", "rl", "rl"]])]:
+    try:
+        eval_vs_js_cpu("unused", opponents, lineups=lineups)
+    except ValueError as error:
+        assert "self-play" in str(error)
+    else:
+        raise AssertionError("expected rejection")
+`);
+});
+
 runTest('rl train: 最終評価は長時間無出力にせず段階を表示する', () => {
     const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'train.py'), 'utf8');
     assert.ok(source.includes('最終評価開始:'));

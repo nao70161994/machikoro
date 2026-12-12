@@ -93,7 +93,106 @@ const UiLogHighlightEffects = (() => {
         return Object.freeze({ highlight });
     }
 
-    return Object.freeze({ create });
+    /**
+     * @param {{
+     *   document: Document,
+     *   getView: () => Window,
+     *   Observer: typeof MutationObserver | null,
+     *   schedule: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>,
+     *   cancel: (timer: ReturnType<typeof setTimeout>) => void,
+     * }} options
+     */
+    function createTownCoinEffects({ document, getView, Observer, schedule, cancel }) {
+        const townCoinEffects = new Set();
+        const townCoinPulses = new Set();
+        let townCoinVisibilityObserver = null;
+
+        function clearTownCoinEffects() {
+            for (const effect of townCoinEffects) {
+                cancel(effect.timer);
+                effect.clear();
+            }
+            townCoinEffects.clear();
+            for (const effect of townCoinPulses) {
+                cancel(effect.timer);
+                effect.clear();
+            }
+            townCoinPulses.clear();
+        }
+
+        function showTownCoinAmount(source, wallet, amount, payment) {
+            if (townCoinEffects.size >= 6 || !wallet?.getBoundingClientRect || !document.body?.appendChild) return;
+            const target = wallet.getBoundingClientRect();
+            const origin = source?.getBoundingClientRect?.();
+            const hud = document.getElementById('plazaPlayerHud')?.getBoundingClientRect?.();
+            const opponentBounds = wallet.closest?.('.plaza-hud-opponents')?.getBoundingClientRect?.();
+            const walletViewport = opponentBounds?.width > 0 && opponentBounds?.height > 0
+                ? opponentBounds : hud;
+            const viewport = document.getElementById('plazaViewport')?.getBoundingClientRect?.();
+            const screen = document.getElementById('gameScreen');
+            const visible = (rect, bounds) => rect && bounds && rect.width > 0 && rect.height > 0 &&
+                rect.left < bounds.right && rect.right > bounds.left &&
+                rect.top < bounds.bottom && rect.bottom > bounds.top;
+            const view = getView();
+            const screenBounds = { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+            if (!visible(target, hud) || !visible(target, walletViewport) ||
+                    !visible(target, screenBounds) || screen?.style.display === 'none') return;
+            const reduced = document.body.classList?.contains('accessibility-reduced-motion') ||
+                view.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            const staticAmount = reduced || payment || !visible(origin, viewport) || !visible(origin, screenBounds);
+            const marker = document.createElement('span');
+            marker.className = `plaza-coin-amount${staticAmount ? ' plaza-coin-static' : ''}${payment ? ' plaza-coin-payment' : ''}`;
+            marker.textContent = `${payment ? '-' : '+'}${amount}`;
+            marker.setAttribute('aria-hidden', 'true');
+            const start = staticAmount ? target : origin;
+            marker.style.left = `${start.left + start.width / 2}px`;
+            marker.style.top = `${start.top + start.height / 2}px`;
+            marker.style.setProperty('--coin-dx', `${target.left + target.width / 2 - start.left - start.width / 2}px`);
+            marker.style.setProperty('--coin-dy', `${target.top + target.height / 2 - start.top - start.height / 2}px`);
+            document.body.appendChild(marker);
+            const effect = { clear: () => marker.remove(), timer: null };
+            effect.timer = schedule(() => { effect.clear(); townCoinEffects.delete(effect); }, 900);
+            townCoinEffects.add(effect);
+            if (!townCoinVisibilityObserver && Observer && screen) {
+                townCoinVisibilityObserver = new Observer(() => {
+                    if (document.documentElement?.dataset?.design !== 'plaza' || screen.style.display === 'none') {
+                        clearTownCoinEffects();
+                    }
+                });
+                townCoinVisibilityObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-design'] });
+                townCoinVisibilityObserver.observe(screen, { attributes: true, attributeFilter: ['style'] });
+            }
+        }
+
+        function pulse(container, index, subject, cls, amount) {
+            const panel = container.querySelector(`#playerBox${index}`);
+            if (!panel) return;
+            const targets = Array.from(panel.querySelectorAll('[data-town-building]'))
+                .filter(element => element.dataset.townBuilding === `card:${subject}` ||
+                    element.dataset.townBuilding === `landmark:${subject}`);
+            if (cls === 'town-payment-pulse') {
+                const coins = panel.querySelector('.player-coins');
+                if (coins) targets.push(coins);
+            }
+            if (document.documentElement?.dataset?.design === 'plaza') {
+                const hudCoins = document.getElementById('plazaPlayerHud')?.querySelector(
+                    `[data-player-index="${index}"] .plaza-player-coins`);
+                if (hudCoins) targets.push(hudCoins);
+                if (hudCoins) showTownCoinAmount(targets[0] || hudCoins, hudCoins, amount,
+                    cls === 'town-payment-pulse');
+            }
+            for (const element of targets) {
+                element.classList.add(cls);
+                const effect = { clear: () => element.classList.remove(cls), timer: null };
+                effect.timer = schedule(() => { effect.clear(); townCoinPulses.delete(effect); }, 1200);
+                townCoinPulses.add(effect);
+            }
+        }
+
+        return Object.freeze({ pulse, clear: clearTownCoinEffects, showAmount: showTownCoinAmount });
+    }
+
+    return Object.freeze({ create, createTownCoinEffects });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = UiLogHighlightEffects;

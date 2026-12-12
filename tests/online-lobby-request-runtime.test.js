@@ -28,6 +28,10 @@ function createHarness(options = {}) {
     };
     const portfolio = options.portfolio || null;
     const runtime = OnlineLobbyRequestRuntime.createRuntime({
+        getSession: () => options.session,
+        confirmLeave: onOk => onOk(),
+        leaveWaitingRoom: (roomId, socket, acknowledge) => calls.push(['leave', roomId, socket, acknowledge]),
+        completeLeave: roomId => calls.push(['completeLeave', roomId]),
         applyButtonView: (id, view) => calls.push(['button', id, view]),
         clearTimer: timer => calls.push(['clearTimer', timer]),
         controller: OnlineLobbyRequestState.createController(),
@@ -88,6 +92,17 @@ function createHarness(options = {}) {
     });
     return { calls, runtime, timers };
 }
+
+runTest('待機室退出は同一socketの再接続前の成功応答も無視しタイマーを解除する', () => {
+    const session = { myRoomId: 'ROOM01', socket: { id: 'old', connected: true } };
+    const { runtime, calls, timers } = createHarness({ session });
+    runtime.leave();
+    const acknowledge = calls.find(call => call[0] === 'leave')[3];
+    session.socket.id = 'new';
+    acknowledge(true);
+    timers[0].callback();
+    assert.deepStrictEqual(calls.slice(2), [['clearTimer', timers[0]]]);
+});
 
 runTest('online lobby request runtimeは部屋作成payloadとeffect順を固定する', () => {
     const { calls, runtime } = createHarness();

@@ -1,0 +1,1811 @@
+/* Large desktop card table: reserve the viewport for one readable town and the market. */
+@media (min-width: 1000px) and (min-height: 601px) {
+    html[data-design="cardboard"] body:not(.game-finished) #gameScreen[style*="display: block"] {
+        height: 100dvh;
+        max-height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+    }
+    html[data-design="cardboard"] body:not(.game-finished) #gameScreen > #status:not(.game-winner) {
+        order: -2;
+        flex: 0 0 44px;
+        height: 44px;
+        margin: 0 0 2px;
+    }
+    html[data-design="cardboard"] body:not(.game-finished) #gameScreen > #gameConnectivityPanel[style*="display: grid"] {
+        order: -1;
+        flex: 0 0 auto;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+        align-items: center;
+        max-height: 76px;
+        margin: 0 0 4px;
+        padding: 4px 8px;
+        overflow: auto;
+        border: 1px solid #8ba58d;
+        border-radius: 10px;
+        background: #e9f1df;
+    }
+    html[data-design="cardboard"] body:not(.game-finished) #cardboardBoard.cardboard-focus-view {
+        order: 0;
+        flex: 1 1 0;
+        height: auto;
+        min-height: 0;
+        max-height: none;
+    }
+    html[data-design="cardboard"] body.pwa-banner-open:not(.game-finished) #gameScreen[style*="display: block"] {
+        height: calc(100dvh - 128px - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 128px - env(safe-area-inset-bottom, 0px));
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view {
+        display: grid;
+        grid-template-columns: minmax(0, .9fr) minmax(560px, 1.1fr);
+        grid-template-rows: 64px minmax(0, 1fr);
+        grid-template-areas: "roster roster" "focus center";
+        height: calc(100dvh - 58px);
+        min-height: 500px;
+        margin-top: 0;
+        gap: 10px;
+        padding: 8px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view #cardboardRoster {
+        position: static;
+        display: block;
+        grid-area: roster;
+        width: 100%;
+        min-height: 0;
+        transform: none;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-roster {
+        height: 48px;
+        gap: 8px;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        scrollbar-color: #728c78 #dce7d8;
+        scrollbar-width: thin;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-roster-seat {
+        flex: 0 0 200px;
+        width: 200px;
+        min-height: 44px;
+        max-width: 230px;
+        scroll-snap-align: start;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view:is([data-player-count="2"], [data-player-count="3"], [data-player-count="4"]) .cardboard-roster-seat {
+        flex: 1 0 240px;
+        width: auto;
+        max-width: 340px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view #cardboardControls {
+        position: absolute;
+        top: -48px;
+        right: 7px;
+        z-index: 3;
+        width: max-content;
+        max-width: calc(100% - 16px);
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view #cardboardCenter {
+        grid-area: center;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player:not(.cardboard-player-selected) { display: none; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected {
+        grid-area: focus;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+        padding: 12px;
+        outline: 2px solid #d0a42f;
+        outline-offset: -2px;
+        animation: cardboard-focus-arrive 160ms ease-out both;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-header { margin-bottom: 8px; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-header h2 { font-size: 20px; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-player-hud { gap: 5px 12px; font-size: 14px; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-player-coins b { font-size: 22px; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected > h3 { position: static; width: auto; height: auto; margin: 8px 0 4px; overflow: visible; clip-path: none; font-size: 13px; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-cards {
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        grid-auto-flow: row;
+        grid-auto-rows: max-content;
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        justify-content: center;
+        align-content: start;
+        gap: 8px;
+        overflow: auto;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card {
+        display: flex;
+        grid-template-columns: none;
+        grid-template-rows: none;
+        flex-direction: column;
+        min-height: clamp(260px, 30vh, 320px);
+        height: auto;
+        padding: 0;
+        overflow: hidden;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card .cardboard-dice {
+        position: static;
+        grid-column: auto;
+        grid-row: auto;
+        padding: 3px 6px;
+        text-align: left;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card .cardboard-dice::after { display: none; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card .cardboard-category {
+        display: block;
+        grid-column: auto;
+        grid-row: auto;
+        font-size: 12px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card .cardboard-art {
+        grid-column: auto;
+        grid-row: auto;
+        width: 100%;
+        height: clamp(136px, 17vh, 168px);
+        min-height: clamp(136px, 17vh, 168px);
+        max-height: none;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card .cardboard-dice { font-size: 18px; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card .cardboard-name {
+        display: block;
+        grid-column: auto;
+        grid-row: auto;
+        padding: 4px 6px;
+        font-size: 15px;
+        line-height: 1.25;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-count {
+        position: static;
+        grid-column: auto;
+        grid-row: auto;
+        margin-top: auto;
+        padding: 4px 6px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card :is(.cardboard-dormant, .cardboard-activation) {
+        grid-column: auto;
+        grid-row: auto;
+        font-size: 10px;
+        line-height: 1.3;
+        white-space: normal;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-card :is(.cardboard-dormant, .cardboard-activation)::before { display: none; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-landmarks {
+        display: flex;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        max-height: 106px;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-landmark {
+        flex-basis: clamp(132px, 10vw, 148px);
+        min-height: clamp(56px, 6vh, 58px);
+        gap: clamp(4px, .55vw, 8px);
+        padding: clamp(3px, .35vw, 5px);
+        border-radius: clamp(6px, .62vw, 9px);
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-landmark .cardboard-art {
+        flex-basis: clamp(32px, 2.92vw, 42px);
+        width: clamp(32px, 2.92vw, 42px);
+        height: clamp(32px, 4.5vh, 42px);
+        min-height: clamp(32px, 4.5vh, 42px);
+        max-height: clamp(32px, 4.5vh, 42px);
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-landmark .cardboard-name {
+        font-size: clamp(11px, .84vw, 12px);
+        line-height: 1.2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-landmark-status {
+        font-size: clamp(10px, .77vw, 11px);
+        font-weight: 800;
+    }
+    html[data-design="cardboard"] body.accessibility-high-contrast #cardboardBoard.cardboard-focus-view .cardboard-player-selected { outline-color: #ffe66d; }
+}
+html[data-design="cardboard"] #gameConnectivityPanel[style*="display: grid"] {
+    display: grid !important;
+    gap: 4px;
+    margin: 2px 0 6px;
+    padding: 6px;
+    border: 1px solid #8ba58d;
+    border-radius: 10px;
+    background: #e9f1df;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .online-game-status {
+    padding: 5px 8px;
+    border-color: #b69a4b;
+    border-radius: 7px;
+    background: #fff6d7;
+    color: #5a481b;
+    font-size: 12px;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .game-activity-status {
+    min-height: 28px;
+    padding: 4px 8px;
+    border-color: #9db394;
+    border-radius: 7px;
+    background: #fffdf5;
+    color: #365247;
+    font-size: 11px;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .game-activity-detail,
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .game-activity-elapsed { color: #52645d; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .game-connection-quality {
+    min-height: 24px;
+    padding: 2px 8px;
+    border-color: #4d7c5b;
+    color: #28654b;
+    font-size: 11px;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #gameConnectivityPanel[style*="display: grid"],
+html[data-design="cardboard"] body.accessibility-high-contrast #gameConnectivityPanel[style*="display: grid"] :is(.online-game-status, .game-activity-status, .game-connection-quality) {
+    border: 2px solid #fff;
+    background: #000;
+    color: #fff;
+}
+
+/* Disabled actions remain readable while their unavailable state stays clear. */
+html body:not(.accessibility-high-contrast) :is(
+    .game-action-panel, #buildMenu, #cardboardMarket, .pending-box, .modal-content
+) button:disabled:not(.compact-market-buy) {
+    opacity: .8;
+    filter: saturate(.55);
+    box-shadow: none;
+    cursor: not-allowed;
+}
+.accessibility-high-contrast button:disabled {
+    opacity: 1 !important;
+    border: 2px dashed #fff !important;
+    background: #000 !important;
+    color: #e2e2e2 !important;
+    box-shadow: none !important;
+}
+/* Keep the completed-game layout usable when the high-contrast palette is active. */
+@media (min-width: 1100px) and (min-height: 700px) {
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen {
+        display: grid;
+        grid-template-columns: minmax(340px, 0.78fr) minmax(0, 1.22fr);
+        grid-template-areas:
+            "trophy town" "title town" "sub town" "streak town"
+            "stats town" "rematch town" "share town" "restart town"
+            "review review";
+        align-items: center;
+        gap: 6px 22px;
+    }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-trophy-art { grid-area: trophy; justify-self: center; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-title { grid-area: title; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-sub { grid-area: sub; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .win-streak { grid-area: streak; justify-self: center; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .sunset-town { grid-area: town; align-self: start; justify-self: stretch; width: 100%; max-width: none; margin: 0; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-stats { grid-area: stats; width: 100%; max-width: none; margin: 0; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > :is(.winner-primary-action, .winner-rematch-actions) { grid-area: rematch; width: 100%; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-share-actions { grid-area: share; width: 100%; margin: 0; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > #winnerRestartButton { grid-area: restart; justify-self: center; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > :is(.winner-review-details, .winner-review, .winner-market-review, .ad-slot) { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen {
+        display: grid;
+        grid-template-columns: minmax(240px, 0.82fr) minmax(0, 1.18fr);
+        grid-template-areas:
+            "trophy town" "title town" "sub town" "streak town"
+            "stats town" "rematch town" "share town" "restart town"
+            "review review";
+        align-items: center;
+        gap: 4px 10px;
+        max-width: none;
+        padding: 10px;
+    }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-trophy-art { grid-area: trophy; justify-self: center; width: 48px; height: 48px; margin: 0; padding: 4px; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-title { grid-area: title; margin: 0; font-size: clamp(20px, 2.7vw, 23px); line-height: 1.1; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-sub { grid-area: sub; gap: 3px; font-size: 11px; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .sunset-town { grid-area: town; align-self: start; justify-self: stretch; width: 100%; max-width: none; margin: 0; padding: 8px; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-stats { grid-area: stats; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: none; margin: 0; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen .winner-stats-row { min-width: 0; gap: 3px; padding: 4px 6px; font-size: 11px; line-height: 1.2; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen .winner-stats-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen .winner-stats-row > span:last-child { flex: 0 0 auto; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > :is(.winner-primary-action, .winner-rematch-actions) { grid-area: rematch; width: 100%; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > .winner-share-actions { grid-area: share; width: 100%; gap: 4px; margin: 0; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > #winnerRestartButton { grid-area: restart; justify-self: center; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen > :is(.winner-review-details, .winner-review, .winner-market-review, .ad-slot) { grid-column: 1 / -1; }
+    html[data-design="cardboard"] body.accessibility-high-contrast.game-finished #status .winner-screen :is(.winner-primary-action, .winner-secondary-action) { min-height: 44px; padding: 5px 8px; font-size: 12px; }
+}
+
+/* Sunset uses document-grid columns; plaza owns a fixed camera/HUD layout. */
+@media (orientation: landscape) and (min-width: 760px) and (max-height: 500px) {
+    html[data-design="sunset"] #gameScreen[style*="display: block"] {
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 0.95fr);
+        grid-template-areas:
+            "status status"
+            "connect timeline"
+            "actions players"
+            "build players"
+            "tutorial tutorial"
+            "log log"
+            "leave leave"
+            "restart restart";
+        align-items: start;
+        gap: 6px 12px;
+    }
+
+    html[data-design="sunset"] #gameScreen[style*="display: block"] > .player-area,
+    html[data-design="sunset"] #gameScreen[style*="display: block"] > .player-area:has(> #playerNavigation) {
+        position: sticky;
+        top: 8px;
+        grid-area: players;
+        max-height: calc(100dvh - 126px);
+        overflow-y: auto;
+        border-left: 1px solid rgba(215, 184, 123, 0.16);
+        padding-left: 10px;
+    }
+
+    html[data-design="sunset"] #gameScreen[style*="display: block"] > .game-action-panel {
+        grid-area: actions;
+        position: static;
+        min-width: 0;
+        padding: 6px;
+    }
+
+    html[data-design="sunset"] #gameScreen[style*="display: block"] > #gameConnectivityPanel,
+    html[data-design="sunset"] #gameScreen[style*="display: block"] > #turnTimeline {
+        align-self: center;
+        min-width: 0;
+        height: auto;
+        max-height: 52px;
+        margin: 0;
+        padding-block: 4px;
+    }
+
+    html[data-design="sunset"] #gameScreen[style*="display: block"] > #turnTimeline .turn-timeline h2 {
+        display: none;
+    }
+}
+
+@media (min-width: 1200px) and (min-height: 481px) {
+    html[data-design="cardboard"] #cardboardMarket .compact-market-facilities {
+        grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    }
+
+    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-buy {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        height: auto;
+        padding: 0 0 3px;
+    }
+
+    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-art {
+        flex: 0 0 auto;
+        width: 100%;
+        height: 84px;
+    }
+
+    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-dice { font-size: 18px; }
+    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-name { padding: 4px 6px; font-size: 14px; }
+    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-price { font-size: 12px; }
+    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-stock { font-size: 10px; }
+    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) > .compact-market-detail { top: 40px; right: 4px; }
+}
+
+/* Spacious desktop seats can show long names without stealing the town area. */
+@media (min-width: 1200px) and (min-height: 760px) {
+    html[data-design="cardboard"] #cardboardBoard:is([data-player-count="5"], [data-player-count="6"], [data-player-count="7"], [data-player-count="8"], [data-player-count="9"], [data-player-count="10"]).cardboard-focus-view {
+        grid-template-rows: 112px minmax(0, 1fr);
+    }
+    html[data-design="cardboard"] #cardboardBoard:is([data-player-count="5"], [data-player-count="6"], [data-player-count="7"], [data-player-count="8"], [data-player-count="9"], [data-player-count="10"]) .cardboard-roster {
+        height: 92px;
+    }
+    html[data-design="cardboard"] #cardboardBoard:is([data-player-count="5"], [data-player-count="6"], [data-player-count="7"], [data-player-count="8"], [data-player-count="9"], [data-player-count="10"]) .cardboard-roster-seat {
+        height: 80px;
+        min-height: 80px;
+        align-content: center;
+    }
+    html[data-design="cardboard"] #cardboardBoard:is([data-player-count="5"], [data-player-count="6"], [data-player-count="7"], [data-player-count="8"], [data-player-count="9"], [data-player-count="10"]) .cardboard-roster-trend { display: none; }
+    html[data-design="cardboard"] #cardboardBoard:is([data-player-count="5"], [data-player-count="6"], [data-player-count="7"], [data-player-count="8"], [data-player-count="9"], [data-player-count="10"]) .cardboard-roster-seat > strong {
+        display: flex;
+        flex: 0 0 100%;
+        flex-wrap: wrap;
+        gap: 2px 4px;
+        width: 100%;
+    }
+    html[data-design="cardboard"] #cardboardBoard:is([data-player-count="5"], [data-player-count="6"], [data-player-count="7"], [data-player-count="8"], [data-player-count="9"], [data-player-count="10"]) .cardboard-roster-name {
+        flex: 0 1 100%;
+        order: 2;
+        display: -webkit-box;
+        line-height: 1.15;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        text-overflow: clip;
+        white-space: normal;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+    html[data-design="cardboard"] #cardboardBoard:is([data-player-count="5"], [data-player-count="6"], [data-player-count="7"], [data-player-count="8"], [data-player-count="9"], [data-player-count="10"]) .cardboard-roster-badge { order: 1; }
+}
+
+/* Optional town overview shares the owned-facility renderer with the result. */
+html[data-design="cardboard"] .cardboard-town-open {
+    width: auto;
+    margin: 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 3px 5px;
+    border: 1px solid #708b70;
+    border-radius: 6px;
+    background: #fff9e8;
+    color: #254735;
+    font: inherit;
+    font-size: 11px;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] .cardboard-facility-heading small { flex-wrap: wrap; justify-content: flex-end; gap: 2px 6px; }
+html[data-design="cardboard"] .cardboard-player-selected .cardboard-player-kind { width: 32px; height: 32px; }
+html[data-design="cardboard"] .cardboard-player-selected .cardboard-player-heading .player-kind-icon { width: 28px; height: 28px; }
+#cardboardTownDialog {
+    margin: auto;
+    width: min(980px, calc(100vw - 24px));
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    box-sizing: border-box;
+    overflow: auto;
+    padding: 12px;
+    border: 2px solid #688768;
+    border-radius: 14px;
+    background: #fff9e8;
+    color: #254735;
+}
+#cardboardTownDialog::backdrop { background: #142e27b3; }
+.cardboard-town-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+#cardboardTownHeading { min-width: 0; margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+#cardboardTownClose { width: auto; margin: 0; flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 6px 10px; border: 1px solid #688768; border-radius: 7px; background: #fffdf5; color: inherit; font: inherit; }
+#cardboardTownContent .sunset-town { margin: 0; padding: 0; border: 0; background: transparent; color: inherit; }
+#cardboardTownContent .town-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 8px; font-size: 14px; }
+#cardboardTownContent .town-summary > span { color: inherit; font-size: 12px; }
+#cardboardTownContent .town-street {
+    position: relative;
+    display: block;
+    width: min(100%, calc((100dvh - 160px) * var(--town-aspect, 1.6)));
+    margin-inline: auto;
+    height: auto;
+    aspect-ratio: var(--town-aspect, 1.6);
+    overflow: hidden;
+    border: 1px solid #a8bd9b;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #c8dfd1 0 39%, #bad0ad 39% 67%, #9ab88d 67%);
+}
+#cardboardTownContent .town-building { position: absolute; left: var(--town-x); top: var(--town-y); width: var(--town-width); z-index: 2; margin: 0; }
+#cardboardTownContent .town-building .sunset-facility-art { display: block; width: 100%; height: auto; }
+#cardboardTownContent .town-district-roads { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cardboardTownContent :is(.town-backdrop, .town-growth-scenery, .town-skyline-lights) { display: none; }
+#cardboardTownContent .town-building-count { position: absolute; right: 0; bottom: 0; padding: 1px 3px; border: 1px solid #688768; border-radius: 4px; background: #fff9e8; color: #254735; font-size: clamp(9px, 1.4vw, 14px); }
+body.accessibility-high-contrast :is(#cardboardTownDialog, #cardboardTownClose, .cardboard-town-open, #cardboardTownContent .town-street, #cardboardTownContent .town-building-count) { border-color: #fff; background: #000; color: #fff; }
+body.accessibility-high-contrast #cardboardTownContent .town-district-roads { display: none; }
+
+@media (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected { position: relative; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-header { padding-right: 70px; }
+    html[data-design="cardboard"] .cardboard-player-selected .cardboard-town-open { position: absolute; top: 6px; right: 8px; z-index: 3; }
+}
+
+
+/* Facility card table: one movable felt surface shared by every player. */
+html[data-design="cardboard"] body:not(.game-finished) #gameScreen[style*="display: block"]:has(.cardboard-card-table) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    padding: max(4px, env(safe-area-inset-top, 0px)) max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
+}
+
+html[data-design="cardboard"] #gameScreen:has(.cardboard-card-table) > #status:not(.game-winner) {
+    flex: 0 0 auto;
+    min-height: 32px;
+    margin: 0 0 4px;
+    padding: 3px 8px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "roster camera controls" "hint hint hint" "table table table" "actions actions actions";
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    gap: 4px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* HUD and common controls. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardControls {
+    grid-area: controls;
+    display: flex;
+    position: static;
+    width: auto;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: 0;
+}
+
+/* A deliberate menu opening must remain above floating non-modal logs. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardControls:has(#cardboardMoreMenu[open]) {
+    z-index: 40;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardControls > p {
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardRoster {
+    grid-area: roster;
+    display: block;
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    transform: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardRoster::before {
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster {
+    display: flex;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 20px 18px;
+    container: cardboard-seat / inline-size;
+    position: relative;
+    flex: 1 0 100px;
+    min-width: 0;
+    min-height: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 3px 6px;
+    gap: 0 4px;
+    border-radius: 8px;
+    background: #fffaf0;
+    color: #234c47;
+    text-align: left;
+    width: auto;
+    max-width: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-trend {
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    max-width: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    flex: 1;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-name-with-id { display: flex; }
+html[data-design="cardboard"] .cardboard-roster-name-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] .cardboard-roster-name-id { flex: 0 0 auto; }
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat > strong {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 4px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-progress {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 11px;
+    display: inline;
+    position: static;
+}
+
+html[data-design="cardboard"] #cardboardCameraTools {
+    grid-area: camera;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 3px;
+    justify-content: flex-start;
+}
+
+/* Camera commands may scroll; the frequently used receipt stays beside them. */
+html[data-design="cardboard"] #cardboardCameraButtons {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 3px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-padding-inline: 2px;
+}
+
+html[data-design="cardboard"] #cardboardCameraButtons > button,
+html[data-design="cardboard"] #cardboardPurchaseMarket,
+html[data-design="cardboard"] #cardboardEventDetails > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 4px 8px;
+    box-sizing: border-box;
+    border: 1px solid #688b80;
+    border-radius: 7px;
+    background: #fffaf0;
+    color: #234c47;
+    font: 700 12px/1.2 system-ui, sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+html[data-design="cardboard"] #cardboardEventDetails {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardEventDetails #cardboardDiceReceipt {
+    position: fixed;
+    z-index: 32;
+    right: 12px;
+    bottom: var(--cardboard-receipt-bottom, 72px);
+    width: min(440px, calc(100vw - 24px));
+    max-height: 55dvh;
+    margin: 0;
+    padding: 12px;
+    box-sizing: border-box;
+    overflow: auto;
+    border: 2px solid #8e9f71;
+    background: #fffaf0;
+    color: #234c47;
+    box-shadow: 0 8px 32px #092e4677;
+}
+
+/* A stable single line explains the camera without covering any cards. */
+html[data-design="cardboard"] #cardboardViewHint {
+    grid-area: hint;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 16px;
+    margin: -2px 4px;
+    padding: 0;
+    color: #294e48;
+    font: 11px/16px system-ui, sans-serif;
+}
+html[data-design="cardboard"] #cardboardViewHint > strong {
+    flex: 0 1 40%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] #cardboardViewHint > span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardViewHint { color: #fff; }
+
+/* Movable table surface. */
+html[data-design="cardboard"] #cardboardTableViewport {
+    grid-area: table;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+    touch-action: pan-x pan-y;
+    border-radius: 18px;
+    background: radial-gradient(ellipse at center, #258c89, #116a6a 68%, #0b4f57);
+    border: 6px solid #c4b17c;
+    box-shadow: inset 0 0 0 3px #145458, inset 0 0 32px #082e4855;
+    scrollbar-color: #d5c599 #185f64;
+    scrollbar-width: thin;
+}
+
+html[data-design="cardboard"] #cardboardTableViewport:focus-visible {
+    outline: 3px solid #efc858;
+    outline-offset: -9px;
+}
+
+html[data-design="cardboard"] #cardboardTableCanvas {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    box-sizing: border-box;
+    transform-origin: 0 0;
+    background: radial-gradient(ellipse, #339e9755, transparent 72%);
+}
+
+/* Player facilities and landmarks. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > .cardboard-player {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    width: 552px;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    max-width: none;
+    max-height: none;
+    padding: 8px;
+    margin: 0;
+    overflow: visible;
+    border: 0;
+    border-top: 3px solid var(--cardboard-seat-accent, #e7d9ad);
+    border-radius: 0;
+    outline: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #fffdf4;
+    animation: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > .cardboard-player-current {
+    border-top-color: #ffe387;
+}
+
+/* The screen-space bracket replaces the faint owner rule, not the turn cue.
+   Keep the transparent border's geometry and restore it during inspection. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > .cardboard-owner-bracketed:not(.cardboard-player-current) {
+    border-top-color: transparent;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-seat-position="top"] {
+    grid-column: 1 / 4;
+    grid-row: 1;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-seat-position="left"] {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-seat-position="right"] {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats > [data-seat-position="bottom"] {
+    grid-column: 1 / 4;
+    grid-row: 3;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: static;
+    flex-wrap: wrap;
+    width: 100%;
+    min-height: 36px;
+    margin: 0 0 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    gap: 4px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-heading {
+    margin: 0;
+    color: inherit;
+    font-size: 18px;
+    line-height: 1.3;
+}
+
+/* Selection changes emphasis, never the dimensions of a physical seat. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-kind {
+    width: 25px;
+    height: 25px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-heading .player-kind-icon {
+    width: 18px;
+    height: 18px;
+}
+
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-hud {
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats :is(.cardboard-facility-heading, .cardboard-landmark-heading) {
+    display: flex;
+    position: static;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    width: auto;
+    height: auto;
+    min-height: 20px;
+    margin: 2px 0 6px;
+    padding: 0;
+    clip-path: none;
+    overflow: visible;
+    font-size: 13px;
+    color: #def2e5;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-facility-heading small {
+    color: inherit;
+    font-size: 12px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-cards {
+    display: grid;
+    grid-template-columns: repeat(var(--table-owner-columns, 2), 160px);
+    grid-template-rows: none;
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
+    grid-auto-rows: max-content;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    row-gap: 8px;
+    column-gap: var(--table-owner-column-gap, 8px);
+    overflow: visible;
+    scroll-snap-type: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card {
+    --table-card-accent: #377eb8;
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 160px;
+    /* Reserve a real economic footer without shrinking the art or name. */
+    height: 134px;
+    min-height: 134px;
+    margin: 0;
+    padding: 0 0 16px;
+    overflow: hidden;
+    border: 2px solid var(--table-card-accent);
+    border-radius: 8px;
+    background: #f2f5ed;
+    color: #17394a;
+    box-shadow: var(--cardboard-arrival-shadow, var(--cardboard-activation-shadow, 0 3px 0 #fff8, 0 5px 8px #082d4255));
+    scroll-snap-align: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card-blue {
+    --table-card-accent: #2a76b9;
+    background: #e1f0fa;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card-green {
+    --table-card-accent: #31865e;
+    background: #e3f1df;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card-red {
+    --table-card-accent: #b94d58;
+    background: #f9e3e0;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card-purple {
+    --table-card-accent: #8653a4;
+    background: #f0e2f5;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card .cardboard-dice {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    position: static;
+    width: 100%;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 50px 0 5px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    background: var(--table-card-accent);
+    color: #fff;
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+}
+
+/* Three or more values retain enough room for two-digit dice totals. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card .cardboard-dice:not([data-dice-count="1"]):not([data-dice-count="2"]) { font-size: 18px; }
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card .cardboard-dice::after {
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-category {
+    display: block;
+    position: absolute;
+    left: 3px;
+    top: 29px;
+    z-index: 1;
+    width: auto;
+    min-height: 0;
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 1.2;
+    color: #244454;
+    background: #fff9e9c9;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card .cardboard-art {
+    display: block;
+    position: static;
+    flex: 0 0 62px;
+    width: 100%;
+    height: 62px;
+    min-height: 62px;
+    max-height: none;
+    margin: 0;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-art svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card .cardboard-name {
+    display: flex;
+    align-items: center;
+    flex: 0 0 24px;
+    min-height: 24px;
+    margin: 0;
+    padding: 0 4px;
+    box-sizing: border-box;
+    overflow: visible;
+    white-space: normal;
+    font-size: 13px;
+    line-height: 1.05;
+    font-weight: 800;
+    color: #fff;
+    background: var(--table-card-accent);
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-count {
+    display: block;
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    width: auto;
+    min-width: 44px;
+    box-sizing: border-box;
+    text-align: center;
+    height: 22px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 2px;
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    background: #fff4d9;
+    color: #163b3c;
+    border-radius: 4px;
+}
+
+/* Multiple copies remain one hit target; a small double edge suggests a stack
+   without enlarging the card footprint or covering the neighbouring card. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-count[data-multiple="true"] {
+    box-shadow: 0 2px 0 #d5a34e, 0 3px 0 #634c2b;
+}
+
+/* Keep full text for other presentations and accessibility; the table shows ×n. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-count-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Preserve the existing face-on name band; overview retains its 24px name. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-reading .cardboard-card .cardboard-name {
+    flex-basis: 20px;
+    min-height: 20px;
+}
+/* Use the spare bottom band for the printed base effect in overview too.
+   Card/illustration dimensions stay fixed; status strips take priority. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-effect {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 16px;
+    margin: 0;
+    padding: 0 3px;
+    box-sizing: border-box;
+    overflow: hidden;
+    color: #17394a;
+    font-size: 0;
+    line-height: normal;
+    white-space: nowrap;
+    text-align: left;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-effect::before {
+    content: attr(data-effect-overview);
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 14px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-reading .cardboard-effect::before {
+    content: attr(data-effect-short);
+}
+/* Keep the rest-state badge separate from the economic strip in a face-on
+   card, without shrinking the facility artwork or hiding its effect. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-reading .cardboard-card:not(.cardboard-card-activated) .cardboard-dormant {
+    top: 70px;
+    bottom: auto;
+    left: auto;
+    right: 3px;
+    width: auto;
+    max-width: calc(100% - 6px);
+    border-radius: 3px;
+}
+
+/* The actual resolved amount takes priority over a base-effect definition. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card-activated .cardboard-effect,
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player:not(.cardboard-player-reading) .cardboard-card:has(.cardboard-dormant) .cardboard-effect {
+    display: none;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-effect {
+    color: #fff;
+    background: #000;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats :is(.cardboard-dormant, .cardboard-activation) {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 12px;
+    margin: 0;
+    padding: 0 3px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    color: #573b0e;
+    background: #ffe6a0;
+    font-size: 0;
+    line-height: 12px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats :is(.cardboard-dormant, .cardboard-activation)::before {
+    content: attr(data-short-label);
+    display: block;
+    font-size: 10px;
+    line-height: 12px;
+}
+
+/* Income and closed copies are separate facts, including on rotated seats. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card:has(.cardboard-activation) .cardboard-dormant {
+    bottom: 12px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card:has(.cardboard-activation):has(.cardboard-dormant) .cardboard-art {
+    flex-basis: 48px;
+    height: 48px;
+    min-height: 48px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmarks {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    gap: 6px;
+    border: 0;
+    background: transparent;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark {
+    display: flex;
+    flex-direction: column;
+    width: 82px;
+    height: auto;
+    min-height: 94px;
+    padding: 0;
+    border: 1px solid #cfbd73;
+    border-radius: 6px;
+    background: #fff3cc;
+    color: #4b4120;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark-unbuilt {
+    opacity: .55;
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark .cardboard-art {
+    display: block;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark .cardboard-name {
+    display: block;
+    padding: 2px;
+    font-size: 12px;
+    white-space: normal;
+    color: inherit;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark-status {
+    display: block;
+    font-size: 10px;
+}
+
+/* Shared market. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter {
+    display: block;
+    position: absolute;
+    order: initial;
+    width: 680px;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 8px;
+    box-sizing: border-box;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 44px minmax(0, 1fr) auto;
+    min-height: 0;
+    height: auto;
+    gap: 6px;
+    background: transparent;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market::before {
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-header {
+    display: flex;
+    position: static;
+    align-items: center;
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    height: 44px;
+    gap: 8px;
+    clip-path: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-header h2 {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 auto 0 0;
+    clip-path: none;
+    color: #fffdf2;
+    font-size: 22px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-header button {
+    position: static;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    margin: 0;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-filter-disclosure {
+    grid-column: 2;
+    grid-row: 1;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-filter-disclosure > summary {
+    width: max-content;
+    white-space: nowrap;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-goal-disclosure {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-facilities {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(var(--table-market-columns, 4), 160px);
+    grid-template-rows: none;
+    overflow-anchor: none;
+    grid-auto-flow: row;
+    grid-auto-rows: 132px;
+    width: 100%;
+    height: calc(var(--table-market-rows, 2) * 140px - 4px);
+    min-height: 0;
+    max-height: calc(var(--table-market-rows, 2) * 140px - 4px);
+    padding: 2px 0;
+    box-sizing: border-box;
+    gap: 8px;
+    overflow: auto;
+    mask-image: none;
+    -webkit-mask-image: none;
+}
+
+/* Narrow markets wrap actions before compressing the full market title. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-header {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-header h2 {
+    flex: 1 1 80px;
+    margin: 0;
+    min-width: 80px;
+    white-space: normal;
+    font-size: 20px;
+    line-height: 1.3;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-header h2::after {
+    display: block;
+    margin-left: 0;
+    font-size: 11px;
+    line-height: 14px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-header button {
+    flex: 0 0 auto;
+    max-width: 100%;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-filter-disclosure {
+    grid-column: 1;
+    grid-row: 2;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-filter-disclosure > summary {
+    padding-inline: 2px;
+    font-size: 10px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-goal-disclosure {
+    grid-column: 2;
+    grid-row: 2;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market-facilities {
+    grid-column: 1 / -1;
+    grid-row: 3;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .market-rule-status {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    position: static;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Browsing guidance is a text row, never a 132px facility-card grid row. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market:has(> .compact-market-browse-guidance:not([hidden])) {
+    grid-template-rows: 44px auto minmax(0, 1fr) auto;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market > .compact-market-browse-guidance {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    align-self: start;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market:has(> .compact-market-browse-guidance:not([hidden])) > .compact-market-facilities {
+    grid-row: 3;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market:has(> .compact-market-browse-guidance:not([hidden])) > .market-rule-status {
+    grid-column: 1 / -1;
+    grid-row: 4;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market:has(> .compact-market-browse-guidance:not([hidden])) {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market > .compact-market-browse-guidance {
+    grid-row: 3;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market:has(> .compact-market-browse-guidance:not([hidden])) > .compact-market-facilities {
+    grid-row: 4;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardCenter:is([data-market-columns="1"], [data-market-columns="2"]) #cardboardMarket .compact-market:has(> .compact-market-browse-guidance:not([hidden])) > .market-rule-status {
+    grid-row: 5;
+}
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-browse-note {
+    flex: 0 0 auto;
+    color: var(--cardboard-ink);
+}
+
+html[data-design="cardboard"] .compact-market-browse-guidance[hidden] {
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-item {
+    flex: none;
+    width: 160px;
+    height: 132px;
+    min-height: 132px;
+    padding: 0;
+    margin: 0;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-buy {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-dice {
+    position: static;
+    flex: 0 0 24px;
+    width: auto;
+    padding: 2px 5px;
+    font-size: 20px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-kind {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 13px;
+    padding: 1px 5px;
+    clip-path: none;
+    font-size: 10px;
+    line-height: 1.1;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-art {
+    display: block;
+    position: static;
+    flex: 0 0 68px;
+    width: 100%;
+    height: 68px;
+    min-height: 68px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-art svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-name {
+    display: block;
+    position: static;
+    min-height: 30px;
+    padding: 2px 5px;
+    overflow: visible;
+    white-space: normal;
+    font-size: 15px;
+    line-height: 1.15;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-price {
+    display: block;
+    position: static;
+    flex: 0 0 auto;
+    min-height: 18px;
+    padding: 1px 5px;
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-stock {
+    display: block;
+    position: static;
+    flex: 0 0 auto;
+    padding: 1px 5px 3px;
+    font-size: 11px;
+    line-height: 1.2;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-stock::before {
+    display: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-item > .compact-market-detail {
+    top: 24px;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+}
+
+/* Turn actions outside the camera transform. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot {
+    grid-area: actions;
+    position: static;
+    z-index: auto;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel {
+    position: static;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 4px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    gap: 8px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons > button {
+    flex: 0 1 240px;
+    min-height: 44px;
+    margin: 0;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #diceResult:not(:has(.rolling)) {
+    position: static;
+    flex: 0 0 auto;
+    min-width: 36px;
+    margin: 0;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-facility-scroll-hint,
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-landmark-scroll-hint {
+    display: none;
+}
+
+/* Long edges hold a continuous row of cards, with every owner facing the viewer. */
+
+
+
+@media (max-width: 600px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+        grid-template-areas: "roster roster" "camera controls" "hint hint" "table table" "actions actions";
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardControls {
+        justify-content: flex-end;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat {
+        flex: 1 0 68px;
+        padding: 2px 3px;
+        gap: 0 3px;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-name {
+        grid-column: 2;
+        font-size: 10px;
+    }
+
+    html[data-design="cardboard"] #cardboardCameraButtons > button {
+        min-width: 40px;
+        padding-inline: 5px;
+        font-size: 11px;
+    }
+
+    html[data-design="cardboard"] #cardboardTableViewport {
+        border-width: 4px;
+        border-radius: 12px;
+    }
+}
+
+html[data-design="cardboard"] body.pwa-banner-open:not(.game-finished) #gameScreen[style*="display: block"]:has(.cardboard-card-table) {
+    height: calc(100dvh - var(--cardboard-update-space, 128px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - var(--cardboard-update-space, 128px) - env(safe-area-inset-bottom, 0px));
+    min-height: 0;
+    overflow-y: auto;
+}
+
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardTableViewport {
+    border-color: #fff;
+    background: #000;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-summary {
+    display: block;
+    position: static;
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    max-width: none;
+    overflow: visible;
+    font-size: 12px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-summary-text {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: none;
+    overflow: visible;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-coins {
+    font-size: 16px;
+    line-height: 18px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-facilities {
+    flex: 0 0 auto;
+    margin-inline: 2px;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-facilities > span {
+    margin-right: 2px;
+}
+
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-coins > span {
+    margin-left: 2px;
+    font-size: 10px;
+    font-weight: 400;
+}
+
+@container cardboard-seat (max-width: 160px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table :is(.cardboard-roster-coins, .cardboard-roster-facilities, .cardboard-roster-progress) > span { display: none; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-coins::before {
+        content: "";
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        margin-right: 3px;
+        border: 1px solid #b58b20;
+        border-radius: 50%;
+        background: #f7d45c;
+    }
+}
+
+@media (max-width: 600px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table :is(.cardboard-roster-seat-number,.cardboard-roster-kind,.cardboard-roster-badge) {
+        display: none;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-name {
+        font-size: 10px;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-facilities {
+        position: absolute;
+        top: 5px;
+        right: 6px;
+        margin: 0;
+        font-size: 9px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-facilities > span { display: none; }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat > strong { padding-right: 28px; box-sizing: border-box; }
+
+}
+
+html[data-design="cardboard"] #cardboardMarket .compact-market-header h2::after {
+    content: attr(data-scroll-hint);
+    margin-left: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #e9edc9;
+}
+
+@media (min-width: 601px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel:has(.cardboard-docked-status) {
+        display: grid;
+        grid-template-columns: 170px max-content minmax(0, 1fr);
+        align-items: center;
+        gap: 4px;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #status.cardboard-docked-status {
+        grid-column: 1;
+        grid-row: 1;
+        width: 170px;
+        min-width: 0;
+        max-width: 170px;
+        height: 44px;
+        min-height: 0;
+        margin: 0;
+        padding: 2px 6px;
+        box-sizing: border-box;
+        font-size: 11px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+        background: #fffaf0;
+        color: #234c47;
+        border: 1px solid #c4b17c;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #status.cardboard-docked-status .cardboard-turn-status-coins {
+        display: none;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #diceResult {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #diceResult .dice-face:not(.rolling) {
+        flex: 0 0 34px;
+        box-sizing: border-box;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons {
+        grid-column: 3;
+        grid-row: 1;
+        min-width: 0;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons > button {
+        min-width: 0;
+        flex: 1;
+    }
+
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #diceChoose {
+        grid-column: 1 / -1;
+    }
+}
+
+html[data-design="cardboard"] #cardboardActionSlot #status.cardboard-docked-status .cardboard-turn-status-name {
+    flex: 0 0 auto;
+    width: 100%;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+html[data-design="cardboard"] #cardboardActionSlot #status.cardboard-docked-status .cardboard-phase-indicator {
+    min-height: 0;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+}
+
+@media (max-width: 360px) {
+    html[data-design="cardboard"] #cardboardCameraButtons > [data-cardboard-camera="back"]:disabled { display: none; }
+    /* Four camera commands, receipt and help fit without another HUD row.
+       Keep every command's touch size; compact only the secondary menu. */
+    html[data-design="cardboard"] #cardboardCameraTools,
+    html[data-design="cardboard"] #cardboardCameraButtons { gap: 1px; }
+    html[data-design="cardboard"] #cardboardMoreMenu > summary {
+        box-sizing: border-box;
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        padding: 4px;
+        font-size: 0;
+    }
+    html[data-design="cardboard"] #cardboardMoreMenu > summary::before {
+        content: "…";
+        font-size: 20px;
+        line-height: 1;
+    }
+}

@@ -193,6 +193,52 @@ const UiLogDisplay = (() => {
             transfer: cls === 'log-lose' && !!named });
     }
 
+    // A fresh session, replay, turn change or rewritten log sets a baseline.
+    // A null delta tells the renderer to clear existing effects even when the
+    // replacement log is empty. An empty array leaves current effects alone.
+    function createTownCoinHistory(display) {
+        const townCoinEventCache = new WeakMap();
+        /**
+         * @param {object} container
+         * @param {{log?: Array<{type: string, message: string}>, players: Array<{name: string}>, currentPlayerIndex: number, turnCount: number}} currentGame
+         * @param {unknown} session
+         * @param {boolean} replaying
+         * @returns {Array<{index: number, subject: string, amount: number, transfer: boolean, payment: boolean}> | null}
+         */
+        function read(container, currentGame, session, replaying) {
+            const entries = Array.isArray(currentGame.log) ? currentGame.log : [];
+            const signatures = entries.map(entry => `${entry.type}\u0000${entry.message}`);
+            const previous = townCoinEventCache.get(container);
+            townCoinEventCache.set(container, {
+                session, replaying, turnCount: currentGame.turnCount,
+                playerIndex: currentGame.currentPlayerIndex, signatures,
+            });
+            if (!previous || previous.session !== session || replaying || previous.replaying ||
+                    previous.turnCount !== currentGame.turnCount ||
+                    previous.playerIndex !== currentGame.currentPlayerIndex ||
+                    previous.signatures.length > signatures.length ||
+                    previous.signatures.some((value, index) => value !== signatures[index])) {
+                return null;
+            }
+            const players = currentGame.players;
+            const options = { players, turnPlayerName: players[currentGame.currentPlayerIndex]?.name || '' };
+            const grouped = new Map();
+            for (const entry of entries.slice(previous.signatures.length)) {
+                const event = coinEvent(entry, display, options);
+                if (!event || event.amount <= 0) continue;
+                const indices = players.map((player, index) => player.name === event.actor ? index : -1)
+                    .filter(index => index >= 0);
+                if (indices.length !== 1) continue;
+                const key = JSON.stringify([indices[0], event.subject, event.payment, event.transfer]);
+                const previousEvent = grouped.get(key);
+                const amount = (previousEvent?.amount || 0) + event.amount;
+                if (Number.isSafeInteger(amount)) grouped.set(key, { ...event, index: indices[0], amount });
+            }
+            return Array.from(grouped.values());
+        }
+        return Object.freeze({ read });
+    }
+
     function groupCoinEvents(entries, display, options = {}) {
         const paymentMessage = (event, count) => {
             const who = event.actor ? `${event.actor}の` : '';
@@ -366,6 +412,7 @@ const UiLogDisplay = (() => {
         buildLogEntriesHtml,
         buildLogSummaryHtml,
         coinEvent,
+        createTownCoinHistory,
         groupCoinEvents,
         projectHistoryActors,
         turnCoinSummary,

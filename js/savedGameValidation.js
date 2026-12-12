@@ -101,15 +101,28 @@ function isNonnegativeSafeInteger(value) {
     return Number.isSafeInteger(value) && value >= 0;
 }
 
+/**
+ * Human seats are null. Saves can omit the CPU discriminator or use a bare
+ * difficulty string. Model selection requires an explicit CPU seat.
+ * @typedef {{difficulty?: string, rlModelId?: string|null, modelId?: string|null}} SavedCpuSeat
+ * @typedef {{type: 'cpu', difficulty: string, rlModelId?: string|null}} ResumeCpuSeat
+ */
+
+/**
+ * @param {{players: unknown[], cpuSettings?: (SavedCpuSeat|string|null)[]}} state
+ * @returns {(ResumeCpuSeat|null)[]}
+ */
 function normalizeCpuSettings(state) {
-    const defaults = state.players.map((_, index) => index === 0 ? null : { difficulty: 'normal' });
+    /** @type {(ResumeCpuSeat|null)[]} */
+    const defaults = state.players.map((_, index) => index === 0 ? null : { type: 'cpu', difficulty: 'normal' });
     if (!Array.isArray(state.cpuSettings)) return defaults;
     return state.players.map((_, index) => {
         const setting = state.cpuSettings[index];
         if (setting === undefined) return defaults[index];
         if (!setting) return null;
-        if (typeof setting === 'string') return { difficulty: setting };
+        if (typeof setting === 'string') return { type: 'cpu', difficulty: setting };
         return {
+            type: 'cpu',
             difficulty: setting.difficulty || 'normal',
             rlModelId: setting.rlModelId || setting.modelId || null,
         };

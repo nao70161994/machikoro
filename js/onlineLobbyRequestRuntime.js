@@ -1,6 +1,7 @@
 'use strict';
 
 const OnlineLobbyRequestRuntime = (() => {
+    const LEAVE_ACK_TIMEOUT_MS = 1000;
     const TEXT = Object.freeze({
         NAME_REQUIRED: '名前を入力してください',
         ROOM_ID_INVALID: 'ルームIDは6文字です',
@@ -21,6 +22,7 @@ const OnlineLobbyRequestRuntime = (() => {
             }
         }
         const requiredFunctions = [
+            'getSession', 'confirmLeave', 'leaveWaitingRoom', 'completeLeave',
             'applyButtonView', 'clearTimer', 'createRoom', 'freezeSettings',
             'getCapabilities', 'getClientVersion', 'getModelPortfolio',
             'getSelection', 'initSocket', 'inputValue', 'joinRoom', 'setHost',
@@ -365,6 +367,41 @@ const OnlineLobbyRequestRuntime = (() => {
             return true;
         }
 
+        function leave() {
+            const session = dependencies.getSession();
+            if (session.isOnlineGame || !session.myRoomId) return false;
+            const roomId = session.myRoomId;
+            // Socket.IO may reconnect using the same object with a different id.
+            const socketId = session.socket?.id;
+            const isCurrentLobby = () => {
+                const current = dependencies.getSession();
+                return !current.isOnlineGame && current.myRoomId === roomId &&
+                    current.socket === session.socket && current.socket?.id === socketId &&
+                    current.myOriginalPlayerIndex === session.myOriginalPlayerIndex &&
+                    current.reconnectToken === session.reconnectToken &&
+                    current.gameGeneration === session.gameGeneration;
+            };
+            return dependencies.confirmLeave(() => {
+                if (!isCurrentLobby()) return;
+                let finished = false;
+                let timer = null;
+                const finish = (accepted = false) => {
+                    if (finished) return;
+                    finished = true;
+                    if (timer !== null) dependencies.clearTimer(timer);
+                    if (!isCurrentLobby()) return;
+                    if (accepted === true) dependencies.completeLeave(roomId);
+                    else dependencies.setStatusText('退出を確認できませんでした。接続と待機室の状態を確認してください。');
+                };
+                if (!session.socket || session.socket.connected === false) {
+                    finish();
+                    return;
+                }
+                timer = dependencies.setTimer(finish, LEAVE_ACK_TIMEOUT_MS);
+                dependencies.leaveWaitingRoom(roomId, session.socket, finish);
+            });
+        }
+
         return Object.freeze({
             begin,
             canPreloadModels,
@@ -373,6 +410,7 @@ const OnlineLobbyRequestRuntime = (() => {
             finish,
             hasRlCpu,
             join,
+            leave,
             modelLoadState,
             modelStatusMessage,
             preloadForCreate,
