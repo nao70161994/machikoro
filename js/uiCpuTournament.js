@@ -121,7 +121,15 @@ const UiCpuTournament = (() => {
         if (view) elements.results.innerHTML = buildRankingsHtml(view);
     }
 
-    return Object.freeze({ escapeHtml, buildRankingsHtml, buildHistoryHtml, buildReplayHtml, applyState });
+    function showReplay(target, result) {
+        const doc = target.ownerDocument;
+        const reduced = doc.body?.classList.contains('accessibility-reduced-motion') ||
+            doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        target.innerHTML = buildReplayHtml(result);
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    return Object.freeze({ escapeHtml, buildRankingsHtml, buildHistoryHtml, buildReplayHtml, showReplay, applyState });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = UiCpuTournament;

@@ -1204,8 +1204,7 @@ function replayCpuTournamentGame(historyIndex, gameIndex) {
         maxSteps: 5000,
         captureTrace: true,
     });
-    target.innerHTML = UiCpuTournament.buildReplayHtml(result);
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    UiCpuTournament.showReplay(target, result);
     return true;
 }
 
