@@ -4476,6 +4476,30 @@ runTest('handleAppError は一般エラーでは現在roomのpending actionを�
     assert.strictEqual(rt._readPendingOutboundAction().clientActionId, 'current-action');
 });
 
+runTest('再戦の拒否と切断は結果画面の同意待ちを置き換える', () => {
+    const rt = loadOnlineRuntime();
+    rt.UiWinner = { gameOriginRuntime: { wasOnline: () => true } };
+    const status = rt.document.getElementById('winnerRematchStatus');
+    const socket = { connected: true, emit() {} };
+    rt.setOnlineState({ socket, isOnlineGame: true });
+    for (const [code, reason] of [
+        ['REMATCH_PLAYERS_MISSING', /接続していない参加者/],
+        ['REMATCH_UNAVAILABLE', /再戦できません/],
+        ['REMATCH_INVALID_VOTE', /受け付けられません/],
+    ]) {
+        assert.strictEqual(rt.requestOnlineRematch(), true);
+        assert.match(status.textContent, /同意を待って/);
+        rt.handleAppError(code);
+        assert.match(status.textContent, reason);
+    }
+    socket.connected = false;
+    for (const vote of [rt.requestOnlineRematch, rt.declineOnlineRematch]) {
+        status.textContent = '';
+        assert.strictEqual(vote(), false);
+        assert.match(status.textContent, /接続が切れ/);
+    }
+});
+
 runTest('待機室で参加枠変更や開始が拒否されても管理・準備・退出操作が残る', () => {
     const rt = loadOnlineRuntime();
     rt.setOnlineState({ myRoomId: 'ROOM01', isRoomHost: true, isOnlineGame: false, isReconnectingOnline: false });
