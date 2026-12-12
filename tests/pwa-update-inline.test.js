@@ -47,6 +47,8 @@ function createRuntime(options = {}) {
         onlineStatus: makeElement(),
     };
     let reloadCount = 0;
+    let saveResult = { saved: true };
+    let saveAttempts = 0;
     const serviceWorker = {
         controller: options.initialController === false ? null : { id: 'current-controller' },
         addEventListener(name, handler) { serviceWorkerListeners[name] = handler; },
@@ -67,6 +69,11 @@ function createRuntime(options = {}) {
             getElementById(id) { return elements[id] || null; },
         },
         fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
+        saveGameState(options) {
+            assert.strictEqual(options.verifyReadable, true);
+            saveAttempts++;
+            return saveResult;
+        },
         isOnlineGame: options.online === true,
         isReconnectingOnline: false,
         onlineCreateRoomPending: options.createPending === true,
@@ -91,6 +98,8 @@ function createRuntime(options = {}) {
         applyUpdate: windowRef.pwaApplyUpdate,
         setCreatePending(value) { context.onlineCreateRoomPending = value === true; },
         reloadCount: () => reloadCount,
+        saveAttempts: () => saveAttempts,
+        setSaveResult(result) { saveResult = result; },
     };
 }
 
@@ -194,6 +203,92 @@ runTest('PWA inline更新はonline lobby timeout後の再評価でdeferred reloa
     runtime.setCreatePending(false);
     assert.strictEqual(runtime.testApi.refresh(), true);
 
+    assert.strictEqual(runtime.reloadCount(), 1);
+});
+
+runTest('manual local PWA update retries a failed save before activating a waiting worker', () => {
+    const runtime = createRuntime({ inGame: true });
+    const waiting = createWorker();
+    runtime.testApi.handleWaiting(waiting);
+    runtime.setSaveResult({ saved: false });
+
+    runtime.applyUpdate();
+
+    assert.strictEqual(runtime.saveAttempts(), 1);
+    assert.strictEqual(runtime.reloadCount(), 0);
+    assert.deepStrictEqual(waiting.messages, []);
+    assert.strictEqual(runtime.testApi.snapshot().updateRequestedByUser, false);
+    assert.match(runtime.elements.pwaUpdateMsg.textContent, /保存/);
+    assert.strictEqual(runtime.elements.pwaUpdateBtn.disabled, false);
+
+    runtime.setSaveResult({ saved: true });
+    runtime.applyUpdate();
+    assert.deepStrictEqual(plain(waiting.messages), [{ type: 'SKIP_WAITING' }]);
+    runtime.serviceWorkerListeners.controllerchange();
+    assert.strictEqual(runtime.saveAttempts(), 3);
+    assert.strictEqual(runtime.reloadCount(), 1);
+});
+
+runTest('manual local PWA update retains the game if the later pre-reload save fails', () => {
+    const runtime = createRuntime({ inGame: true });
+    const waiting = createWorker();
+    runtime.testApi.handleWaiting(waiting);
+    runtime.applyUpdate();
+    assert.deepStrictEqual(plain(waiting.messages), [{ type: 'SKIP_WAITING' }]);
+
+    runtime.setSaveResult({ saved: false });
+    runtime.serviceWorkerListeners.controllerchange();
+    assert.strictEqual(runtime.reloadCount(), 0);
+    assert.strictEqual(runtime.testApi.snapshot().controllerReloadPending, true);
+    assert.strictEqual(runtime.testApi.snapshot().updateRequestedByUser, false);
+
+    runtime.applyUpdate();
+    assert.strictEqual(runtime.reloadCount(), 0);
+    assert.strictEqual(runtime.testApi.snapshot().controllerReloadPending, true);
+
+    runtime.setSaveResult({ saved: true });
+    runtime.applyUpdate();
+    assert.strictEqual(runtime.reloadCount(), 1);
+    assert.strictEqual(runtime.testApi.snapshot().controllerReloadPending, false);
+    assert.deepStrictEqual(plain(waiting.messages), [{ type: 'SKIP_WAITING' }]);
+});
+
+runTest('version-mismatch cleanup cannot reload a local game with a late storage failure', async () => {
+    const runtime = createRuntime({ inGame: true });
+    runtime.context.fetch = async () => ({ ok: true, json: async () => ({ hash: 'next' }) });
+    await runtime.context.window.__machikoroCheckVersionMismatch();
+    let finishCleanup;
+    let cleanupCalls = 0;
+    runtime.context.caches.keys = () => {
+        cleanupCalls++;
+        return new Promise(resolve => { finishCleanup = resolve; });
+    };
+    runtime.setSaveResult({ saved: false });
+    runtime.applyUpdate();
+    assert.strictEqual(cleanupCalls, 0);
+
+    runtime.setSaveResult({ saved: true });
+    runtime.applyUpdate();
+    assert.strictEqual(cleanupCalls, 1);
+    runtime.setSaveResult({ saved: false });
+    finishCleanup([]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(runtime.reloadCount(), 0);
+    assert.strictEqual(runtime.testApi.snapshot().refreshingByServiceWorker, false);
+    assert.match(runtime.elements.pwaUpdateMsg.textContent, /保存/);
+
+    runtime.setSaveResult({ saved: true });
+    runtime.applyUpdate();
+    finishCleanup([]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(runtime.reloadCount(), 1);
+});
+
+runTest('title-screen manual PWA update does not require a local save', () => {
+    const runtime = createRuntime({ inGame: false });
+    runtime.setSaveResult({ saved: false });
+    runtime.applyUpdate();
+    assert.strictEqual(runtime.saveAttempts(), 0);
     assert.strictEqual(runtime.reloadCount(), 1);
 });
 

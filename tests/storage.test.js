@@ -1751,6 +1751,38 @@ runTest('storageは保存拒否を一度通知し成功後の再失敗も通知�
 });
 
 
+runTest('PWA local save verification rejects quota failure and an unreadable or stale resume', () => {
+    const rt = loadStorageRuntime({ localSaveSchemaWriteEnabled: true });
+    const game = new rt.GameManager(2);
+    game.players[0].name = 'Alice';
+    game.players[1].name = 'Bob';
+    rt.__test.setGame(game);
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }).saved, true);
+
+    const oldShadow = rt.localStorage.getItem('savedGameV1');
+    const originalSet = rt.localStorage.setItem;
+    const originalRemove = rt.localStorage.removeItem;
+    rt.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    game.players[0].coins = 77;
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }).saved, false);
+
+    rt.localStorage.setItem = (key, value) => {
+        if (key === 'savedGameV1') throw new Error('QuotaExceededError');
+        originalSet(key, value);
+    };
+    rt.localStorage.removeItem = key => {
+        if (key === 'savedGameV1') throw new Error('SecurityError');
+        originalRemove(key);
+    };
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }).saved, false);
+    assert.strictEqual(rt.localStorage.getItem('savedGameV1'), oldShadow);
+
+    rt.localStorage.removeItem = originalRemove;
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }).saved, true);
+    assert.strictEqual(rt.localStorage.getItem('savedGameV1'), null);
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('savedGame')).players[0].coins, 77);
+});
+
 runTest('saved reconnect waits for transport retry without changing stored identity', async () => {
     const rt = loadStorageRuntime();
     const session = { roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1', isRoomHost: true };

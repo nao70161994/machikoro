@@ -1036,6 +1036,22 @@
           banner.style.display = 'block';
           if (document.body && document.body.classList) document.body.classList.add('pwa-banner-open');
         }
+        function _canApplyRequestedUpdate() {
+          if (_isOnlineFlowActive()) {
+            _showPwaUpdateBanner(_versionMismatchDetected ? '古いバージョンです（オンラインゲーム終了後に再起動してください）' : undefined, { versionMismatch: _versionMismatchDetected });
+            return false;
+          }
+          if (!_isInGame()) return true;
+          try {
+            if (typeof saveGameState === 'function') {
+              const result = saveGameState({ verifyReadable: true });
+              // No save is needed for a match that has already ended.
+              if (result === undefined || result.saved === true) return true;
+            }
+          } catch (_) { /* Keep the game open if progress cannot be verified. */ }
+          _showPwaUpdateBanner('対局を保存できなかったため、更新を止めました。「今すぐ更新」で保存を再試行できます。', { versionMismatch: _versionMismatchDetected });
+          return false;
+        }
         function refreshPwaUpdateState() {
           if (_waitingSW) {
             if (!_isInGame() && !_isOnlineFlowActive()) {
@@ -1068,7 +1084,14 @@
           if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
             tasks.push(navigator.serviceWorker.getRegistrations().then(registrations => Promise.all(registrations.map(reg => reg.unregister()))));
           }
-          Promise.allSettled(tasks).finally(() => location.reload());
+          Promise.allSettled(tasks).finally(() => {
+            if (!_canApplyRequestedUpdate()) {
+              updateRequestedByUser = false;
+              refreshingByServiceWorker = false;
+              return;
+            }
+            location.reload();
+          });
           return true;
         }
         function _reportVersionMismatch(serverHash) {
@@ -1170,9 +1193,16 @@
             return;
           }
           _waitingSW = null;
+          if (refreshingByServiceWorker) return;
           if ((_isInGame() || _isOnlineFlowActive()) && !updateRequestedByUser) {
             _controllerReloadPending = true;
             _showPwaUpdateBanner();
+            return;
+          }
+          // The game can advance while the waiting worker activates.
+          if (updateRequestedByUser && !_canApplyRequestedUpdate()) {
+            updateRequestedByUser = false;
+            _controllerReloadPending = true;
             return;
           }
           _controllerReloadPending = false;
@@ -1196,10 +1226,7 @@
           }).catch(() => {});
         });
         window.pwaApplyUpdate = () => {
-          if (_isOnlineFlowActive()) {
-            _showPwaUpdateBanner(_versionMismatchDetected ? '古いバージョンです（オンラインゲーム終了後に再起動してください）' : undefined, { versionMismatch: _versionMismatchDetected });
-            return;
-          }
+          if (refreshingByServiceWorker || !_canApplyRequestedUpdate()) return;
           updateRequestedByUser = true;
           if (_waitingSW) {
             _waitingSW.postMessage({ type: 'SKIP_WAITING' });
