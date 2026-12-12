@@ -151,6 +151,13 @@ function registerRejoinSocketHandler(socket, dependencies) {
                 emitAppError(socket, 'WAITING_RESERVATION_EXPIRED');
                 return;
             }
+            const candidate = dependencies.negotiateRoomGameSchemaCandidate?.(
+                room, playerIndex, schemaResolution.capabilities
+            );
+            if (candidate && !candidate.ok) {
+                emitAppError(socket, 'SCHEMA_VERSION_UNSUPPORTED');
+                return;
+            }
             socket.gameSchemaCapabilities = schemaResolution.capabilities;
             const admission = admitRejoin(socket, roomId, playerIndex);
             if (!admission.ok) { emitAppError(socket, admission.message); return; }

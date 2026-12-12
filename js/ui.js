@@ -178,6 +178,8 @@ function applyHotseatHandoff(view) {
             CardBoardField.closeMarket?.(false);
         }
         if (!openAccessibleModal('hotseatHandoffOverlay')) return false;
+        const card = overlay.querySelector?.('.hotseat-handoff-card');
+        if (card) card.scrollTop = 0;
     }
     if (view.visible !== true && wasVisible) {
         closeAccessibleModal('hotseatHandoffOverlay', { restoreFocus: false });

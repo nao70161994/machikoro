@@ -622,3 +622,26 @@ runTest('rejoin handlerは復元後に旧tokenで戻った席の新tokenを通�
     assert.ok(fixture.events.some(event => event[0] === 'socket.emit' &&
         event[1] === 'onlineRematchIdentity' && event[2].reconnectToken === 'replacement'));
 });
+
+runTest('予約席の再接続で共通スキーマがなければ予約を維持して互換クライアントを待つ', () => {
+    const schema = require('../server/gameSchemaRuntime');
+    const v1 = { actionVersions: [1], snapshotVersions: [1] };
+    const fixture = makeFixture({
+        resolveClientGameSchemaCapabilities: value => schema.resolveClientGameSchemaCapabilities(value, true),
+        negotiateRoomGameSchemaCandidate: (room, index, candidate) =>
+            schema.negotiateRoomGameSchemaCandidate(room, index, candidate, true),
+    });
+    fixture.room.started = false;
+    fixture.room.hostPlayerIndex = 0;
+    fixture.room.players = [
+        { id: 'host', index: 0, name: 'Alice', gameSchemaCapabilities: v1 },
+        { id: null, index: 1, name: 'Bob', reconnectToken: 'token', reservedUntil: 9999 },
+    ];
+    fixture.handlers.rejoinRoom({ ...validPayload, gameSchemaCapabilities: undefined });
+    assert.deepStrictEqual(fixture.events.at(-1), ['error', 'SCHEMA_VERSION_UNSUPPORTED']);
+    assert.strictEqual(fixture.room.players[1].id, null);
+    assert.strictEqual(fixture.room.players[1].reservedUntil, 9999);
+    assert.ok(!fixture.events.some(event => event[0] === 'admit'));
+    fixture.handlers.rejoinRoom({ ...validPayload, gameSchemaCapabilities: v1 });
+    assert.strictEqual(fixture.room.players[1].id, 'new-socket');
+});

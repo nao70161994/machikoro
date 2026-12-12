@@ -885,6 +885,10 @@ const {
 // 開始済み/未開始ルームのGC。未開始roomはspam対策として短めに削除する。
 startRoomGc({ cleanupExpiredRooms, rooms });
 
+function negotiateWaitingSeatSchema(room, playerIndex, capabilities) {
+    return negotiateRoomGameSchemaCandidate(room, playerIndex, capabilities, GAME_SCHEMA_NEGOTIATION_ENABLED);
+}
+
 registerSocketConnectionRuntime({
     io,
     logger: console,
@@ -919,7 +923,7 @@ registerSocketConnectionRuntime({
             isValidRoomId,
             pruneExpiredWaitingReservations,
             resolveClientGameSchemaCapabilities: value => resolveClientGameSchemaCapabilities(value, GAME_SCHEMA_NEGOTIATION_ENABLED),
-            negotiateRoomGameSchemaCandidate: (room, playerIndex, capabilities) => negotiateRoomGameSchemaCandidate(room, playerIndex, capabilities, GAME_SCHEMA_NEGOTIATION_ENABLED),
+            negotiateRoomGameSchemaCandidate: negotiateWaitingSeatSchema,
         });
     },
     action(socket) {
@@ -978,6 +982,7 @@ registerSocketConnectionRuntime({
             emitRoomHostChanged,
             persistRoomCanonicalState,
             resolveClientGameSchemaCapabilities: value => resolveClientGameSchemaCapabilities(value, GAME_SCHEMA_NEGOTIATION_ENABLED),
+            negotiateRoomGameSchemaCandidate: negotiateWaitingSeatSchema,
             supportsSelectedGameSchema: (capabilities, selected) => supportsSelectedGameSchemaForRuntime(
                 capabilities, selected, GAME_SCHEMA_NEGOTIATION_ENABLED
             ),
