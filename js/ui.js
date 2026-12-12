@@ -525,7 +525,7 @@ function renderWinnerState(winner) {
         enabledLandmarks: getEnabledLandmarkSelection(),
         townHtml: document.documentElement?.dataset?.design === 'cardboard'
             ? UiCardBoard.buildPlayerHtml(winner, {
-                winnerCollection: true, index: winnerIdx,
+                winnerCollection: true, index: winnerIdx, players: currentGame.players,
                 enabledLandmarks: getEnabledLandmarkSelection(),
                 renderFacilityArt: UiBuildMenu.renderFacilityArt, escapeHtml, getEffectText,
             })
@@ -710,7 +710,6 @@ function renderActiveGameState(current) {
         previousTurnCount: previousTurnState.previousTurnCount,
         previousPhase: previousTurnState.previousPhase,
         isReplaying: onlineState.isReplaying,
-        currentName: current.name,
         isCpuTurn: isCPUTurn,
         canRoll: canShowUiAction('rollDice'),
         canNextTurn: canShowUiAction('nextTurn'),

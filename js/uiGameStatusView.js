@@ -360,7 +360,7 @@ function buildActiveGameView(facts) {
         }),
         diceValues: selectDiceValues(facts),
         turnTimeline: buildTurnTimelineView(facts),
-        turnTransition: buildTurnTransitionView(facts),
+        turnTransition: buildTurnTransitionView({ ...facts, currentName: name }),
         coinChanges: Object.freeze(coinChanges),
         coinChangeAnnouncement: buildCoinChangeAnnouncement({
             coinChanges,

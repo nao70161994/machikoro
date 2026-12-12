@@ -14798,6 +14798,13 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-ro
 }
 
 @media (max-width: 600px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat-number.cardboard-duplicate-seat {
+        display: inline;
+        padding: 0;
+        border: 0;
+        font-size: 10px;
+    }
+
     html[data-design="cardboard"] #cardboardBoard.cardboard-card-table :is(.cardboard-roster-seat-number,.cardboard-roster-kind,.cardboard-roster-badge) {
         display: none;
     }

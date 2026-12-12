@@ -496,7 +496,8 @@ function updateGameActivityStatus(now = Date.now()) {
         phases: GAME_PHASES,
         pendingPhase: GAME_PHASES.PENDING,
         currentPlayerIndex: currentGame ? currentGame.currentPlayerIndex : -1,
-        currentName: currentGame && currentGame.currentPlayer ? currentGame.currentPlayer().name : '',
+        currentName: UiPlayerDisplay.seatDisplayName(currentGame?.players, currentGame?.currentPlayerIndex) ||
+            currentGame?.currentPlayer?.().name || '',
         isCpuTurn,
         cpuHealth: currentCpuTurnSchedulerHealth(),
         cpuActionExplanation: currentGame &&

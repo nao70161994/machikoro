@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 const UiTutorial = (() => {
     function getHints(current, options) {
@@ -23,6 +24,8 @@ const UiTutorial = (() => {
         const game = options.game;
         if (!game) return { title: "", body: "", tags: [] };
         const current = game.currentPlayer();
+        const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+        const currentName = display.seatDisplayName(game.players, game.currentPlayerIndex) || current.name;
         const isMyTurn = !options.isOnlineGame || game.currentPlayerIndex === options.myPlayerIndex;
         const isCPUTurn = !!options.currentCpuPlayerAt(game.currentPlayerIndex);
         const levelText = options.tutorialLevel === 'advanced' ? '上級者向け' : '初心者向け';
@@ -31,12 +34,12 @@ const UiTutorial = (() => {
             return {
                 title: `${levelText}ガイド`,
                 body: options.tutorialLevel === 'advanced'
-                    ? `${current.name}の操作待ちです。相手の次ターン購入圏と、現在のログから発動帯の偏りを確認してください。`
-                    : `${current.name}の操作待ちです。ログと盤面を見ながら次の購入候補を確認してください。`,
-                tags: [current.name, '待機中']
+                    ? `${currentName}の操作待ちです。相手の次ターン購入圏と、現在のログから発動帯の偏りを確認してください。`
+                    : `${currentName}の操作待ちです。ログと盤面を見ながら次の購入候補を確認してください。`,
+                tags: [currentName, '待機中']
             };
         }
-        if (isCPUTurn) return { title: `${levelText}ガイド`, body: `${current.name}はCPUです。処理が終わるまで待ちます。ログで収入差を確認してください。`, tags: ['CPUターン'] };
+        if (isCPUTurn) return { title: `${levelText}ガイド`, body: `${currentName}はCPUです。処理が終わるまで待ちます。ログで収入差を確認してください。`, tags: ['CPUターン'] };
         if (game.phase === phases.ROLL) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "サイコロ前です。自分の発動帯と相手の赤カード帯を見て、今回は安全重視か上振れ狙いかを決めます。" : "サイコロを振って収入処理を開始します。赤・青・緑・紫の順に効果が解決されます。", tags: ['サイコロ前', `所持 ${current.coins}コイン`] };
         if (game.phase === phases.SELECT_DICE) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "駅の選択です。2個は高コスト緑や港・遊園地と相性が良い一方、赤カード帯にも入りやすくなります。" : "駅の効果です。1個なら安全、2個なら高い出目や港・遊園地を狙えます。", tags: ['駅', '1個/2個選択'] };
         if (game.phase === phases.REROLL_CONFIRM) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? `電波塔です。現在 ${game.lastDiceResult}。自分の緑紫発動と相手の赤発動の損得差で判断します。` : `電波塔の効果です。現在の出目 ${game.lastDiceResult} を使うか、振り直すか決めてください。`, tags: ['電波塔', `現在 ${game.lastDiceResult}`] };

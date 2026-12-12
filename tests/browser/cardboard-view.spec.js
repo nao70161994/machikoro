@@ -2553,3 +2553,29 @@ test('大きめの文字でも予測・目標・購入詳細を320pxで読める
     expect(await font(detail)).toBeGreaterThan(standard);
     expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
+
+test('同名の席は手番と出目の収支でも区別できる', async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 3);
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.players.forEach((player, index) => {
+            player.name = index < 2 ? '空' : '海';
+            player.cards = [createCardByName('森林')];
+        });
+        game.log = [];
+        game.addLog(LOG_TYPES.SYSTEM, '👤 空のターン');
+        render();
+        acceptHotseatHandoff();
+    });
+    await expect(page.locator('#cardboardTurnLabel')).toHaveText('席1 · 空の手番');
+    const markers = page.locator('#cardboardRoster .cardboard-roster-seat-number:visible');
+    await expect(markers).toHaveText(['席1', '席2']);
+    await page.evaluate(() => {
+        GameRuntimeState.runtime.snapshot().game.rollDice(5);
+        render();
+    });
+    const result = page.locator('#cardboardCurrentResult');
+    await expect(result).toContainText('席1 · 空 +1コイン');
+    await expect(result).toContainText('席2 · 空 +1コイン');
+    await expect(result).toContainText('海 +1コイン');
+});

@@ -2739,6 +2739,10 @@ runTest('公式オプション市場は公開種類数・山札警告・補充�
     assert.ok(html.includes('補充履歴（1件）'));
     assert.ok(html.includes('A×2、&lt;B&gt;'));
     assert.ok(html.includes('13ターン目・&lt;Alice&gt;の建設後'));
+    const sameName = context.UiBuildMenu.buildMarketStatusHtml({
+        mode: 'ten-type', deck: [], refillHistory: [{ playerIndex: 1, cardNames: ['A'] }],
+    }, { A: 1 }, [{ name: '街' }, { name: '街' }]);
+    assert.ok(sameName.includes('席2 · 街の建設後'));
     assert.ok(html.includes('class="market-deck-gauge"'));
     assert.ok(html.includes('style="width:75%"'));
     assert.ok(html.includes('class="market-status-icon"'));

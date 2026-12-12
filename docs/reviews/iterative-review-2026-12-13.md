@@ -190,3 +190,14 @@ Chromium 360×780、5人戦。再戦拒否はテスト用ソケットでエラ�
 |---|---|
 |![同名のナビ](iterative-20261213/nav-before.png)|![席付きのナビ](iterative-20261213/nav-after.png)|
 |![相手の離脱後も同意待ち](iterative-20261213/decline-before.png)|![再戦できない理由を表示](iterative-20261213/decline-after.png)|
+
+## 第16周　2件
+
+第15周の PR #62 は8件成功。ローカルの静的検査、既定373ファイル、PWA、2画面のオンラインも成功した。4bc88b83 の1,919ファイルを棚卸し。
+
+- 中　第15周の同名表示に類似する別経路。カード卓で同名の2人が森林を発動すると両方が「空 +1コイン」になり、600px以下では上部の席番号も非表示だった。js/uiCardBoard.js、cardBoardField.js、styles/12-card-table-layout.css で発動・所有者・建設・手番・街と上部の席を区別。市場の補充履歴、操作待ちガイド、手番切替、処理待ちにも席名を適用した。照合するログの元の名前は維持。Chromium 390×844 の3人戦で同名2席の番号の可視性と各席の収支をテスト。ui-card-board、ui-tutorial、ui-game-status-view、ui でも確認。
+- 中　scripts/eval-rl-head-to-head.js。中断指定時も後続構成の評価を続けていた。枯渇した構成まで集計して終了し、未指定時は従来どおり全構成を実行。対JSとモデル評価の指定伝達も照合。eval-rl-head-to-head で指定有無を含む8件成功。前周の未対戦席集計とは異なる処理。
+
+|修正前|修正後|
+|---|---|
+|![上部の同名2席](iterative-20261213/forest-before.png)|![上部の同名のみ席番号を表示](iterative-20261213/forest-after.png)|
