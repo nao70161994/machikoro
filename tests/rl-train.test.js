@@ -5,6 +5,24 @@ const os = require('os');
 const fs = require('fs');
 const { runTest } = require('./helpers/test-utils');
 
+runTest('rl train: 遊園地の追加手番だけ直前の出目をJSと同じく保持する', () => {
+    runPython(`
+from scripts.rl.game_env import MachikoroEnv, PHASE_ROLL
+for count in (2, 4):
+    env = MachikoroEnv(player_count=count)
+    turn = env.turn_count
+    env.had_ap_at_roll = True
+    env.last_dice, env.last_d1, env.last_d2 = 6, 3, 3
+    env._do_next_turn()
+    assert (env.current, env.turn_count, env.phase) == (0, turn, PHASE_ROLL)
+    assert (env.last_dice, env.last_d1, env.last_d2) == (6, 3, 3)
+    assert not env.had_ap_at_roll
+    env._do_next_turn()
+    assert (env.current, env.turn_count) == (1, turn + 1)
+    assert (env.last_dice, env.last_d1, env.last_d2) == (0, 0, 0)
+`);
+});
+
 runTest('rl train: 複数RL席のログとCSVは勝者indexを使い全席RLを順位から除く', () => {
     runPython(`
 from scripts.rl.train import _build_metrics_rows, _format_js_eval_summary, _score_js_entries
