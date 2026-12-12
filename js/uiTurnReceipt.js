@@ -9,13 +9,18 @@ const UiTurnReceipt = (() => {
         if (!receipt.dice && !receipt.important.length && !receipt.activations.length &&
                 !receipt.balances.length && !receipt.unparsed.length && !receipt.incomplete) return '';
         const escape = value => escapeHtml(String(value));
+        const names = (receipt.participantNames || []).slice();
+        for (const balance of receipt.balances) {
+            if (!names[balance.index]) names[balance.index] = balance.name;
+        }
+        const labels = names.map((value, index) => names.some((other, seat) => seat !== index && other === value)
+            ? `席${index + 1} · ${value}` : value);
         const name = index => index === 'pool' ? '分配プール' : index === null ? '銀行'
-            : receipt.participantNames?.[index] || receipt.balances.find(balance => balance.index === index)?.name ||
-                (Number.isInteger(index) ? `席${index + 1}` : '');
+            : labels[index] || (Number.isInteger(index) ? `席${index + 1}` : '');
         const shortName = index => Number.isInteger(index) ? `席${index + 1}` : name(index);
         const important = receipt.important.map(event => `<li class="plaza-important-event plaza-important-${event.kind}">${escape(event.message)}</li>`).join('');
         const dice = receipt.dice ? `<p class="plaza-receipt-dice">出目 ${escape(receipt.dice.values.join('+') || receipt.dice.base)}${receipt.dice.values.length > 1 ? `=${escape(receipt.dice.base)}` : ''}${receipt.dice.harbor ? ` → ${escape(receipt.dice.effective)}（港）` : ''}${receipt.dice.rerolled ? '（振り直し）' : ''}</p>` : '';
-        const balances = receipt.balances.map(balance => `<li data-receipt-player-index="${balance.index}">${escape(balance.name)}：受け取り${escape(balance.income)} / 支払い${escape(balance.payment)}（施設効果 ${balance.facilityNet >= 0 ? '+' : ''}${escape(balance.facilityNet)}）</li>`).join('');
+        const balances = receipt.balances.map(balance => `<li data-receipt-player-index="${balance.index}">${escape(name(balance.index))}：受け取り${escape(balance.income)} / 支払い${escape(balance.payment)}（施設効果 ${balance.facilityNet >= 0 ? '+' : ''}${escape(balance.facilityNet)}）</li>`).join('');
         const activations = receipt.activations.map(event => {
             const route = `${name(event.from)} → ${name(event.to)}`;
             const sign = event.to === null ? '-' : event.from === null ? '+' : '';
@@ -36,7 +41,7 @@ const UiTurnReceipt = (() => {
             ? receipt.balances.find(balance => balance.index === receipt.actorIndex &&
                 Number.isSafeInteger(balance.facilityNet) && balance.facilityNet >= 5) : null;
         const incomeSpotlight = incomeBalance
-            ? `<div class="cardboard-income-spotlight" role="group" aria-label="${escape(`${incomeBalance.name}、施設の収支プラス${incomeBalance.facilityNet}コイン`)}"><svg class="cardboard-income-coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#coin"></use></svg><span class="cardboard-income-caption"><strong>${escape(incomeBalance.name)}</strong><span>施設の収支</span></span><strong class="cardboard-income-amount">+${escape(incomeBalance.facilityNet)}<span>コイン</span></strong></div>` : '';
+            ? `<div class="cardboard-income-spotlight" role="group" aria-label="${escape(`${name(incomeBalance.index)}、施設の収支プラス${incomeBalance.facilityNet}コイン`)}"><svg class="cardboard-income-coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#coin"></use></svg><span class="cardboard-income-caption"><strong>${escape(name(incomeBalance.index))}</strong><span>施設の収支</span></span><strong class="cardboard-income-amount">+${escape(incomeBalance.facilityNet)}<span>コイン</span></strong></div>` : '';
         const shortBalances = receipt.balances.map(balance => {
             const net = balance.income - balance.payment;
             const outcome = net > 0 ? 'gain' : net < 0 ? 'loss' : 'even';

@@ -267,3 +267,23 @@ runTest('ui pending menu は引越し屋の絵柄選択を解決用selectと同�
     assert.strictEqual(controller.select(game, 'moverCardSelect', 0), false);
     assert.deepStrictEqual(controller.selections(game), {});
 });
+
+runTest('同名で同じ所持金と施設の相手も追加効果の表示と読み上げで席を区別する', () => {
+    const game = makeGame();
+    game.players.push(makePlayer('<Bob>', ['牧場']));
+    for (const illustrated of [true, false]) {
+        const args = [game, escapeHtml, {}, {}, illustrated, () => ''];
+        const tv = UiPendingMenu.buildPendingTvHtml(...args);
+        const mover = UiPendingMenu.buildPendingMoverHtml(...args);
+        const business = UiPendingMenu.buildPendingBusinessHtml(...args);
+        for (const index of [1, 2]) {
+            const label = `席${index + 1} · &lt;Bob&gt;`;
+            const prefix = `data-target-index="${index}"${illustrated ? ' aria-label="' : '>'}`;
+            assert.ok(tv.includes(prefix + label));
+            assert.ok(mover.includes(prefix + label));
+            assert.ok(business.includes(`class="bc-label">${label}の施設：`));
+            assert.ok(business.includes(`data-target-index="${index}">⇄ ${label}と交換`));
+        }
+    }
+    assert.deepStrictEqual(game.players.map(player => player.name), ['Alice', '<Bob>', '<Bob>']);
+});

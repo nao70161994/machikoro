@@ -96,18 +96,26 @@ const UiPendingMenu = (() => {
             : '🪙';
     }
 
-    function pendingPlayerChoiceHtml(player, index, action, actionLabel, detailHtml, escapeHtml, illustrated, fallbackSuffix = actionLabel) {
-        const name = escapeHtml(player.name);
+    function pendingTargets(game) {
+        return game.players.map((player, index) => {
+            const duplicate = game.players.some((other, seat) => seat !== index && other.name === player.name);
+            const label = duplicate ? `席${index + 1} · ${player.name}` : player.name;
+            return { player, index, label };
+        }).filter(target => target.index !== game.currentPlayerIndex);
+    }
+
+    function pendingPlayerChoiceHtml(label, index, action, actionLabel, detailHtml, escapeHtml, illustrated, fallbackSuffix = actionLabel) {
+        const name = escapeHtml(label);
         if (!illustrated) return `<button data-action="${action}" data-target-index="${index}">${name}${escapeHtml(fallbackSuffix)}</button>`;
         return `<button class="pending-player-choice" data-action="${action}" data-target-index="${index}" aria-label="${name}、${escapeHtml(actionLabel)}"><span class="pending-player-avatar" aria-hidden="true">${index + 1}</span><span class="pending-player-copy"><span class="pending-player-name">${name}</span><span class="pending-player-detail">${detailHtml}</span></span></button>`;
     }
 
     function buildPendingTvHtml(game, escapeHtml, _landmarkNames, _businessSelections, useSunsetIcons) {
-        const others = game.players.map((p, i) => ({ p, i })).filter(({ i }) => i !== game.currentPlayerIndex);
+        const others = pendingTargets(game);
         const coinMark = pendingCoinMarkHtml(useSunsetIcons);
-        return `<div class="pending-box">${pendingHeadingHtml('tv-station', '📺', 'テレビ局：コインを奪う相手を選んでください', useSunsetIcons)}${pendingInspectHintHtml()}${others.map(({ p, i }) => {
-            const coins = Number.isSafeInteger(p.coins) && p.coins >= 0 ? p.coins : 0;
-            return pendingPlayerChoiceHtml(p, i, 'resolveTV', `コインを奪う相手・所持${coins}コイン`, `${coinMark} 所持 ${coins}コイン`, escapeHtml, useSunsetIcons, `（${coinMark}${coins}）`);
+        return `<div class="pending-box">${pendingHeadingHtml('tv-station', '📺', 'テレビ局：コインを奪う相手を選んでください', useSunsetIcons)}${pendingInspectHintHtml()}${others.map(({ player, index, label }) => {
+            const coins = Number.isSafeInteger(player.coins) && player.coins >= 0 ? player.coins : 0;
+            return pendingPlayerChoiceHtml(label, index, 'resolveTV', `コインを奪う相手・所持${coins}コイン`, `${coinMark} 所持 ${coins}コイン`, escapeHtml, useSunsetIcons, `（${coinMark}${coins}）`);
         }).join("")}</div>`;
     }
 
@@ -133,22 +141,22 @@ const UiPendingMenu = (() => {
         ).join("");
     }
 
-    function buildBusinessTargetExchangeHtml(player, playerIndex, escapeHtml, selections = {}, useSunsetIcons = false, renderFacilityArt) {
+    function buildBusinessTargetExchangeHtml(player, playerIndex, escapeHtml, selections = {}, useSunsetIcons = false, renderFacilityArt, label = player.name) {
         const inputId = `theirCardSelect_${playerIndex}`;
         const labelId = `businessTargetLabel_${playerIndex}`;
         const theirCards = businessCardOptionsForPlayer(player);
         const theirDefaultIdx = selectedBusinessIndex(theirCards, inputId, selections);
         const theirChips = buildBusinessCardChipGroupHtml(player, theirCards, inputId, escapeHtml, theirDefaultIdx, useSunsetIcons, renderFacilityArt);
-        return `<div class="bc-target-group"><p id="${labelId}" class="bc-label">${escapeHtml(player.name)}の施設：</p><div class="bc-chip-group" role="group" aria-labelledby="${labelId}">${theirChips}</div><input type="hidden" id="${inputId}" value="${theirDefaultIdx}"><button class="bc-exchange-btn" data-action="resolveBusiness" data-target-index="${playerIndex}">⇄ ${escapeHtml(player.name)}と交換</button></div>`;
+        return `<div class="bc-target-group"><p id="${labelId}" class="bc-label">${escapeHtml(label)}の施設：</p><div class="bc-chip-group" role="group" aria-labelledby="${labelId}">${theirChips}</div><input type="hidden" id="${inputId}" value="${theirDefaultIdx}"><button class="bc-exchange-btn" data-action="resolveBusiness" data-target-index="${playerIndex}">⇄ ${escapeHtml(label)}と交換</button></div>`;
     }
 
     function buildPendingBusinessHtml(game, escapeHtml, landmarkNames, selections = {}, useSunsetIcons = false, renderFacilityArt) {
         const current = game.currentPlayer();
         const myCards = businessCardOptionsForPlayer(current);
-        const others = game.players.map((p, i) => ({ p, i })).filter(({ i }) => i !== game.currentPlayerIndex);
+        const others = pendingTargets(game);
         const myDefaultIdx = selectedBusinessIndex(myCards, 'myCardSelect', selections);
         const myChips = buildBusinessCardChipGroupHtml(current, myCards, 'myCardSelect', escapeHtml, myDefaultIdx, useSunsetIcons, renderFacilityArt);
-        const othersHtml = others.map(({ p, i }) => buildBusinessTargetExchangeHtml(p, i, escapeHtml, selections, useSunsetIcons, renderFacilityArt)).join("");
+        const othersHtml = others.map(({ player, index, label }) => buildBusinessTargetExchangeHtml(player, index, escapeHtml, selections, useSunsetIcons, renderFacilityArt, label)).join("");
         return `<div class="pending-box">${pendingHeadingHtml('business-center', '🏢', 'ビジネスセンター：施設を交換できます', useSunsetIcons)}<section class="bc-step" aria-labelledby="businessGiveHeading"><h3 id="businessGiveHeading" class="bc-step-title">1. 渡す自分の施設</h3><p class="bc-step-help">交換に出す施設を1つ選んでください。</p><div class="bc-chip-group" role="group" aria-labelledby="businessGiveHeading">${myChips}</div><input type="hidden" id="myCardSelect" value="${myDefaultIdx}"></section><section class="bc-step" aria-labelledby="businessReceiveHeading"><h3 id="businessReceiveHeading" class="bc-step-title">2. 受け取る相手の施設</h3><p class="bc-step-help">欲しい施設を選び、その相手の交換ボタンを押してください。</p>${othersHtml}</section><button data-action="skipBusiness">使用しない</button></div>`;
     }
 
@@ -175,14 +183,14 @@ const UiPendingMenu = (() => {
     function buildPendingMoverHtml(game, escapeHtml, _landmarkNames, selections = {}, useSunsetIcons, renderFacilityArt) {
         const current = game.currentPlayer();
         const myCards = current.getMinorCards().map(card => ({ card, index: current.cards.indexOf(card) }));
-        const others = game.players.map((p, i) => ({ p, i })).filter(({ i }) => i !== game.currentPlayerIndex);
+        const others = pendingTargets(game);
         const illustrated = useSunsetIcons && typeof renderFacilityArt === 'function';
         const selectedIndex = selectedBusinessIndex(myCards, 'moverCardSelect', selections);
         const choices = illustrated
             ? `<h3 id="moverGiveHeading" class="bc-step-title">1. 渡す施設</h3><div class="bc-chip-group" role="group" aria-labelledby="moverGiveHeading">${buildBusinessCardChipGroupHtml(current, myCards, 'moverCardSelect', escapeHtml, selectedIndex, true, renderFacilityArt)}</div>`
             : '<p><label for="moverCardSelect">渡す施設：</label></p>';
         const recipientHeading = illustrated ? '<h3 class="bc-step-title">2. 受け取る相手</h3>' : '';
-        return `<div class="pending-box">${pendingHeadingHtml('mover', '🚚', '引越し屋：渡す施設と相手を選んでください', useSunsetIcons)}${choices}<select id="moverCardSelect"${illustrated ? ' hidden aria-hidden="true" tabindex="-1"' : ''}>${myCards.map(({ card, index }) => `<option value="${index}"${illustrated && index === selectedIndex ? ' selected' : ''}>${escapeHtml(card.name)}${current.isDormant(card) ? '（休業中）' : ''}</option>`).join("")}</select>${recipientHeading}${others.map(({ p, i }) => pendingPlayerChoiceHtml(p, i, 'resolveMover', '施設を渡す相手', '選択した施設をこの街へ渡します', escapeHtml, illustrated, 'に渡す')).join("")}</div>`;
+        return `<div class="pending-box">${pendingHeadingHtml('mover', '🚚', '引越し屋：渡す施設と相手を選んでください', useSunsetIcons)}${choices}<select id="moverCardSelect"${illustrated ? ' hidden aria-hidden="true" tabindex="-1"' : ''}>${myCards.map(({ card, index }) => `<option value="${index}"${illustrated && index === selectedIndex ? ' selected' : ''}>${escapeHtml(card.name)}${current.isDormant(card) ? '（休業中）' : ''}</option>`).join("")}</select>${recipientHeading}${others.map(({ index, label }) => pendingPlayerChoiceHtml(label, index, 'resolveMover', '施設を渡す相手', '選択した施設をこの街へ渡します', escapeHtml, illustrated, 'に渡す')).join("")}</div>`;
     }
 
     function buildPendingRenovationHtml(game, escapeHtml, landmarkNames, _businessSelections, useSunsetIcons, renderFacilityArt) {
