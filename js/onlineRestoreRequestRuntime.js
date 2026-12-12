@@ -1,6 +1,18 @@
 'use strict';
 
 function createOnlineRestoreRequestRuntime(dependencies = {}) {
+    function signedBundle(bundle) {
+        const { restoreAudit, stateSnapshot } = bundle;
+        if (!restoreAudit?.signed || !stateSnapshot) return bundle;
+        const gameStartPayload = { ...bundle.gameStartPayload };
+        // The client storage schema and the live replay cursor are not part
+        // of the server start payload that accompanied the signed snapshot.
+        delete gameStartPayload.schemaVersion;
+        const seq = restoreAudit.signedStartSeq ?? stateSnapshot.actionSeq;
+        if (Number.isSafeInteger(seq)) gameStartPayload.actionSeq = seq;
+        return { ...bundle, gameStartPayload };
+    }
+
     function readLocalRestoreBundle() {
         try {
             if (dependencies.isRestoreBundleIncomplete()) return null;
@@ -30,7 +42,7 @@ function createOnlineRestoreRequestRuntime(dependencies = {}) {
         const session = dependencies.getSession();
         const payload = {
             roomId: session.myRoomId,
-            gameStartPayload: bundle.gameStartPayload,
+            gameStartPayload: signedBundle(bundle).gameStartPayload,
             stateSnapshot: bundle.stateSnapshot,
             actionLog: bundle.actionLog,
             restoreAudit: bundle.restoreAudit,
@@ -101,7 +113,7 @@ function createOnlineRestoreRequestRuntime(dependencies = {}) {
         const currentSocket = session.socket;
         const bundle = readLocalRestoreBundle();
         if (!bundle || bundle.gameStartPayload.hostlessRestoreGeneration !== generation) return false;
-        const payload = dependencies.buildHostlessRestoreCandidate(bundle, onlineHostlessRestoreIdentity());
+        const payload = dependencies.buildHostlessRestoreCandidate(signedBundle(bundle), onlineHostlessRestoreIdentity());
         if (!payload || !currentSocket || currentSocket.connected === false) return false;
         dependencies.submitHostlessRestoreCandidate(payload, currentSocket);
         return true;

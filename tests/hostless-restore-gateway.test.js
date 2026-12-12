@@ -106,7 +106,7 @@ runTest('gatewayは検証済みbundleをserver canonical snapshotとhashへ変�
 runTest('client専用schemaを除外してserver署名snapshotを検証する', () => {
     const secret = 'hostless-test-secret';
     const stateSnapshot = { actionSeq: 7 };
-    const serverGameStart = startPayload();
+    const serverGameStart = { ...startPayload(), gameGeneration: 2 };
     delete serverGameStart.schemaVersion;
     delete serverGameStart.ignoredFutureField;
     const restoreAudit = buildSignedRestoreAuditRecord('ROOM01', {
@@ -136,6 +136,7 @@ runTest('client専用schemaを除外してserver署名snapshotを検証する', 
         restoreAudit,
     }));
     assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.candidate.payload.gameStartPayload.gameGeneration, 2);
     assert.strictEqual(result.candidate.payload.gameStartPayload.schemaVersion, undefined);
 });
 

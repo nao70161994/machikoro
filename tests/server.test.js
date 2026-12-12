@@ -3029,6 +3029,26 @@ runTest('server restart restore は署名済みcompact snapshotを完全actionLo
         assert.strictEqual(emitted[0].payload.restoreAudit.roomId, roomId);
         assert.strictEqual(emitted[0].payload.restoreAudit.signed, true);
         assert.strictEqual(typeof emitted[0].payload.restoreAudit.signature, 'string');
+
+        // Persist the compact base, append a signed action and restart again.
+        delete __rooms[roomId];
+        payload.gameStartPayload.actionSeq = 42;
+        payload.restoreAudit = makeRestoreAudit(roomId, payload.gameStartPayload, stateSnapshot);
+        payload.gameStartPayload = { ...payload.gameStartPayload, actionSeq: 43, schemaVersion: 2 };
+        payload.actionLog = signRestoreActionLog(roomId, [
+            { action: 'nextTurn', playerIndex: 0, seq: 43, data: {} },
+        ], stateSnapshot);
+        const runtime = require('../js/onlineRestoreRequestRuntime').create({
+            getSession: () => ({ myRoomId: roomId, myOriginalPlayerIndex: 0, myPlayerName: 'Alice',
+                reconnectToken, socket: { connected: true } }),
+            encodeRecreateRoomPayload: value => ({ ok: true, value }),
+            recreateRoom: value => handleRecreateRoom({ emit: socket.emit, join: socket.join, id: 'socket-after-restart' }, value),
+        });
+        runtime.sendRecreateRoomFromBundle(payload);
+        assert.strictEqual(payload.gameStartPayload.actionSeq, 43);
+        assert.ok(__rooms[roomId], String(emitted.at(-1)?.payload));
+        assert.strictEqual(__rooms[roomId].actionSeq, 43);
+        assert.strictEqual(__rooms[roomId].canonicalMirror.game.currentPlayerIndex, 1);
     } finally {
         delete __rooms[roomId];
     }

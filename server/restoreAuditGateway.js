@@ -32,11 +32,15 @@ function makeRestoreAuditGateway(dependencies = {}) {
     );
 
     function buildRestoreSnapshotAudit(roomId, gameStartPayload, stateSnapshot, now = Date.now()) {
-        return buildSignedRestoreAuditRecord(
+        const record = buildSignedRestoreAuditRecord(
             roomId,
             buildRestoreSnapshotAuditPayload(gameStartPayload, stateSnapshot),
             restoreAuditBuildOptions(now)
         );
+        // Rejoin can sign a snapshot after the room has already advanced.
+        // This hint only reconstructs the original payload. Verification stays exact.
+        return record?.signed && Number.isSafeInteger(gameStartPayload?.actionSeq)
+            ? { ...record, signedStartSeq: gameStartPayload.actionSeq } : record;
     }
 
     function isVerifiedClientRestoreSnapshot(roomId, gameStartPayload, stateSnapshot, restoreAudit) {
