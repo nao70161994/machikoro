@@ -37,6 +37,10 @@ function createOnlineAppErrorRuntime(dependencies = {}) {
         }
         const cleanupSelection = dependencies.selectTerminalCleanup(session.isReconnectingOnline);
         if (cleanupSelection.cleanup) dependencies.runTerminalCleanup(cleanupSelection);
+        if (!cleanupSelection.cleanup && session.myRoomId && !session.isOnlineGame && !session.isReconnectingOnline) {
+            dependencies.setLobbyStatusText(`❌ ${message}`);
+            return;
+        }
         dependencies.setStatusText(`❌ ${message}`);
     }
 
