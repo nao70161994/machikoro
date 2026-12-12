@@ -1,3 +1,4 @@
+const { parseNumericSetting } = require('./gameSettings');
 const { leaveRoomMembership } = require('./roomSocketRuntime');
 const { planCreateRoomAdmission, planJoinRoomAdmission } = require('./lobbyAdmission');
 
@@ -50,7 +51,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
         socket.hostlessRestoreVersion = hostlessRestoreVersion === 1 ? 1 : 0;
         playerName = sanitizeName(playerName);
         if (!playerName) { emitAppError(socket, '名前が無効です'); return; }
-        playerCount = Number(playerCount);
+        playerCount = parseNumericSetting(playerCount);
         if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 10) {
             emitAppError(socket, 'プレイヤー数が無効です');
             return;
@@ -175,7 +176,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
     socket.on('removeWaitingPlayer', payload => {
         if (!requirePlainSocketPayload(socket, payload)) return;
         const roomId = typeof payload.roomId === 'string' ? payload.roomId.trim().toUpperCase() : '';
-        const playerIndex = Number(payload.playerIndex);
+        const playerIndex = parseNumericSetting(payload.playerIndex);
         const room = rooms[roomId];
         if (!room || room.started || socket.roomId !== roomId ||
                 socket.playerIndex !== room.hostPlayerIndex ||
@@ -280,7 +281,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
             return;
         }
         if (payload.action === 'slots') {
-            const delta = Number(payload.delta);
+            const delta = parseNumericSetting(payload.delta);
             if (delta !== 1 && delta !== -1) {
                 emitAppError(socket, '参加枠の変更が無効です');
                 return;

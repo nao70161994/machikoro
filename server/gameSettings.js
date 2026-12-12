@@ -1,5 +1,11 @@
 'use strict';
 
+function parseNumericSetting(value) {
+    if (typeof value === 'number') return value;
+    if (typeof value !== 'string' || value.trim() === '') return NaN;
+    return Number(value);
+}
+
 function cpuDifficultyLabel(difficulty) {
     if (difficulty === 'weak') return '弱';
     if (difficulty === 'normal') return '普';
@@ -61,7 +67,7 @@ function makeGameSettings({ cardNames, allowedCpuDifficulties, allowedRlModelIds
     }
 
     function normalizeCpuSpeed(cpuSpeed) {
-        const value = Number(cpuSpeed);
+        const value = parseNumericSetting(cpuSpeed);
         if (!Number.isFinite(value)) return 1500;
         return Math.max(0, Math.min(5000, Math.floor(value)));
     }
@@ -89,5 +95,6 @@ function makeGameSettings({ cardNames, allowedCpuDifficulties, allowedRlModelIds
     };
 }
 
+makeGameSettings.parseNumericSetting = parseNumericSetting;
 makeGameSettings.cpuDifficultyLabel = cpuDifficultyLabel;
 module.exports = makeGameSettings;

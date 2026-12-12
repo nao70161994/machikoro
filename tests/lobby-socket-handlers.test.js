@@ -434,3 +434,30 @@ runTest('待機室の使用カード変更は現hostだけを許可し全員の�
     host.handlers.manageWaitingRoom({ ...selection, enabledCards: ['牧場'] });
     assert.deepStrictEqual(room.enabledCards, ['麦畑']);
 });
+
+runTest('待機室の数値欄は数値文字列を受理し配列やオブジェクトを変換せず拒否する', () => {
+    const { rooms, trace, dependencies } = makeRuntime();
+    const host = makeSocket('host', trace);
+    registerLobbySocketHandlers(host, dependencies);
+    const roomId = 'ROOM01';
+    for (const playerCount of [[2], { toString: null }]) {
+        host.handlers.createRoom({ playerName: 'host', playerCount });
+        assert.strictEqual(trace.at(-1)[0], 'error');
+        assert.strictEqual(rooms[roomId], undefined);
+    }
+    host.handlers.createRoom({ playerName: 'host', playerCount: '2' });
+    const room = rooms[roomId];
+    room.players.push({ id: 'guest', index: 1, name: 'guest' });
+    for (const value of [true, [1], null, ' ', { toString: null }]) {
+        host.handlers.removeWaitingPlayer({ roomId, playerIndex: value });
+        assert.strictEqual(trace.at(-1)[0], 'error');
+        assert.strictEqual(room.players.length, 2);
+        host.handlers.manageWaitingRoom({ roomId, action: 'slots', delta: value });
+        assert.strictEqual(trace.at(-1)[0], 'error');
+        assert.strictEqual(room.maxPlayers, 2);
+    }
+    host.handlers.removeWaitingPlayer({ roomId, playerIndex: '1' });
+    assert.strictEqual(room.players.length, 1);
+    host.handlers.manageWaitingRoom({ roomId, action: 'slots', delta: '1' });
+    assert.strictEqual(room.maxPlayers, 3);
+});
