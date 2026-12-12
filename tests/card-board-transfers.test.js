@@ -506,6 +506,21 @@ runTest('owner金額の一括配置は名前と障害物と他badgeを避け全�
     assert.deepStrictEqual(CardBoardTransfers.placeNetBadges([], bounds, []), []);
 });
 
+runTest('収支札の格子は同幅の席でも所属を区別し、異なる幅と上下2pxの隙間を守る', () => {
+    const box = (left, top, right, bottom) => ({ left, top, right, bottom });
+    const owners = [0, 1, 2].map(owner => ({
+        owner, width: owner === 1 ? 64 : 36, anchor: box(owner * 100, 75, owner * 100 + 20, 95),
+    }));
+    const bounds = box(0, 0, 300, 100);
+    const obstacles = [box(0, 0, 300, 34), box(0, 64, 300, 100),
+        ...owners.map(({ owner }) => box(owner * 100, 34, owner * 100 + 8, 64))];
+    const plan = CardBoardTransfers.placeNetBadges(owners, bounds, obstacles);
+    assert.deepStrictEqual(plan.map(({ owner, left, top, right }) => [owner, left, top, right]),
+        [[0, 12, 36, 48], [1, 120, 36, 184], [2, 216, 36, 252]]);
+    obstacles[0].bottom += 0.5;
+    assert.strictEqual(CardBoardTransfers.placeNetBadges(owners, bounds, obstacles), null);
+});
+
 runTest('自動coinの終点は所有者の文字と金額札を避け画面内で市場側へ寄る', () => {
     const name = { left: 100, top: 100, width: 100, height: 20 };
     const clip = { left: 0, top: 0, width: 600, height: 400 };

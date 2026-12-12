@@ -124,7 +124,9 @@ test(`標準CPUの一括結果は7収支routeを手番内に完走する ${viewp
                             from: element.dataset.from, to: element.dataset.to,
                             amount: Number(element.dataset.amount), mode: element.dataset.mode, routeLabelDisplay: getComputedStyle(element, '::after').display,
                             subjects: JSON.parse(element.dataset.subjects || '[]'), text: element.textContent };
-                        record('transfer-created', { ...data, delay: timing?.delay, duration: timing?.duration,
+                        const layer = element.closest('.cardboard-transfers');
+                        record('transfer-created', { ...data, geometryMs: Number(layer?.dataset.netGeometryMs),
+                            plannerMs: Number(layer?.dataset.netPlannerMs), delay: timing?.delay, duration: timing?.duration,
                             startTime: animation?.startTime, documentTime: document.timeline.currentTime });
                         if (animation) {
                             animation.finished.then(() => record('transfer-finished', data))

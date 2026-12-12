@@ -645,3 +645,47 @@ runTest('予約席の再接続で共通スキーマがなければ予約を維�
     fixture.handlers.rejoinRoom({ ...validPayload, gameSchemaCapabilities: v1 });
     assert.strictEqual(fixture.room.players[1].id, 'new-socket');
 });
+
+runTest('認証済みの再接続でのみホスト再選出と旧世代猶予削除の保存を再試行できる', () => {
+    for (const reselect of [true, false]) {
+        const player = { id: null, index: 1, name: 'Bob' };
+        if (!reselect) Object.assign(player, { previousReconnectTokenGeneration: 0, previousReconnectTokenHash: 'old' });
+        const attempts = [];
+        let available = false;
+        const fixture = makeFixture({
+            isRoomHostConnected: () => !reselect,
+            hashReconnectToken: value => value === 'token' ? 'hash' : 'invalid',
+            resolveRejoinPlayer() { player.id = fixture.socket.id; return player; },
+            persistRoomCanonicalState(_id, room, reason) {
+                attempts.push(reason);
+                if (available) return { ok: true };
+                room.canonicalStateUnavailable = true;
+                return { errorCode: 'CANONICAL_STATE_UNAVAILABLE' };
+            },
+        });
+        Object.assign(fixture.room, { hostPlayerIndex: 0, players: [player] });
+        const join = fixture.handlers.rejoinRoom;
+        join(validPayload);
+        assert.strictEqual(player.id, null);
+        assert.strictEqual(fixture.socket.roomId, null);
+        assert.strictEqual(fixture.room.hostPlayerIndex, 0);
+        assert.strictEqual(fixture.room.canonicalStateUnavailable, true);
+        assert.strictEqual('previousReconnectTokenHash' in player, false);
+        join({ ...validPayload, reconnectToken: 'wrong' });
+        assert.strictEqual(attempts.length, 1);
+        join(validPayload);
+        assert.strictEqual(attempts.length, 2);
+        assert.strictEqual(fixture.room.canonicalStateUnavailable, true);
+        assert(!fixture.events.some(event => event[1] === 'rejoinData'));
+        available = true;
+        join(validPayload);
+        assert.strictEqual(fixture.room.hostPlayerIndex, reselect ? 1 : 0);
+        assert.strictEqual(fixture.room.canonicalStateUnavailable, undefined);
+        assert.strictEqual(player.id, fixture.socket.id);
+        assert.strictEqual(fixture.events.filter(event => event[1] === 'rejoinData').length, 1);
+    }
+    const blocked = makeFixture({ persistRoomCanonicalState() { assert.fail('unrelated write failure'); } });
+    blocked.room.canonicalStateUnavailable = true;
+    blocked.handlers.rejoinRoom(validPayload);
+    assert(!blocked.events.some(event => event[0] === 'join'));
+});

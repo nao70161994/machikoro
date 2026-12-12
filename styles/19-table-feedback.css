@@ -23,19 +23,24 @@
         background: linear-gradient(110deg, transparent 38%, #fff9cfcc 50%, transparent 62%) 100% 0 / 300% 100%;
         animation: landmark-glint calc(850ms * var(--effect-speed-scale)) ease-in-out both;
     }
-    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .cardboard-transfer[data-mode="parallel"]::after {
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .cardboard-transfer[data-mode="parallel"]::before {
         content: "";
         display: block;
         position: absolute;
-        inset: 0;
-        background: linear-gradient(105deg, transparent 35%, #fffbe5 50%, transparent 65%) 100% 0 / 300% 100%;
-        animation: landmark-glint calc(420ms * var(--effect-speed-scale)) linear 2 both;
+        /* Slide the same three-coin-wide gradient inside the clipped coin. */
+        inset: 0 0 0 -200%;
+        background: linear-gradient(105deg, transparent 35%, #fffbe5 50%, transparent 65%);
+        animation: coin-glint calc(420ms * var(--effect-speed-scale)) linear 2 both;
     }
 }
 @keyframes dice-impact {
     0% { opacity: 0; transform: scale(.94); }
     22% { opacity: 1; }
     100% { opacity: 0; transform: scale(1.38); }
+}
+@keyframes coin-glint {
+    from { transform: translateX(0); }
+    to { transform: translateX(66.666667%); }
 }
 @keyframes landmark-glint {
     from { background-position: 100% 0; }

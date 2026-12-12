@@ -1,5 +1,19 @@
 'use strict';
 
+// Host changes affect both the epoch and the reconnect payload. Stage both
+// until the store accepts the write, then preserve existing payload references.
+function stageHostChange(room) {
+    const candidate = { ...room };
+    if (room.gameStartPayload) candidate.gameStartPayload = { ...room.gameStartPayload };
+    return candidate;
+}
+
+function commitHostChange(room, candidate) {
+    const { gameStartPayload, ...committed } = candidate;
+    Object.assign(room, committed);
+    if (gameStartPayload) Object.assign(room.gameStartPayload, gameStartPayload);
+}
+
 function leaveRoomMembership(socket, roomId) {
     if (typeof socket.leave === 'function') socket.leave(roomId);
     if (socket.roomId === roomId) {
@@ -74,3 +88,5 @@ function makeRoomSocketRuntime({
 
 module.exports = makeRoomSocketRuntime;
 module.exports.leaveRoomMembership = leaveRoomMembership;
+module.exports.stageHostChange = stageHostChange;
+module.exports.commitHostChange = commitHostChange;

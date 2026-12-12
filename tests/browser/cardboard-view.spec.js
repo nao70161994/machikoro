@@ -380,7 +380,7 @@ test('4人戦の施設発動は全体盤面と補助カード詳細の同じ街�
         window.coinHighlights = [];
         document.addEventListener('animationstart', event => {
             if (event.target.matches('.cardboard-transfer[data-mode="parallel"]')) {
-                window.coinHighlights.push(event.animationName);
+                window.coinHighlights.push([event.animationName, event.pseudoElement]);
             }
         });
         window.rolledFacilityArt = document.querySelector('#cardboardSeats [data-player-index="3"] .cardboard-card .cardboard-art svg');
@@ -393,7 +393,7 @@ test('4人戦の施設発動は全体盤面と補助カード詳細の同じ街�
     await expect(activated).toHaveCount(1);
     await expect(page.locator('#cardboardRoster [data-cardboard-player-index="3"] [data-citizen-seat]')).toHaveAttribute('data-expression', 'celebrate');
     await expect(page.locator('#cardboardDiceReceipt .plaza-receipt-player-net[data-seat-label="席4・"]')).toContainText('+1');
-    await expect.poll(() => page.evaluate(() => window.coinHighlights)).toContain('landmark-glint');
+    await expect.poll(() => page.evaluate(() => window.coinHighlights)).toContainEqual(['coin-glint', '::before']);
     expect(await page.evaluate(() => window.rolledFacilityArt === document.querySelector('#cardboardSeats [data-player-index="3"] .cardboard-card .cardboard-art svg'))).toBe(true);
     await page.locator('#cardboardEventDetails').evaluate(element => { element.open = false; });
     await focusSeat(page, 3);

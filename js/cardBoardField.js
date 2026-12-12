@@ -243,8 +243,8 @@ const CardBoardField = (() => {
             if (!player) continue;
             const displayName = player.name || `席${index + 1}`;
             const seatLabelText = player.name ? `席${index + 1} · ${displayName}` : displayName;
-            const duplicateName = Boolean(player.name) && facts.game.players.some((other, otherIndex) => otherIndex !== index && other.name === player.name);
-            const labelText = duplicateName ? seatLabelText : displayName;
+            const labelText = UiPlayerDisplay.seatDisplayName(facts.game.players, index) || displayName;
+            const duplicateName = labelText !== displayName;
             // Match the actual name rather than reserving a long empty badge.
             const preferredWidth = Math.max(44, Math.min(maximumWidth,
                 Math.ceil(ownerLabelMeasure?.measureText(labelText).width || maximumWidth) + 16));

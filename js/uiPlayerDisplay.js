@@ -100,9 +100,14 @@ const UiPlayerDisplay = (() => {
         return `<span class="landmark-badge ${built ? 'built' : ''}" aria-label="${safeLabel}">${icon} ${safeName}</span>`;
     }
 
+    // A player can enter a name that already looks like a generated seat label.
+    function needsSeatPrefix(name, duplicate) {
+        return Boolean(name) && (duplicate || /^席(?:[1-9]|10)(?:\s|[·・])/u.test(name));
+    }
+
     function seatDisplayName(players, index) {
         const name = players?.[index]?.name || '';
-        return name && players.some((other, seat) => seat !== index && other?.name === name)
+        return needsSeatPrefix(name, players?.some((other, seat) => seat !== index && other?.name === name))
             ? `席${index + 1} · ${name}` : name;
     }
 
@@ -265,6 +270,7 @@ const UiPlayerDisplay = (() => {
         playerKindAccessibleLabel,
         resolvePlayerSetting,
         buildLandmarkBadgeHtml,
+        needsSeatPrefix,
         seatDisplayName,
         playerBoxId,
         buildPlayerNavigationHtml,

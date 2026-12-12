@@ -2,6 +2,16 @@ const fs = require('fs');
 const path = require('path');
 const { modelIdForPath } = require('./eval-rl-models.js');
 
+// 勝率の差・加重平均の丸め誤差だけを判定時に吸収し、報告値は保持する。
+const RATE_EPSILON = 4 * Number.EPSILON;
+
+function screenRecommendation(scope, minimumGames, kind) {
+    // 多人数の4人戦だけでは、3/4/5/10人の昇格評価を代替できない。
+    if (scope === 'mp' || minimumGames < 100) return `advance-${kind}-100`;
+    if (minimumGames < 300) return `advance-${kind}-300`;
+    return `adopt-${kind}`;
+}
+
 function parseArgs(argv) {
     const args = { scope: '', inputDir: '', format: 'text', output: '' };
     for (let i = 0; i < argv.length; i++) {
@@ -361,25 +371,17 @@ function buildReview(options) {
     } else if (specialRegression) {
         recommendation = 'reject-special-regression';
         reasons.push(`特殊pendingが現行モデルより退行した${specialRegressionScenarios.length > 0 ? `: ${specialRegressionScenarios.join(',')}` : ''}`);
-    } else if (lineup.minimumDelta < -0.10) {
+    } else if (lineup.minimumDelta < -0.10 - RATE_EPSILON) {
         recommendation = 'reject-lineup-regression';
         reasons.push('少なくとも1つの対戦条件で現行モデルから10pt超退行した');
     } else if (bootstrapBaselineAdvantage) {
         recommendation = 'reject-strength';
         reasons.push('現行RLの直接優位が95%区間で確認された');
     } else if (bootstrapCandidateAdvantage) {
-        recommendation = minimumGames >= 300
-            ? 'adopt-strength'
-            : minimumGames >= 100
-                ? 'advance-strength-300'
-                : 'advance-strength-100';
+        recommendation = screenRecommendation(scope, minimumGames, 'strength');
         reasons.push('候補の直接優位が95%区間で確認された');
-    } else if (strengthDelta >= -0.05 && strategy.materiallyDifferent) {
-        recommendation = minimumGames >= 300
-            ? 'adopt-diversity'
-            : minimumGames >= 100
-                ? 'advance-diversity-300'
-                : 'advance-diversity-100';
+    } else if (strengthDelta >= -0.05 - RATE_EPSILON && strategy.materiallyDifferent) {
+        recommendation = screenRecommendation(scope, minimumGames, 'diversity');
         reasons.push('強さを概ね維持し、実測戦略差がある');
     } else {
         reasons.push(`${minimumGames}戦では強さ・多様性の採用根拠が不足している`);
@@ -448,6 +450,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+    RATE_EPSILON,
     parseArgs,
     jaccard,
     strategyDifference,
