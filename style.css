@@ -16584,7 +16584,7 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardB
         background: linear-gradient(110deg, transparent 38%, #fff9cfcc 50%, transparent 62%) 100% 0 / 300% 100%;
         animation: landmark-glint calc(850ms * var(--effect-speed-scale)) ease-in-out both;
     }
-    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .cardboard-transfer[data-mode="parallel"]::after {
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .cardboard-transfer[data-mode="parallel"]::before {
         content: "";
         display: block;
         position: absolute;
