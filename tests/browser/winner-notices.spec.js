@@ -135,3 +135,25 @@ test('同名の勝者と他席を320pxの結果画面で識別できる', async 
     await page.screenshot({ path: screenshot, animations: 'disabled' });
     await testInfo.attach('winner-duplicate-seats', { path: screenshot, contentType: 'image/png' });
 });
+
+test('横向きで文字を拡大しても手渡し先を読んで開始できる', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await stubAds(page);
+    await page.goto('/');
+    await page.evaluate(() => {
+        document.documentElement.style.fontSize = '150%';
+        applyHotseatHandoff({ visible: true, playerName: '席2 · プレイヤーあいうえお' });
+    });
+    const card = page.locator('.hotseat-handoff-card');
+    const start = page.locator('#hotseatHandoffButton');
+    await expect(card).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('handoff.png'), animations: 'disabled' });
+    const bounds = await card.boundingBox();
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
+    await expect(page.locator('#hotseatHandoffName')).toBeInViewport();
+    await start.scrollIntoViewIfNeeded();
+    await expect(start).toBeInViewport({ ratio: 0.95 });
+    await start.tap();
+    await expect(card).toBeHidden();
+});

@@ -2342,6 +2342,10 @@ button:not(:disabled):active {
 }
 .hotseat-handoff-card {
     width: min(100%, 420px);
+    box-sizing: border-box;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 28px;
     border: 2px solid #f0c040;
     border-radius: 20px;
@@ -2358,7 +2362,15 @@ button:not(:disabled):active {
 #hotseatHandoffName { display: block; }
 .hotseat-handoff-card p { text-wrap: balance; }
 .pending-box select[hidden] { display: none; }
-.hotseat-handoff-card button { min-height: 48px; margin-top: 12px; }
+.hotseat-handoff-card button { min-height: 48px; margin-top: 12px; text-align: center; }
+@media (max-height: 420px) {
+    .hotseat-handoff-card {
+        width: min(100%, 560px);
+        padding: 12px;
+    }
+    .hotseat-handoff-icon { display: none; }
+    .hotseat-handoff-card h2 { line-height: 1.2; }
+}
 .room-qr-toggle { min-height: 36px; }
 html:is([data-design="sunset"], [data-design="plaza"]) .pending-box .pending-facility-choice {
     display: inline-flex;
