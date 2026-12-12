@@ -51,6 +51,12 @@
 
 /* Overview keeps the full card footprint and enlarges short, high-value labels. */
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card .cardboard-dice[data-dice-count="1"] {
+    /* WebKit reserves 31px for a 25px numeral. Center the band across the
+       top frame and art inset while retaining the common card footprint. */
+    height: 32px;
+    min-height: 32px;
+    margin-block: -2px;
+    line-height: 32px;
     font-size: 25px;
     letter-spacing: .03em;
 }

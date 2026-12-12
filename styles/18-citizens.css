@@ -78,3 +78,13 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardB
     35% { transform: translateY(-3px) rotate(12deg); }
     70% { transform: translateY(-1px) rotate(-14deg); }
 }
+
+/* Keep the near-win marker and the complete balance on the same narrow row. */
+@container cardboard-seat (max-width: 76px) {
+    .cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b {
+        padding-inline: 1px;
+    }
+    .cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b::before {
+        font-size: 8px;
+    }
+}

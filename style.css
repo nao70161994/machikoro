@@ -16520,6 +16520,16 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardB
     70% { transform: translateY(-1px) rotate(-14deg); }
 }
 
+/* Keep the near-win marker and the complete balance on the same narrow row. */
+@container cardboard-seat (max-width: 76px) {
+    .cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b {
+        padding-inline: 1px;
+    }
+    .cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b::before {
+        font-size: 8px;
+    }
+}
+
 /* Secondary feedback stays on the existing roll, replay and purchase clocks. */
 @media (prefers-reduced-motion: no-preference) {
     html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) #diceResult.dice-result-arrival .dice-face:not(.rolling) {
@@ -16573,6 +16583,12 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardB
 
 /* Overview keeps the full card footprint and enlarges short, high-value labels. */
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card .cardboard-dice[data-dice-count="1"] {
+    /* WebKit reserves 31px for a 25px numeral. Center the band across the
+       top frame and art inset while retaining the common card footprint. */
+    height: 32px;
+    min-height: 32px;
+    margin-block: -2px;
+    line-height: 32px;
     font-size: 25px;
     letter-spacing: .03em;
 }
