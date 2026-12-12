@@ -257,6 +257,8 @@ def heuristic_action(env, level: str = 'normal') -> int:
         strong … 期待収入スコアで最良カードを選択
         expert … strong ＋ランドマーク優先・harbor +2 必ず宣言
     """
+    # The JS oracle can change the target, which determines legal business exchanges.
+    oracle = None if level == 'weak' else _oracle_action(env, level)
     valid = env.valid_actions()
     if not valid:
         return ACT_PASS
@@ -264,7 +266,6 @@ def heuristic_action(env, level: str = 'normal') -> int:
     if level == 'weak':
         return random.choice(valid)
 
-    oracle = _oracle_action(env, level)
     if oracle is not None and oracle in valid:
         return oracle
 

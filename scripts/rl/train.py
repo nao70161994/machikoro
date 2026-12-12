@@ -1028,8 +1028,8 @@ def run_imitation_pretraining(
                 break
             state = _encode_for_agent(env, agent)
             _apply_pending_target_choice(env, agent.net, state, epsilon=0.0, greedy=True)
-            mask = action_mask(env)
             teacher = int(heuristic_action(env, player_levels[env.current]))
+            mask = action_mask(env)
             if teacher not in np.where(mask > 0)[0]:
                 valid = env.valid_actions()
                 teacher = int(random.choice(valid))
