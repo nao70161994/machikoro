@@ -87,8 +87,14 @@ function createHarness(options = {}) {
     return { appErrors, broadcasts, room, runtime, socket, timers };
 }
 
+const previousRestore = {
+    restored: true, provisionalRestore: true, hostlessRestoreGeneration: 3,
+    hostlessRestoreCount: 2, hostlessRestoreCandidateCount: 2,
+};
+
 runTest('online rematchは全接続playerの明示同意後だけ世代とtokenを更新して新規開始する', () => {
     const h = createHarness();
+    Object.assign(h.room, previousRestore);
     const first = h.socket('s0', 0);
     const second = h.socket('s1', 1);
     h.runtime.registerSocket(first.target);
@@ -101,6 +107,11 @@ runTest('online rematchは全接続playerの明示同意後だけ世代とtoken�
     assert.strictEqual(second.handlers.requestOnlineRematch({ approved: true }), true);
     assert.strictEqual(h.room.gameGeneration, 1);
     assert.strictEqual(h.room.hostEpoch, 0);
+    assert.strictEqual(h.room.restored, false);
+    assert.strictEqual(h.room.provisionalRestore, false);
+    assert.strictEqual(h.room.hostlessRestoreGeneration, 0);
+    assert.strictEqual(h.room.hostlessRestoreCount, 0);
+    assert.strictEqual(h.room.hostlessRestoreCandidateCount, 0);
     assert.strictEqual(h.room.actionSeq, 0);
     assert.deepStrictEqual(h.room.acceptedClientActions, {});
     assert.deepStrictEqual(h.room.actionLog, []);
@@ -192,11 +203,13 @@ runTest('online rematchは開始commit前の失敗をrollbackし配送失敗後�
 
 runTest('online rematchは正本保存拒否で旧世代を保持し開始を配信しない', () => {
     const h = createHarness({ markRoomGameStarted: () => false });
+    Object.assign(h.room, previousRestore);
     const first = h.socket('s0', 0);
     const second = h.socket('s1', 1);
     h.runtime.request(first.target, { approved: true });
     assert.strictEqual(h.runtime.request(second.target, { approved: true }), false);
     assert.strictEqual(h.room.gameGeneration, 0);
+    for (const [key, value] of Object.entries(previousRestore)) assert.strictEqual(h.room[key], value);
     assert.strictEqual(h.room.players[0].reconnectToken, 'old-token-0');
     assert.strictEqual(h.room.actionSeq, 42);
     assert.strictEqual(h.broadcasts.some(event => event.event === 'gameStart'), false);

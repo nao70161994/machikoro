@@ -1460,6 +1460,17 @@ runTest('renderActiveGameState は通常手番と同一player追加ターンを�
     context.game.turnCount = 3;
     context.renderActiveGameState(players[0]);
     assert.strictEqual(turnStatus.textContent, 'replay-marker');
+
+    context.isReplaying = false;
+    context.cpuPlayers = [null, null];
+    players[0].name = players[1].name;
+    context.game.phase = 'build';
+    context.renderActiveGameState(players[0]);
+    context.game.phase = 'roll';
+    context.game.currentPlayerIndex = 1;
+    context.game.turnCount = 4;
+    context.renderActiveGameState(players[1]);
+    assert.strictEqual(elements.hotseatHandoffName.textContent, '席2 · Bob');
 });
 
 runTest('renderBuildMenu は buildCard/buildLandmark/undoBuild を allowedActions と online gate に同期する', () => {

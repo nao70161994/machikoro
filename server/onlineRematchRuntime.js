@@ -114,6 +114,11 @@ function createOnlineRematchRuntime(dependencies = {}) {
             identity.player.reconnectTokenHash = identity.reconnectTokenHash;
         }
         room.gameGeneration = generation;
+        room.restored = false;
+        room.provisionalRestore = false;
+        room.hostlessRestoreGeneration = 0;
+        room.hostlessRestoreCount = 0;
+        room.hostlessRestoreCandidateCount = 0;
         room.hostEpoch = 0;
         room.actionSeq = 0;
         room.acceptedClientActions = {};

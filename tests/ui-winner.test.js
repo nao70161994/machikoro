@@ -449,3 +449,17 @@ runTest('勝者の顔は元の席を保持し、あと1棟の相手と有効目�
     assert.ok(html.includes('目標 1/2 · 施設 1枚 · あと1棟'));
     assert.ok(!html.includes('目標 2/2 · 施設 0枚 · あと1棟'));
 });
+
+runTest('同名の勝者と他席を元の席番号で区別し結果と共有の並び替えでも維持する', () => {
+    const players = [{ name: '空', coins: 4 }, { name: '陸', coins: 7 }, { name: '空', coins: 1 }];
+    const options = { players, winner: players[2], turnCount: 6, escapeHtml: String, winStreak: 2 };
+    const html = UiWinner.buildWinnerScreenHtml(options);
+    assert.ok(html.includes('winner-title-name">席3 · 空</span>'));
+    assert.ok(html.includes('席1 · 空'));
+    assert.ok(html.includes('席3 · 空 2連勝'));
+    assert.ok(UiWinner.buildWinnerStatusText(options).includes('席3 · 空の勝利'));
+    assert.ok(UiWinner.buildShareText(options).includes('🏆 席3 · 空の勝利'));
+    const model = UiWinner.buildResultCardModel(options);
+    assert.strictEqual(model.winnerName, '席3 · 空');
+    assert.deepStrictEqual(model.standings.map(row => row.name), ['陸', '席1 · 空', '席3 · 空']);
+});

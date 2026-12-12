@@ -744,7 +744,7 @@ class MachikoroEnv:
         # 遊園地：ゾロ目でもう1ターン
         if (self.had_ap_at_roll and
                 self.last_d1 > 0 and self.last_d1 == self.last_d2):
-            self._reset_turn()
+            self._reset_turn(clear_dice=False)
             return
         self.current = (self.current + 1) % len(self.players)
         self.turn_count += 1
@@ -754,7 +754,7 @@ class MachikoroEnv:
             self.done = True
             self.winner = None
 
-    def _reset_turn(self):
+    def _reset_turn(self, *, clear_dice: bool = True):
         self.phase         = PHASE_ROLL
         self.built_this_turn = False
         self.used_reroll   = False
@@ -767,7 +767,8 @@ class MachikoroEnv:
         self.pending_it    = False
         self.pending_action_queue = []
         self.pending_target_index = None
-        self.last_dice = self.last_d1 = self.last_d2 = 0
+        if clear_dice:
+            self.last_dice = self.last_d1 = self.last_d2 = 0
 
     def _remove_one_card(self, player: PlayerState, name: str, prefer_dormant: bool = True) -> bool:
         if player.cards[name] <= 0:
