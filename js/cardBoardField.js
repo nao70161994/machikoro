@@ -964,6 +964,7 @@ const CardBoardField = (() => {
         const owner = Number(card.closest('.cardboard-player')?.dataset.playerIndex);
         const player = facts?.game?.players?.[owner];
         const html = UiCardBoard.buildFacilityConstructionNoticeHtml(player, {
+            players: facts?.game?.players, playerIndex: owner,
             name: card.dataset.cardName, escapeHtml: facts.escapeHtml, renderFacilityArt: UiBuildMenu.renderFacilityArt,
         });
         const viewport = node('cardboardTableViewport');
@@ -2206,6 +2207,7 @@ const CardBoardField = (() => {
             ? construction.message.match(/^(?:🏗️|🏆)\s+(.+)を建設！$/u) : null;
         const constructionPlayer = constructionMatch && game.players[construction.actorIndex];
         const headlineHtml = constructionPlayer ? UiCardBoard.buildConstructionReceiptHtml(constructionPlayer, {
+            players: game.players, playerIndex: construction.actorIndex,
             name: constructionMatch[1], landmark: construction.kind === 'landmark',
             enabledLandmarks, escapeHtml, renderFacilityArt: UiBuildMenu.renderFacilityArt,
         }) : '';

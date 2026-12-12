@@ -354,3 +354,18 @@ assert.strictEqual(UiPlayerDisplay.landmarkLeadChange([0, 0, 0], [0, 1, 0]), 1);
 
 assert(!tenPlayerHtml.includes('player-asset-summary'));
 assert(!compactCpuTurnHtml.includes('player-asset-summary'));
+
+const duplicatePlayers = tenPlayers.map((player, index) => [1, 3].includes(index) ? { ...player, name: '空' } : player);
+const duplicateOptions = {
+    currentPlayerIndex: 0, myPlayerIndex: 0, escapeHtml: String, compactInactive: true,
+    settings: duplicatePlayers.map(() => ({ type: 'human' })), enabledLandmarks: new Set(),
+    compareCardNames: (a, b) => a.localeCompare(b, 'ja'), loanEffect: 'loan',
+};
+const duplicateNavigation = UiPlayerDisplay.buildPlayerNavigationHtml(duplicatePlayers, duplicateOptions);
+const duplicatePanels = UiPlayerDisplay.buildPlayersHtml(duplicatePlayers, duplicateOptions);
+for (const index of [1, 3]) {
+    const label = `席${index + 1} · 空`;
+    assert.ok(duplicateNavigation.includes(`href="#playerBox${index}">${label}</a>`));
+    assert.ok(duplicatePanels.includes(`aria-label="${label}、待機中、人間"`));
+    assert.ok(duplicatePanels.includes(`title="${label}">${label}</span>`));
+}

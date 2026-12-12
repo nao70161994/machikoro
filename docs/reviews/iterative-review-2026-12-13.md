@@ -157,3 +157,36 @@
 |修正前|修正後|
 |---|---|
 |![同意後の通知なし](iterative-20261213/rematch-before.png)|![再戦ボタン上の同意待ち通知](iterative-20261213/rematch-after.png)|
+
+## 第15周　5件
+
+第14周の PR #61 は8件成功。静的・型検査、既定373ファイル、PWA、2画面のオンライン検証が成功した。dc4bde23 の1,915ファイルを棚卸し。
+
+### 第1〜14周の56件からの横展開
+
+件数は再現条件ごとの累計。原因を共有する指摘も含む。同じ条件で直ったものが元に戻った事例は今回確認していない。第9周の旧 seatRange 呼び出しは座席集計変更に伴う互換性の回復。第13周の連勝は第10周で席付き表示名を識別子としても使った問題。以下のテスト名は tests/ 配下の代表例（.test.js を省略）。
+
+|起点の周・原因|比較した経路|関連テスト・結果|
+|---|---|---|
+|1–4 保存先の混同・容量・旧形式|通常保存、別タブ、再参加、退出、全削除、Undo|online-storage、online、client-storage。新規なし|
+|2、5、7、8、10–13 圧縮と世代、復元、ロビー|署名、ホスト変更、復元中のキュー、再戦、予約席、操作拒否、型変換|restore-audit-gateway、online-action-log、rejoin-socket-handler、lobby-socket-handlers。再戦通知は下記1|
+|1、2、4、8、10–14 画面更新、入力、表示名|スクロール、フォーカス、手渡し、結果、選択、詳細、ナビ、各種通知|ui、ui-winner、ui-pending-menu、ui-log-highlight-effects。下記2、3、5|
+|2–7、9、12 収支・ログの解釈|支払符号、残高、主体、相手、施設、名前中の助詞、詳細表示、読み上げ|ui-log-display、ui-plaza-events、ui-game-status-view。下記3|
+|1、5、6、10、12、14 学習環境の状態遷移|休業順、終了、追加手番、交換対象、複製と先読み|rl-train、compare-rl-match-trace。新規なし|
+|2–4、7–9 評価条件と集計|編成、再利用、学習中の評価、通常・直接対戦、席差、旧API|eval-rl-models、eval-rl-vs-js、review-rl-seat-stability。下記4|
+|1 配布物と文書|Gitなしの識別子、任意資産、配布CSS、SW、TWA、lintとCI|static-assets、sw、apk-config、check-static-files。新規なし|
+
+### 類似経路で見つかった指摘
+
+1. 中　第14周の再戦通知。相手の離脱によるサーバー拒否後も同意待ちのまま。js/online.js で再戦エラー3種を結果画面へ送り、切断時の同意・辞退にも説明を表示。online.test.js で確認。
+2. 中　第10・12周の同名表示。5人以上のナビ、プレイヤー詳細、手番や建設通知で同名を識別できない。js/uiPlayerDisplay.js の席名生成を共用。ui-player-display、ui-card-board、ui-plaza-feedback で確認。
+3. 低　第12周の収支。送金の読み上げと試算の本文で同名の受取人や手番を区別できない。js/uiGameStatusView.js、js/uiIncomePreviewPanel.js に同じ席名生成を適用。ui-game-status-view、ui-income-preview-panel で確認。
+4. 低　第7〜9周の席集計。scripts/eval-rl-head-to-head.js の4人1戦で候補が [1]、基準が [null,1]。全席を0初期化し、勝率差は観測席のみで算出。eval-rl-head-to-head で両方の役割を確認。eval-rl-models の games 配列は編成別の試合数で用途が異なる。
+5. 低　第10周の動き軽減。CPU大会リプレイのみ常に滑らかに移動。js/main.js から js/uiCpuTournament.js に表示処理をまとめ、OS・アプリどちらの設定も反映。ui-cpu-tournament で確認。簡易市場とカード卓は既に設定を参照。
+
+Chromium 360×780、5人戦。再戦拒否はテスト用ソケットでエラーを注入して再描画した。
+
+|修正前|修正後|
+|---|---|
+|![同名のナビ](iterative-20261213/nav-before.png)|![席付きのナビ](iterative-20261213/nav-after.png)|
+|![相手の離脱後も同意待ち](iterative-20261213/decline-before.png)|![再戦できない理由を表示](iterative-20261213/decline-after.png)|

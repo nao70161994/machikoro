@@ -521,3 +521,13 @@ runTest('UI turn transitionは同じplayerのroll再入を追加ターンとし�
         isCpuTurn: false,
     }).announce, false);
 });
+
+runTest('同名のローカル対戦で手番表示と送金の読み上げに元の席を付ける', () => {
+    const players = [{ name: '空', coins: 1 }, { name: '空', coins: 5 }];
+    const view = UiGameStatusView.buildActiveGameView({
+        players, current: players[1], currentPlayerIndex: 1, previousCoins: [3, 3],
+    });
+    assert.strictEqual(view.coinChangeAnnouncement, '席1 · 空 -2コイン、席2 · 空 +2コイン');
+    assert.strictEqual(view.turnPlayerName, '席2 · 空');
+    assert.ok(view.statusText.includes('席2 · 空のターン'));
+});

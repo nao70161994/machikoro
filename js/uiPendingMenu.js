@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 const UiPendingMenu = (() => {
     function createBusinessSelectionController() {
@@ -97,9 +98,9 @@ const UiPendingMenu = (() => {
     }
 
     function pendingTargets(game) {
+        const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
         return game.players.map((player, index) => {
-            const duplicate = game.players.some((other, seat) => seat !== index && other.name === player.name);
-            const label = duplicate ? `席${index + 1} · ${player.name}` : player.name;
+            const label = display.seatDisplayName(game.players, index);
             return { player, index, label };
         }).filter(target => target.index !== game.currentPlayerIndex);
     }

@@ -32,6 +32,8 @@ function fixture() {
         preview: { evaluate(game, options) {
             calls.push(options);
             return { available: true, rows: [], target: { mean: 2 }, notes: ['試算'] };
+        }, compareBuild() {
+            return { available: true, coins: 1, scenarios: [{ rollerIndex: 1, diceCount: 1, previous: 0, next: 1 }], combos: [] };
         } },
     });
     return { game, panel, root, listeners, document, calls,
@@ -135,4 +137,18 @@ runTest('同対局の所持金や施設変更は有効な2個港選択を保ち�
     f.panel.refresh(f.game);
     assert.strictEqual(f.fields().dice.value, '1');
     assert.strictEqual(f.fields().harbor.checked, false);
+});
+
+runTest('同名の収支試算・建設比較は対象と振る人の席を表示し名前をエスケープする', () => {
+    const f = fixture();
+    f.game.players[1].name = f.game.players[0].name;
+    f.panel.init();
+    f.fields().roller.value = '1';
+    f.listeners.change();
+    f.calculate();
+    assert.ok(f.fields().result.innerHTML.includes('席1 · &lt;あなた&gt;の収支 / 席2 · &lt;あなた&gt;が'));
+    assert.ok(f.panel.rollForecast(f.game).includes('席1 · &lt;あなた&gt;の収支試算'));
+    const build = f.panel.buildForecast(f.game, '麦畑', false);
+    assert.ok(build.includes('席1 · &lt;あなた&gt;の建設後'));
+    assert.ok(build.includes('席2 · &lt;あなた&gt;が1個振るとき'));
 });
