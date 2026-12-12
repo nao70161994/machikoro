@@ -587,7 +587,8 @@ class MachikoroEnv:
         if ef == FURNITURE:
             return (p.cards["森林"] + p.cards["鉱山"]) * cd.income * count
         if ef == MARKET:
-            return p.total_owned_by_cat(FARM) * cd.income * count
+            base = p.total_owned_by_cat(FARM) * cd.income * count
+            return base + (count if p.landmarks[LM_MALL] else 0)
         if ef == FLOWER:
             base = p.cards["花畑"] * cd.income * count
             return base + (count if p.landmarks[LM_MALL] else 0)

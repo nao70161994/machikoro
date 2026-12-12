@@ -2901,3 +2901,36 @@ runTest('rl encode: schema helper は既存 state dim と draft action schema �
     const result = spawnSync('python3', ['-c', code], { encoding: 'utf8' });
     assert.strictEqual(result.status, 0, result.stderr || result.stdout);
 });
+
+runTest('青果市場の出目11はモール補正を稼働店舗ごとにJSと同じ額だけ加算する', () => {
+    const { GameManager, LANDMARK_NAMES, createCardByName } = require('./helpers/runtime-loaders').loadCPURuntime();
+    const expected = [];
+    for (const mall of [false, true]) {
+        for (const count of [1, 2]) {
+            const game = new GameManager(2);
+            const player = game.currentPlayer();
+            player.landmarks[LANDMARK_NAMES.SHOPPING_MALL] = mall;
+            for (let i = 0; i < count; i++) player.addCard(createCardByName('青果市場'));
+            const before = player.coins;
+            game.rollDice(11);
+            expected.push(player.coins - before);
+        }
+    }
+    assert.deepStrictEqual(expected, [2, 4, 3, 6]);
+    const actual = runPython(`
+import json
+from scripts.rl.game_env import MachikoroEnv, LM_MALL
+amounts = []
+for mall in (False, True):
+    for count in (1, 2):
+        env = MachikoroEnv()
+        player = env.players[0]
+        player.landmarks[LM_MALL] = mall
+        player.cards["青果市場"] = count
+        before = player.coins
+        env._proc_green(player, 0, 11)
+        amounts.append(player.coins - before)
+print(json.dumps(amounts))
+`);
+    assert.deepStrictEqual(JSON.parse(actual), expected);
+});
