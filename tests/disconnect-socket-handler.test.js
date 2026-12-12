@@ -220,3 +220,14 @@ runTest('disconnect socket handlerは古いsocketの遅延切断を無視する'
     assert.deepStrictEqual(subject.calls, []);
     assert.deepStrictEqual(subject.emitted, []);
 });
+
+runTest('正本の遮断中はホスト切断を記録しても移譲と上書きを行わない', () => {
+    const { subject, io, calls, emitted } = createSubject();
+    const room = { started: true, canonicalStateUnavailable: true, hostPlayerIndex: 0,
+        players: [{ id: 'host', index: 0 }, { id: 'guest', index: 1 }] };
+    subject.handleStartedRoomSocketDisconnect(io, 'ROOM1', room, { id: 'host', playerIndex: 0 });
+    assert.strictEqual(room.players[0].id, null);
+    assert.strictEqual(room.hostPlayerIndex, 0);
+    assert.deepStrictEqual(calls, []);
+    assert.deepStrictEqual(emitted.map(item => item.event), ['playerDisconnected']);
+});

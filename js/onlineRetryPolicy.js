@@ -19,6 +19,9 @@ const RECREATE_RETRYABLE_APP_ERROR_REASONS = Object.freeze({
 
 const RECREATE_RETRYABLE_APP_ERROR_MESSAGES = Object.freeze({
     CANONICAL_STATE_UNAVAILABLE: RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
+    'サーバー側の復元状態を確認できません': RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
+    'サーバー側の復元状態を利用できません': RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
+    'サーバー側の復元状態を保存できませんでした': RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
     '復元処理を続けて実行できません':
         RECREATE_RETRYABLE_APP_ERROR_REASONS.RECREATE_COOLDOWN,
     'ルーム数が上限に達しています。しばらくしてから再試行してください':
@@ -36,8 +39,8 @@ const RECREATE_RETRYABLE_APP_ERROR_MESSAGES = Object.freeze({
 });
 
 function recreateRetryableAppErrorReason(message) {
-    return typeof message === 'string'
-        ? RECREATE_RETRYABLE_APP_ERROR_MESSAGES[message] || ''
+    return typeof message === 'string' && Object.prototype.hasOwnProperty.call(RECREATE_RETRYABLE_APP_ERROR_MESSAGES, message)
+        ? RECREATE_RETRYABLE_APP_ERROR_MESSAGES[message]
         : '';
 }
 

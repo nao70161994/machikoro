@@ -385,3 +385,12 @@ runTest('online retry attempt controllerは明示した初期stateを正規化�
         { attemptCount: 0, exhausted: false }
     );
 });
+
+runTest('正本の一時障害と復元できないデータの通知を区別する', () => {
+    const state = { isReconnectingOnline: true, isRoomHost: true };
+    for (const message of ['サーバー側の復元状態が見つかりません', 'サーバー側の復元状態が不完全です',
+        'INVALID_TOKEN', 'constructor', 'toString']) {
+        assert.strictEqual(OnlineRetryPolicy.recreateAppErrorPlan(message, state).decision,
+            OnlineRetryPolicy.recreateAppErrorDecisions.TERMINAL);
+    }
+});

@@ -1,15 +1,6 @@
 'use strict';
 
-const { leaveRoomMembership, stageHostChange, commitHostChange } = require('./roomSocketRuntime');
-
-// Only failed rejoin writes can be retried here. Unrelated canonical failures
-// (including a rejected action write) must remain closed.
-const pendingRejoinWrites = new WeakSet();
-
-function blockRejoinWrite(room) {
-    room.canonicalStateUnavailable = true;
-    pendingRejoinWrites.add(room);
-}
+const { leaveRoomMembership, stageHostChange, commitHostChange, blockRejoinWrite, hasPendingRejoinWrite, clearPendingRejoinWrite } = require('./roomSocketRuntime');
 
 function detachFailedRejoin(socket, roomId, player) {
     if (player.id === socket.id) player.id = null;
@@ -39,6 +30,8 @@ function consumePreviousGenerationToken(roomId, room, player, persistRoomCanonic
     if (!hadPreviousGenerationToken) return false;
     delete player.previousReconnectTokenHash;
     delete player.previousReconnectTokenGeneration;
+    // A late identity ACK must not persist an unrelated uncommitted action.
+    if (room.canonicalStateUnavailable === true) return false;
     const persistence = persistRoomCanonicalState(roomId, room, 'rematch-reconnect-token-consumed');
     if (persistence && persistence.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
         blockRejoinWrite(room);
@@ -128,7 +121,7 @@ function registerRejoinSocketHandler(socket, dependencies) {
         if (!isValidRoomId(roomId)) { emitAppError(socket, 'ROOM_NOT_FOUND'); return; }
         const room = rooms[roomId];
         if (!room) { emitAppError(socket, 'ROOM_NOT_FOUND'); return; }
-        if (room.canonicalStateUnavailable === true && !pendingRejoinWrites.has(room)) {
+        if (room.canonicalStateUnavailable === true && !hasPendingRejoinWrite(room)) {
             emitAppError(socket, 'CANONICAL_STATE_UNAVAILABLE');
             return;
         }
@@ -197,7 +190,7 @@ function registerRejoinSocketHandler(socket, dependencies) {
         socket.gameSchemaCapabilities = schemaResolution.capabilities;
         const admission = admitRejoin(socket, roomId, playerIndex);
         if (!admission.ok) { emitAppError(socket, admission.message); return; }
-        if (pendingRejoinWrites.has(room)) {
+        if (hasPendingRejoinWrite(room)) {
             // Re-save the last safe state after authentication and rate limits.
             // Never reinstate a consumed token or expose a tentative host.
             const recovered = { ...room };
@@ -207,8 +200,7 @@ function registerRejoinSocketHandler(socket, dependencies) {
                 emitAppError(socket, retry.errorCode);
                 return;
             }
-            pendingRejoinWrites.delete(room);
-            delete room.canonicalStateUnavailable;
+            clearPendingRejoinWrite(room);
         }
         const renewToken = usesPreviousGenerationToken && !tokenPlayer.reconnectToken;
         if (renewToken) {
