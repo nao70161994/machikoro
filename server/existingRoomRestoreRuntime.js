@@ -64,7 +64,10 @@ function makeExistingRoomRestoreRuntime(dependencies = {}) {
                     if (player?.id === input.socket.id) player.id = null;
                     leaveRoomMembership(input.socket, input.roomId);
                 } else {
-                    Object.assign(input.room, candidate.room);
+                    // Existing rejoin consumers retain the original start payload.
+                    const { gameStartPayload, ...committed } = candidate.room;
+                    Object.assign(input.room, committed);
+                    if (gameStartPayload) Object.assign(input.room.gameStartPayload, gameStartPayload);
                 }
                 return persistence;
             },

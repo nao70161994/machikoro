@@ -238,7 +238,8 @@ runTest('既存室でホスト再選出の正本保存に失敗したら通知�
         const { input, socket, runtime, calls } = harness;
         socket.leave = roomId => calls.push('leave:' + roomId);
         const original = { hostPlayerIndex: 1, hostEpoch: 3 };
-        input.room = { ...original, gameStartPayload: { ...original }, players: [player] };
+        const startPayload = { ...original };
+        input.room = { ...original, gameStartPayload: startPayload, players: [player] };
         runtime.handle(input);
         assert.deepStrictEqual(calls.slice(-2), ['leave:123456', 'emitAppError:CANONICAL_STATE_UNAVAILABLE']);
         assert.ok(!calls.some(name => ['emitHostChanged', 'touchRoom', 'logHostReselected',
@@ -251,7 +252,8 @@ runTest('既存室でホスト再選出の正本保存に失敗したら通知�
         assert.strictEqual(attempts, 2);
         assert.strictEqual(input.room.hostEpoch, 4);
         assert.strictEqual(input.room.hostPlayerIndex, 0);
-        assert.strictEqual(input.room.gameStartPayload.hostEpoch, 4);
+        assert.strictEqual(input.room.gameStartPayload, startPayload);
+        assert.strictEqual(startPayload.hostEpoch, 4);
         assert.strictEqual(player.id, socket.id);
         assert.deepStrictEqual(calls.slice(-5), [
             'emitHostChanged', 'logHostReselected', 'touchRoom', 'emitRejoinData', 'broadcastPlayerRejoined',
