@@ -1863,7 +1863,7 @@ function markOnlineGameFinished() {
     });
 }
 
-function resetOnlineState({ preservePendingAction = false } = {}) {
+function resetOnlineState({ preservePendingAction = false, refreshPwa = true } = {}) {
     if (typeof cancelPendingOnlineReconnectTransport === 'function') cancelPendingOnlineReconnectTransport();
     onlineLobbySelectionRuntime.reset();
     const session = onlineSessionSnapshot();
@@ -1876,7 +1876,7 @@ function resetOnlineState({ preservePendingAction = false } = {}) {
                 authority: Object.freeze({ authority: 'mutable', reason: 'disabled' }),
             });
         },
-        finishLobbyRequest() { finishOnlineLobbyRequest(); },
+        finishLobbyRequest() { finishOnlineLobbyRequest('', { refreshPwa }); },
         incrementCpuScheduleToken() { onlineClientEffects.invalidateCpuSchedule(); },
         disconnectSocket() {
             if (session.socket) {
@@ -3201,8 +3201,8 @@ function setOnlineJoinRoomPending(pending) {
     getOnlineLobbyRequestRuntime().setJoinPending(pending);
 }
 
-function finishOnlineLobbyRequest(kind = '') {
-    return getOnlineLobbyRequestRuntime().finish(kind);
+function finishOnlineLobbyRequest(kind = '', options) {
+    return getOnlineLobbyRequestRuntime().finish(kind, options);
 }
 
 function beginOnlineLobbyRequest(kind) {

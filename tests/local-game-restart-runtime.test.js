@@ -3,6 +3,7 @@ const assert = require('assert');
 const LocalGameRestartRuntime = require('../js/localGameRestartRuntime');
 const UiPlayerCount = require('../js/uiPlayerCount');
 const LocalSaveRepository = require('../js/localSaveRepository');
+const ClientStorage = require('../js/clientStorage');
 const { makeElement, runTest } = require('./helpers/test-utils');
 
 function createHarness(options = {}) {
@@ -32,16 +33,17 @@ function createHarness(options = {}) {
         refreshPwaUpdateState: () => calls.push(['refreshPwa']),
         removeStorage: key => {
             calls.push(['remove', key]);
-            if (options.storage) options.storage.remove(key);
+            return options.storage ? options.storage.remove(key) : true;
         },
         renderPlayerSettings: () => calls.push(['renderSettings']),
         resetFullLog: () => calls.push(['resetLog']),
         resetLifecycle: reason => calls.push(['resetLifecycle', reason]),
-        resetOnline: () => calls.push(['resetOnline']),
+        resetOnline: (isOnline, options) => calls.push(['resetOnline', isOnline, options]),
         resetUiLocks: reason => calls.push(['resetUi', reason]),
         setWinSoundPlayed: value => calls.push(['winSound', value]),
         setupRuntime: { replace: value => calls.push(['setup', value]) },
         showConfirm: (message, callback) => { calls.push(['confirm', message]); confirmCallback = callback; },
+        showLocalSaveRemovalWarning: () => calls.push(['saveRemovalWarning', elements.titleScreen.style.display]),
         stopConfetti: () => calls.push(['stopConfetti']),
         updateResumeButton: () => calls.push(['updateResume']),
     });
@@ -80,15 +82,49 @@ runTest('local game restart runtimeは確認後に保存全世代を削除して
     };
     const repository = LocalSaveRepository.create({ storage, versionedEnabled: true });
     for (const turn of [1, 2, 3]) repository.save({ turn });
-    const { runtime, confirm } = createHarness({ storage });
+    const { calls, runtime, confirm } = createHarness({ storage });
     runtime.restart();
     assert.strictEqual(repository.exists(), true);
     assert.strictEqual(repository.read(() => true, 2).state.turn, 1);
     confirm();
     assert.strictEqual(repository.exists(), false);
+    assert.ok(calls.every(call => call[0] !== 'saveRemovalWarning'));
     assert.strictEqual(repository.read(() => true).ok, false);
     assert.deepStrictEqual(repository.readHistory(), []);
     for (const key of Object.values(LocalSaveRepository.keys)) assert.strictEqual(storage.get(key), null);
+});
+
+runTest('partial local save removal reports once on the title screen without retry or recovery', () => {
+    const { legacy, versioned, history } = LocalSaveRepository.keys;
+    const keys = [legacy, versioned, history];
+    for (const failedKey of keys) {
+        const data = new Map();
+        const storage = ClientStorage.createFacade({
+            getStorage: () => ({
+                getItem: key => data.get(key) ?? null,
+                setItem: (key, value) => data.set(key, value),
+                removeItem: key => {
+                    if (key === failedKey) throw new Error('Storage removal blocked');
+                    data.delete(key);
+                },
+            }),
+        });
+        const repository = LocalSaveRepository.create({ storage, versionedEnabled: true });
+        for (const turn of [1, 2, 3]) repository.save({ turn });
+        const { calls, elements, runtime, confirm } = createHarness({ storage });
+        runtime.restart();
+        assert.deepStrictEqual(calls.map(call => call[0]), ['confirm']);
+        assert.deepStrictEqual(confirm(), { ok: true, localSaveDeletionConfirmed: false });
+        assert.deepStrictEqual(calls.filter(call => call[0] === 'remove').map(call => call[1]), keys);
+        assert.deepStrictEqual(calls.filter(call => call[0] === 'saveRemovalWarning'), [['saveRemovalWarning', 'block']]);
+        assert.ok(calls.every(call => call[0] !== 'refreshPwa'));
+        assert.deepStrictEqual(calls.find(call => call[0] === 'resetOnline'), ['resetOnline', false, { refreshPwa: false }]);
+        assert.strictEqual(elements.gameScreen.style.display, 'none');
+        assert.deepStrictEqual([...data.keys()], [failedKey]);
+        assert.strictEqual(repository.read(() => true).state?.turn, failedKey === legacy ? 3 : undefined);
+        assert.strictEqual(repository.read(() => true, 1).state?.turn, failedKey === history ? 2 : undefined);
+        assert.strictEqual(repository.exists(), failedKey !== versioned);
+    }
 });
 
 runTest('local game restart runtimeはonline storage facadeをfallbackより優先する', () => {
@@ -114,5 +150,5 @@ runTest('オンライン退出は復帰情報削除と相手への影響を確�
     confirm();
     assert.deepStrictEqual(calls.filter(call => call[0] === 'remove').map(call => call[1]),
         LocalGameRestartRuntime.ONLINE_STORAGE_KEYS);
-    assert.ok(calls.some(call => call[0] === 'resetOnline'));
+    assert.deepStrictEqual(calls.find(call => call[0] === 'resetOnline'), ['resetOnline', true, { refreshPwa: true }]);
 });
