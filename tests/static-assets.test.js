@@ -119,6 +119,14 @@ runTest('static assets はbuild hashを環境変数・Git・配布内容順で�
         assert.notStrictEqual(added, first);
         fs.writeFileSync(script, 'b');
         assert.notStrictEqual(resolveBuildHash(options), added);
+        fs.unlinkSync(path.join(options.root, 'package-lock.json'));
+        const portfolio = path.join(options.root, 'models/rl_model/portfolio');
+        fs.rmdirSync(portfolio);
+        const minimal = resolveBuildHash(options);
+        assert.strictEqual(resolveBuildHash(options), minimal);
+        fs.mkdirSync(portfolio);
+        fs.writeFileSync(path.join(portfolio, 'model.json'), '{}');
+        assert.notStrictEqual(resolveBuildHash(options), minimal);
         const sw = fs.readFileSync(path.join(repoRoot, 'sw.js'), 'utf8');
         assert.ok(injectServiceWorkerBuildHash(sw, first).includes('machikoro-' + first));
     } finally {

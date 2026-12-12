@@ -51,8 +51,18 @@ function hashDistribution(root, indexOptions) {
         }
     }
 
-    for (const file of ['index.html', ...PUBLIC_ROOT_FILES, 'server.js', 'package-lock.json']) addFile(file);
-    for (const { directory } of PUBLIC_STATIC_DIRS) addDirectory(directory);
+    // Runtime-only deployments may omit the npm lockfile and optional RL models.
+    function present(relativePath) {
+        return fs.statSync(defaultPath.join(root, relativePath), { throwIfNoEntry: false }) !== undefined;
+    }
+    for (const file of ['index.html', ...PUBLIC_ROOT_FILES, 'server.js']) addFile(file);
+    for (const file of ['package.json', 'package-lock.json']) {
+        if (present(file)) addFile(file);
+    }
+    for (const { directory } of PUBLIC_STATIC_DIRS) {
+        if (directory === 'models/rl_model/portfolio' && !present(directory)) continue;
+        addDirectory(directory);
+    }
     addDirectory('server');
     return hash.digest('hex').slice(0, 16);
 }
