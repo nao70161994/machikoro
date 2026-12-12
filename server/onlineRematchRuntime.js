@@ -175,7 +175,8 @@ function createOnlineRematchRuntime(dependencies = {}) {
         if (!dependencies.requirePlainSocketPayload(socket, payload)) return false;
         const roomId = socket.roomId;
         const room = roomId && dependencies.rooms[roomId];
-        if (!room || !room.started || !dependencies.isActiveRoomSocket(room, socket) || !hasWinner(room)) {
+        if (!room || !room.started || room.canonicalStateUnavailable === true ||
+                !dependencies.isActiveRoomSocket(room, socket) || !hasWinner(room)) {
             dependencies.emitAppError(socket, 'REMATCH_UNAVAILABLE');
             return false;
         }

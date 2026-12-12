@@ -298,3 +298,26 @@ runTest('入力名が別の席の表示名と一致してもテレビ局の選�
         assert.ok(html.includes('data-target-index="2"' + prefix + '席3 · 席2 · A'));
     }
 });
+
+runTest('改装屋は取り壊す前のモール補正を選択ごとに見出しとボタンへ反映する', () => {
+    const { GameManager, createCardByName } = require('./helpers/runtime-loaders').loadGameRuntime();
+    for (const first of ['駅', 'ショッピングモール']) {
+        const game = new GameManager(2);
+        const current = game.currentPlayer();
+        current.landmarks['駅'] = current.landmarks['ショッピングモール'] = true;
+        current.cards = [createCardByName('改装屋'), createCardByName('改装屋')];
+        game.lastDiceResult = 4;
+        game.processIncome();
+        const second = first === '駅' ? 'ショッピングモール' : '駅';
+        for (const [name, reward] of [[first, 9], [second, first === '駅' ? 9 : 8]]) {
+            const render = illustrated => UiPendingMenu.buildPendingRenovationHtml(
+                game, escapeHtml, { YAKUSHO: '役所' }, {}, illustrated, () => ''
+            );
+            assert.ok(render(false).includes(`（+${reward}コイン）`));
+            assert.ok(render(true).includes(`取り壊して +${reward}コイン`));
+            const before = current.coins;
+            assert.strictEqual(game.resolveRenovation(name), true);
+            assert.strictEqual(current.coins - before, reward);
+        }
+    }
+});

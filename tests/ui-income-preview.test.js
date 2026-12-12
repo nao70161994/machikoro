@@ -186,3 +186,12 @@ runTest('モール建設時の高級フレンチと会員制BARは架空の加�
         assert.ok(result.combos.every(item => item.condition && item.next === undefined));
     }
 });
+
+runTest('同じ出目で複数の選択が発生するときは取得順に未解決の効果を表示する', () => {
+    const { game, helper, card } = fixture(2);
+    game.players[0].cards = ['麦畑', 'ビジネスセンター', 'テレビ局'].map(card);
+    game.players[1].cards = [card('パン屋')];
+    const result = helper.evaluate(game, { playerIndex: 0, rollerIndex: 0 });
+    assert.deepStrictEqual(row(result, 6).pending.map(note => note.field), ['pendingBusiness', 'pendingTV']);
+    assert.strictEqual(game.pendingActions().length, 0);
+});

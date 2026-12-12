@@ -1,6 +1,6 @@
 'use strict';
 
-const { leaveRoomMembership } = require('./roomSocketRuntime');
+const { leaveRoomMembership, stageHostChange, commitHostChange, blockRejoinWrite } = require('./roomSocketRuntime');
 
 function pruneExpiredWaitingReservations(room, now = Date.now()) {
     if (!room || room.started || !Array.isArray(room.players)) return [];
@@ -112,14 +112,18 @@ function createDisconnectSocketHandler(dependencies) {
             playerIndex: socket.playerIndex,
             playerName: disconnectedPlayer.name || `プレイヤー${socket.playerIndex + 1}`,
         });
-        if (socket.playerIndex === room.hostPlayerIndex) {
+        if (socket.playerIndex === room.hostPlayerIndex && room.canonicalStateUnavailable !== true) {
             const remaining = getRemainingConnectedPlayers(room, targetIo.sockets.sockets, socket.id);
             if (remaining.length > 0) {
-                setRoomHostPlayerIndex(room, remaining[0].index);
-                const persistence = persistRoomCanonicalState(roomId, room, 'host-changed');
-                if (persistence && persistence.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
-                    return { ignored: false, hostChanged: true, persistenceFailed: true, playerIndex: socket.playerIndex };
+                const candidate = stageHostChange(room);
+                setRoomHostPlayerIndex(candidate, remaining[0].index);
+                const persistence = persistRoomCanonicalState(roomId, candidate, 'host-changed');
+                if (persistence?.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
+                    blockRejoinWrite(room);
+                    targetIo.to(roomId).emit('appError', persistence.errorCode);
+                    return { ignored: false, hostChanged: false, persistenceFailed: true, playerIndex: socket.playerIndex };
                 }
+                commitHostChange(room, candidate);
                 emitRoomHostChanged(roomId, room, targetIo);
                 log(`ホスト移譲: ${roomId} → プレイヤー${room.hostPlayerIndex}`);
                 return { ignored: false, hostChanged: true, playerIndex: socket.playerIndex };

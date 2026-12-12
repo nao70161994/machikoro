@@ -69,6 +69,7 @@ function createHarness(options = {}) {
         clearQuarantine: () => calls.push(['clearQuarantine']),
         clearRetry: () => calls.push(['clearRetry']),
         clearRestoreBundleIncomplete: () => calls.push(['clearRestoreBundleIncomplete']),
+        getDefaultCards: () => ['麦畑', 'パン屋'],
         getDefaultLandmarks: () => { calls.push(['getDefaultLandmarks']); return ['役所']; },
         getOriginalPlayerIndex: () => { calls.push(['getOriginalPlayerIndex']); return 0; },
         incrementRestoreGeneration: () => {
@@ -343,4 +344,15 @@ runTest('online rejoin preparation runtimeは必須adapter欠落を初期化前�
     );
     const harness = createHarness();
     assert.ok(Object.isFrozen(harness.runtime));
+});
+
+runTest('旧形式の再接続は開始データを変えずに全カードで復帰する', () => {
+    const harness = createHarness();
+    const prepared = harness.runtime.prepare(prepareInput({
+        gameStartPayload: gameStartPayload({ enabledCards: null }),
+    }));
+    harness.runtime.persist(prepared);
+    assert.deepStrictEqual(harness.calls.find(call => call[0] === 'replaceEnabledCards'),
+        ['replaceEnabledCards', ['麦畑', 'パン屋']]);
+    assert.strictEqual(prepared.gameStartPayload.enabledCards, null);
 });

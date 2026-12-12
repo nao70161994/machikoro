@@ -196,8 +196,9 @@ const UiPendingMenu = (() => {
 
     function buildPendingRenovationHtml(game, escapeHtml, landmarkNames, _businessSelections, useSunsetIcons, renderFacilityArt) {
         const current = game.currentPlayer();
+        const reward = game.renovationReward?.() ?? 8;
         const builtLandmarks = Object.entries(current.landmarks).filter(([name, built]) => built && name !== landmarkNames.YAKUSHO).map(([name]) => name);
-        return `<div class="pending-box">${pendingHeadingHtml('remodel', '🔨', '改装屋：取り壊すランドマークを選んでください（+8コイン）', useSunsetIcons)}${builtLandmarks.length > 0 ? builtLandmarks.map(name => `<button${useSunsetIcons && typeof renderFacilityArt === 'function' ? ' class="pending-facility-choice"' : ''} data-action="resolveRenovation" data-landmark-name="${escapeHtml(name)}">${useSunsetIcons && typeof renderFacilityArt === 'function' ? facilityChoiceHtml(name, '取り壊して +8コイン', true, escapeHtml, renderFacilityArt) : escapeHtml(name)}</button>`).join("") : "<p>建設済みのランドマークがありません</p>"}</div>`;
+        return `<div class="pending-box">${pendingHeadingHtml('remodel', '🔨', `改装屋：取り壊すランドマークを選んでください（+${reward}コイン）`, useSunsetIcons)}${builtLandmarks.length > 0 ? builtLandmarks.map(name => `<button${useSunsetIcons && typeof renderFacilityArt === 'function' ? ' class="pending-facility-choice"' : ''} data-action="resolveRenovation" data-landmark-name="${escapeHtml(name)}">${useSunsetIcons && typeof renderFacilityArt === 'function' ? facilityChoiceHtml(name, `取り壊して +${reward}コイン`, true, escapeHtml, renderFacilityArt) : escapeHtml(name)}</button>`).join("") : "<p>建設済みのランドマークがありません</p>"}</div>`;
     }
 
     function buildPendingItHtml(game, _escapeHtml, _landmarkNames, _businessSelections, useSunsetIcons) {

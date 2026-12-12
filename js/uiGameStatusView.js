@@ -124,8 +124,8 @@ function buildNextActionGuidance(facts = {}) {
         [phases.SELECT_DICE, '振るサイコロの個数を選んでください'],
         [phases.REROLL_CONFIRM, '振り直すか、そのまま進むか選んでください'],
         [phases.HARBOR_CHOICE, '港のボーナスを使うか選んでください'],
-        [phases.PENDING, '追加効果の対象を選んでください'],
-        [phases.BUILD, '施設を建設するか、ターンを終了してください'],
+        [phases.PENDING, facts.pendingIT ? 'ITベンチャーの積立を確認してください' : '追加効果の対象を選んでください'],
+        [phases.BUILD, facts.builtThisTurn ? '建設済みです。ターンを終了してください' : '施設を建設するか、ターンを終了してください'],
     ]);
     return labels.get(facts.phase) || '画面の操作を選んでください';
 }

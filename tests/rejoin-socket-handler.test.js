@@ -689,3 +689,75 @@ runTest('認証済みの再接続でのみホスト再選出と旧世代猶予�
     blocked.handlers.rejoinRoom(validPayload);
     assert(!blocked.events.some(event => event[0] === 'join'));
 });
+
+runTest('切断時のホスト移譲失敗は発表せず認証後に現在の接続から選び直す', () => {
+    const { createDisconnectSocketHandler } = require('../server/disconnectSocketHandler');
+    const attempts = [];
+    const payload = { hostPlayerIndex: 0, hostEpoch: 4 };
+    const guest = { id: 'guest', index: 1, name: 'Bob' };
+    const fixture = makeFixture({
+        isRoomHostConnected: () => false,
+        hashReconnectToken: value => value === 'token' ? 'hash' : 'invalid',
+        resolveRejoinPlayer() { guest.id = fixture.socket.id; return guest; },
+        persistRoomCanonicalState(_id, room, reason) { attempts.push([reason, room.hostPlayerIndex]); },
+    });
+    const { room, handlers } = fixture;
+    const host = { id: 'host', index: 0 };
+    const candidate = { id: 'candidate', index: 2 };
+    Object.assign(room, { players: [host, candidate, guest], gameStartPayload: payload, ...payload });
+    const messages = [];
+    const io = { sockets: { sockets: new Map() }, to() { return { emit: event => messages.push(event) }; } };
+    const disconnect = createDisconnectSocketHandler({
+        getRemainingConnectedPlayers: () => [candidate, guest],
+        setRoomHostPlayerIndex(next, index) {
+            next.hostPlayerIndex = next.gameStartPayload.hostPlayerIndex = index;
+            next.hostEpoch = next.gameStartPayload.hostEpoch = 5;
+        },
+        persistRoomCanonicalState(_id, next, reason) {
+            attempts.push([reason, next.hostPlayerIndex]);
+            next.canonicalStateUnavailable = true;
+            return { errorCode: 'CANONICAL_STATE_UNAVAILABLE' };
+        },
+        emitRoomHostChanged() { assert.fail('未確定の移譲'); },
+    }).handleStartedRoomSocketDisconnect;
+    const failed = disconnect(io, 'ROOM01', room, { id: 'host', playerIndex: 0 });
+    assert.strictEqual(failed.hostChanged, false);
+    assert.strictEqual(host.id, null);
+    assert.strictEqual(room.hostPlayerIndex, 0);
+    assert.strictEqual(room.hostEpoch, 4);
+    assert.strictEqual(room.gameStartPayload, payload);
+    assert.deepStrictEqual(payload, { hostPlayerIndex: 0, hostEpoch: 4 });
+    assert.deepStrictEqual(messages, ['playerDisconnected', 'appError']);
+    disconnect(io, 'ROOM01', room, { id: 'candidate', playerIndex: 2 });
+    handlers.rejoinRoom({ ...validPayload, reconnectToken: 'invalid' });
+    assert.deepStrictEqual(attempts, [['host-changed', 2]]);
+    handlers.rejoinRoom(validPayload);
+    assert.deepStrictEqual(attempts, [['host-changed', 2], ['rejoin-recovery', 0], ['host-reselected', 1]]);
+    assert.strictEqual(room.canonicalStateUnavailable, undefined);
+    assert.strictEqual(room.hostPlayerIndex, 1);
+    assert.strictEqual(disconnect(io, 'ROOM01', room, { id: 'guest', playerIndex: 1 }).ignored, true);
+    assert.strictEqual(guest.id, fixture.socket.id);
+});
+
+runTest('操作の保存失敗後に旧世代の受領通知が届いても再保存を許可しない', () => {
+    let acknowledgeIdentity;
+    const fixture = makeFixture({
+        getExpectedReconnectTokenHash: () => 'new-hash',
+        hashReconnectToken: token => token === 'old-token' ? 'old-hash' : 'new-hash',
+        resolveRejoinPlayer(room) { room.players[0].id = fixture.socket.id; return room.players[0]; },
+        persistRoomCanonicalState() { assert.fail('未承認の操作を書き込まない'); },
+    });
+    fixture.room.gameGeneration = 2;
+    fixture.room.players = [{ id: null, index: 1, name: 'Bob', reconnectToken: 'new-token',
+        reconnectTokenHash: 'new-hash', previousReconnectTokenHash: 'old-hash', previousReconnectTokenGeneration: 1 }];
+    fixture.socket.emit = (event, _payload, ack) => {
+        if (event === 'onlineRematchIdentity') acknowledgeIdentity = ack;
+    };
+    fixture.handlers.rejoinRoom({ ...validPayload, reconnectToken: 'old-token', gameGeneration: 1 });
+    fixture.room.canonicalStateUnavailable = true;
+    acknowledgeIdentity();
+    assert.strictEqual(fixture.room.players[0].previousReconnectTokenHash, undefined);
+    fixture.handlers.rejoinRoom(validPayload);
+    assert.strictEqual(fixture.room.canonicalStateUnavailable, true);
+    assert.deepStrictEqual(fixture.events.at(-1), ['error', 'CANONICAL_STATE_UNAVAILABLE']);
+});

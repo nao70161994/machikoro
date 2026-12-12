@@ -70,9 +70,7 @@ const UiIncomePreview = (() => {
                         values[index].min = Math.min(values[index].min, delta);
                         values[index].max = Math.max(values[index].max, delta);
                     });
-                    for (const field of Object.keys(PENDING_LABELS)) {
-                        if (clone[field]) pendingFields.add(field);
-                    }
+                    for (const { field } of clone.pendingActions()) pendingFields.add(field);
                 }
                 return { dice: outcome.total, effectiveDice, harborApplied: !!useHarbor,
                     probability: outcome.weight / diceWeight, players: values,

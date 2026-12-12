@@ -257,3 +257,11 @@ runTest('online rematchは勝利前・不正vote・古いsocketを拒否する',
 });
 
 if (process.exitCode) throw new Error('online rematch runtimeテストで失敗が発生しました');
+
+runTest('正本の保存失敗で未確定の勝利から再戦に進めない', () => {
+    const h = createHarness();
+    h.room.canonicalStateUnavailable = true;
+    assert.strictEqual(h.runtime.request(h.socket('s0', 0).target, { approved: true }), false);
+    assert.deepStrictEqual(h.appErrors, ['REMATCH_UNAVAILABLE']);
+    assert.strictEqual(h.timers.length, 0);
+});

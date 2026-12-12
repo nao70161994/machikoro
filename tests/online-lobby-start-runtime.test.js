@@ -48,6 +48,7 @@ function createHarness(options = {}) {
         clearRestoreEventQueue: () => calls.push(['clearRestoreEventQueue']),
         clearRestoreQuarantine: () => calls.push(['clearRestoreQuarantine']),
         console: { error: error => calls.push(['consoleError', error.message]) },
+        defaultCards: () => ['麦畑', 'パン屋'],
         defaultLandmarks: () => { calls.push(['defaultLandmarks']); return ['役所']; },
         finishLobbyRequest: kind => calls.push(['finishLobbyRequest', kind]),
         flushRestoreEvents: (...args) => { calls.push(['flushRestoreEvents', ...args]); return options.flushed !== false; },
@@ -278,4 +279,11 @@ runTest('online game start runtimeは必須adapter欠落を初期化前に拒否
     const harness = createHarness();
     assert.ok(Object.isFrozen(harness.runtime));
     assert.ok(Object.isFrozen(OnlineLobbyStartRuntime.STATUS));
+});
+
+runTest('旧形式の対戦開始はタイトルの選択を継がず全カードで初期化する', () => {
+    const harness = createHarness();
+    harness.runtime.handle({ ...startPayload(), enabledCards: null });
+    assert.deepStrictEqual(harness.calls.find(call => call[0] === 'replaceEnabledCards'),
+        ['replaceEnabledCards', ['麦畑', 'パン屋']]);
 });

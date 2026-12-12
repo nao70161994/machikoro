@@ -4,6 +4,11 @@ const {
     RATE_EPSILON,
     strategyDifference,
     summarizeSpecial,
+    hasSpecialEvidence,
+    comparableGames,
+    validDirectAdvantage,
+    validBootstrap,
+    lineupComparison,
     newSpecialFailures,
     summarizeTargetChoices,
     targetDistributionDistance,
@@ -29,9 +34,13 @@ function readJson(filePath) {
 
 function entriesByPlayerCount(source, key) {
     const result = new Map();
-    for (const entry of source && source[key] || []) {
-        const count = Array.isArray(entry.lineup) ? entry.lineup.length : 0;
-        if (count > 0 && !result.has(count)) result.set(count, entry);
+    const entries = source?.[key];
+    if (!Array.isArray(entries)) return result;
+    for (const entry of entries) {
+        const count = Array.isArray(entry?.lineup) ? entry.lineup.length : 0;
+        // 同じ人数の複数構成から入力順で代表を決めない。
+        if (!REQUIRED_PLAYER_COUNTS.includes(count) || result.has(count)) return new Map();
+        result.set(count, entry);
     }
     return result;
 }
@@ -54,6 +63,7 @@ function buildPromotionReview(options) {
     const candidateLineups = entriesByPlayerCount(candidate, 'summaries');
     const baselineLineups = entriesByPlayerCount(baseline, 'summaries');
     const directEntries = entriesByPlayerCount(headToHead, 'entries');
+    const lineupCoverage = lineupComparison(candidate, baseline).complete && comparableGames(lineups, headToHead);
     const rows = REQUIRED_PLAYER_COUNTS.map(playerCount => {
         const candidateEntry = candidateLineups.get(playerCount);
         const baselineEntry = baselineLineups.get(playerCount);
@@ -86,20 +96,13 @@ function buildPromotionReview(options) {
     const runtimeLimitCoverage = candidate.evaluationConfig && candidate.evaluationConfig.maxSteps === 1200 &&
         baseline.evaluationConfig && baseline.evaluationConfig.maxSteps === 1200 && headToHead.maxSteps === 1200;
     const seatCycleCoverage = rows.every(row => row.seatCycleComplete);
-    const directCoverage = rows.every(row => (
-        Object.prototype.hasOwnProperty.call(row.directAdvantage, 'candidateAdvantageSignificant') &&
-        Object.prototype.hasOwnProperty.call(row.directAdvantage, 'baselineAdvantageSignificant')
-    ));
-    const bootstrapCoverage = rows.every(row => (
-        row.pairedBlockBootstrap.valid === true && row.pairedBlockBootstrap.confidenceInterval &&
-        Number.isFinite(row.pairedBlockBootstrap.confidenceInterval.lower) &&
-        Number.isFinite(row.pairedBlockBootstrap.confidenceInterval.upper)
-    ));
+    const directCoverage = rows.every(row => validDirectAdvantage(row.directAdvantage));
+    const bootstrapCoverage = rows.every(row => validBootstrap(row.pairedBlockBootstrap));
     const candidateSpecial = summarizeSpecial(specialPair.candidate);
     const baselineSpecial = summarizeSpecial(specialPair.baseline);
     const candidateTargets = summarizeTargetChoices(candidate);
     const baselineTargets = summarizeTargetChoices(baseline);
-    const specialCoverage = candidateSpecial.total > 0 && candidateSpecial.total === baselineSpecial.total;
+    const specialCoverage = hasSpecialEvidence(specialPair, 4);
     const specialRegressionScenarios = newSpecialFailures(candidateSpecial, baselineSpecial);
     const specialRegression = candidateSpecial.passed < baselineSpecial.passed || specialRegressionScenarios.length > 0;
     const exhausted = countExhaustedGames(lineups, headToHead);
@@ -107,16 +110,15 @@ function buildPromotionReview(options) {
     const averageLineupDelta = average(deltas);
     const minimumLineupDelta = Math.min(...deltas);
     const aggregateDirect = headToHead.totals && headToHead.totals.directAdvantage || {};
-    const aggregateDirectCoverage =
-        Object.prototype.hasOwnProperty.call(aggregateDirect, 'candidateAdvantageSignificant') &&
-        Object.prototype.hasOwnProperty.call(aggregateDirect, 'baselineAdvantageSignificant');
+    const aggregateDirectCoverage = validDirectAdvantage(aggregateDirect);
     const anyBaselineSignificant = bootstrapCoverage && rows.some(
         row => row.pairedBlockBootstrap.confidenceInterval.upper < 0.5
     );
     const strategy = strategyDifference(candidate, baseline);
     strategy.targetChoices = targetDistributionDistance(candidateTargets, baselineTargets);
     strategy.materiallyDifferent = strategy.materiallyDifferent || strategy.targetChoices.materiallyDifferent;
-    const valid = lineupPair.complete && specialPair.complete && stage > 0 && pairedCoverage && runtimeLimitCoverage && seatCycleCoverage && directCoverage && bootstrapCoverage && aggregateDirectCoverage &&
+    const valid = lineupPair.complete && lineupCoverage && stage > 0 && pairedCoverage && runtimeLimitCoverage &&
+        seatCycleCoverage && directCoverage && bootstrapCoverage && aggregateDirectCoverage &&
         specialCoverage && candidateTargets.complete && baselineTargets.complete;
     let recommendation = 'hold-inconclusive';
     const reasons = [];

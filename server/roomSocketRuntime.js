@@ -1,5 +1,23 @@
 'use strict';
 
+// Only failed membership writes can be retried here. Unrelated canonical failures
+// (including a rejected action write) must remain closed.
+const pendingRejoinWrites = new WeakSet();
+
+function blockRejoinWrite(room) {
+    room.canonicalStateUnavailable = true;
+    pendingRejoinWrites.add(room);
+}
+
+function hasPendingRejoinWrite(room) {
+    return pendingRejoinWrites.has(room);
+}
+
+function clearPendingRejoinWrite(room) {
+    pendingRejoinWrites.delete(room);
+    delete room.canonicalStateUnavailable;
+}
+
 // Host changes affect both the epoch and the reconnect payload. Stage both
 // until the store accepts the write, then preserve existing payload references.
 function stageHostChange(room) {
@@ -90,3 +108,6 @@ module.exports = makeRoomSocketRuntime;
 module.exports.leaveRoomMembership = leaveRoomMembership;
 module.exports.stageHostChange = stageHostChange;
 module.exports.commitHostChange = commitHostChange;
+module.exports.blockRejoinWrite = blockRejoinWrite;
+module.exports.hasPendingRejoinWrite = hasPendingRejoinWrite;
+module.exports.clearPendingRejoinWrite = clearPendingRejoinWrite;

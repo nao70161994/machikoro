@@ -4531,6 +4531,9 @@ runTest('handleAppError は再接続中にオンラインセッションを破�
 runTest('一時的なrecreate拒否はsocketを閉じてもroom-scoped復元bundleを保持する', () => {
     for (const message of [
         'CANONICAL_STATE_UNAVAILABLE',
+        'サーバー側の復元状態を確認できません',
+        'サーバー側の復元状態を利用できません',
+        'サーバー側の復元状態を保存できませんでした',
         '復元処理を続けて実行できません',
         'ルーム数が上限に達しています。しばらくしてから再試行してください',
         'ルーム作成が短時間に連続しています。少し待ってから再試行してください',
@@ -4583,6 +4586,9 @@ runTest('一時的なrecreate拒否はsocketを閉じてもroom-scoped復元bund
 runTest('認証済みrejoinの一時拒否は通常guestのroom-scoped復元bundleを保持する', () => {
     for (const message of [
         'CANONICAL_STATE_UNAVAILABLE',
+        'サーバー側の復元状態を確認できません',
+        'サーバー側の復元状態を利用できません',
+        'サーバー側の復元状態を保存できませんでした',
         '再接続処理を続けて実行できません',
         '再接続処理が短時間に集中しています。少し待ってから再試行してください',
     ]) {

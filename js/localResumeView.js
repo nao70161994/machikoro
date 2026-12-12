@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 const LocalResumeView = (() => {
     function pendingButton(pending) {
@@ -14,19 +15,18 @@ const LocalResumeView = (() => {
         if (!savedState || typeof savedState !== 'object') return '';
         const playerStates = Array.isArray(savedState.players) ? savedState.players : [];
         const playerCount = playerStates.length > 0 ? `${playerStates.length}人対戦` : '';
+        const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
         const namedPlayers = playerStates.map((player, index) => ({
-            index,
             name: typeof player?.name === 'string' && player.name.trim() ? player.name.trim() : `席${index + 1}`,
         }));
-        const visibleNames = playerStates.length > 4
-            ? [...namedPlayers.slice(0, 3).map(player => player.name), `ほか${playerStates.length - 3}人`]
-            : namedPlayers.map(player => player.name);
+        const names = namedPlayers.map((_, index) => display.seatDisplayName(namedPlayers, index));
+        const visibleNames = names.length > 4
+            ? [...names.slice(0, 3), `ほか${names.length - 3}人`] : names;
         const participants = visibleNames.length ? `\n参加者 ${visibleNames.join(' / ')}` : '';
         const currentPlayer = Number.isInteger(savedState.currentPlayerIndex) &&
             savedState.currentPlayerIndex >= 0 && savedState.currentPlayerIndex < playerStates.length
             ? playerStates[savedState.currentPlayerIndex] : null;
-        const currentName = currentPlayer
-            ? (namedPlayers[savedState.currentPlayerIndex]?.name || `席${savedState.currentPlayerIndex + 1}`) : '';
+        const currentName = currentPlayer ? names[savedState.currentPlayerIndex] : '';
         const currentDetails = [];
         if (Number.isSafeInteger(currentPlayer?.coins) && currentPlayer.coins >= 0) currentDetails.push(`${currentPlayer.coins}コイン`);
         if (Array.isArray(currentPlayer?.cards)) currentDetails.push(`施設${currentPlayer.cards.length}枚`);

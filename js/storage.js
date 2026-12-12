@@ -518,7 +518,8 @@ function resumeGame(options = {}) {
             },
             applySettings(plan) {
                 GameSetupState.runtime.setCpuSpeed(plan.cpuSpeed);
-                if (plan.enabledCards) replaceEnabledCardSelection(plan.enabledCards);
+                // Legacy saves without a selection were validated against the full supply.
+                replaceEnabledCardSelection(plan.enabledCards ?? CARDS.map(card => card.name));
                 replaceEnabledLandmarkSelection(plan.enabledLandmarks);
                 replaceMarketRuleSelection(plan.marketRule);
             },

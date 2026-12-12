@@ -493,6 +493,8 @@ function updateGameActivityStatus(now = Date.now()) {
         hasGame: !!currentGame,
         hasWinner: !!(currentGame && currentGame.checkWinner && currentGame.checkWinner()),
         phase: currentGame && currentGame.phase || '',
+        builtThisTurn: currentGame?.builtThisTurn === true,
+        pendingIT: currentGame?.pendingIT === true,
         phases: GAME_PHASES,
         pendingPhase: GAME_PHASES.PENDING,
         currentPlayerIndex: currentGame ? currentGame.currentPlayerIndex : -1,
