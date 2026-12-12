@@ -577,7 +577,7 @@ function buildWinnerScreenHtml(options = {}) {
         ? `<details class="winner-review-details"><summary>対戦の詳しい記録</summary>${reviewHtml}${marketReviewHtml}</details>`
         : '';
     const rematchButton = options.canOnlineRematch
-        ? '<div class="winner-rematch-actions"><button id="winnerRematchButton" class="winner-primary-action" data-ui-action="requestOnlineRematch">全員の同意で再戦</button><button class="winner-secondary-action" data-ui-action="declineOnlineRematch">今回は再戦しない</button></div>'
+        ? `<div class="winner-rematch-actions"><div id="winnerRematchStatus" role="status">${escapeHtml(options.rematchStatus || '')}</div><button id="winnerRematchButton" class="winner-primary-action" data-ui-action="requestOnlineRematch">全員の同意で再戦</button><button class="winner-secondary-action" data-ui-action="declineOnlineRematch">今回は再戦しない</button></div>`
         : (options.canRematch
             ? '<button id="winnerRematchButton" class="winner-primary-action" data-ui-action="rematchLocalGame">同じ設定でもう一度</button>'
             : '');

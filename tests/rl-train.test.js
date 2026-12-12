@@ -5,6 +5,29 @@ const os = require('os');
 const fs = require('fs');
 const { runTest } = require('./helpers/test-utils');
 
+runTest('rl train: 出目の先読みと複製先での効果解決は元の保留キューを変更しない', () => {
+    runPython(`
+from scripts.rl.game_env import MachikoroEnv, LM_STATION, ACT_ROLL1, ACT_TV_TARGET
+from scripts.rl.heuristic import _simulate_select_dice_value
+
+env = MachikoroEnv()
+actor = env.players[0]
+actor.landmarks[LM_STATION] = True
+env._add_one_card(actor, "テレビ局")
+env.step(ACT_ROLL1)
+_simulate_select_dice_value(env, False)
+assert env.pending_action_queue == [] and env.pending_tv == 0
+
+env._roll = lambda: 6
+env.step(ACT_ROLL1)
+clone = env.clone()
+assert clone.pending_action_queue == ["pendingTV"]
+clone.step(ACT_TV_TARGET)
+assert clone.pending_action_queue == [] and clone.pending_tv == 0
+assert env.pending_action_queue == ["pendingTV"] and env.pending_tv == 1
+`);
+});
+
 runTest('rl train: 遊園地の追加手番だけ直前の出目をJSと同じく保持する', () => {
     runPython(`
 from scripts.rl.game_env import MachikoroEnv, PHASE_ROLL

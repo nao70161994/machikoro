@@ -964,7 +964,10 @@ runTest('renderWinnerState はオンライン再戦投票中のsessionとsocket�
     assert.strictEqual(context.clearOnlineSessionStorageCalls, 0);
     assert.strictEqual(context.markOnlineGameFinishedCalls, 0);
     assert.ok(elements.status.innerHTML.includes('data-ui-action="requestOnlineRematch"'));
+    assert.ok(elements.status.innerHTML.includes('id="winnerRematchStatus" role="status"'));
+    context.document.getElementById('winnerRematchStatus').textContent = '再戦の同意を待っています（1/2）';
     context.renderWinnerState(winner);
+    assert.ok(elements.status.innerHTML.includes('再戦の同意を待っています（1/2）'));
     assert.ok(elements.status.innerHTML.includes('data-ui-action="requestOnlineRematch"'));
 });
 
@@ -2670,6 +2673,8 @@ runTest('renderBuildCardButton は施設カードの建設ボタンHTMLを生成
     const card = context.createCardByName('麦畑');
 
     const html = context.renderBuildCardButton(card, 6, true);
+    assert.ok(html.includes('青施設、出目'));
+    assert.ok(html.includes('建設コスト、コイン'));
 
     assert.ok(html.includes('card-color-blue'));
     assert.ok(html.includes('data-action="buildCard"'));
@@ -2788,6 +2793,7 @@ runTest('renderLandmarkBuildButton は建設済みランドマーク表示を生
     assert.ok(html.includes('data-landmark-name="駅"'));
     assert.ok(!html.includes('onBuildLandmark('));
     assert.ok(html.includes('class="card-built-emoji"'));
+    assert.ok(!html.includes('建設コスト、コイン'));
     assert.ok(html.includes('>済</span>'));
     assert.ok(html.includes('class="card-built-icon"'));
     assert.ok(html.includes('icons/interface-ui.svg#check'));
@@ -2800,6 +2806,7 @@ runTest('未建設ランドマークの価格もカード共通のコイン記�
     const html = context.renderLandmarkBuildButton('駅', false, 4, true);
 
     assert.ok(html.includes('class="card-coin-mark"'));
+    assert.ok(html.includes('建設コスト、コイン'));
     assert.ok(html.includes('>4</span>'));
     assert.ok(!html.includes('💰'));
 });
