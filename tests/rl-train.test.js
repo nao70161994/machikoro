@@ -883,6 +883,104 @@ print(json.dumps([sorted(row["label"] for row in entry["legalActions"]) for entr
     assert.deepStrictEqual(result[2], result[0].filter(label => !label.endsWith('カフェ')));
 });
 
+runTest('rl train: 交換と引越し屋でJS CPUが指定した同名施設の個体を1手だけ使う', () => {
+    runPython(`
+from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING, ACT_MOVER_BASE
+from scripts.rl.cards import CARD_INDEX
+from scripts.rl.js_cpu_oracle import JsCpuOracle
+
+def scenario(field):
+    env = MachikoroEnv()
+    env.phase = PHASE_PENDING
+    env._append_pending(field)
+    for player in env.players:
+        player.cards["パン屋"] = player.cards["麦畑"] = 0
+    return env
+
+oracle = JsCpuOracle()
+try:
+    game = scenario("pendingBusiness")
+    game.pending_biz = 1
+    actor, other = game.players
+    game._add_one_card(actor, "ビジネスセンター")
+    game._add_one_card(actor, "パン屋")
+    game._add_one_card(other, "貸金業", dormant=True)
+    game._add_one_card(other, "貸金業")
+    action = oracle.action(game, "normal")
+    assert (game.pending_give_index, game.pending_take_index) == (1, 0)
+    game.step(action)
+    assert actor.card_order == ["ビジネスセンター", "貸金業"]
+    assert actor.card_order_dormant == [False, True]
+    assert other.card_order == ["貸金業", "パン屋"] and other.active("貸金業") == 1
+    before = actor.coins
+    game._proc_green(actor, 0, 5)
+    assert actor.coins == before and actor.active("貸金業") == 1
+
+    game = scenario("pendingMover")
+    game.pending_mover = 1
+    actor, other = game.players
+    game._add_one_card(actor, "引越し屋")
+    game._add_one_card(actor, "貸金業", dormant=True)
+    game._add_one_card(actor, "貸金業")
+    game._add_one_card(other, "パン屋")
+    action = oracle.action(game, "expert")
+    assert action == ACT_MOVER_BASE + CARD_INDEX["貸金業"]
+    game.step(action)
+    assert actor.card_order_dormant == [False, True]
+    assert other.active("貸金業") == 1
+finally:
+    oracle.close()
+
+# 個体指定がない次の手では休業中を優先する。
+game = scenario("pendingMover")
+game.pending_mover = 2
+game._append_pending("pendingMover")
+actor, other = game.players
+for dormant in (True, False, False):
+    game._add_one_card(actor, "貸金業", dormant=dormant)
+game.set_pending_target_index(1, give_index=1)
+game.step(action)
+game.step(action)
+assert other.card_order_dormant == [False, True]
+assert actor.card_order_dormant == [False]
+`);
+});
+
+runTest('rl train: 行動前に手数上限となった席を学習勝率の勝ちに含めない', () => {
+    runPython(`
+from unittest.mock import patch
+from scripts.rl import train
+with patch.object(train.random, "randrange", return_value=1):
+    info = train.play_training_game(None, max_steps=1)
+assert not train._is_training_win(info)
+assert not train._is_training_win({"winner": None, "agent_player": 0})
+assert not train._is_training_win({"winner": 1, "agent_player": 0})
+assert train._is_training_win({"winner": 0, "agent_player": 0})
+`);
+});
+
+runTest('rl train: 対戦記録でターン上限と手数上限の両方を未決着として記録する', () => {
+    runPython(`
+from unittest.mock import patch
+from scripts.rl import export_match_trace as trace
+from scripts.rl.game_env import MachikoroEnv, PHASE_BUILD, ACT_PASS, ACT_BUY_LM_BASE, LANDMARK_ORDER
+for turns, action, exhausted in [(1, ACT_PASS, True), (2, ACT_PASS, True), (1, ACT_BUY_LM_BASE, False)]:
+    env = MachikoroEnv(max_turns=turns, enabled_lm=LANDMARK_ORDER[:1])
+    env.phase = PHASE_BUILD
+    env.players[0].coins = 100
+    with (
+        patch.object(trace, "MachikoroEnv", return_value=env),
+        patch.object(trace, "_infer_state_dim", return_value=145),
+        patch.object(trace, "_infer_hidden_size", return_value=8),
+        patch.object(trace.RLAgent, "load"),
+        patch.object(trace, "_greedy_action", return_value=action),
+    ):
+        result = trace.export_match_trace("unused", max_steps=1)
+    assert result["exhausted"] is exhausted
+    assert result["winnerIndex"] == (-1 if exhausted else 0)
+`);
+});
+
 runTest('rl train: JS CPU oracle はtargetIndexなし応答で古いpending targetを消す', () => {
     const output = runPython(`
 from scripts.rl.game_env import MachikoroEnv

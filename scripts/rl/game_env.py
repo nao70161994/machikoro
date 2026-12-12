@@ -136,7 +136,7 @@ class MachikoroEnv:
         self.pending_reno  = 0
         self.pending_it    = False
         self.pending_action_queue = []
-        self.pending_target_index = None
+        self.set_pending_target_index(None)
         self.turn_count    = 0
         self.done   = False
         self.winner = None
@@ -237,6 +237,8 @@ class MachikoroEnv:
         p   = self.players[self.current]
         oi  = self._pending_target_index()
         opp = self.players[oi]
+        give_index, take_index = self.pending_give_index, self.pending_take_index
+        self.set_pending_target_index(None)
 
         # --- サイコロ ---
         if self.phase == PHASE_ROLL:
@@ -308,8 +310,10 @@ class MachikoroEnv:
                 if (p.cards[give_name] > 0 and target.cards[take_name] > 0 and
                         CARD_DEF[give_name].color != "purple" and
                         CARD_DEF[take_name].color != "purple"):
-                    give_dormant = self._remove_one_card(p, give_name, prefer_dormant=True)
-                    take_dormant = self._remove_one_card(target, take_name, prefer_dormant=False)
+                    give_dormant = self._remove_one_card(p, give_name, card_index=give_index)
+                    take_dormant = self._remove_one_card(
+                        target, take_name, prefer_dormant=False, card_index=take_index
+                    )
                     self._add_one_card(p, take_name, take_dormant)
                     self._add_one_card(target, give_name, give_dormant)
             self.pending_biz -= 1
@@ -339,7 +343,7 @@ class MachikoroEnv:
             if 0 <= ci < NUM_CARDS:
                 name = CARD_NAMES[ci]
                 if p.cards[name] > 0 and CARD_DEF[name].color != "purple":
-                    self._transfer_one_card(p, opp, name)
+                    self._transfer_one_card(p, opp, name, card_index=give_index)
                     p.coins += 4
             self.pending_mover -= 1
             self._consume_pending("pendingMover")
@@ -724,7 +728,7 @@ class MachikoroEnv:
                 self.pending_clean <= 0 and self.pending_mover <= 0 and
                 self.pending_reno <= 0):
             self.pending_action_queue = []
-            self.pending_target_index = None
+            self.set_pending_target_index(None)
             if self.players[self.current].coins == 0:
                 self.players[self.current].coins += 1
             self.phase = PHASE_BUILD
@@ -767,26 +771,30 @@ class MachikoroEnv:
         self.pending_reno  = 0
         self.pending_it    = False
         self.pending_action_queue = []
-        self.pending_target_index = None
+        self.set_pending_target_index(None)
         if clear_dice:
             self.last_dice = self.last_d1 = self.last_d2 = 0
 
-    def _remove_one_card(self, player: PlayerState, name: str, prefer_dormant: bool = True) -> bool:
+    def _remove_one_card(self, player: PlayerState, name: str, prefer_dormant: bool = True,
+                         card_index: int | None = None) -> bool:
         if player.cards[name] <= 0:
             return False
         self._sync_card_order(player)
-        dormant_count = player.dormant.get(name, 0)
-        active_count = player.active(name)
-        was_dormant = dormant_count > 0 if prefer_dormant else active_count <= 0
-        remove_index = next(
-            index for index, (card_name, dormant) in enumerate(
-                zip(player.card_order, player.card_order_dormant)
+        # JS CPU は同名施設の個体を指定する。名前だけの行動では従来の優先順を使う。
+        if (isinstance(card_index, int) and 0 <= card_index < len(player.card_order)
+                and player.card_order[card_index] == name):
+            remove_index = card_index
+        else:
+            choose_dormant = player.dormant.get(name, 0) > 0 if prefer_dormant else player.active(name) <= 0
+            remove_index = next(
+                index for index, (card_name, dormant) in enumerate(
+                    zip(player.card_order, player.card_order_dormant)
+                )
+                if card_name == name and dormant == choose_dormant
             )
-            if card_name == name and dormant == was_dormant
-        )
         player.cards[name] -= 1
         player.card_order.pop(remove_index)
-        player.card_order_dormant.pop(remove_index)
+        was_dormant = player.card_order_dormant.pop(remove_index)
         if was_dormant:
             player.dormant[name] = max(0, player.dormant.get(name, 0) - 1)
         return was_dormant
@@ -850,11 +858,11 @@ class MachikoroEnv:
     def _ordered_distinct_card_names(self, player: PlayerState) -> list[str]:
         return list(dict.fromkeys(self._sync_card_order(player)))
 
-    def _transfer_one_card(self, src: PlayerState, dst: PlayerState, name: str) -> bool:
-        """カード1枚を移動する。同名に休業中カードがあればそれを優先して動かす。"""
+    def _transfer_one_card(self, src: PlayerState, dst: PlayerState, name: str, card_index: int | None = None) -> bool:
+        """カード1枚を移動する。個体指定がなければ同名の休業中カードを優先する。"""
         if src.cards[name] <= 0:
             return False
-        was_dormant = self._remove_one_card(src, name)
+        was_dormant = self._remove_one_card(src, name, card_index=card_index)
         self._add_one_card(dst, name, was_dormant)
         return True
 
@@ -963,15 +971,17 @@ class MachikoroEnv:
             return self._target_opponent_index(kind)
         return int(target_index)
 
-    def set_pending_target_index(self, target_index: int | None):
+    def set_pending_target_index(self, target_index: int | None, *, give_index=None, take_index=None):
         self.pending_target_index = None if target_index is None else int(target_index)
+        self.pending_give_index = give_index
+        self.pending_take_index = take_index
 
     def set_pending_target_slot(self, slot_index: int):
         slots = self._target_opponent_slots()
         if 0 <= int(slot_index) < len(slots):
-            self.pending_target_index = slots[int(slot_index)]
+            self.set_pending_target_index(slots[int(slot_index)])
         else:
-            self.pending_target_index = None
+            self.set_pending_target_index(None)
 
     def clone(self) -> "MachikoroEnv":
         env = object.__new__(MachikoroEnv)

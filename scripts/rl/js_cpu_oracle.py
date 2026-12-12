@@ -113,8 +113,9 @@ class JsCpuOracle:
         result = json.loads(line)
         if "error" in result:
             raise RuntimeError(f"JS CPU oracle error: {result['error']}")
-        if "targetIndex" in result:
-            env.set_pending_target_index(int(result["targetIndex"]))
-        else:
-            env.set_pending_target_index(None)
+        env.set_pending_target_index(
+            result.get("targetIndex"),
+            give_index=result.get("giveCardIndex"),
+            take_index=result.get("takeCardIndex"),
+        )
         return int(result["action"])
