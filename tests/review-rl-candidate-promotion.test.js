@@ -51,6 +51,7 @@ function writePromotionFixture(options = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-candidate-promotion-'));
     const candidate = modelResult('candidate', options);
     const baseline = modelResult('baseline', options);
+    if (options.changeModels) options.changeModels(candidate.summaries, baseline.summaries);
     fs.writeFileSync(path.join(dir, 'js-lineups-3p4p5p10p.json'), JSON.stringify(
         options.reversedOrder ? [baseline, candidate] : [candidate, baseline]
     ));
@@ -74,6 +75,7 @@ function writePromotionFixture(options = {}) {
                     : { lower: 0.4, upper: 0.6 },
         },
     }));
+    if (options.changeDirect) options.changeDirect(entries);
     if (options.extraExhausted) entries.push({ ...entries[1], exhausted: 1, lineup: ['candidate', 'baseline', 'normal', 'normal'] });
     const directAdvantage = options.omitAggregateDirect ? {} : {
         candidateAdvantageSignificant: Boolean(options.candidateSignificant),
@@ -205,5 +207,50 @@ runTest('review candidate promotion: 人数別の勝数差の合計がゼロな�
         candidateSignificant: true,
         candidateRates: [0.30, 0.35, 0.25, 0.25],
         baselineRates: [0.40, 0.25, 0.25, 0.25],
+    }, review => assert.strictEqual(review.recommendation, 'adopt-strength'));
+});
+
+runTest('昇格判定は同人数に有利・不利な直接対戦が混在すると順序によらず拒否する', () => {
+    for (const reverse of [false, true]) {
+        const changeDirect = entries => {
+            entries.push({
+                ...entries[1],
+                lineup: ['candidate', 'baseline', 'normal', 'normal'],
+                candidateWinRate: 0.1,
+                baselineWinRate: 0.35,
+                directAdvantage: { candidateAdvantageSignificant: false, baselineAdvantageSignificant: true },
+                pairedBlockBootstrap: { valid: true, confidenceInterval: { lower: 0.2, upper: 0.45 } },
+            });
+            if (reverse) entries.reverse();
+        };
+        withFixture({ games: 300, candidateSignificant: true, changeDirect }, review => {
+            assert.strictEqual(review.recommendation, 'reject-invalid-promotion');
+        });
+    }
+});
+
+runTest('昇格判定は全人数の対戦相手・試合数・統計証拠を確認する', () => {
+    const cases = [
+        { changeModels(candidate) { candidate[1].lineup = ['rl', 'weak', 'weak', 'weak']; } },
+        { changeModels(candidate, baseline) { for (const entries of [candidate, baseline]) entries.push({ ...entries[1], lineup: ['rl', 'weak', 'weak', 'weak'] }); } },
+        { changeModels(candidate, baseline) { for (const entries of [candidate, baseline]) entries[1].lineup[1] = 'rl'; } },
+        { changeModels(candidate, baseline) { candidate[1].games = baseline[1].games = 304; }, changeDirect(entries) { entries[1].games = 304; } },
+        { changeModels(candidate, baseline) { delete baseline[1].rlWinRate; } },
+        { changeModels(candidate) { candidate[1].rlWinRate = 1.1; } },
+        { changeDirect(entries) { entries[1].games = '300'; } },
+        { changeDirect(entries) { entries[1].lineup[1] = 'normal'; } },
+        { changeDirect(entries) { entries[1].baselineWinRate = null; } },
+        { changeDirect(entries) { entries[1].pairedBlockBootstrap.confidenceInterval.upper = 1.1; } },
+        { changeDirect(entries) { entries[1].exhausted = -1; } },
+    ];
+    for (const options of cases) {
+        withFixture({ games: 300, candidateSignificant: true, ...options }, review => {
+            assert.strictEqual(review.recommendation, 'reject-invalid-promotion', String(options.changeDirect || options.changeModels));
+        });
+    }
+    withFixture({
+        games: 300, candidateSignificant: true,
+        changeModels(candidate) { candidate.reverse(); },
+        changeDirect(entries) { entries.reverse(); },
     }, review => assert.strictEqual(review.recommendation, 'adopt-strength'));
 });

@@ -790,6 +790,9 @@ npm run summarize-rl-metrics -- \
 長時間学習の途中checkpointを自動で足切りする場合は `sh scripts/rl/await-candidate-screen.sh <2p|mp> <candidate.browser.json> <baseline.browser.json> <output-dir> <producer-pgid>` を別processで起動する。checkpoint出現後に学習process groupを一時停止し、ブラウザモデルのSHA-256がmetadataと一致することを確認してから `candidate.snapshot.browser.json` に固定する。公開途中なら学習を再開して次の確認を待つ。screenの成功・失敗どちらでも学習を再開する。結果は通常のscreen artifactに加えて `await-screen.status` へ残る。
 
 screenの `review.json` が `advance-strength-100` または `advance-diversity-100` の候補は、`npm run promote-rl-candidate -- <2p|mp> <100|300> <candidate.browser.json> <baseline.browser.json> <output-dir>` で次段へ進める。2人用は同じ直接比較を100/300戦へ拡大し、100戦では `advance-*-300`、300戦で初めて `adopt-*` を返す。多人数用は3p/4p/5p/10pを各同一ゲーム数・paired-seatで候補と現行モデルの両方について測り、各人数で候補と現行RLを同席させた直接対戦も保存する。`review-rl-candidate-promotion` は全人数帯・直接対戦・特殊pendingをまとめ、step枯渇、特殊局面退行、人数別10ポイント超の退行、不完全な統計証拠をfail closedで拒否する。300戦は100戦で根拠を維持した主採用候補だけに使う。
+
+昇格審査では候補と基準に同じ対戦相手の構成と同じ実効試合数を使う。多人数の昇格では対JSと直接対戦のそれぞれで3・4・5・10人を1構成ずつ記録する。同人数の重複、勝数と勝率の不一致、信頼区間の逆転は無効な証拠として扱う。試合の枯渇がある場合は枯渇を先に報告する。
+
 `--best-checkpoint` を付けると、各評価時点で最良だったモデルを `.npz` と `.browser.json`、さらに参照用の `.meta.json` で別保存する。判定は JS 評価があればその重み付き score、無ければ `expert/strong/normal/rnd` の重み付き代替スコアを使う。`--summary-output` も併用していれば、学習終了後に `meta.json` へ `bestRuns` / `bestConfigs` の抜粋に加えて、この run 自身に対応する `summaryRunContext` も追記される。`summaryRunContext` には `runIndexEntry` として run 全体順位、`configIndexEntry` として設定全体順位、`combinedTop` に入っていればその順位と entry も入る。`meta.json` には `artifacts` として `checkpointPath` / `browserCheckpointPath` / `metaPath` / `summaryPath` / `runIndexCsvPath` / `configIndexCsvPath` もまとまって入る。
 
 順位を更新するときは、候補原本の `.candidate-<game>.npz` と順位表の `.ranking.json` を先に確定する。同じ `--best-checkpoint` で継続学習すると、候補原本の SHA-256 を確認し、公開途中で止まった順位付きファイルを再生成する。順位付きモデルを `--load-checkpoint` で直接指定した場合も、順位表があれば対応する候補原本を読み込む。継続学習用の成果物を移動・保管する場合は、順位表とそこから参照される候補原本を含める。
