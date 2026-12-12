@@ -177,7 +177,7 @@ Service Worker 更新、install prompt、オフライン表示、バージョン
 
 22. オンライン参加者のバージョン不一致警告
    - 自動確認: `tests/online.test.js` / `tests/server.test.js` で client version 収集と不一致時ログの主要経路を検査する。
-   - 本番配信確認: 公開 URL では `node scripts/check-online-delivery.js --origin https://example.com` を実行し、client version、Service Worker cache 名、Socket.IO client script が同じ build hash / origin で揃うことを検査する。
+   - 本番配信確認: 公開 URL では `node scripts/check-online-delivery.js --origin https://example.com` を実行し、クライアントのバージョンと Service Worker のキャッシュ名が配信中の版と一致することを検査する。Socket.IO のスクリプトは同じ origin での取得、JavaScript の配信形式とグローバル変数への代入を確認する。実際の接続は別のハンドシェイク試験で確認する。
    - 自動化対象: 古いタブや Service Worker 制御下のクライアントで警告表示と継続動作を検査する。
    - 片方のクライアントだけ古いタブまたは古い Service Worker 制御下に残した状態でオンライン対戦を開始する。
    - 期待結果: ゲーム開始後のログにバージョン不一致警告が出て、全員に reload を促す。警告後もアプリ固有エラーは `appError` として扱われ、Socket.IO の transport error と混ざらない。
