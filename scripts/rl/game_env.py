@@ -543,6 +543,16 @@ class MachikoroEnv:
             cd = CARD_DEF[name]
             if cd.color != "green" or dice not in cd.dice_nums:
                 continue
+            if cd.effect == WINERY:
+                # 営業していた個体だけが収入を得て休業し、休業中の個体は再開する。
+                count = p.active(name)
+                p.coins += p.cards["ブドウ園"] * cd.income * count
+                p.dormant[name] = count
+                for index, card in enumerate(p.card_order):
+                    if card == name:
+                        p.card_order_dormant[index] = not p.card_order_dormant[index]
+                continue
+
             would_activate = cd.effect != FEWLANDMARK or p.built_lm_count() <= 1
             count = self._activation_count(p, name, would_activate)
             if count == 0:
@@ -563,13 +573,6 @@ class MachikoroEnv:
             if cd.effect == LOAN:
                 loan_activation_count = count
                 continue  # ダイスによるペナルティは下で処理
-
-            if cd.effect == WINERY:
-                earn = p.cards["ブドウ園"] * cd.income * count
-                p.coins += earn
-                p.dormant[name] = count
-                self._sync_card_order(p)
-                continue
 
             earn = self._calc_green(cd, p, count)
             p.coins += earn

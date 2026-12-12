@@ -35,7 +35,7 @@ from scripts.rl.game_env import (
 from scripts.rl.encode import encode_state, encode_state_v2, action_mask, state_dim_for_player_count, STATE_DIM_4P
 from scripts.rl.agent import RLAgent
 from scripts.rl.js_eval_metrics import (
-    _parse_js_eval_lineups, _validate_js_eval_opponents, _score_js_entries,
+    _parse_js_eval_lineups, _validate_js_eval_opponents, _score_js_entries, validate_ranking_lineups,
     _format_js_eval_summary, summarize_js_entry,
 )
 from scripts.rl.network import SchemaVersionError, softmax
@@ -874,8 +874,7 @@ def _configure_pending_curriculum_env(sample_index: int, player_count: int):
             # Keep the teacher action (麦畑 or パン屋) legal while still
             # exposing a dormant card in the state for the target head.
             env.players[env.current].dormant["食品倉庫"] = 1
-            env.players[env.current].cards["食品倉庫"] = 0
-            env.players[env.current].card_order_dormant.append("食品倉庫")
+            env._sync_card_order(env.players[env.current])
 
     slots = env._target_opponent_slots()
     visible_slots = slots[:min(3, len(slots))]
@@ -2090,7 +2089,7 @@ def main():
     js_eval_opponents = _parse_csv_list(args.js_eval_opponents)
     js_eval_lineups = _parse_js_eval_lineups(args.js_eval_lineups)
     if args.js_eval_games > 0:
-        _validate_js_eval_opponents(js_eval_opponents, js_eval_lineups)
+        validate_ranking_lineups(js_eval_opponents, js_eval_lineups)
     js_eval_label = args.js_eval_lineups if js_eval_lineups else ",".join(js_eval_opponents)
     train_opponents = _parse_training_opponents(args.train_opponents)
     reward_config = {

@@ -17,7 +17,12 @@ entries = [{"opponent": "rl+rl+normal", "lineup": lineup, "result": {
 assert "p0=0%,p1=100%" in _format_js_eval_summary(entries)
 row = _build_metrics_rows(*([0] * 12), entries)[1]
 assert row["js_first_rate"] == 0 and row["js_second_rate"] == 1
-assert _score_js_entries(entries) == 1
+try:
+    _score_js_entries(entries)
+except ValueError as error:
+    assert "exactly one" in str(error)
+else:
+    raise AssertionError("mixed RL seats must not be ranked")
 try:
     _score_js_entries([{"lineup": ["rl", "rl"], "result": {"games": 1, "wins": {"rl": 1}}}])
 except ValueError as error:
@@ -187,7 +192,13 @@ runTest('rl train: JS評価lineup指定を解析できる', () => {
     const output = runPython(`
 import json
 from scripts.rl.train import _parse_js_eval_lineups
-print(json.dumps(_parse_js_eval_lineups("rl,weak,normal,strong;rl,normal,normal,strong;weak,normal"), ensure_ascii=False))
+for invalid in ("rl,weak;weak,normal", "rl,,strong", "rl,strnog"):
+    try:
+        _parse_js_eval_lineups(invalid)
+    except ValueError:
+        continue
+    raise AssertionError(invalid)
+print(json.dumps(_parse_js_eval_lineups("rl,weak,normal,strong;rl,normal,normal,strong"), ensure_ascii=False))
 `);
     const entries = JSON.parse(output);
     assert.deepStrictEqual(entries, [
@@ -1335,8 +1346,13 @@ wp = winery.players[0]
 wp.cards["ワイナリー"] = 2
 wp.dormant["ワイナリー"] = 1
 wp.cards["ブドウ園"] = 1
+winery._sync_card_order(wp)
+def winery_flags():
+    return [flag for name, flag in zip(wp.card_order, wp.card_order_dormant) if name == "ワイナリー"]
+assert winery_flags() == [True, False]
 before_winery = wp.coins
 winery._proc_green(wp, 0, 9)
+assert winery_flags() == [False, True]
 
 reno = MachikoroEnv(player_count=2)
 rp = reno.players[0]
@@ -2345,6 +2361,10 @@ from scripts.rl.game_env import ACT_PASS
 from scripts.rl.train import _configure_pending_curriculum_env
 
 random.seed(8)
+mover, _, _, _ = _configure_pending_curriculum_env(11, 4)
+player = mover.players[mover.current]
+assert player.cards["食品倉庫"] == player.dormant["食品倉庫"] == 1
+assert player.card_order_dormant == [name == "食品倉庫" for name in player.card_order]
 exchange, exchange_kind, exchange_target, exchange_action = _configure_pending_curriculum_env(1, 4)
 skip, skip_kind, skip_target, skip_action = _configure_pending_curriculum_env(2, 4)
 def owned(player):

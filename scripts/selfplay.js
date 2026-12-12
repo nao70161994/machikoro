@@ -4,6 +4,12 @@ const vm = require('vm');
 
 const { integerOrDefault, parseIntegerOrDefault } = require(path.join(__dirname, 'cli-args.js'));
 
+function selfplayRuntimeFiles(options = {}) {
+    const runtimeFiles = ['js/Card.js', 'js/Player.js', 'js/actionContract.js', 'js/gameSchemaNegotiation.js', 'js/gameSnapshot.js', 'js/gameSchemaCodec.js', 'js/gameEngine.js', 'js/pendingActionQueue.js', 'js/gameTurnPolicy.js', 'js/gameDicePolicy.js', 'js/gameCardActivationPolicy.js', 'js/gameBuildPolicy.js', 'js/gameCoinTransaction.js', 'js/gamePendingTransition.js', 'js/gamePendingResolutionPolicy.js', 'js/GameManager.js', 'js/cpuTuning.js', 'js/cpuProfile.js', 'js/cpuSelection.js', 'js/cpuDiagnostics.js', 'js/cpuEvaluationCache.js', 'js/cpuEvaluation.js', 'js/cpuLegalMoves.js', 'js/cpuBusinessMoves.js', 'js/cpuBusinessDecisionRuntime.js', 'js/cpuActionProposal.js', 'js/cpuBuildExecution.js', 'js/cpuBuildProposalCollector.js', 'js/cpuBuildStrategy.js', 'js/cpuBuildScoring.js', 'js/cpuChoiceScoring.js', 'js/cpuCardEvaluationRuntime.js', 'js/cpuStateEvaluationRuntime.js', 'js/cpuBuildPolicyRuntime.js', 'js/cpuSimulation.js', 'js/cpuLookaheadRuntime.js', 'js/cpuPendingResolution.js', 'js/cpuPendingDecision.js', 'js/cpuRollDecision.js', 'js/CPU.js'];
+    if (options.includeRL !== false) runtimeFiles.push('js/RLCPU.js');
+    return runtimeFiles;
+}
+
 function loadRuntime(options = {}) {
     const context = {
         console,
@@ -12,8 +18,7 @@ function loadRuntime(options = {}) {
         Math: Object.create(Math),
     };
     vm.createContext(context);
-    const runtimeFiles = ['js/Card.js', 'js/Player.js', 'js/actionContract.js', 'js/gameSchemaNegotiation.js', 'js/gameSnapshot.js', 'js/gameSchemaCodec.js', 'js/gameEngine.js', 'js/pendingActionQueue.js', 'js/gameTurnPolicy.js', 'js/gameDicePolicy.js', 'js/gameCardActivationPolicy.js', 'js/gameBuildPolicy.js', 'js/gameCoinTransaction.js', 'js/gamePendingTransition.js', 'js/gamePendingResolutionPolicy.js', 'js/GameManager.js', 'js/cpuTuning.js', 'js/cpuProfile.js', 'js/cpuSelection.js', 'js/cpuDiagnostics.js', 'js/cpuEvaluationCache.js', 'js/cpuEvaluation.js', 'js/cpuLegalMoves.js', 'js/cpuBusinessMoves.js', 'js/cpuBusinessDecisionRuntime.js', 'js/cpuActionProposal.js', 'js/cpuBuildExecution.js', 'js/cpuBuildProposalCollector.js', 'js/cpuBuildStrategy.js', 'js/cpuBuildScoring.js', 'js/cpuChoiceScoring.js', 'js/cpuCardEvaluationRuntime.js', 'js/cpuStateEvaluationRuntime.js', 'js/cpuBuildPolicyRuntime.js', 'js/cpuSimulation.js', 'js/cpuLookaheadRuntime.js', 'js/cpuPendingResolution.js', 'js/cpuPendingDecision.js', 'js/cpuRollDecision.js', 'js/CPU.js'];
-    if (options.includeRL !== false) runtimeFiles.push('js/RLCPU.js');
+    const runtimeFiles = selfplayRuntimeFiles(options);
     for (const file of runtimeFiles) {
         const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
         vm.runInContext(source, context, { filename: file });
@@ -1661,6 +1666,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+    selfplayRuntimeFiles,
     loadRuntime,
     createRng,
     createShopStock,

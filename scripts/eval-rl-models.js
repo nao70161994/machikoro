@@ -14,6 +14,7 @@ const {
     parseIntegerOrDefault,
     parseLineups,
     parseList,
+    parseRlOpponents,
 } = require('./cli-args.js');
 const { loadRegistry } = require('./validate-rl-registry.js');
 const { makeGameRuntimeLoader } = require('../server/gameRuntimeLoader.js');
@@ -68,7 +69,7 @@ function parseArgs(argv) {
         else if (arg === '--max-steps') args.maxSteps = parseIntegerOrDefault(argv[++i], args.maxSteps);
         else if (arg === '--rank') args.rank = parseIntegerOrDefault(argv[++i], args.rank);
         else if (arg === '--run-ranks') args.runRanks = parseNumberList(argv[++i]);
-        else if (arg === '--opponents') args.opponents = parseList(argv[++i]);
+        else if (arg === '--opponents') args.opponents = parseRlOpponents(argv[++i]);
         else if (arg === '--lineups') args.lineups = parseLineups(argv[++i]);
         else if (arg === '--format') args.format = argv[++i] || args.format;
         else if (arg === '--output') args.output = argv[++i] || '';
@@ -204,6 +205,22 @@ function scoreSummaries(summaries) {
     return weightSum > 0 ? weightedTotal / weightSum : 0;
 }
 
+let evaluatorDigest;
+function evaluatorSha256() {
+    if (!evaluatorDigest) {
+        const hash = crypto.createHash('sha256');
+        const files = ['scripts/eval-rl-models.js', 'scripts/eval-rl-vs-js.js', 'scripts/selfplay.js',
+            'scripts/cli-args.js', ...require('./selfplay').selfplayRuntimeFiles()];
+        for (const file of files) {
+            const data = fs.readFileSync(path.join(__dirname, '..', file));
+            hash.update(JSON.stringify([file, data.length]));
+            hash.update(data);
+        }
+        evaluatorDigest = hash.digest('hex');
+    }
+    return evaluatorDigest;
+}
+
 function modelSha256(modelPath) {
     if (!modelPath || !fs.existsSync(modelPath)) return null;
     return crypto.createHash('sha256').update(fs.readFileSync(modelPath)).digest('hex');
@@ -331,6 +348,7 @@ function summarizeModel(spec, entries, evaluationConfig = {}) {
         status: spec.status,
         path: spec.path,
         modelSha256: modelSha256(spec.path),
+        evaluatorSha256: evaluatorSha256(),
         score: scoreSummaries(summaries),
         buildSignature: buildSignature(summaries),
         strategyProfile: buildStrategyProfile(summaries),
@@ -414,6 +432,7 @@ function findReusableModelResult(spec, args, index, entries) {
         entry &&
         path.resolve(entry.path || '') === canonicalPath &&
         entry.modelSha256 === expectedHash &&
+        entry.evaluatorSha256 === evaluatorSha256() &&
         reusableEvaluationConfigMatches(entry.evaluationConfig, expectedConfig) &&
         Array.isArray(entry.summaries) &&
         entry.summaries.length === (args.lineups.length || args.opponents.length) &&
@@ -441,6 +460,9 @@ function assertRankingLineups(args) {
     const lineups = args.lineups?.length ? args.lineups : (args.opponents || []).map(player => ['rl', player]);
     if (lineups.some(isRlSelfPlay)) {
         throw new Error('RL self-play cannot be ranked against JS CPUs. Use eval-rl-vs-js for seat statistics.');
+    }
+    if (lineups.some(lineup => lineup.filter(player => player === 'rl').length !== 1)) {
+        throw new Error('Ranking requires exactly one rl seat per lineup.');
     }
     assertRlModelLineupCompatible(null, lineups, 'eval-rl-models');
 }

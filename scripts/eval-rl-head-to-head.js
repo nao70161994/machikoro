@@ -1,6 +1,6 @@
 const fs = require('fs');
 
-const { parseIntegerOrDefault } = require('./cli-args.js');
+const { parseIntegerOrDefault, jsCpuLevels } = require('./cli-args.js');
 const { loadModel, assertRlModelLineupCompatible } = require('./eval-rl-vs-js.js');
 const { buildPowerAnalysis, pairedBlockBootstrap } = require('./rl-statistics.js');
 const { runSeries, SERIES_SEED_POLICIES } = require('./selfplay.js');
@@ -13,10 +13,11 @@ const ROLE_NAMES = Object.freeze({
 function parseDirectLineups(value) {
     const lineups = String(value || '')
         .split(';')
-        .map(part => part.split(',').map(item => item.trim()).filter(Boolean))
-        .filter(lineup => lineup.length >= 2 && lineup.length <= 10);
+        .map(part => part.split(',').map(item => item.trim()));
     for (const lineup of lineups) {
-        if (lineup.filter(role => role === 'candidate').length !== 1 ||
+        if (lineup.length < 2 || lineup.length > 10 ||
+            lineup.some(role => !['candidate', 'baseline', ...jsCpuLevels].includes(role)) ||
+            lineup.filter(role => role === 'candidate').length !== 1 ||
             lineup.filter(role => role === 'baseline').length !== 1) {
             throw new Error('direct lineup must contain candidate and baseline exactly once');
         }

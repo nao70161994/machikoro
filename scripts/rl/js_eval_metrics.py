@@ -17,27 +17,41 @@ class JsEvalSummary:
 
 def _parse_js_eval_lineups(value):
     lineups = []
-    for part in (value or "").split(";"):
-        lineup = [item.strip() for item in part.split(",") if item.strip()]
-        if len(lineup) >= 2 and "rl" in lineup:
-            lineups.append(lineup)
+    if not value:
+        return []
+    for part in value.split(";"):
+        lineup = [item.strip() for item in part.split(",")]
+        _validate_js_eval_opponents([], [lineup])
+        lineups.append(lineup)
     return lineups
 
 
 def _validate_js_eval_opponents(opponents, lineups):
+    if not lineups and not opponents:
+        raise ValueError("Missing JS opponents")
     for lineup in lineups or [["rl", opponent] for opponent in opponents]:
+        if not 2 <= len(lineup) <= 10 or "rl" not in lineup or any(
+                seat not in {"rl", "weak", "normal", "strong", "expert"} for seat in lineup):
+            raise ValueError(f"Invalid JS lineup: {lineup}")
         if all(player == "rl" for player in lineup):
             raise ValueError("RL self-play has no JS win rate. Use eval-rl-vs-js for seat statistics.")
 
 
-def summarize_js_entry(entry):
+def validate_ranking_lineups(opponents, lineups):
+    _validate_js_eval_opponents(opponents, lineups)
+    if any(lineup.count("rl") != 1 for lineup in lineups or []):
+        raise ValueError("Ranking requires exactly one rl seat per lineup")
+
+
+def summarize_js_entry(entry, *, ranking=False):
     result = entry.get("result") or {}
     matches = result.get("matchLog") or []
     opponent = entry.get("opponent", "")
     lineup = entry.get("lineup") or result.get("players")
     if not lineup:
         lineup = (matches and matches[0].get("lineup")) or ["rl", opponent]
-    _validate_js_eval_opponents([], [lineup])
+    validate = validate_ranking_lineups if ranking else _validate_js_eval_opponents
+    validate([], [lineup])
     games = result.get("games") or 0
     wins = result.get("wins") or {}
     rl_wins = wins.get("rl", 0)
@@ -80,7 +94,7 @@ def _score_js_entries(js_entries, weights_text="", draw_penalty=0.25, exhausted_
     total_score = 0.0
     total_weight = 0.0
     for entry in js_entries:
-        summary = summarize_js_entry(entry)
+        summary = summarize_js_entry(entry, ranking=True)
         weight = weights.get(summary.opponent, 1.0)
         total_score += (
             summary.win_rate - summary.draw_rate * draw_penalty - summary.exhausted * exhausted_penalty

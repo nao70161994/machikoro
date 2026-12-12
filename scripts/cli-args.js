@@ -26,14 +26,29 @@ function parseIntegerList(value, options = {}) {
         .filter(item => Number.isInteger(item) && (min === null || item >= min));
 }
 
+const jsCpuLevels = Object.freeze(['weak', 'normal', 'strong', 'expert']);
+const rlPlayers = new Set(['rl', ...jsCpuLevels]);
+
+function parseRlOpponents(value) {
+    const opponents = String(value || '').split(',').map(item => item.trim());
+    if (opponents.some(player => !rlPlayers.has(player))) throw new Error('Invalid --opponents');
+    return opponents;
+}
+
 function parseLineups(value) {
-    return String(value || '')
-        .split(';')
-        .map(part => part.split(',').map(item => item.trim()).filter(Boolean))
-        .filter(lineup => lineup.includes('rl') && lineup.length >= 2);
+    return String(value || '').split(';').map(part => {
+        const lineup = part.split(',').map(item => item.trim());
+        if (!lineup.includes('rl') || lineup.length < 2 || lineup.length > 10 ||
+                lineup.some(player => !rlPlayers.has(player))) {
+            throw new Error('Invalid --lineups entry: ' + part);
+        }
+        return lineup;
+    });
 }
 
 module.exports = {
+    jsCpuLevels,
+    parseRlOpponents,
     integerOrDefault,
     parseFloatOrDefault,
     parseIntegerOrDefault,

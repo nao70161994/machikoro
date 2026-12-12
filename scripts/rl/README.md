@@ -8,6 +8,8 @@ Termuxでの開発・学習は `python3 -m pip install -r scripts/rl/requirement
 
 ## 学習と評価の責務
 
+`--lineups` は2〜10席で `rl` を含む編成をセミコロンで区切る。CPU は `weak`、`normal`、`strong`、`expert` を使い、不正な編成があれば実行を中止する。`eval-rl-models.js` のランキングは各編成で RL を1席に限定する。複数の RL 席の統計には `eval-rl-vs-js.js` を使う。評価の再利用にはモデルと設定に加えて、評価スクリプトと対戦ランタイムの SHA-256 が一致する必要がある。旧結果に `evaluatorSha256` がなければ再評価する。
+
 - `train.py` は学習ループ、`js_eval_metrics.py` はJS CPU対戦のログ、CSV、候補選択で共通の集計を担当します。
 - `heuristic.py` はJS oracleとPython代替方策を切り替えます。代替方策の建設選択と購入評価は `heuristic_build.py` にまとめています。
 

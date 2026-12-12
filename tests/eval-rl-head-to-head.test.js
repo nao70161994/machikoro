@@ -33,7 +33,10 @@ runTest('eval-rl-head-to-head はCLIとlineupを解釈する', () => {
     assert.strictEqual(args.progressEvery, 10);
     assert.strictEqual(args.abortOnExhaustion, true);
     assert.strictEqual(args.bootstrapIterations, 750);
-    assert.throws(() => parseDirectLineups('candidate,normal'), /exactly once/);
+    for (const value of ['candidate,normal', 'candidate', 'candidate,baseline;candidate',
+        'candidate,baseline,strnog', 'candidate,,baseline', 'candidate,baseline' + ',normal'.repeat(9)]) {
+        assert.throws(() => parseDirectLineups(value), /exactly once/);
+    }
 });
 
 runTest('eval-rl-head-to-head はWilson 95%区間で直接優位を判定する', () => {
