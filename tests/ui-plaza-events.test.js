@@ -540,3 +540,21 @@ runTest('同名の相手も確認済み収支と席の組み合わせで判別�
     assert.ok(html.includes('data-seat-label="席1・" aria-label="席1・街、今回の収支 プラス2コイン"'));
     assert.ok(html.includes('data-seat-label="席2・" aria-label="席2・街、今回の収支 マイナス2コイン"'));
 });
+
+runTest('同名の施設所有者と送金相手を内訳・読み上げ・収入強調で区別する', () => {
+    const receipt = {
+        important: [], dice: null, unparsed: [], actorIndex: 2,
+        activations: [{ from: 0, to: 2, subject: 'カフェ', amount: 5, facility: true, owner: 2 }],
+        balances: [
+            { name: '<街>', index: 2, income: 5, payment: 0, facilityNet: 5 },
+            { name: '<街>', index: 0, income: 0, payment: 5, facilityNet: -5 },
+        ],
+    };
+    for (const participantNames of [['<街>', '別の街', '<街>'], undefined]) {
+        const html = UiTurnReceipt.buildHtml({ ...receipt, participantNames }, escape, { emphasizeIncome: true });
+        assert.ok(html.includes('席3 · &lt;街&gt;：受け取り5 / 支払い0'));
+        assert.ok(html.includes('席1 · &lt;街&gt; → 席3 · &lt;街&gt;：席3 · &lt;街&gt;のカフェ'));
+        assert.ok(html.includes('aria-label="席3 · &lt;街&gt;のカフェ。席1 · &lt;街&gt;から席3 · &lt;街&gt;へ移動、5コイン"'));
+        assert.ok(html.includes('aria-label="席3 · &lt;街&gt;、施設の収支プラス5コイン"'));
+    }
+});

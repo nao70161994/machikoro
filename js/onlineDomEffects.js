@@ -78,14 +78,19 @@ const OnlineDomEffects = (() => {
             return true;
         }
 
+        function setLobbyStatusText(value) {
+            const changed = setText(ids.status, value);
+            setStatusKind(element(ids.status), value);
+            return changed;
+        }
+
         function setStatusText(value) {
             if (waitingCountdownTimer !== null && typeof clearTimeout === 'function') {
                 clearTimeout(waitingCountdownTimer);
                 waitingCountdownTimer = null;
             }
             setHtml(ids.waitingPanel, '');
-            const lobbyChanged = setText(ids.status, value);
-            setStatusKind(element(ids.status), value);
+            const lobbyChanged = setLobbyStatusText(value);
             const gameChanged = setGameStatusText(value);
             return lobbyChanged || gameChanged;
         }
@@ -308,6 +313,7 @@ const OnlineDomEffects = (() => {
             setInputValue,
             setGameStatusText,
             setStatusHtml: value => setHtml(ids.status, value),
+            setLobbyStatusText,
             setStatusText,
             setText,
             showGame,

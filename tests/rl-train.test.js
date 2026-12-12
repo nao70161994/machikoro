@@ -787,6 +787,39 @@ runTest('rl train: JS CPU oracle state は pending queue を渡す', () => {
     assert.ok(oracleSource.includes('runtime.GameManager.nextPendingActionFor(game)'));
 });
 
+runTest('rl train: JS CPU oracle が変更した交換相手に合わせて合法手と模倣学習のマスクを作る', () => {
+    runPython(`
+from unittest.mock import patch
+from scripts.rl import train, heuristic
+from scripts.rl.agent import RLAgent
+from scripts.rl.cards import CARD_INDEX, NUM_CARDS
+from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING, ACT_BC_BASE
+
+env = MachikoroEnv(player_count=3)
+env.phase = PHASE_PENDING
+env.pending_biz = 1
+env._append_pending("pendingBusiness")
+env.players[1].coins = 15
+env._add_one_card(env.players[2], "鉱山")
+exchange = ACT_BC_BASE + CARD_INDEX["パン屋"] * NUM_CARDS + CARD_INDEX["鉱山"]
+
+def oracle(game, level):
+    assert exchange not in game.valid_actions()
+    game.set_pending_target_index(2)
+    assert exchange in game.valid_actions()
+    return exchange
+
+agent = RLAgent(hidden=8, lr=0.0001, state_dim=353)
+with patch.object(heuristic, "_oracle_action", oracle), patch.object(train, "MachikoroEnv", return_value=env), patch.object(train, "_train_imitation_step", wraps=train._train_imitation_step) as step:
+    assert heuristic.heuristic_action(env, "normal") == exchange
+    env.set_pending_target_index(None)
+    train.run_imitation_pretraining(agent, games=1, opponents=["normal"], max_steps=1)
+    _, _, mask, teacher = step.call_args.args
+    assert teacher == exchange and mask[exchange] == 1
+    assert env.players[0].cards["鉱山"] == 1
+`);
+});
+
 runTest('rl train: JS CPU oracle はtargetIndexなし応答で古いpending targetを消す', () => {
     const output = runPython(`
 from scripts.rl.game_env import MachikoroEnv

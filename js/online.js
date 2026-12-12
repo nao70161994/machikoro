@@ -3079,6 +3079,7 @@ function getOnlineAppErrorRuntime() {
         setCreateRoomPending: value => setOnlineCreateRoomPending(value),
         setReconnectFlag: value => setOnlineReconnectLegacyFlag(value),
         setStatusText: message => onlineDomEffects.setStatusText(message),
+        setLobbyStatusText: message => onlineDomEffects.setLobbyStatusText(message),
         tryRestoreRoom: () => _tryRestoreRoom(),
     });
     return onlineAppErrorRuntime;

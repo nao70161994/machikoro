@@ -4476,6 +4476,19 @@ runTest('handleAppError は一般エラーでは現在roomのpending actionを�
     assert.strictEqual(rt._readPendingOutboundAction().clientActionId, 'current-action');
 });
 
+runTest('待機室で参加枠変更や開始が拒否されても管理・準備・退出操作が残る', () => {
+    const rt = loadOnlineRuntime();
+    rt.setOnlineState({ myRoomId: 'ROOM01', isRoomHost: true, isOnlineGame: false, isReconnectingOnline: false });
+    const panel = rt.document.getElementById('onlineWaitingPanel');
+    const controls = '<button>−</button><button>準備</button><button>退出</button>';
+    panel.innerHTML = controls;
+    for (const message of ['参加枠を変更できません', '全員が準備完了になるまで開始できません']) {
+        rt.handleAppError(message);
+        assert.strictEqual(rt.elements.onlineStatus.textContent, `❌ ${message}`);
+        assert.strictEqual(panel.innerHTML, controls);
+    }
+});
+
 runTest('handleAppError は再接続中にオンラインセッションを破棄して切断する', () => {
     const rt = loadOnlineRuntime();
     let disconnected = false;
