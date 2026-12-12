@@ -189,7 +189,12 @@ const CardTableCamera = (() => {
             const card = Array.from(cards || []).find(element => element.dataset.cardName === anchor.name);
             if (card) {
                 paint();
-                const bounds = card.getBoundingClientRect();
+                // A viewport update during startup must not center only the
+                // first card and push the rest of a short collection offscreen.
+                const ownerBox = !anchor.preservePosition && viewport.clientWidth <= 480 &&
+                    cards && cards.length <= 2 ? seat(anchor.playerIndex)?.getBoundingClientRect() : null;
+                const bounds = ownerBox && ownerBox.width <= viewport.clientWidth && ownerBox.height <= viewport.clientHeight
+                    ? ownerBox : card.getBoundingClientRect();
                 // Market transitions retain the user's pan. Ordinary resize
                 // and collection reflow keep the established centered reading
                 // card, rather than carrying an arbitrary edge offset forward.

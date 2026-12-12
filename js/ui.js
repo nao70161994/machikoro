@@ -66,7 +66,7 @@ const plazaFeedback = typeof UiPlazaFeedback !== 'undefined' ? UiPlazaFeedback.c
         // Human build commands already play their sound. Observers and CPU
         // turns use this receipt cue once; replay and winners never reach it.
         if (currentCpuPlayerAt(game.currentPlayerIndex) ||
-                (online.isOnlineGame && online.myPlayerIndex !== game.currentPlayerIndex)) playSound('build');
+                (online.isOnlineGame && online.myPlayerIndex !== game.currentPlayerIndex)) playSound('landmark');
     },
     onMilestones: events => {
         const target = document.getElementById('plazaBuildReceipt');
@@ -446,6 +446,8 @@ function syncInitialGameLogPresentation() {
 
 function _render() {
     const online = uiOnlineRuntimeSnapshot().isOnlineGame;
+    const reactions = document.getElementById('tableReactions');
+    if (reactions) reactions.hidden = !online;
     const restartButton = document.getElementById("btnRestart");
     if (restartButton) {
         const restartLabel = document.getElementById('restartButtonLabel');
@@ -501,6 +503,7 @@ function renderWinnerState(winner) {
     const firstPresentation = !winSoundPlayed;
     if (firstPresentation) UiWinner.gameOriginRuntime.record(uiOnlineRuntimeSnapshot().isOnlineGame);
     const statusHtml = UiWinner.buildWinnerScreenHtml({
+        renderPlayerKindIcon: UiPlayerDisplay.renderPlayerKindIcon,
         designTheme: document.documentElement?.dataset?.design,
         renderCoinMark: UiBuildMenu.renderCoinMark,
         isCpuPlayer: index => !!currentCpuPlayerAt(index),
@@ -1398,7 +1401,16 @@ function renderPlayers() {
         getEnabledLandmarkSelection(), townSession, currentGame.phase, CARDS, UiBuildMenu.renderFacilityArt,
         getEnabledCardSelection(),
     );
+    const rolling = currentGame.phase === GAME_PHASES.ROLL || currentGame.phase === GAME_PHASES.SELECT_DICE;
+    const rollForecast = rolling ? plazaIncomePreviewPanel?.rollForecast(currentGame) || '' : '';
+    const preview = document.getElementById('turnIncomeForecast');
+    if (preview) {
+        const html = document.documentElement?.dataset?.design === 'cardboard' ? '' : rollForecast;
+        if (preview.innerHTML !== html) preview.innerHTML = html;
+        preview.hidden = !html;
+    }
     if (typeof CardBoardField !== 'undefined') CardBoardField.render({
+        rollForecast,
         game: currentGame,
         playerSettings: settings,
         selfIndex: primaryPlayerIndex,
@@ -1419,7 +1431,7 @@ function renderPlayers() {
                 currentCpuPlayerAt(build.playerIndex) ||
                 (online.isOnlineGame && online.myPlayerIndex !== build.playerIndex)
             );
-            if (remoteOrCpuBuild) playSound('build');
+            if (remoteOrCpuBuild) playSound(milestones.some(build => build.landmark) ? 'landmark' : 'build');
         },
     });
     plazaIncomePreviewPanel?.refresh(currentGame);
@@ -1852,6 +1864,7 @@ function switchTab(tab, openLocalSetup = false) {
         if (setup instanceof HTMLDetailsElement) {
             setup.open = true;
             setup.querySelector('summary')?.focus();
+            setup.scrollIntoView?.({ block: 'start' });
         }
     }
     updateGameSelectionSummary();
@@ -2480,7 +2493,11 @@ function showCardDetail(name, isLandmark = false) {
     }
     if (!canOpenBlockingModal('cardDetailModal')) return false;
     title.textContent = content.title;
-    body.innerHTML = content.html;
+    const game = uiGameRuntimeSnapshot().game;
+    const forecast = game?.phase === GAME_PHASES.BUILD && !game.builtThisTurn &&
+        (isLandmark || getShopStockCount(SHOP_STOCK, CARDS.find(card => card.name === name)) > 0)
+        ? plazaIncomePreviewPanel?.buildForecast(game, name, isLandmark) : '';
+    body.innerHTML = content.html + (forecast || '');
     const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cardDetailReturnsToMarket = typeof CardBoardField !== 'undefined' &&
         typeof CardBoardField.suspendMarketForDetail === 'function' && CardBoardField.suspendMarketForDetail();

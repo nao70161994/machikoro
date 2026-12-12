@@ -1,0 +1,74 @@
+/* Keep seat colours on the borders while using legible text on each surface. */
+body:not(.accessibility-high-contrast) #titleScreen .player-setting-seat {
+    color: #fff4df;
+}
+
+html[data-design="classic"] body:not(.accessibility-high-contrast) .title-logo-deco span {
+    color: #efc56d;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.player-setting-seat, .utility-heading, .stats-empty-onboarding strong) {
+    color: #244c39;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.title-logo-copy, .utility-intro, .stats-empty, .app-diagnostics-help) {
+    color: #435b4c;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(#playerCount, #onlinePlayerCount) {
+    color: #76521b;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #onlineReadinessSummary {
+    color: #206344;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card-green {
+    --table-card-accent: #25764e;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBuildFlight.cardboard-card-green > :is(.cardboard-dice, .cardboard-name) {
+    background: #25764e;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .player-next-landmark {
+    color: #ffe1a6;
+}
+
+/* Grass and buildings behind the text vary with the town. */
+html[data-design="plaza"] body:not(.accessibility-high-contrast) #plazaWorld :is(.town-summary, .player-next-landmark) {
+    background: #193c36;
+    border-radius: 4px;
+}
+
+html[data-design="plaza"] body:not(.accessibility-high-contrast) #plazaPlayerHud :is(.player-color-blue, .player-color-green, .player-color-red, .player-color-purple) {
+    background: #102c35;
+    border-radius: 4px;
+}
+
+html[data-design="plaza"] body:not(.accessibility-high-contrast) #plazaPlayerHud .plaza-seat-mark {
+    color: #fff4df;
+}
+
+/* The populated statistics view uses light labels and coloured ranking bars. */
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentStats:has(.stats-filter-tabs) {
+    background: #142e2c;
+    border-radius: 10px;
+    padding: 10px;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentStats:has(.stats-filter-tabs) :is(.stats-empty, .stats-ov-label, .stats-filter-group-label, .stats-hint, .stats-rank) {
+    color: #d5e8df;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #titleScreen .rules-btn {
+    color: #f4f5ff;
+    background-color: #283545;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .setup-quick-play-arrow {
+    color: #fff4d0;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-header {
+    background-color: #105454;
+    border-radius: 5px;
+}

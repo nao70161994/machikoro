@@ -28,6 +28,7 @@ function loadStorageRuntime(options = {}) {
         soundCoinEnabled: makeElement({ checked: true }),
         soundBuildEnabled: makeElement({ checked: true }),
         soundWinEnabled: makeElement({ checked: true }),
+        musicEnabled: makeElement({ checked: false }),
         onlineStatus: makeElement(),
     };
     const alerts = [];
@@ -330,7 +331,7 @@ runTest('storage 保存世代変更は選択した市場ルールと進行情報
     assert.strictEqual(rt.onChangeLocalSaveGeneration(1), true);
     assert.strictEqual(
         rt.elements.localResumeMarketDetails.textContent,
-        `🏪 公式10種類市場・2人対戦・参加者 P1 / P2・5ターン・P1の手番（3コイン・施設2枚・目標0/2）・補充2回・山札${marketSupply.deck.length}枚${marketSupply.deck.length <= 10 ? '・残りわずか' : ''}`
+        `🏪 公式10種類市場・2人対戦\n参加者 P1 / P2\n5ターン・P1の手番（3コイン・施設2枚・目標0/2）\n補充2回・山札${marketSupply.deck.length}枚${marketSupply.deck.length <= 10 ? '・残りわずか' : ''}`
     );
     assert.strictEqual(rt.onChangeLocalSaveGeneration(2), false);
     assert.strictEqual(
@@ -662,7 +663,7 @@ runTest('storage resumeGame は最新が壊れていても有効な旧世代を�
         assert.strictEqual(rt.elements.localSaveGenerationLabel.style.display, 'flex');
         assert.ok(!rt.elements.localSaveGeneration.innerHTML.includes('value="0"'));
         assert.ok(!rt.elements.localSaveGeneration.innerHTML.includes('value="1"'));
-        assert.strictEqual(rt.elements.localResumeMarketDetails.textContent, '🏪 通常市場・2人対戦・参加者 P1 / P2・7ターン・P1の手番（3コイン・施設0枚・目標0/2）');
+        assert.strictEqual(rt.elements.localResumeMarketDetails.textContent, '🏪 通常市場・2人対戦\n参加者 P1 / P2\n7ターン・P1の手番（3コイン・施設0枚・目標0/2）');
         assert.strictEqual(rt.resumeGame(), true);
         assert.strictEqual(rt.__test.getGame().turnCount, 7);
     }
@@ -1451,6 +1452,7 @@ runTest('storage saveSettings は既存keyと値形式を共通facade経由で�
     assert.strictEqual(rt.localStorage.getItem('soundCoinEnabled'), 'true');
     assert.strictEqual(rt.localStorage.getItem('soundBuildEnabled'), 'true');
     assert.strictEqual(rt.localStorage.getItem('soundWinEnabled'), 'true');
+    assert.strictEqual(rt.localStorage.getItem('musicEnabled'), 'false');
 });
 runTest('storageはダイス・建設hapticの個別設定を保存して復元する', () => {
     const rt = loadStorageRuntime();
@@ -1486,6 +1488,7 @@ runTest('storage accessibility設定はclass・音量表示・紙吹雪停止を
         hapticTurnEnabled: true, hapticDiceEnabled: true, hapticBuildEnabled: true, hapticWinEnabled: true,
         soundDiceEnabled: true, soundCoinEnabled: true,
         soundBuildEnabled: true, soundWinEnabled: true,
+        musicEnabled: false,
     });
     assert.strictEqual(rt.document.body.classList.contains('accessibility-large-text'), true);
     assert.strictEqual(rt.document.body.classList.contains('accessibility-reduced-motion'), true);

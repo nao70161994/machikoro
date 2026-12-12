@@ -71,6 +71,7 @@ runTest('storage settings は既存key向けの保存値形式をpureに組み�
         soundCoinEnabled: 'true',
         soundBuildEnabled: 'true',
         soundWinEnabled: 'true',
+        musicEnabled: 'false',
     });
     assert.ok(Object.isFrozen(values));
     assert.strictEqual(Object.prototype.hasOwnProperty.call(
@@ -112,6 +113,7 @@ runTest('storage settings は読込値を一度に正規化して未保存値を
         soundCoinEnabled: true,
         soundBuildEnabled: true,
         soundWinEnabled: true,
+        musicEnabled: false,
     });
     assert.ok(Object.isFrozen(values));
 });

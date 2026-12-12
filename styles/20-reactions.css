@@ -1,0 +1,45 @@
+#tableReactions[hidden], #reactionNotice:empty { display: none !important; }
+#tableReactions > summary {
+    cursor: pointer;
+    min-height: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+html[data-design="cardboard"] #cardboardControls .game-action-toolbar > #tableReactions > summary {
+    font-size: 12px;
+}
+#tableReactions .panel-tools { flex-wrap: wrap; gap: 4px; }
+#tableReactions button {
+    min-height: 44px;
+    padding: 6px;
+    background: #fff5cb;
+    color: #42351b;
+    border: 1px solid #815f10;
+    border-radius: 8px;
+}
+#gameScreen #reactionNotice:not(:empty) {
+    display: block;
+    position: fixed;
+    z-index: 110;
+    left: 50%;
+    top: max(22%, env(safe-area-inset-top));
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 85vw;
+    overflow-wrap: anywhere;
+    padding: 6px 12px;
+    border: 2px solid #f4d280;
+    border-radius: 18px;
+    background: #123646;
+    color: #fff;
+    font-weight: bold;
+    pointer-events: none;
+}
+body.accessibility-high-contrast #tableReactions button,
+body.accessibility-high-contrast #gameScreen #reactionNotice:not(:empty) {
+    color: #fff;
+    border-color: #fff;
+    background: #000;
+}

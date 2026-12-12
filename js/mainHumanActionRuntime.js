@@ -342,7 +342,7 @@ const MainHumanActionRuntime = (() => {
             );
             if (!built) return;
             traceBuildFlow('landmark-applied', { landmarkName: name });
-            dependencies.playSound('build');
+            dependencies.playSound('landmark');
             triggerHaptic('build');
             dependencies.render();
             traceBuildFlow('landmark-rendered', { landmarkName: name });

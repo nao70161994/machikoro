@@ -169,7 +169,7 @@ runTest('市場の種類数は有効セット内の在庫ありだけを数え�
     assert.ok(empty.includes('>絞込：全0種</summary>'));
     const browse = UiCompactMarket.buildHtml(fixture({ cardFilter: 'affordable', canBuildCardAction: false }));
     assert.ok(browse.includes('>絞込：全3種</summary>'));
-    assert.ok(browse.includes('今は全施設を表示 · 建設時に購入可能な施設へ絞ります'));
+    assert.ok(browse.includes('今は全施設を表示 · 建設時は建てられる施設のみ表示'));
 });
 
 runTest('大型施設とランドマークの不足額は小型市場と同じ文言を使う', () => {

@@ -71,4 +71,49 @@ sandbox.setSoundVolume(0);
 sandbox.playSound('coin', { large: true });
 assert.strictEqual(audioContext.oscillators.length, beforeDisabled);
 
+
+const listeners = {};
+const musicContext = {
+    window: { AudioContext: FakeAudioContext },
+    document: { hidden: false, addEventListener(name, callback) { listeners[name] = callback; } },
+};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/audio.js'), 'utf8'), musicContext);
+const sources = [];
+const ctx = musicContext.getAudioCtx();
+ctx.createBuffer = (_, length, rate) => {
+    const data = new Float32Array(length);
+    return { getChannelData: () => data, duration: length / rate };
+};
+ctx.createBufferSource = () => {
+    const source = { connect() {}, start() {}, stop() { this.stopped = true; } };
+    sources.push(source);
+    return source;
+};
+ctx.createGain = () => ({ gain: new FakeAudioParam(), connect() {}, disconnect() {} });
+musicContext.setMusicEnabled(true);
+assert.strictEqual(sources.length, 0, '保存した設定だけでは音を鳴らさない');
+listeners.click();
+listeners.keydown();
+assert.strictEqual(sources.length, 1);
+assert.strictEqual(sources[0].loop, true);
+assert.strictEqual(sources[0].buffer.duration, 12);
+const samples = sources[0].buffer.getChannelData(0);
+assert.ok(samples.some(value => Math.abs(value) > 0.01));
+assert.ok(samples.every(value => Math.abs(value) < 1));
+musicContext.document.hidden = true;
+listeners.visibilitychange();
+assert.ok(sources[0].stopped);
+musicContext.document.hidden = false;
+listeners.visibilitychange();
+assert.strictEqual(sources.length, 2);
+musicContext.setSoundVolume(0);
+assert.ok(sources[1].stopped);
+musicContext.setMusicEnabled(false);
+musicContext.setSoundVolume(100);
+assert.strictEqual(sources.length, 2);
+musicContext.playSound('landmark');
+assert.deepStrictEqual(ctx.oscillators.map(osc => osc.frequency.value), [392, 587, 740]);
+musicContext.setSoundEffectEnabled('build', false);
+musicContext.playSound('landmark');
+assert.strictEqual(ctx.oscillators.length, 3);
 console.log('audio tests passed');

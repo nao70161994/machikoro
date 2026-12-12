@@ -86,18 +86,21 @@ function buildWinnerStatsRows(players, winner, escapeHtml, options = {}) {
             : (sunset
                 ? '<svg class="winner-coin-fallback" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8"/><path d="M12.5 6.5c-.6-.6-1.4-.9-2.4-.9-1.2 0-2 .6-2 1.5 0 2.5 4.8 1 4.8 3.7 0 1-.9 1.7-2.3 1.7-1.1 0-2-.4-2.7-1.1M10.5 4.8v10.4"/></svg> '
                 : '🪙 ');
-        const cpu = sunset && typeof options.isCpuPlayer === 'function' && options.isCpuPlayer(index);
-        const kindIcon = sunset
+        const cpu = typeof options.isCpuPlayer === 'function' && options.isCpuPlayer(index);
+        const portrait = typeof options.renderPlayerKindIcon === 'function'
+            ? options.renderPlayerKindIcon({ type: cpu ? 'cpu' : 'human' }, index, isWinner ? 'celebrate' : 'idle') : '';
+        const kindIcon = portrait || (sunset
             ? `<svg class="winner-kind-icon ${cpu ? 'is-cpu' : 'is-human'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${cpu
                 ? '<rect x="4" y="6" width="16" height="14" rx="4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><path d="M9 16h6M12 3v3"/>'
                 : '<circle cx="12" cy="8" r="4"/><path d="M4 21c.5-4.5 3.2-7 8-7s7.5 2.5 8 7Z"/>'}</svg>`
-            : '';
+            : '');
         const landmarkNames = Array.isArray(options.enabledLandmarks) || options.enabledLandmarks instanceof Set
             ? Array.from(options.enabledLandmarks) : Object.keys(player.landmarks || {});
         const built = landmarkNames.filter(name => player.landmarks?.[name] === true).length;
         const facilityCount = Array.isArray(player.cards) ? player.cards.length : 0;
         const progress = [landmarkNames.length ? `目標 ${built}/${landmarkNames.length}` : '',
-            cardTable ? `施設 ${facilityCount}枚` : ''].filter(Boolean).join(' · ');
+            cardTable || portrait ? `施設 ${facilityCount}枚` : '',
+            !isWinner && landmarkNames.length - built === 1 ? 'あと1棟' : ''].filter(Boolean).join(' · ');
         const label = progress
             ? `<span class="winner-result-name">${award}${kindIcon}${safeName}</span><small class="winner-result-progress">${escapeHtml(progress)}</small>`
             : `${award}${kindIcon}${safeName}`;

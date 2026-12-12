@@ -7,6 +7,7 @@ const soundEffectEnabled = { dice: true, coin: true, build: true, win: true };
 function setSoundVolume(value) {
     const normalized = Math.min(100, Math.max(0, Number(value) || 0));
     soundVolume = normalized / 100;
+    if (musicRequested) syncMusic();
     return normalized;
 }
 
@@ -23,7 +24,7 @@ function getAudioCtx() {
 
 function playSound(type, options = {}) {
     try {
-        if (soundVolume <= 0 || soundEffectEnabled[type] === false) return;
+        if (soundVolume <= 0 || soundEffectEnabled[type === 'landmark' ? 'build' : type] === false) return;
         const ctx = getAudioCtx();
         if (ctx.state === 'suspended') ctx.resume();
         switch (type) {
@@ -69,8 +70,10 @@ function playSound(type, options = {}) {
                 osc.start(); osc.stop(ctx.currentTime + 0.35);
                 break;
             }
+            case 'landmark':
             case 'win': {
-                [523, 659, 784, 1047].forEach((freq, i) => {
+                const notes = type === 'landmark' ? [392, 587, 740] : [523, 659, 784, 1047];
+                notes.forEach((freq, i) => {
                     const osc = ctx.createOscillator();
                     const g = ctx.createGain();
                     osc.connect(g); g.connect(ctx.destination);
@@ -85,4 +88,81 @@ function playSound(type, options = {}) {
             }
         }
     } catch(e) {}
+}
+
+// A single mono loop avoids timers and repeated oscillator allocation on phones.
+let musicRequested = false;
+let musicUnlocked = false;
+let musicTrack = null;
+
+function createTownLoop(ctx) {
+    const rate = 16000;
+    const beat = 0.375;
+    const melody = [76, 0, 72, 74, 79, 0, 76, 0, 74, 71, 0, 74, 67, 0, 0, 0,
+        69, 72, 76, 0, 79, 81, 0, 76, 74, 0, 71, 67, 72, 0, 0, 0];
+    const bass = [48, 55, 47, 55, 45, 53, 43, 48];
+    const buffer = ctx.createBuffer(1, rate * beat * melody.length, rate);
+    const samples = buffer.getChannelData(0);
+    function note(step, pitch, level, duration) {
+        const offset = step * beat * rate;
+        const phase = 2 * Math.PI * 440 * 2 ** ((pitch - 69) / 12) / rate;
+        const length = rate * duration;
+        for (let i = 0; i < length; i++) {
+            const envelope = Math.min(1, i / 240) * (1 - i / length) ** 3;
+            samples[offset + i] += level * envelope * (Math.sin(i * phase) + 0.16 * Math.sin(i * phase * 2));
+        }
+    }
+    melody.forEach((pitch, step) => { if (pitch) note(step, pitch, 0.055, 0.68); });
+    bass.forEach((pitch, bar) => note(bar * 4, pitch, 0.065, 1.4));
+    return buffer;
+}
+
+function stopMusic() {
+    if (!musicTrack) return;
+    musicTrack.source.stop();
+    musicTrack.gain.disconnect();
+    musicTrack = null;
+}
+
+function syncMusic() {
+    if (!musicRequested || !musicUnlocked || !soundVolume || document.hidden) {
+        stopMusic();
+        return;
+    }
+    try {
+        const ctx = getAudioCtx();
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        if (!musicTrack) {
+            const source = ctx.createBufferSource();
+            const gain = ctx.createGain();
+            source.buffer = createTownLoop(ctx);
+            source.loop = true;
+            source.connect(gain);
+            gain.connect(ctx.destination);
+            gain.gain.value = soundVolume;
+            source.start();
+            musicTrack = { source, gain };
+        }
+        musicTrack.gain.gain.value = soundVolume;
+    } catch {
+        // Web Audio may be unavailable in embedded browsers.
+        stopMusic();
+    }
+}
+
+function setMusicEnabled(enabled) {
+    musicRequested = enabled === true;
+    syncMusic();
+}
+
+if (typeof document !== 'undefined' && document.addEventListener) {
+    const unlockMusic = () => {
+        musicUnlocked = true;
+        if (musicRequested && (!musicTrack || audioCtx?.state === 'suspended')) syncMusic();
+    };
+    document.addEventListener('click', unlockMusic, true);
+    document.addEventListener('keydown', unlockMusic, true);
+    document.addEventListener('visibilitychange', syncMusic);
+    window.addEventListener?.('pagehide', stopMusic);
+    window.addEventListener?.('pageshow', syncMusic);
 }

@@ -4,6 +4,7 @@ const OnlineSocketEffects = (() => {
     const events = Object.freeze({
         createRoom: 'createRoom',
         gameAction: 'gameAction',
+        tableReaction: 'tableReaction',
         joinRoom: 'joinRoom',
         leaveWaitingRoom: 'leaveWaitingRoom',
         recreateRoom: 'recreateRoom',
@@ -50,6 +51,11 @@ const OnlineSocketEffects = (() => {
             },
             recreateRoom: payload => emit(events.recreateRoom, payload),
             rejoinRoom: payload => emit(events.rejoinRoom, payload),
+            tableReaction(payload) {
+                const socket = getSocket();
+                if (!socket?.connected || !socket.volatile) return false;
+                return emit(events.tableReaction, payload, socket.volatile);
+            },
             requestOnlineRematch: (payload = {}, socket = null) =>
                 emit(events.requestOnlineRematch, payload, socket),
             removeWaitingPlayer: (payload = {}, socket = null) =>

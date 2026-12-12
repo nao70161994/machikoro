@@ -377,6 +377,12 @@ test('4人戦の施設発動は全体盤面と補助カード詳細の同じ街�
         game.players.forEach(player => { player.cards = []; });
         game.players[3].cards = [createCardByName('カフェ')];
         render();
+        window.coinHighlights = [];
+        document.addEventListener('animationstart', event => {
+            if (event.target.matches('.cardboard-transfer[data-mode="parallel"]')) {
+                window.coinHighlights.push(event.animationName);
+            }
+        });
         window.rolledFacilityArt = document.querySelector('#cardboardSeats [data-player-index="3"] .cardboard-card .cardboard-art svg');
         game.rollDice(3);
         render();
@@ -385,6 +391,9 @@ test('4人戦の施設発動は全体盤面と補助カード詳細の同じ街�
     await expect(page.locator('#cardboardSeats > .cardboard-player')).toHaveCount(4);
     const activated = page.locator('#cardboardSeats [data-player-index="3"] .cardboard-card-activated');
     await expect(activated).toHaveCount(1);
+    await expect(page.locator('#cardboardRoster [data-cardboard-player-index="3"] [data-citizen-seat]')).toHaveAttribute('data-expression', 'celebrate');
+    await expect(page.locator('#cardboardDiceReceipt .plaza-receipt-player-net[data-seat-label="席4・"]')).toContainText('+1');
+    await expect.poll(() => page.evaluate(() => window.coinHighlights)).toContain('landmark-glint');
     expect(await page.evaluate(() => window.rolledFacilityArt === document.querySelector('#cardboardSeats [data-player-index="3"] .cardboard-card .cardboard-art svg'))).toBe(true);
     await page.locator('#cardboardEventDetails').evaluate(element => { element.open = false; });
     await focusSeat(page, 3);
@@ -1043,6 +1052,12 @@ test('ランドマーク完成は新しい建設だけを短く祝う', async ({
     // from click after the short animation has already ended.
     await page.evaluate(() => {
         window.landmarkCueObserved = false;
+        window.landmarkShine = '';
+        document.addEventListener('animationstart', event => {
+            if (event.target.matches('.cardboard-landmark-newly-built') && event.pseudoElement === '::after') {
+                window.landmarkShine = event.animationName;
+            }
+        });
         const observer = new MutationObserver(records => {
             if (records.some(record => record.target.matches?.('[data-landmark-name="駅"].cardboard-landmark-newly-built') ||
                 record.type === 'childList' && Array.from(record.addedNodes).some(node =>
@@ -1058,6 +1073,7 @@ test('ランドマーク完成は新しい建設だけを短く祝う', async ({
     await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-landmark-name="駅"]')).toHaveClass(/cardboard-landmark-built/);
     await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-landmark-name="駅"] .cardboard-art')).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.landmarkCueObserved)).toBe(true);
+    await expect.poll(() => page.evaluate(() => window.landmarkShine)).toBe('landmark-glint');
     const receipt = page.locator('#cardboardDiceReceipt .cardboard-build-receipt[data-kind="landmark"]');
     await expect(receipt.locator('.cardboard-build-receipt-progress strong')).toHaveText('1/6');
     expect(await receipt.evaluate(element => element.getBoundingClientRect().height)).toBe(44);
@@ -1298,13 +1314,18 @@ test('新しい出目だけを強調し表示切替で過去の演出を再生�
         acceptHotseatHandoff();
         // Observe the short pulse in the same browser task that creates it;
         // a separate protocol request can arrive after its 900ms lifetime.
-        return document.getElementById('cardboardBoard').classList.contains('cardboard-new-roll');
+        const dice = [...document.querySelectorAll('#diceResult.dice-result-arrival .dice-face:not(.rolling)')];
+        const activated = document.querySelector('#cardboardBoard .cardboard-card-activated');
+        return {
+            fresh: document.getElementById('cardboardBoard').classList.contains('cardboard-new-roll'),
+            faces: dice.map(element => getComputedStyle(element).animationName),
+            impact: dice.map(element => getComputedStyle(element, '::after').animationName),
+            facility: activated && getComputedStyle(activated).animationName,
+        };
     });
-    expect(revealed).toBe(true);
-    expect(await page.locator('#diceResult.dice-result-arrival .dice-face:not(.rolling)').evaluateAll(elements =>
-        elements.map(element => getComputedStyle(element).animationName)
-    )).toEqual(['cardboard-dice-land']);
-    await expect(page.locator('#cardboardBoard .cardboard-card-activated').first()).toHaveCSS('animation-name', 'cardboard-card-activate');
+    expect(revealed).toEqual({
+        fresh: true, faces: ['cardboard-dice-land'], impact: ['dice-impact'], facility: 'cardboard-card-activate',
+    });
     const before = await state(page);
     await selectTheme(page, 'plaza');
     await selectTheme(page, 'cardboard');
@@ -1445,6 +1466,11 @@ test('施設カードの拡大縮小と全体復帰は正本を変えず全席�
         const viewport = page.locator('#cardboardTableViewport');
         await camera(page, 'overview');
         const fitScale = Number(await viewport.getAttribute('data-table-scale'));
+        const face = page.locator('#cardboardSeats .cardboard-card').first();
+        await expect(face.locator('.cardboard-dice')).toHaveCSS('font-size', '25px');
+        await expect(face.locator('.cardboard-name')).toHaveCSS('font-size', '14px');
+        expect(await face.locator('.cardboard-effect').evaluate(el =>
+            getComputedStyle(el, '::before').fontSize)).toBe('12px');
         await camera(page, 'readable');
         const readableScale = Number(await viewport.getAttribute('data-table-scale'));
         expect(readableScale).toBeGreaterThanOrEqual(0.95);
@@ -1709,33 +1735,6 @@ test(`明示した発動確認は全所有者を順に示し再描画とテー�
             }
         });
         window.boardTagObserver.observe(document.getElementById('cardboardBoard'), { childList: true });
-        // Arm before rolling: Node assertions/screenshots must not consume
-        // the 600ms flight before its real-frame evidence is measured.
-        window.chainFlightSample = new Promise(resolve => {
-            const deadline = performance.now() + 6500;
-            const frames = [];
-            const measure = rafTimestamp => {
-                const element = document.querySelector('.cardboard-transfer[data-mode="timeline"][data-facility="森林"][data-step="3"]');
-                const animation = element?.getAnimations()[0];
-                if (animation) {
-                    const elapsedMs = Number(animation.currentTime) - Number(animation.effect.getTiming().delay);
-                    const timing = animation.effect.getComputedTiming();
-                    const frame = { rafTimestamp, measuredAt:performance.now(), elapsedMs,
-                        currentTime:animation.currentTime, startTime:animation.startTime, playState:animation.playState,
-                        progress:timing.progress, localTime:timing.localTime, delay:timing.delay, duration:timing.duration,
-                        opacity:Number(getComputedStyle(element).opacity) };
-                    if (frames.length < 120) frames.push(frame);
-                    if (elapsedMs >= 180) {
-                        resolve({ ...frame, frames,
-                            route: element.dataset.route, bounds: element.getBoundingClientRect().toJSON() });
-                        return;
-                    }
-                }
-                if (performance.now() >= deadline) resolve({ elapsedMs: Infinity, opacity: 0, frames, error: 'fourth flight never reached a live frame' });
-                else requestAnimationFrame(measure);
-            };
-            requestAnimationFrame(measure);
-        });
         document.getElementById('btnRoll').click();
     });
     await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase === GAME_PHASES.BUILD)).toBe(true);
@@ -1757,6 +1756,38 @@ test(`明示した発動確認は全所有者を順に示し再描画とテー�
         left: element.scrollLeft, top: element.scrollTop, angle: element.dataset.tableAngle,
     }));
     const cameraBeforeReplay = await readCamera();
+    // The ordered flight starts only on explicit replay. Start its observation
+    // window here so opening the receipt and checking its geometry do not eat
+    // into the 6500ms measurement. Observe actual frames without clock mocks.
+    await replayButton.evaluate(button => {
+        button.addEventListener('click', () => {
+            window.chainFlightSample = new Promise(resolve => {
+                const deadline = performance.now() + 6500;
+                const frames = [];
+                const measure = rafTimestamp => {
+                    const element = document.querySelector('.cardboard-transfer[data-mode="timeline"][data-facility="森林"][data-step="3"]');
+                    const animation = element?.getAnimations()[0];
+                    if (animation) {
+                        const elapsedMs = Number(animation.currentTime) - Number(animation.effect.getTiming().delay);
+                        const timing = animation.effect.getComputedTiming();
+                        const frame = { rafTimestamp, measuredAt:performance.now(), elapsedMs,
+                            currentTime:animation.currentTime, startTime:animation.startTime, playState:animation.playState,
+                            progress:timing.progress, localTime:timing.localTime, delay:timing.delay, duration:timing.duration,
+                            opacity:Number(getComputedStyle(element).opacity) };
+                        if (frames.length < 120) frames.push(frame);
+                        if (elapsedMs >= 180) {
+                            resolve({ ...frame, frames,
+                                route: element.dataset.route, bounds: element.getBoundingClientRect().toJSON() });
+                            return;
+                        }
+                    }
+                    if (performance.now() >= deadline) resolve({ elapsedMs: Infinity, opacity: 0, frames, error: 'fourth flight never reached a live frame' });
+                    else requestAnimationFrame(measure);
+                };
+                requestAnimationFrame(measure);
+            });
+        }, { capture: true, once: true });
+    });
     await replayButton.click();
     await expect(replayButton).toBeFocused();
     if (viewport.width === 320) await expect(replaySurface).toHaveAttribute('data-table-mode', 'overview');
@@ -2413,3 +2444,101 @@ test(`市場の種類数と絞込件数は一覧と一致し操作と文字領�
     await fs.writeFile(testInfo.outputPath('market-context.json'), JSON.stringify(evidence, null, 2));
 });
 }
+
+test('出目予測と市場詳細の建設試算は確定状態を変えず、建設とUndoで街並みが戻る', async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 2, false);
+    const board = page.locator('#cardboardBoard');
+    const forecast = page.locator('#cardboardEventDetails .roll-forecast');
+    await expect(forecast).toBeVisible();
+    await expect(forecast.locator('.roll-forecast-group span')).toHaveCount(6);
+    await expect(forecast).toContainText('収支試算');
+    await page.locator('#cardboardEventDetails > summary').click();
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.players[0].cards = [createCardByName('チーズ工場'), createCardByName('牧場')];
+        game.players[0].coins = 3;
+        game.rollDice(4);
+        render();
+    });
+    await expect(board).toHaveAttribute('data-town-stage', 'village');
+    const before = await state(page);
+    const market = page.locator('#cardboardMarketDialog');
+    if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
+    await market.locator('.compact-market-detail[data-card-name="牧場"]').click();
+    const preview = page.locator('#cardDetailBody .build-forecast');
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText('残金 2コイン');
+    await expect(preview).toContainText('所有 1枚 → 2枚');
+    await expect(preview).toContainText('チーズ工場の発動額（1枚） 3 → 6');
+    await expect(preview).toContainText('平均収支（試算）');
+    expect(await state(page)).toEqual(before);
+    await page.keyboard.press('Escape');
+    await market.locator('[data-action="buildCard"][data-card-name="牧場"]').click();
+    await expect(board).toHaveAttribute('data-town-stage', 'street');
+    await page.locator('#cardboardMarket .undo-btn').click();
+    await page.locator('#confirmOkBtn').click();
+    await expect(board).toHaveAttribute('data-town-stage', 'village');
+    expect(await state(page)).toEqual(before);
+});
+
+test('席の顔と建設状況は10人の所有者に一致し街の発展と表示設定に追従する', async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 10, false);
+    const town = page.locator('#cardboardBoard');
+    const table = page.locator('#cardboardTableViewport');
+    for (const [count, stage, horizon] of [[2, 'village', '28px'], [3, 'street', '42px'],
+        [6, 'district', '62px'], [12, 'city', '88px']]) {
+        await page.evaluate(count => {
+            const game = GameRuntimeState.runtime.snapshot().game;
+            game.players[0].cards = Array.from({ length: count }, () => createCardByName('麦畑'));
+            for (const name of getEnabledLandmarkSelection()) game.players[9].landmarks[name] = name !== '駅';
+            render();
+        }, count);
+        await expect(town).toHaveAttribute('data-town-stage', stage);
+        expect(await table.evaluate(el => getComputedStyle(el).getPropertyValue('--town-horizon').trim())).toBe(horizon);
+    }
+    const seats = page.locator('#cardboardRoster .cardboard-roster-seat');
+    await expect(seats).toHaveCount(10);
+    const geometry = await seats.evaluateAll(nodes => nodes.map((el, i) => {
+        const face = el.querySelector('[data-citizen-seat]');
+        const owner = document.querySelector('#cardboardSeats [data-player-index="' + i + '"] [data-citizen-seat]');
+        return face.dataset.citizenSeat === String(i) && owner.dataset.citizenSeat === String(i) &&
+            face.getBoundingClientRect().width > 0;
+    }));
+    expect(geometry).toEqual(Array(10).fill(true));
+    await expect(seats.last().locator('.seat-near-win .built')).toHaveCount(5);
+    await expect(seats.last()).toHaveAccessibleName(/勝利まであと1棟/);
+    await expect(seats.first().locator('[data-citizen-seat]')).toHaveAttribute('data-expression', 'turn');
+    await page.evaluate(() => document.body.classList.add('accessibility-high-contrast'));
+    expect(await table.evaluate(el => getComputedStyle(el).backgroundImage)).not.toContain('svg');
+});
+
+test('大きめの文字でも予測・目標・購入詳細を320pxで読める', async ({ page }) => {
+    await prepare(page, { width: 320, height: 568 }, 2, false);
+    const forecast = page.locator('#cardboardEventDetails .roll-forecast');
+    const font = elem => elem.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    const standard = await font(forecast);
+    await page.evaluate(() => {
+        const control = document.getElementById('accessibilityFontScale');
+        control.value = 'large';
+        control.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(page.locator('body')).toHaveClass(/accessibility-large-text/);
+    expect(await font(forecast)).toBeGreaterThan(standard);
+    expect(await forecast.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.locator('#cardboardEventDetails > summary').click();
+    const goal = page.locator('#cardboardSeats .cardboard-player-self .cardboard-next-landmark');
+    await expect(goal).toHaveCSS('font-size', '14px');
+    expect(await goal.evaluate(el => el.getBoundingClientRect().bottom <=
+        el.closest('.cardboard-player').querySelector('.cardboard-cards').getBoundingClientRect().top + 1)).toBe(true);
+    await page.evaluate(() => {
+        GameRuntimeState.runtime.snapshot().game.phase = GAME_PHASES.BUILD;
+        render();
+    });
+    const market = page.locator('#cardboardMarketDialog');
+    if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
+    await market.locator('.compact-market-detail[data-card-name="牧場"]').click();
+    const detail = page.locator('#cardDetailBody .build-forecast');
+    await expect(detail).toBeVisible();
+    expect(await font(detail)).toBeGreaterThan(standard);
+    expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});

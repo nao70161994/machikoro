@@ -595,7 +595,7 @@ const CardBoardField = (() => {
             const tools = document.createElement('nav');
             tools.id = 'cardboardCameraTools';
             tools.setAttribute('aria-label', 'カード卓の移動と拡大縮小');
-            tools.innerHTML = '<button type="button" id="cardboardPurchaseMarket" aria-controls="cardboardMarketDialog" aria-haspopup="dialog" aria-expanded="false" aria-label="購入市場を開く（施設・ランドマーク）">購入</button><div id="cardboardCameraButtons"><button type="button" data-cardboard-camera="overview">全体</button><button type="button" data-cardboard-camera="back" aria-label="カード確認前の表示へ戻る">戻る</button><button type="button" data-cardboard-camera="market" aria-label="盤面の市場へ移動">市場へ</button><button type="button" data-cardboard-camera="self">自分</button><button type="button" data-cardboard-camera="readable">読みやすく</button><button type="button" data-cardboard-camera="out" aria-label="カード卓を縮小">−</button><button type="button" data-cardboard-camera="in" aria-label="カード卓を拡大">＋</button></div>';
+            tools.innerHTML = '<button type="button" id="cardboardPurchaseMarket" aria-controls="cardboardMarketDialog" aria-haspopup="dialog" aria-expanded="false" aria-label="市場を開く（施設・ランドマークを建設）">市場</button><div id="cardboardCameraButtons"><button type="button" data-cardboard-camera="overview">全体</button><button type="button" data-cardboard-camera="back" aria-label="カード確認前の表示へ戻る">戻る</button><button type="button" data-cardboard-camera="market" aria-label="盤面の市場を拡大">市場拡大</button><button type="button" data-cardboard-camera="self">自分</button><button type="button" data-cardboard-camera="readable">読みやすく</button><button type="button" data-cardboard-camera="out" aria-label="カード卓を縮小">−</button><button type="button" data-cardboard-camera="in" aria-label="カード卓を拡大">＋</button></div>';
             board.appendChild(tools);
         }
         if (!node('cardboardViewHint')) {
@@ -1941,13 +1941,14 @@ const CardBoardField = (() => {
             details.classList.remove('cardboard-preview-playing');
             node('cardboardDiceConfirmation')?.remove();
         }
+        details.dataset.forecast = String(Boolean(facts.rollForecast) && !hasResult);
         details.dataset.hasResult = String(hasResult);
         details.dataset.largeIncome = String(net >= 5);
         summary.dataset.net = String(net);
         summary.dataset.largeIncome = String(net >= 5);
         if (!hasResult) {
             details.dataset.activationPreview = 'false';
-            summary.textContent = '出目・収支';
+            summary.textContent = facts.rollForecast ? '出目予測' : '出目・収支';
             summary.removeAttribute('aria-label');
             summary.removeAttribute('title');
             return;
@@ -2124,6 +2125,7 @@ const CardBoardField = (() => {
         seats.dataset.playerCount = String(game.players.length);
         const board = node('cardboardBoard');
         board.dataset.playerCount = String(game.players.length);
+        board.dataset.townStage = UiCardBoard.townStage(game.players[selfIndex ?? currentIndex], enabledLandmarks);
         board.classList.remove('cardboard-focus-view');
         const indices = UiCardBoard.selectTableIndices(game.players.length);
         const others = indices.filter(index => index !== selfIndex);
@@ -2218,7 +2220,7 @@ const CardBoardField = (() => {
         // construction event on redraw, Undo, restore, or theme changes.
         const replayHtml = events.dice && events.activations?.some(event => event.facility)
             ? '<button type="button" data-cardboard-replay-result>発動を順に確認</button>' : '';
-        replaceHtml(receipt, replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true }));
+        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true }));
         const nextDisclosure = receipt.querySelector('details');
         if (nextDisclosure) nextDisclosure.open = Boolean(open && receiptSession === session && previousDice === dice);
         receipt.scrollTop = freshResultLogs.length || previousDice !== dice ? 0 : previousReceiptScroll;

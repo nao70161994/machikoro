@@ -79,7 +79,7 @@ interface Document {
     getElementById(elementId: 'accessibilityReducedMotion' | 'accessibilityHighContrast' |
         'accessibilityHaptics' | 'hapticTurnEnabled' | 'hapticDiceEnabled' |
         'hapticBuildEnabled' | 'hapticWinEnabled' | 'soundDiceEnabled' |
-        'soundCoinEnabled' | 'soundBuildEnabled' | 'soundWinEnabled'): HTMLInputElement;
+        'soundCoinEnabled' | 'soundBuildEnabled' | 'soundWinEnabled' | 'musicEnabled'): HTMLInputElement;
 }
 
 declare function cancelPendingLocalGameStart(): void;

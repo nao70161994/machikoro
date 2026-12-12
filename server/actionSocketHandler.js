@@ -49,6 +49,24 @@ function registerActionSocketHandler(socket, dependencies) {
     const logError = typeof dependencies.logError === 'function' ? dependencies.logError : console.error;
     const logWarn = typeof dependencies.logWarn === 'function' ? dependencies.logWarn : console.warn;
 
+    // Ephemeral messages never enter the action sequence, mirror or reconnect log.
+    let nextReactionAt = 0;
+    socket.on('tableReaction', payload => {
+        const roomId = socket.roomId;
+        const room = roomId && rooms[roomId];
+        if (!room?.started || !payload || payload.roomId !== roomId ||
+                payload.generation !== (room.gameGeneration ?? 0) ||
+                !['nice', 'wow', 'cheer'].includes(payload.kind) || Date.now() < nextReactionAt ||
+                !isActiveRoomSocket(room, socket)) return;
+        const order = room.gameStartPayload?.playerOrder;
+        const seat = Array.isArray(order) ? order.indexOf(socket.playerIndex) : socket.playerIndex;
+        if (!Number.isInteger(seat) || seat < 0 || seat >= 10) return;
+        nextReactionAt = Date.now() + 1800;
+        const message = { roomId, generation: payload.generation, seat, kind: payload.kind };
+        socket.to(roomId).volatile.emit('tableReaction', message);
+        socket.volatile.emit('tableReaction', message);
+    });
+
     socket.on('gameAction', payload => {
         if (!requirePlainSocketPayload(socket, payload)) return;
         const roomId = socket.roomId;

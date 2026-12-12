@@ -1,0 +1,49 @@
+/* Local play, saved games and online entry */
+#titleScreen .shared-local-action {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    margin: 10px 0;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+#customGameSetup { scroll-margin-top: 8px; }
+
+#titleScreen .entry-input-error {
+    margin: 6px 0 0;
+    text-align: start;
+    font-weight: 700;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+#titleScreen .entry-input-error:empty { margin: 0; }
+#titleScreen .text-input[aria-invalid="true"] { border: 3px solid currentColor; }
+
+#tabContentTournament .entry-guide,
+#tabContentTournament .accessibility-settings {
+    margin: 12px 0;
+    text-align: start;
+}
+
+#tabContentTournament .entry-guide select {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+}
+
+#tabContentTournament .accessibility-settings > summary {
+    padding-block: 12px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+#titleScreen #resumeSection .local-resume-copy .local-resume-market-details {
+    max-height: none;
+    overflow: visible;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+}

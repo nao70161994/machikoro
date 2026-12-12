@@ -613,9 +613,6 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
     color: #f0c040;
 }
 
-html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .player-next-landmark {
-    color: #6f451d;
-}
 
 html[data-design="cardboard"] .cardboard-reach-badge {
     padding: 2px 5px;
@@ -639,21 +636,36 @@ html[data-design="cardboard"] .cardboard-next-landmark {
     font-weight: 600;
 }
 
-/* UI/UX 第1段修正：カード盤面（card-table）ではガイドをフローから外す。
-   盤面はパネルの実寸を計測してレイアウトを決めるため、ガイドの行高が
-   自席パネルを縦に伸ばすと、計測ジオメトリ全体が main からずれてしまう。
-   HUD（コイン・目標・リーチバッジ）が盤面で非表示なのと同じ理由で、
-   ガイドはヘッダー帯右端へのオーバーレイ表示にし、計測に影響させない。
-   盤面以外（通常表示）では従来どおりヘッダー直下の行として表示する。 */
+/* The guide belongs to the measured seat header. Reserve its row even
+   when the overview uses screen-space owner names instead of seat headings. */
+html[data-design="cardboard"] .cardboard-goal-compact { display: none; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-header:has(.cardboard-next-landmark) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 2px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-self .cardboard-player-heading {
+    font-size: 15px;
+    line-height: 1.2;
+}
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-next-landmark {
-    position: absolute;
-    top: 3px;
-    right: 8px;
     margin: 0;
-    max-width: 62%;
-    text-align: right;
-    font-size: 11px;
-    pointer-events: none;
+    color: #fff1b8;
+    line-height: 1.25;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+html[data-design="cardboard"] .cardboard-card-table .cardboard-goal-description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+html[data-design="cardboard"] .cardboard-card-table .cardboard-goal-compact { display: block; }
+html[data-design="cardboard"] #cardboardTableViewport[data-table-mode="overview"] .cardboard-next-landmark {
+    visibility: hidden;
 }
 
 /* Device-local effect timing. Do not alter action scheduling or CPU timing. */

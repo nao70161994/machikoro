@@ -435,3 +435,17 @@ runTest('勝利画面は有効な最後のランドマークを対戦結果よ�
     assert(html.includes('勝利を決めたランドマーク <strong>港</strong>'));
     assert(html.indexOf('winner-decisive-landmark') < html.indexOf('winner-stats'));
 });
+
+runTest('勝者の顔は元の席を保持し、あと1棟の相手と有効目標を示す', () => {
+    const winner = { name: '勝者', coins: 0, cards: [], landmarks: { 駅: true, 港: true } };
+    const opponent = { name: '相手', coins: 30, cards: [{}], landmarks: { 駅: true, 港: false } };
+    const html = UiWinner.buildWinnerStatsRows([opponent, winner], winner, escapeHtml, {
+        designTheme: 'cardboard', enabledLandmarks: new Set(['駅', '港']),
+        renderPlayerKindIcon: require('../js/uiPlayerDisplay').renderPlayerKindIcon,
+        isCpuPlayer: index => index === 0,
+    });
+    assert.ok(html.includes('data-citizen-seat="1" data-expression="celebrate"'));
+    assert.ok(html.includes('data-citizen-seat="0" data-expression="idle"'));
+    assert.ok(html.includes('目標 1/2 · 施設 1枚 · あと1棟'));
+    assert.ok(!html.includes('目標 2/2 · 施設 0枚 · あと1棟'));
+});

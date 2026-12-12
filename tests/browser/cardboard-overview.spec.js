@@ -1953,3 +1953,19 @@ test('390終盤の自然対局配置は所有範囲を示す', async ({ page }, 
     await page.screenshot({ path: testInfo.outputPath('owner-natural-390.png') });
     expect(await snapshot(page)).toEqual(before);
 });
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    test('縦持ちで初期施設と目標案内が重ならず収まる ' + viewport.width, async ({ page }) => {
+        await prepare(page, viewport, 4, false);
+        await expect.poll(() => page.evaluate(() => {
+            const table = document.querySelector('#cardboardTableViewport').getBoundingClientRect();
+            const seat = document.querySelector('#cardboardSeats .cardboard-player-self');
+            const rect = selector => seat.querySelector(selector).getBoundingClientRect();
+            const goal = rect('.cardboard-next-landmark');
+            const cards = rect('.cardboard-cards');
+            return goal.height > 0 && goal.top >= table.top && goal.top >= rect('.cardboard-player-heading').bottom - 1
+                && goal.bottom <= cards.top + 1 && cards.bottom <= table.bottom + 1
+                && cards.left >= table.left - 1 && cards.right <= table.right + 1;
+        })).toBe(true);
+    });
+}

@@ -205,7 +205,7 @@ const storageEnvironmentGlobals = Object.freeze(Object.assign(
         '_clearRejoinRetry', '_emitOnlineRejoinRequest', 'initSocket', 'ensureOnlineSocketReady',
         'finishOnlineLobbyRequest',
         'myPlayerName', 'myRoomId', 'myOriginalPlayerIndex', 'myPlayerIndex',
-        'reconnectToken', 'setSoundVolume', 'setSoundEffectEnabled',
+        'reconnectToken', 'setSoundVolume', 'setSoundEffectEnabled', 'setMusicEnabled',
         'syncTutorialControls', 'normalizeLocalPlayerName', 'formatCpuSpeedLabel',
         'runLocalOrSendOnline', 'getEnabledCardSelection', 'getEnabledLandmarkSelection',
         'setOnlineReconnectLegacyFlag', 'LocalSaveRuntime', 'onlineDomEffects',

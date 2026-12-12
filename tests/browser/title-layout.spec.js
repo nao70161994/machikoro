@@ -34,7 +34,10 @@ for (const viewport of VIEWPORTS) {
         });
         await page.reload();
         await expect(page.locator('#resumeSection')).toBeVisible();
-        await expect(page.locator('#localResumeMarketDetails')).toContainText('2人対戦');
+        const details = page.locator('#localResumeMarketDetails');
+        await expect(details).toContainText('2人対戦');
+        await expect(details).toContainText('の手番');
+        expect(await details.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
         await expect(page.locator('#localResumeMarketDetails')).toHaveAttribute('aria-live', 'polite');
         await expect(page.locator('#btnResume')).toHaveAttribute('aria-describedby', 'localResumeMarketDetails');
         await expect(page.locator('#localSaveGenerationLabel')).toBeVisible();
@@ -268,4 +271,23 @@ test('CPU再準備中の再開ボタンは状態を伝えReduced Motionで回転
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const animation = await button.evaluate(element => getComputedStyle(element, '::after').animationName);
     expect(animation).toBe('none');
+});
+
+test('設定で有効にしたBGMは操作後に再開し音量ゼロで止まる', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('https://pagead2.googlesyndication.com/**', route => route.abort());
+    await page.goto('/');
+    const state = () => page.evaluate(() => ({ enabled: musicRequested, playing: Boolean(musicTrack) }));
+    expect(await state()).toEqual({ enabled: false, playing: false });
+    await page.locator('#tabTournament').click();
+    await page.locator('.accessibility-settings summary').click();
+    await page.locator('#musicEnabled').check();
+    await expect.poll(state).toEqual({ enabled: true, playing: true });
+    await page.reload();
+    expect(await state()).toEqual({ enabled: true, playing: false });
+    await page.locator('#tabTournament').click();
+    await expect.poll(state).toEqual({ enabled: true, playing: true });
+    await page.locator('.accessibility-settings summary').click();
+    await page.locator('#soundVolume').press('Home');
+    await expect.poll(state).toEqual({ enabled: true, playing: false });
 });
