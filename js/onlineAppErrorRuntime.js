@@ -33,7 +33,9 @@ function createOnlineAppErrorRuntime(dependencies = {}) {
         if (dependencies.isRetryableRecreateError(recreateErrorPlan)) {
             dependencies.runRetryableCleanup(recreateErrorPlan);
             dependencies.setStatusText(
-                `⚠️ ${description} 復元データは保持されています。時間をおいて「続きから」を押してください。`
+                recreateErrorPlan.requiresCompatibleClient
+                    ? '⚠️ この対戦に対応したアプリが必要です。復元データは保持されています。対応版で「続きから」を押してください。'
+                    : `⚠️ ${description} 復元データは保持されています。時間をおいて「続きから」を押してください。`
             );
             return;
         }
