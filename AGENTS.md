@@ -15,7 +15,7 @@
 トップレベルの主なファイル:
 
 - `index.html`: アプリ本体と script 読み込み順。
-- `style.css`: すべての見た目。
+- `style.css`: 配信用の生成物。見た目は `styles/*.css` を編集し、`npm run sync:assets` で反映。
 - `manifest.json`: PWA マニフェスト。
 - `sw.js`: Service Worker の更新とキャッシュ挙動。
 - `server.js`: Express + Socket.IO サーバー、ルーム管理、検証、再接続、復元。
@@ -137,7 +137,7 @@ RL / 学習系スクリプト:
 - 既存の browser-global / CommonJS スタイルに従ってください。bundler、framework、module-system の大きな書き換えは安易に入れないでください。
 - 関数名と変数名は `camelCase` を使ってください。
 - 既存の日本語カード名、ラベル、ゲーム用語は維持してください。
-- 周囲の書き方に厳密に合わせてください。formatter や linter はありません。
+- 周囲の書き方に厳密に合わせてください。保守用 ESLint は `npm run lint:maintenance` で実行します。
 - 新しい stringly-typed 分岐を足すより、既存の定数や helper table を拡張する方を優先してください。
 - DOM 側の確認フローは custom modal を使ってください。native `confirm()` を戻さないでください。
 
