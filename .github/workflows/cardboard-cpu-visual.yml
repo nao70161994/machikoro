@@ -3,6 +3,10 @@ name: Cardboard CPU visual regression
 on:
   pull_request:
     paths:
+      # The browser reads the generated sheet. Its pseudo-elements and the
+      # board's overlay placement affect the same frame checks as the planner.
+      - 'style.css'
+      - 'js/cardBoardField.js'
       - 'js/cardBoardTransfers.js'
       - 'tests/browser/cardboard-cpu-results.spec.js'
       - '.github/workflows/cardboard-cpu-visual.yml'
