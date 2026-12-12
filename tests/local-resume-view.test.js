@@ -78,3 +78,15 @@ runTest('local resume viewは利用可能な旧世代の元の番号を維持す
         { value: 2, label: '2回前の保存データ' },
     ]);
 });
+
+runTest('再開欄は省略する席も含めて同名と席表示に似た入力を区別する', () => {
+    const saved = {
+        currentPlayerIndex: 4,
+        players: [' 空 ', '席1 · 空', '海', '陸', '空'].map(name => ({ name })),
+        marketSupply: { mode: 'ten-type', deck: [] },
+    };
+    const details = LocalResumeView.marketDetails(saved);
+    assert.match(details, /参加者 席1 · 空 \/ 席2 · 席1 · 空 \/ 海 \/ ほか2人/);
+    assert.match(details, /席5 · 空の手番/);
+    assert.strictEqual(saved.players[0].name, ' 空 ');
+});

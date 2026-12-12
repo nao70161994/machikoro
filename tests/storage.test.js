@@ -203,7 +203,7 @@ function loadStorageRuntime(options = {}) {
     };
     context.global = context;
     vm.createContext(context);
-    loadScripts(context, ['js/marketSupply.js', 'js/gameSnapshot.js', 'js/localSaveRepository.js', 'js/localSaveRuntime.js', 'js/clientStorage.js', 'js/onlineStorage.js', 'js/onlineRestoreMetadata.js', 'js/onlinePayload.js', 'js/snapshotInventoryValidation.js', 'js/dicePresentation.js', 'js/savedGameValidation.js', 'js/storageSettings.js', 'js/localResumePolicy.js', 'js/localResumePreloadState.js', 'js/localResumeView.js', 'js/localResumeEffects.js', 'js/localResumePreloadRuntime.js', 'js/storedOnlineReconnect.js', 'js/gameSetupState.js', 'js/gameRuntimeState.js', 'js/onlineRuntimeState.js', 'js/uiTutorialSettings.js', 'js/uiScreenFocus.js', 'js/uiPlayerCount.js', 'js/uiRangeControl.js', 'js/undoPreview.js', 'js/storage.js']);
+    loadScripts(context, ['js/marketSupply.js', 'js/gameSnapshot.js', 'js/localSaveRepository.js', 'js/localSaveRuntime.js', 'js/clientStorage.js', 'js/onlineStorage.js', 'js/onlineRestoreMetadata.js', 'js/onlinePayload.js', 'js/snapshotInventoryValidation.js', 'js/dicePresentation.js', 'js/savedGameValidation.js', 'js/storageSettings.js', 'js/localResumePolicy.js', 'js/localResumePreloadState.js', 'js/uiPlayerDisplay.js', 'js/localResumeView.js', 'js/localResumeEffects.js', 'js/localResumePreloadRuntime.js', 'js/storedOnlineReconnect.js', 'js/gameSetupState.js', 'js/gameRuntimeState.js', 'js/onlineRuntimeState.js', 'js/uiTutorialSettings.js', 'js/uiScreenFocus.js', 'js/uiPlayerCount.js', 'js/uiRangeControl.js', 'js/undoPreview.js', 'js/storage.js']);
     context.OnlineRuntimeState.runtime.restoreIdentity({
         isRoomHost: false,
         playerName: '',
@@ -297,6 +297,21 @@ runTest('storage updateResumeButton はローカルとオンラインの再開�
     assert.strictEqual(rt.elements.resumeSection.style.display, 'flex');
     assert.strictEqual(rt.elements.onlineResumeSection.style.display, 'block');
     assert.strictEqual(rt.elements.onlineResumeDescription.textContent, '🌐 P1 として ROOM-1 に再接続できます');
+});
+
+runTest('storage 再開欄は保存世代ごとに同名の手番を区別する', () => {
+    const rt = loadStorageRuntime();
+    const latest = makeSavedGameState({ currentPlayerIndex: 1 });
+    latest.players.forEach(player => { player.name = '空'; });
+    const previous = { ...latest, currentPlayerIndex: 0 };
+    rt.localStorage.setItem('savedGame', JSON.stringify(latest));
+    rt.localStorage.setItem('savedGameHistoryV1', JSON.stringify([{ state: previous }]));
+    rt.updateResumeButton();
+    const details = rt.elements.localResumeMarketDetails;
+    assert.match(details.textContent, /参加者 席1 · 空 \/ 席2 · 空/);
+    assert.match(details.textContent, /席2 · 空の手番/);
+    assert.strictEqual(rt.onChangeLocalSaveGeneration(1), true);
+    assert.match(details.textContent, /席1 · 空の手番/);
 });
 
 runTest('storage 保存世代変更は選択した市場ルールと進行情報だけを更新する', () => {
