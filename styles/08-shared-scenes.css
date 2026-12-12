@@ -672,6 +672,16 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
     }
 }
 
+#winnerRematchStatus {
+    flex-basis: 100%;
+    font-size: 1rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+#winnerRematchStatus:empty {
+    position: absolute;
+}
+
 /* Keep declining a rematch quieter than starting the next game. */
 html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .winner-rematch-actions {
     display: flex;

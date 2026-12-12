@@ -2932,10 +2932,10 @@ function initSocket() {
     });
     socketEvents.on(OnlineSocketRegistry.keys.ONLINE_REMATCH_STATUS, payload => {
         if (!payload || payload.state === 'cancelled') {
-            onlineDomEffects.setStatusText('オンライン再戦は成立しませんでした。');
+            onlineDomEffects.setRematchStatusText('オンライン再戦は成立しませんでした。');
             return;
         }
-        onlineDomEffects.setStatusText(`再戦の同意を待っています（${payload.votes}/${payload.required}）`);
+        onlineDomEffects.setRematchStatusText(`再戦の同意を待っています（${payload.votes}/${payload.required}）`);
     });
     socketEvents.on(OnlineSocketRegistry.keys.ONLINE_REMATCH_IDENTITY, (payload, acknowledge) => {
         const session = onlineSessionSnapshot();
@@ -3404,7 +3404,7 @@ function requestOnlineRematch() {
     if (!session.socket || session.socket.connected === false ||
             !UiWinner.gameOriginRuntime.wasOnline()) return false;
     onlineSocketEffects.requestOnlineRematch({ approved: true }, session.socket);
-    onlineDomEffects.setStatusText('再戦の同意を送信しました。全員の同意を待っています。');
+    onlineDomEffects.setRematchStatusText('再戦の同意を送信しました。全員の同意を待っています。');
     return true;
 }
 
@@ -3413,7 +3413,7 @@ function declineOnlineRematch() {
     if (!session.socket || session.socket.connected === false ||
             !UiWinner.gameOriginRuntime.wasOnline()) return false;
     onlineSocketEffects.requestOnlineRematch({ approved: false }, session.socket);
-    onlineDomEffects.setStatusText('オンライン再戦を辞退しました。');
+    onlineDomEffects.setRematchStatusText('オンライン再戦を辞退しました。');
     return true;
 }
 

@@ -221,6 +221,16 @@ runTest('online DOM effectsは予約席の残り秒数をDOMだけで更新す�
     assert.strictEqual(countdown.textContent, 'Alice（再接続待ち・残り60秒）');
 });
 
+runTest('再戦の票数と不成立は勝利画面の通知欄に反映する', () => {
+    const { elements, runtime } = createRuntime();
+    elements.winnerRematchStatus = { textContent: '' };
+    for (const message of ['再戦の同意を待っています（1/2）', 'オンライン再戦は成立しませんでした。']) {
+        runtime.setRematchStatusText(message);
+        assert.strictEqual(elements.winnerRematchStatus.textContent, message);
+        assert.strictEqual(elements.onlineStatus.textContent, '');
+    }
+});
+
 runTest('online DOM effectsは画面切替・input・button viewを注入DOMへ限定する', () => {
     const { elements, runtime } = createRuntime();
     runtime.setStatusText('ロビー待機中');

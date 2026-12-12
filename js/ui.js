@@ -540,6 +540,7 @@ function renderWinnerState(winner) {
         logTypes: LOG_TYPES,
         reviewSummary: currentGame.reviewSummary,
         marketSupply: currentGame.marketSupply,
+        rematchStatus: firstPresentation ? '' : document.getElementById('winnerRematchStatus')?.textContent,
         canRematch: !UiWinner.gameOriginRuntime.wasOnline(),
         canOnlineRematch: UiWinner.gameOriginRuntime.wasOnline() &&
             !!uiOnlineRuntimeSnapshot().socket,
