@@ -37,6 +37,14 @@ const AppDiagnostics = (() => {
     /** @param {typeof GAME_ACTIONS} actions */
     function pendingActionsFor(currentGame, pendingPhase, actions) {
         if (!currentGame || currentGame.phase !== pendingPhase) return [];
+        if (typeof currentGame.pendingActions === 'function') {
+            const result = [];
+            for (const { action, count } of currentGame.pendingActions()) {
+                for (let i = 0; i < count && result.length < 5; i++) result.push(action);
+                if (result.length === 5) break;
+            }
+            return result;
+        }
         if (currentGame.pendingIT) return [actions.RESOLVE_IT];
         const pendingFields = [
             ['pendingTV', actions.RESOLVE_TV],

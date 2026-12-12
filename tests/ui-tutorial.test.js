@@ -240,3 +240,26 @@ runTest('オンラインの操作待ちガイドは同名の手番を席で案�
     assert.ok(waiting.body.includes('席1 · Aliceの操作待ち'));
     assert.strictEqual(waiting.tags[0], '席1 · Alice');
 });
+
+runTest('ガイドは取得順の先頭操作を示し、改装屋はモール補正後の金額を案内する', () => {
+    const { GameManager, createCardByName } = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new GameManager(2);
+    const current = game.currentPlayer();
+    current.addCard(createCardByName('ビジネスセンター'));
+    current.addCard(createCardByName('テレビ局'));
+    game.rollDice(6);
+    const message = tutorialLevel => UiTutorial.getMessage({ ...makeOptions(), game, tutorialLevel });
+    assert.strictEqual(message('beginner').tags[0], 'ビジネスセンター');
+    assert.strictEqual(game.skipBusiness(), true);
+    assert.strictEqual(message('advanced').tags[0], 'テレビ局');
+
+    game.resetPendingState();
+    current.cards = [createCardByName('改装屋')];
+    current.landmarks['ショッピングモール'] = true;
+    game.lastDiceResult = 4;
+    game.processIncome();
+    assert.match(message('beginner').body, /9コイン/);
+    for (const level of ['beginner', 'advanced']) {
+        assert.deepStrictEqual(message(level).tags, ['改装屋', '+9コイン']);
+    }
+});
