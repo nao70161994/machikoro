@@ -131,6 +131,7 @@ const MainUiEventRuntime = (() => {
             }), 'data-ui-change');
         }
         function handleStaticKeydown(event) {
+            if (event?.altKey || event?.ctrlKey || event?.metaKey) return false;
             const target = event && event.target;
             const joinButton = dependencies.document.getElementById('onlineJoinSubmitButton');
             const joinPlan = dependencies.delegation.buildRoomJoinKeyboardPlan(event, {
