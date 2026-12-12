@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 // Presentation only. The caller supplies newly resolved shared turn results,
 // including income confirmed after a reroll or harbor choice;
@@ -283,7 +284,8 @@ const CardBoardTransfers = (() => {
                 if (rosterFallback) {
                     const name = participantName(events, entry.owner);
                     const duplicate = events.participantNames?.some((other, index) => other === name && index !== entry.owner);
-                    const namedText = `${duplicate ? `席${entry.owner + 1} ` : ''}${name} ${text}`;
+                    const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+                    const namedText = `${display.needsSeatPrefix(name, duplicate) ? `席${entry.owner + 1} ` : ''}${name} ${text}`;
                     const insideRect = outer => hudBox.left >= outer.left && hudBox.right <= outer.right &&
                         hudBox.top >= outer.top && hudBox.bottom <= outer.bottom;
                     const hudVisible = valid(hudBox) && rosterClip && insideRect(rect) && insideRect(rosterClip);

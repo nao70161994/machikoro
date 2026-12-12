@@ -287,3 +287,14 @@ runTest('同名で同じ所持金と施設の相手も追加効果の表示と�
     }
     assert.deepStrictEqual(game.players.map(player => player.name), ['Alice', '<Bob>', '<Bob>']);
 });
+
+runTest('入力名が別の席の表示名と一致してもテレビ局の選択先を区別する', () => {
+    const game = makeGame();
+    game.players = ['A', 'A', '席2 · A'].map(name => makePlayer(name, ['牧場']));
+    for (const illustrated of [true, false]) {
+        const html = UiPendingMenu.buildPendingTvHtml(game, escapeHtml, {}, {}, illustrated);
+        const prefix = illustrated ? ' aria-label="' : '>';
+        assert.ok(html.includes('data-target-index="1"' + prefix + '席2 · A'));
+        assert.ok(html.includes('data-target-index="2"' + prefix + '席3 · 席2 · A'));
+    }
+});

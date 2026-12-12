@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 // Shared receipt renderer. Existing plaza classes remain the visual compatibility contract.
 const UiTurnReceipt = (() => {
@@ -13,8 +14,9 @@ const UiTurnReceipt = (() => {
         for (const balance of receipt.balances) {
             if (!names[balance.index]) names[balance.index] = balance.name;
         }
-        const labels = names.map((value, index) => names.some((other, seat) => seat !== index && other === value)
-            ? `席${index + 1} · ${value}` : value);
+        const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+        const participants = names.map(name => ({ name }));
+        const labels = names.map((_, index) => display.seatDisplayName(participants, index));
         const name = index => index === 'pool' ? '分配プール' : index === null ? '銀行'
             : labels[index] || (Number.isInteger(index) ? `席${index + 1}` : '');
         const shortName = index => Number.isInteger(index) ? `席${index + 1}` : name(index);
