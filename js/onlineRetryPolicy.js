@@ -14,9 +14,11 @@ const RECREATE_RETRYABLE_APP_ERROR_REASONS = Object.freeze({
     ATTEMPT_RATE_LIMIT: 'attempt-rate-limit',
     REJOIN_COOLDOWN: 'rejoin-cooldown',
     REJOIN_IDENTITY_RATE_LIMIT: 'rejoin-identity-rate-limit',
+    CANONICAL_STATE_UNAVAILABLE: 'canonical-state-unavailable',
 });
 
 const RECREATE_RETRYABLE_APP_ERROR_MESSAGES = Object.freeze({
+    CANONICAL_STATE_UNAVAILABLE: RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
     '復元処理を続けて実行できません':
         RECREATE_RETRYABLE_APP_ERROR_REASONS.RECREATE_COOLDOWN,
     'ルーム数が上限に達しています。しばらくしてから再試行してください':
@@ -47,10 +49,11 @@ const RECREATE_APP_ERROR_DECISIONS = Object.freeze({
 function recreateAppErrorPlan(message, state = {}) {
     const reason = recreateRetryableAppErrorReason(message);
     const hostlessRestorePending = state.hostlessRestorePending === true;
-    const rejoinRateLimited = reason === RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_COOLDOWN ||
+    const retryableForAnySeat = reason === RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE ||
+        reason === RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_COOLDOWN ||
         reason === RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_IDENTITY_RATE_LIMIT;
     const retryable = !!reason && state.isReconnectingOnline === true &&
-        (rejoinRateLimited || state.isRoomHost === true || hostlessRestorePending);
+        (retryableForAnySeat || state.isRoomHost === true || hostlessRestorePending);
     return Object.freeze({
         decision: retryable
             ? RECREATE_APP_ERROR_DECISIONS.RETRYABLE

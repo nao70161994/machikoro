@@ -43,6 +43,7 @@ runTest('recreateの一時的appErrorをstable reasonへ分類する', () => {
         ATTEMPT_RATE_LIMIT: 'attempt-rate-limit',
         REJOIN_COOLDOWN: 'rejoin-cooldown',
         REJOIN_IDENTITY_RATE_LIMIT: 'rejoin-identity-rate-limit',
+        CANONICAL_STATE_UNAVAILABLE: 'canonical-state-unavailable',
     });
     const cases = [
         ['復元処理を続けて実行できません', reasons.RECREATE_COOLDOWN],
@@ -51,6 +52,7 @@ runTest('recreateの一時的appErrorをstable reasonへ分類する', () => {
         ['ルーム作成が短時間に集中しています。少し待ってから再試行してください', reasons.IP_RATE_LIMIT],
         ['復元処理が短時間に集中しています。少し待ってから再試行してください', reasons.ATTEMPT_RATE_LIMIT],
         ['再接続処理を続けて実行できません', reasons.REJOIN_COOLDOWN],
+        ['CANONICAL_STATE_UNAVAILABLE', reasons.CANONICAL_STATE_UNAVAILABLE],
         ['再接続処理が短時間に集中しています。少し待ってから再試行してください', reasons.REJOIN_IDENTITY_RATE_LIMIT],
     ];
     for (const [message, reason] of cases) {

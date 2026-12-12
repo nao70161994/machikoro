@@ -290,6 +290,12 @@ runTest('main UI event runtimeはmainとonline tabを矢印・Home・Endでfocus
         preventDefault() { h.calls.push(['preventDefault']); },
     });
 
+    for (const [tab, key, modifier] of [
+        [mainTabs[0], 'ArrowLeft', 'altKey'], [mainTabs[1], 'Home', 'ctrlKey'], [onlineTabs[0], 'End', 'metaKey'],
+    ]) {
+        assert.strictEqual(h.runtime.handleStaticKeydown({ ...keyEvent(tab, key), [modifier]: true }), false);
+    }
+    assert.deepStrictEqual(h.calls, []);
     assert.strictEqual(h.runtime.handleStaticKeydown(keyEvent(mainTabs[0], 'ArrowLeft')), true);
     assert.strictEqual(h.runtime.handleStaticKeydown(keyEvent(mainTabs[3], 'Home')), true);
     assert.strictEqual(h.runtime.handleStaticKeydown(keyEvent(onlineTabs[0], 'End')), true);

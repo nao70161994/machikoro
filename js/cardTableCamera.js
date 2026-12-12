@@ -545,7 +545,7 @@ const CardTableCamera = (() => {
             });
         }
         function keydown(event) {
-            if (event.target !== viewport) return;
+            if (event.target !== viewport || event.ctrlKey || event.metaKey || event.altKey) return;
             cancelResizeAnchor();
             const step = event.shiftKey ? 240 : 80;
             const offsets = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };

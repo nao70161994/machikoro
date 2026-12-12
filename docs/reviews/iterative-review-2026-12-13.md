@@ -201,3 +201,15 @@ Chromium 360×780、5人戦。再戦拒否はテスト用ソケットでエラ�
 |修正前|修正後|
 |---|---|
 |![上部の同名2席](iterative-20261213/forest-before.png)|![上部の同名のみ席番号を表示](iterative-20261213/forest-after.png)|
+
+## 第17周　5件
+
+第16周の PR #63 は8件成功。8f760f62 の1,921ファイルを棚卸しし、ローカルの静的検査、既定373ファイル、PWA、オンライン、4人戦30手の整合も確認した。
+
+- 高　server/existingRoomRejoin.js、existingRoomRestoreRuntime.js、server.js。ホスト不在の既存室への復帰で正本保存前にホスト変更を通知していた。候補状態の保存を先行し、正本保存失敗時は通知せず参加状態を解放。従来と切替後の両経路で再試行までテスト。
+- 高　server/recreateRoomRuntime.js。別室に参加中の接続でも既存室への復帰処理に入れた。通常参加と同じ所属検査で拒否。recreate-room-runtime.test.js で処理に進まないことを確認。
+- 高　js/onlineRetryPolicy.js、onlineAppErrorRuntime.js。上記の保存失敗を端末側まで追跡。正本利用不可を再接続の最終失敗として処理していたため、ホスト・参加者の両方で再試行データを保持し日本語で案内する。online.test.js でセッションと部屋別履歴を確認。無効な認証情報の扱いは変更しない。
+- 中　scripts/review-rl-candidate-promotion.js。保存した評価に同人数の別構成がある場合、その構成の枯渇が採用判定から漏れた。候補の一次審査と昇格審査で集計を共用。内訳と総数を二重計上せず、どちらかだけに枯渇がある場合も採用を拒否。300戦の評価データを模したテストで確認。配布モデルの変更なし。
+- 低　js/cardTableCamera.js、mainUiEventRuntime.js。卓とタブがブラウザーの拡大や履歴移動キーを消費していた。市場と席一覧と同様にCtrl、Meta、Altを除外。Chromiumでイベントがキャンセルされず卓の位置・倍率が変わらないこととShift併用を確認。タブも単体試験を追加。
+
+初回の全体試験で server.test.js の復帰2件が失敗。保存成功時に開始データの参照を置き換えたことが原因だった。成功時のみ元のオブジェクトへ内容を反映し、失敗後の再試行でも参照が維持される検査を追加。server.test.js と existing-room-rejoin.test.js の再実行は成功した。

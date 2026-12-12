@@ -2579,3 +2579,22 @@ test('同名の席は手番と出目の収支でも区別できる', async ({ pa
     await expect(result).toContainText('席2 · 空 +1コイン');
     await expect(result).toContainText('海 +1コイン');
 });
+
+test('カード卓はブラウザーの拡大・履歴移動キーを奪わずShiftでの移動を維持する', async ({ page }) => {
+    await prepare(page, { width: 1024, height: 768 }, 3);
+    const viewport = page.locator('#cardboardTableViewport');
+    await viewport.focus();
+    const result = await viewport.evaluate(element => {
+        const dispatch = (key, modifier) => element.dispatchEvent(new KeyboardEvent('keydown', {
+            key, [modifier]: true, bubbles: true, cancelable: true,
+        }));
+        const snapshot = () => [element.scrollLeft, element.scrollTop, element.dataset.tableScale, element.dataset.tableMode];
+        const before = snapshot();
+        const allowed = [['+', 'ctrlKey'], ['=', 'metaKey'], ['-', 'ctrlKey'], ['Home', 'ctrlKey'],
+            ['ArrowLeft', 'altKey']].map(([key, modifier]) => dispatch(key, modifier));
+        return { before, after: snapshot(), allowed, shifted: dispatch('ArrowRight', 'shiftKey') };
+    });
+    expect(result.allowed).toEqual([true, true, true, true, true]);
+    expect(result.after).toEqual(result.before);
+    expect(result.shifted).toBe(false);
+});
