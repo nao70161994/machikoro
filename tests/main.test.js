@@ -775,6 +775,35 @@ runTest('main 稼働状況は通知DOM更新後にカード卓の寸法を同期
     ]);
 });
 
+runTest('main オンラインの案内は建設・取消・IT積立に合わせて手番と待機側で更新する', () => {
+    const rt = loadMainRuntime();
+    const game = {
+        phase: 'build', currentPlayerIndex: 0,
+        players: [{ name: 'Alice' }, { name: 'Bob' }],
+        currentPlayer() { return this.players[this.currentPlayerIndex]; },
+        checkWinner() { return null; },
+    };
+    rt.__test.setGame(game);
+    rt.__test.setCpuPlayers([null, null]);
+    const online = rt.OnlineRuntimeState.runtime;
+    online.setOnline(true);
+    online.setSocket({ connected: true });
+    for (const index of [0, 1]) {
+        online.setCurrentPlayerIndex(index);
+        const prefix = index === 0 ? 'あなたの操作：' : 'Aliceの操作待ち：';
+        for (const [phase, builtThisTurn, pendingIT, expected] of [
+            ['build', false, false, '施設を建設するか、ターンを終了してください'],
+            ['build', true, false, '建設済みです。ターンを終了してください'],
+            ['build', false, false, '施設を建設するか、ターンを終了してください'],
+            ['pending', false, true, 'ITベンチャーの積立を確認してください'],
+        ]) {
+            Object.assign(game, { phase, builtThisTurn, pendingIT });
+            rt.__test.updateGameActivityStatus(1000);
+            assert.strictEqual(rt.__test.elements.gameActivityStatusLabel.textContent, prefix + expected);
+        }
+    }
+});
+
 runTest('main 稼働状況はオンライン対戦のオフラインと復帰案内をDOMへ反映する', () => {
     const rt = loadMainRuntime();
     rt.__test.setGame({
