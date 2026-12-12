@@ -6,6 +6,7 @@ const {
     parseArgs,
     wilsonInterval,
     directAdvantage,
+    summarizeResult,
     evaluateHeadToHead,
     renderText,
 } = require('../scripts/eval-rl-head-to-head.js');
@@ -49,6 +50,20 @@ runTest('eval-rl-head-to-head はWilson 95%区間で直接優位を判定する'
     assert.strictEqual(tied.candidateAdvantageSignificant, false);
     assert.strictEqual(tied.baselineAdvantageSignificant, false);
     assert.deepStrictEqual(wilsonInterval(0, 0), { lower: 0, upper: 1, center: 0.5, trials: 0 });
+});
+
+runTest('直接対戦は未対戦席を両モデルの集計にゼロで残し勝率差から除外する', () => {
+    const lineup = ['rl-candidate', 'rl-baseline', 'normal', 'strong'];
+    const result = summarizeResult(lineup, {
+        games: 1, wins: { 'rl-baseline': 1 }, buildStatsByDifficulty: {},
+        matchLog: [{ lineup, winnerDifficulty: 'rl-baseline' }],
+    });
+    assert.deepStrictEqual(result.candidateSeats, {
+        games: [1, 0, 0, 0], wins: [0, 0, 0, 0], rates: [0, 0, 0, 0], gap: 0,
+    });
+    assert.deepStrictEqual(result.baselineSeats, {
+        games: [0, 1, 0, 0], wins: [0, 1, 0, 0], rates: [0, 1, 0, 0], gap: 0,
+    });
 });
 
 runTest('eval-rl-head-to-head は同一対局の勝敗・席差・枯渇を集計する', () => {
