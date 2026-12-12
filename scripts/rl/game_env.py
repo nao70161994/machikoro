@@ -142,7 +142,7 @@ class MachikoroEnv:
         self.winner = None
 
     # ---- 有効行動 ----
-    def valid_actions(self) -> list:
+    def valid_actions(self, *, all_business_targets: bool = False) -> list:
         p = self.players[self.current]
 
         if self.phase == PHASE_ROLL:
@@ -163,15 +163,16 @@ class MachikoroEnv:
             return [ACT_HARBOR_YES, ACT_HARBOR_NO]
 
         if self.phase == PHASE_PENDING:
-            opp = self.players[self._pending_target_index()]
             pending_field = self._next_pending_field()
             if pending_field == "pendingTV" and self.pending_tv > 0:
                 return [ACT_TV_TARGET]
             if pending_field == "pendingBusiness" and self.pending_biz > 0:
                 acts = []
-                # JS inference contract: a legal selected target restricts BC take candidates.
+                # 推論は選択した席に限定。JS比較記録では対象選択前の候補も列挙する。
+                targets = ([player for player in self.players if player is not p]
+                           if all_business_targets else [self.players[self._pending_target_index()]])
                 target_cards = {name for name in CARD_NAMES
-                                if opp.cards[name] > 0 and CARD_DEF[name].color != "purple"}
+                                if CARD_DEF[name].color != "purple" and any(opp.cards[name] > 0 for opp in targets)}
                 for give_ci, give_name in enumerate(CARD_NAMES):
                     if p.cards[give_name] <= 0 or CARD_DEF[give_name].color == "purple":
                         continue
@@ -913,8 +914,6 @@ class MachikoroEnv:
         if index == self.current:
             return False
         player = self.players[index]
-        if kind == "tv":
-            return player.coins > 0
         if kind == "business":
             current = self.players[self.current]
             current_has_card = any(current.cards[n] > 0 and CARD_DEF[n].color != "purple" for n in CARD_NAMES)
@@ -928,12 +927,17 @@ class MachikoroEnv:
         for index, player in enumerate(self.players):
             if not self._is_legal_pending_target(index, kind):
                 continue
+            # JSのテレビ局は残高0の他席も指定できる。残高による絞り込みは自動選択時のみ。
+            if kind == "tv" and player.coins <= 0:
+                continue
             score = self._player_threat_score(player)
             if best_index is None or score > best_score:
                 best_index = index
                 best_score = score
         if best_index is not None:
             return best_index
+        if kind == "tv":
+            return self._target_opponent_slots()[0]
         for index in range(len(self.players)):
             if index != self.current:
                 return index
