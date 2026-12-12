@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const {
+    RATE_EPSILON,
     strategyDifference,
     summarizeSpecial,
     newSpecialFailures,
@@ -128,14 +129,14 @@ function buildPromotionReview(options) {
     } else if (specialRegression) {
         recommendation = 'reject-special-regression';
         reasons.push(`特殊pendingが現行モデルより退行した${specialRegressionScenarios.length > 0 ? `: ${specialRegressionScenarios.join(',')}` : ''}`);
-    } else if (anyBaselineSignificant || minimumLineupDelta < -0.10) {
+    } else if (anyBaselineSignificant || minimumLineupDelta < -0.10 - RATE_EPSILON) {
         recommendation = 'reject-player-count-regression';
         reasons.push('少なくとも1つの人数帯で現行モデルから大きく退行した');
     } else {
         const strengthEvidence = rows.some(
             row => row.pairedBlockBootstrap.confidenceInterval.lower > 0.5
-        ) && averageLineupDelta >= 0;
-        const diversityEvidence = averageLineupDelta >= -0.03 && strategy.materiallyDifferent;
+        ) && averageLineupDelta >= -RATE_EPSILON;
+        const diversityEvidence = averageLineupDelta >= -0.03 - RATE_EPSILON && strategy.materiallyDifferent;
         if (stage >= 300 && strengthEvidence) recommendation = 'adopt-strength';
         else if (stage >= 300 && diversityEvidence) recommendation = 'adopt-diversity';
         else if (stage >= 100 && strengthEvidence) recommendation = 'advance-strength-300';

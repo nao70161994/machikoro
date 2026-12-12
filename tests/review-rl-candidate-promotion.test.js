@@ -179,3 +179,31 @@ runTest('review candidate promotion: 人数帯・特殊pending・step枯渇の�
         withFixture(options, review => assert.strictEqual(review.recommendation, expected));
     }
 });
+
+runTest('review candidate promotion: 300戦で30勝差まで許容し31勝差を拒否する', () => {
+    for (const [wins, expected] of [[90, 'adopt-strength'], [89, 'reject-player-count-regression']]) {
+        withFixture({
+            games: 300,
+            candidateSignificant: true,
+            candidateRates: [wins / 300, 0.40, 0.25, 0.25],
+            baselineRates: [0.40, 0.30, 0.25, 0.25],
+        }, review => assert.strictEqual(review.recommendation, expected));
+    }
+});
+
+runTest('review candidate promotion: 平均勝率差がちょうど3ptの別戦略を許容する', () => {
+    withFixture({
+        games: 300,
+        candidateRates: Array(4).fill(0.30),
+        baselineRates: Array(4).fill(0.33),
+    }, review => assert.strictEqual(review.recommendation, 'adopt-diversity'));
+});
+
+runTest('review candidate promotion: 人数別の勝数差の合計がゼロなら直接優位を採用する', () => {
+    withFixture({
+        games: 300,
+        candidateSignificant: true,
+        candidateRates: [0.30, 0.35, 0.25, 0.25],
+        baselineRates: [0.40, 0.25, 0.25, 0.25],
+    }, review => assert.strictEqual(review.recommendation, 'adopt-strength'));
+});
