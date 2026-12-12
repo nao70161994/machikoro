@@ -2631,9 +2631,37 @@ function initSocket() {
     const handleGameAction = onlineInboundActionRuntime.handleGameAction;
     const handleActionAccepted = onlineInboundActionRuntime.handleActionAccepted;
 
-    const handleHostChanged = ({ newHostPlayerIndex, hostEpoch }) => {
-        if (_queueOnlineEventDuringRestore('hostChanged', { newHostPlayerIndex, hostEpoch })) return;
-        return _runOnlineHostChangedEffects(newHostPlayerIndex, hostEpoch);
+    function refreshRestoreSignature(notice) {
+        if (notice.gameGeneration !== (onlineSessionSnapshot().gameGeneration ?? 0) ||
+                _isOnlineRestoreBundleIncomplete()) return;
+        if (Array.isArray(notice.reconnectTokenHashes)) {
+            _writeOnlineGameStartPatch({ reconnectTokenHashes: notice.reconnectTokenHashes });
+        }
+        if (!notice.restoreAudit?.signed || !Number.isSafeInteger(notice.snapshotSeq) ||
+                _readOnlineStateSnapshot()?.actionSeq !== notice.snapshotSeq) return;
+        try {
+            _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.restoreAudit, notice.restoreAudit);
+        } catch (_) {
+            // A quota error must not prevent the live host transition.
+        }
+    }
+
+    const handlePlayerRejoined = notice => {
+        if (_queueOnlineEventDuringRestore('playerRejoined', notice)) return;
+        const { playerIndex, playerName } = notice;
+        refreshRestoreSignature(notice);
+        if (playerIndex !== onlineSessionSnapshot().myOriginalPlayerIndex) {
+            const currentGame = onlineGameRuntimeSnapshot().game;
+            currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `🔌 ${playerName}が再接続しました`);
+        }
+        onlineClientEffects.render();
+    };
+
+    const handleHostChanged = notice => {
+        if (_queueOnlineEventDuringRestore('hostChanged', notice)) return;
+        const result = _runOnlineHostChangedEffects(notice.newHostPlayerIndex, notice.hostEpoch);
+        refreshRestoreSignature(notice);
+        return result;
     };
     const onlineLobbyStartRuntime = OnlineLobbyStartRuntime.createRuntime({
         abortRestore: (generation, message) => _abortOnlineRestore(generation, message),
@@ -2661,6 +2689,7 @@ function initSocket() {
             gameAction: handleGameAction,
             actionAccepted: handleActionAccepted,
             hostChanged: handleHostChanged,
+            playerRejoined: handlePlayerRejoined,
         }),
         getRestoreGeneration: () => _onlineRestoreLifecycleController.getGeneration(),
         getSession: onlineSessionSnapshot,
@@ -2818,6 +2847,7 @@ function initSocket() {
             gameAction: handleGameAction,
             actionAccepted: handleActionAccepted,
             hostChanged: handleHostChanged,
+            playerRejoined: handlePlayerRejoined,
         }),
         getRestoreGeneration: () => _onlineRestoreLifecycleController.getGeneration(),
         getSocket: () => onlineSessionSnapshot().socket,
@@ -2945,13 +2975,7 @@ function initSocket() {
         statusMessage: reason => OnlinePayload.hostlessRestoreStatusMessage(reason),
     });
 
-    socketEvents.on(OnlineSocketRegistry.keys.PLAYER_REJOINED, ({ playerIndex, playerName }) => {
-        if (playerIndex !== onlineSessionSnapshot().myOriginalPlayerIndex) {
-            const currentGame = onlineGameRuntimeSnapshot().game;
-            currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `🔌 ${playerName}が再接続しました`);
-        }
-        onlineClientEffects.render();
-    });
+    socketEvents.on(OnlineSocketRegistry.keys.PLAYER_REJOINED, handlePlayerRejoined);
 
     socketEvents.on(OnlineSocketRegistry.keys.PLAYER_DISCONNECTED, ({ playerIndex, playerName }) => {
         const name = playerName || `プレイヤー${playerIndex + 1}`;

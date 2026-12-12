@@ -3033,7 +3033,12 @@ runTest('server restart restore は署名済みcompact snapshotを完全actionLo
         // Persist the compact base, append a signed action and restart again.
         delete __rooms[roomId];
         payload.gameStartPayload.actionSeq = 42;
-        payload.restoreAudit = makeRestoreAudit(roomId, payload.gameStartPayload, stateSnapshot);
+        payload.gameStartPayload.hostEpoch = 2;
+        const changed = roomHostChangedPayload({ roomId, gameStartPayload: payload.gameStartPayload,
+            hostPlayerIndex: 0, hostEpoch: 2, stateSnapshot });
+        assert.strictEqual(changed.snapshotSeq, 42);
+        assert.strictEqual(changed.restoreAudit.signed, true);
+        payload.restoreAudit = changed.restoreAudit;
         payload.gameStartPayload = { ...payload.gameStartPayload, actionSeq: 43, schemaVersion: 2 };
         payload.actionLog = signRestoreActionLog(roomId, [
             { action: 'nextTurn', playerIndex: 0, seq: 43, data: {} },

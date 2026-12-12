@@ -693,7 +693,18 @@ const {
 } = makeRoomSocketRuntime({
     defaultIo: io,
     emitAppError,
-    buildRoomHostChangedPayload,
+    buildRoomHostChangedPayload(room) {
+        const payload = buildRoomHostChangedPayload(room);
+        if (room?.stateSnapshot && room.gameStartPayload) {
+            const audit = buildRestoreSnapshotAudit(room.roomId, room.gameStartPayload, room.stateSnapshot);
+            if (audit?.signed) {
+                payload.restoreAudit = audit;
+                payload.snapshotSeq = room.stateSnapshot.actionSeq;
+                payload.gameGeneration = room.gameGeneration ?? 0;
+            }
+        }
+        return payload;
+    },
     isRoomHostConnectedForSockets,
 });
 

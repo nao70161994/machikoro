@@ -3820,7 +3820,13 @@ runTest('hostChanged 後のホスト復元payloadは新ホストindexを保存�
         hostEpoch: Number.MAX_SAFE_INTEGER,
     });
 
-    handlers.hostChanged({ newHostPlayerIndex: 1 });
+    rt.localStorage.setItem('onlineStateSnapshot:room:ROOM01', '{"actionSeq":42}');
+    const restoreAudit = { signed: true, signedStartSeq: 42, signature: 'renewed' };
+    handlers.hostChanged({ newHostPlayerIndex: 1, gameGeneration: 0, restoreAudit, snapshotSeq: 42 });
+    handlers.playerRejoined({ playerIndex: 0, playerName: 'Alice', gameGeneration: 0,
+        reconnectTokenHashes: ['next-a', 'hash-b'], restoreAudit: { signed: true }, snapshotSeq: 41 });
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineRestoreAudit')).signature, 'renewed');
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineGameStart')).reconnectTokenHashes[0], 'next-a');
     const storedGameStart = JSON.parse(rt.localStorage.getItem('onlineGameStart'));
     assert.strictEqual(storedGameStart.hostPlayerIndex, 1);
     assert.strictEqual(storedGameStart.hostEpoch, Number.MAX_SAFE_INTEGER);
@@ -5140,9 +5146,12 @@ runTest('gameStart queues actions and host changes while RL preload is pending',
         playerIndex: 0,
         seq: 1,
     }); handlers.hostChanged({ newHostPlayerIndex: 1, hostEpoch: 2 });
+    handlers.playerRejoined({ playerIndex: 0, playerName: 'Alice', gameGeneration: 0,
+        reconnectTokenHashes: ['renewed', 'same'] });
     assert.strictEqual(runtime.getGame(), null); resolvePreload([]); await Promise.resolve();
     assert.ok(runtime.getGame()); assert.strictEqual(runtime._readOnlineActionLog().length, 1);
     assert.strictEqual(runtime._readOnlineGameStartPayload().hostPlayerIndex, 1); assert.strictEqual(runtime.getOnlineState().isRoomHost, true);
+    assert.strictEqual(runtime._readOnlineGameStartPayload().reconnectTokenHashes[0], 'renewed');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(runtime.getOnlineRestoreQueuePlanSelection())), {
         source: 'pure-plan',
         matched: true,
