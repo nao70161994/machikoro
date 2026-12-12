@@ -63,3 +63,16 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTab
     font-size: 12px;
     font-weight: 800;
 }
+
+/* Keep the numeral line inside its band even when the system Japanese font
+   reserves extra vertical space for ideographs. No network font is required. */
+@font-face {
+    font-family: "Table Numerals";
+    src: local("Roboto Bold"), local("Arial Bold"), local("Liberation Sans Bold"), local("DejaVu Sans Condensed Bold");
+    font-weight: 900;
+    ascent-override: 85%;
+    descent-override: 20%;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card :is(.cardboard-dice, .cardboard-count-value) {
+    font-family: "Table Numerals", sans-serif;
+}

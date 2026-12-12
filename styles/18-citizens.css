@@ -31,7 +31,10 @@
     }
     html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat > strong {
         gap: 1px;
-        padding-right: 21px;
+        padding-right: 26px;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-three-digits > strong {
+        padding-right: 32px;
     }
     .cardboard-roster-kind .player-kind-level { display: none; }
 }

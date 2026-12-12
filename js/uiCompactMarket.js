@@ -99,7 +99,42 @@ const UiCompactMarket = (() => {
         const contextDescription = `在庫のある施設${total}種のうち${listing.count}種を一覧に表示。売切れ・対象外の施設とランドマークは含みません`;
         return `<section class="compact-market" aria-label="中央市場"><header class="compact-market-header"><h2>中央市場</h2><button type="button" class="compact-market-expand" data-action="expandMarket" aria-controls="cardboardMarketDialog" aria-haspopup="dialog" aria-expanded="false" aria-label="中央市場を大きく表示">市場</button>${options.undoBtn || ''}</header>${options.marketStatusHtml || ''}<details class="compact-market-filter-disclosure"><summary title="${options.escapeHtml(contextDescription)}" aria-label="絞込：${options.escapeHtml(context)}。${options.escapeHtml(contextDescription)}">絞込：${options.escapeHtml(context)}</summary><nav class="compact-market-filters" aria-label="施設の絞り込み">${filter}</nav></details><div class="compact-market-browse-guidance"${note ? '' : ' hidden'}>${note}</div><div class="compact-market-facilities" role="region" aria-label="中央市場の施設一覧" tabindex="0">${listing.html}</div><details class="compact-market-goal-disclosure"><summary>ランドマーク</summary><section class="compact-market-goals" aria-label="自分のランドマーク建設"><h3>ランドマーク</h3><div class="compact-market-landmarks">${buildLandmarksHtml(options)}</div></section></details></section>`;
     }
-    return Object.freeze({ buildHtml, buildFacilitiesHtml, buildLandmarksHtml });
+    function navigateShelf(event, reducedMotion) {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const source = event.target;
+        const shelf = source.closest?.('.compact-market-facilities');
+        if (!shelf || shelf.scrollWidth <= shelf.clientWidth + 1) return;
+        const button = source.closest('button');
+        const activate = event.key === 'Enter' || event.key === ' ';
+        if (activate && button) {
+            const bounds = shelf.getBoundingClientRect();
+            const rect = button.getBoundingClientRect();
+            if (rect.right <= bounds.left || rect.left >= bounds.right) {
+                event.preventDefault();
+                button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+            }
+            return;
+        }
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const direction = event.key === 'ArrowRight' ? 1 : -1;
+        if (button) {
+            const selector = button.classList.contains('compact-market-detail')
+                ? '.compact-market-detail' : '.compact-market-buy:not(:disabled)';
+            const buttons = Array.from(shelf.querySelectorAll(selector));
+            const target = buttons[buttons.indexOf(button) + direction] || button;
+            target.focus({ preventScroll: true });
+            target.closest('.compact-market-item').scrollIntoView({
+                block: 'nearest', inline: 'nearest', behavior: 'instant',
+            });
+            return;
+        }
+        const firstItem = shelf.querySelector('.compact-market-item');
+        const step = Math.max(160, Math.round(firstItem?.getBoundingClientRect?.().width || shelf.clientWidth * 0.8));
+        shelf.scrollBy({ left: direction * step, behavior: reducedMotion ? 'auto' : 'smooth' });
+    }
+
+    return Object.freeze({ navigateShelf, buildHtml, buildFacilitiesHtml, buildLandmarksHtml });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = UiCompactMarket;
 if (typeof window !== 'undefined') window.UiCompactMarket = UiCompactMarket;

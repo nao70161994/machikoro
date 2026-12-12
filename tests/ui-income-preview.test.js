@@ -15,6 +15,10 @@ function fixture(count = 4) {
         simulation: CPUSimulation, createGame: count => new runtime.GameManager(count),
         cloneCard: card => runtime.createCardByName(card.name),
         defaultLandmarks: () => runtime.Player.landmarkNames(), cards: runtime.CARDS,
+        conditionalPayments: {
+            [runtime.CARD_EFFECTS.FRENCHR]: runtime.CARD_EFFECT_DESCRIPTIONS[runtime.CARD_EFFECTS.FRENCHR],
+            [runtime.CARD_EFFECTS.MEMBERBAR]: runtime.CARD_EFFECT_DESCRIPTIONS[runtime.CARD_EFFECTS.MEMBERBAR],
+        },
         tunaEffect: runtime.CARD_EFFECTS.TUNA, harborName: runtime.LANDMARK_NAMES.HARBOR,
     });
     return { runtime, game, helper, card: name => runtime.createCardByName(name) };
@@ -162,4 +166,23 @@ runTest('駅の建設試算は2個振りの新規解禁を通常の平均収支�
     assert.strictEqual(comparison.scenarios[2].rollerIndex, 0);
     assert.strictEqual(comparison.coins, 30 - runtime.Player.landmarkCost(station));
     assert.ok(!game.players[9].landmarks[station]);
+});
+
+runTest('モール建設時の高級フレンチと会員制BARは架空の加算額を表示しない', () => {
+    const { game, runtime, helper, card } = fixture(2);
+    game.phase = runtime.GAME_PHASES.BUILD;
+    const owner = game.currentPlayer();
+    owner.coins = 40;
+    owner.cards = [card('高級フレンチ'), card('会員制BAR'), card('カフェ')];
+    const { STATION, SHOPPING_MALL } = runtime.LANDMARK_NAMES;
+    const { combos } = helper.compareBuild(game, SHOPPING_MALL, true, STATION);
+    assert.match(combos[0].condition, /2軒以上.*5コイン/);
+    assert.match(combos[1].condition, /3軒以上.*全コイン/);
+    assert.deepStrictEqual(combos[2], { name: 'カフェ', previous: 1, next: 2 });
+    owner.landmarks[SHOPPING_MALL] = true;
+    for (const name of ['高級フレンチ', '会員制BAR']) {
+        const result = helper.compareBuild(game, name, false, STATION);
+        assert.strictEqual(result.combos.filter(item => item.name === name).length, 1);
+        assert.ok(result.combos.every(item => item.condition && item.next === undefined));
+    }
 });

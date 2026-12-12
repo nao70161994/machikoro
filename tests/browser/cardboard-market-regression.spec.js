@@ -321,3 +321,63 @@ test('市場の全38施設は4画面で価格と在庫と建設不可理由を�
     }
     expect(await state(page)).toEqual(before);
 });
+
+test('市場詳細からアプリを切り替えて戻っても元の棚と詳細ボタンに復帰する', async ({ page }) => {
+    await prepare(page);
+    await page.locator('#cardboardPurchaseMarket').click();
+    const dialog = page.locator('#cardboardMarketDialog');
+    const shelf = dialog.locator('.compact-market-facilities');
+    const detail = shelf.locator('.compact-market-detail').last();
+    await detail.scrollIntoViewIfNeeded();
+    const offset = await shelf.evaluate(element => element.scrollTop);
+    expect(offset).toBeGreaterThan(0);
+    await detail.click();
+    await expect(page.locator('#cardDetailModal')).toBeVisible();
+    await page.evaluate(() => {
+        for (const hidden of [true, false]) {
+            Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+            document.dispatchEvent(new Event('visibilitychange'));
+        }
+        delete document.hidden;
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await expect(detail).toBeFocused();
+    await expect.poll(() => shelf.evaluate(element => element.scrollTop)).toBe(offset);
+});
+
+test('キーボードでログを開閉すると見出しからメニューに戻る', async ({ page }) => {
+    await prepare(page);
+    const summary = page.locator('#cardboardMoreMenu > summary');
+    await summary.press('Enter');
+    await page.locator('#cardboardLogToggle').press('Enter');
+    await expect(page.locator('#gameLogContainer .log-header')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#gameLogContainer')).toBeHidden();
+    await expect(summary).toBeFocused();
+});
+
+test('横に溢れた市場で矢印は同種のボタンへ移動し画面外の建設を防ぐ', async ({ page }) => {
+    await prepare(page);
+    await page.locator('#cardboardPurchaseMarket').click();
+    const shelf = page.locator('#cardboardMarketDialog .compact-market-facilities');
+    // Force a single row independently of viewport-dependent column counts.
+    await shelf.evaluate(element => {
+        element.style.cssText = 'display:flex;overflow-x:auto;scroll-behavior:auto';
+        for (const item of element.children) item.style.flex = '0 0 180px';
+    });
+    const before = await state(page);
+    const buttons = shelf.locator('.compact-market-buy:not(:disabled)');
+    await buttons.first().focus();
+    for (let i = 1; i <= 4; i++) {
+        await page.keyboard.press('ArrowRight');
+        await expect(buttons.nth(i)).toBeFocused();
+        await expect(buttons.nth(i)).toBeInViewport();
+    }
+    await shelf.evaluate(element => { element.scrollLeft = 0; });
+    await expect(buttons.nth(4)).not.toBeInViewport();
+    await page.keyboard.press('Enter');
+    await expect(buttons.nth(4)).toBeInViewport();
+    expect(await state(page)).toEqual(before);
+    await expect(page.locator('#cardboardMarketDialog')).toBeVisible();
+});

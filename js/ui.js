@@ -39,6 +39,10 @@ const plazaIncomePreviewPanel = typeof UiIncomePreviewPanel !== 'undefined' ? Ui
         cloneCard: card => createCardByName(card.name),
         defaultLandmarks: () => Player.landmarkNames(), cards: CARDS,
         tunaEffect: CARD_EFFECTS.TUNA, harborName: LANDMARK_NAMES.HARBOR,
+        conditionalPayments: {
+            [CARD_EFFECTS.FRENCHR]: card => getEffectText(card) + '（相手の残金が上限）',
+            [CARD_EFFECTS.MEMBERBAR]: card => getEffectText(card) + '（支払い時の残金）',
+        },
     }),
     stationName: LANDMARK_NAMES.STATION, harborName: LANDMARK_NAMES.HARBOR,
 }) : null;
@@ -97,7 +101,13 @@ if (plazaFeedback && typeof MutationObserver !== 'undefined') {
 }
 /** @type {number | null} */
 let logRelatedHighlightTimer = null;
-let gameLogPresentationInitialized = false;
+const gameLogPanel = UiLogHighlightEffects.createLogPanel({
+    document,
+    buildLogToggleView: UiLogDisplay.buildLogToggleView,
+    closeDisclosures: () => { if (typeof CardBoardField !== 'undefined') CardBoardField.closeDisclosures(); },
+    isMobile: () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+        window.matchMedia('(max-width: 480px)').matches,
+});
 const uiLogHighlightEffects = UiLogHighlightEffects.create({
     document,
     getGame: () => uiGameRuntimeSnapshot().game,
@@ -411,37 +421,11 @@ function render() {
 }
 
 function setLogCollapsed(collapsed) {
-    const log = document.getElementById('log');
-    const icon = document.getElementById('logToggleIcon');
-    const header = document.querySelector('.log-header');
-    if (!log || !icon || !header || !log.classList || !header.classList) return false;
-    if (log.classList.contains('collapsed') !== (collapsed === true)) {
-        log.classList.toggle('collapsed');
-    }
-    if (document.documentElement?.dataset?.design === 'cardboard') {
-        document.getElementById('gameLogContainer')?.classList.toggle('cardboard-panel-open', !collapsed);
-        if (!collapsed && typeof CardBoardField !== 'undefined') CardBoardField.closeDisclosures();
-        document.getElementById('cardboardLogToggle')?.setAttribute('aria-expanded', String(!collapsed));
-    }
-    const view = UiLogDisplay.buildLogToggleView(collapsed);
-    icon.textContent = view.iconText;
-    header.classList.toggle('collapsed', view.collapsed);
-    if (typeof header.setAttribute === 'function') header.setAttribute('aria-expanded', view.ariaExpanded);
-    return true;
+    return gameLogPanel.setLogCollapsed(collapsed);
 }
 
 function syncInitialGameLogPresentation() {
-    const gameScreen = document.getElementById('gameScreen');
-    if (!gameScreen || gameScreen.style?.display !== 'block') {
-        gameLogPresentationInitialized = false;
-        return;
-    }
-    if (gameLogPresentationInitialized) return;
-    gameLogPresentationInitialized = true;
-    const isSunsetMobile = ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design) &&
-        typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
-        window.matchMedia('(max-width: 480px)').matches;
-    setLogCollapsed(isSunsetMobile || document.documentElement?.dataset?.design === 'cardboard');
+    gameLogPanel.syncInitialGameLogPresentation();
 }
 
 function _render() {
@@ -1405,6 +1389,7 @@ function renderPlayers() {
     const rollForecast = rolling ? plazaIncomePreviewPanel?.rollForecast(currentGame) || '' : '';
     const preview = document.getElementById('turnIncomeForecast');
     if (preview) {
+        plazaIncomePreviewPanel?.positionForecast();
         const html = document.documentElement?.dataset?.design === 'cardboard' ? '' : rollForecast;
         if (preview.innerHTML !== html) preview.innerHTML = html;
         preview.hidden = !html;
@@ -2443,14 +2428,7 @@ function toggleLandmark(name) {
 }
 
 function toggleLog() {
-    if (document.documentElement?.dataset?.design === 'cardboard') {
-        const open = document.getElementById('gameLogContainer')?.classList.contains('cardboard-panel-open');
-        return setLogCollapsed(Boolean(open));
-    }
-    const log = document.getElementById("log");
-    if (!log || !log.classList) return false;
-    const collapsed = log.classList.toggle("collapsed");
-    return setLogCollapsed(collapsed);
+    return gameLogPanel.toggleLog();
 }
 
 function buildLandmarkDetailContent(name) {
