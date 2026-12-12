@@ -561,7 +561,15 @@ const handleCspReportRequest = makeCspReportHandler({
 });
 
 const IS_MAIN_MODULE = /** @type {{main?: unknown}} */ (require).main === module;
-const BUILD_HASH = IS_MAIN_MODULE ? resolveBuildHash() : (process.env.BUILD_HASH || 'test');
+const indexBuildOptions = {
+    gameSchemaNegotiationEnabled: GAME_SCHEMA_NEGOTIATION_ENABLED,
+    gameSchemaWireEnabled: GAME_SCHEMA_WIRE_ENABLED,
+    gameSchemaSnapshotWireEnabled: GAME_SCHEMA_SNAPSHOT_WIRE_ENABLED,
+    gameSchemaRecreateWireEnabled: GAME_SCHEMA_RECREATE_WIRE_ENABLED,
+    localSaveSchemaWriteEnabled: LOCAL_SAVE_SCHEMA_WRITE_ENABLED,
+    onlineReconnectEventAuthorityEnabled: ONLINE_RECONNECT_EVENT_AUTHORITY_ENABLED,
+};
+const BUILD_HASH = IS_MAIN_MODULE ? resolveBuildHash({ indexOptions: indexBuildOptions }) : (process.env.BUILD_HASH || 'test');
 if (IS_MAIN_MODULE) {
     console.log(`Build hash: ${BUILD_HASH}`);
 }
@@ -608,14 +616,6 @@ const {
 const swTemplate = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
 const swContent = injectServiceWorkerBuildHash(swTemplate, BUILD_HASH);
 const indexTemplate = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-const indexBuildOptions = {
-    gameSchemaNegotiationEnabled: GAME_SCHEMA_NEGOTIATION_ENABLED,
-    gameSchemaWireEnabled: GAME_SCHEMA_WIRE_ENABLED,
-    gameSchemaSnapshotWireEnabled: GAME_SCHEMA_SNAPSHOT_WIRE_ENABLED,
-    gameSchemaRecreateWireEnabled: GAME_SCHEMA_RECREATE_WIRE_ENABLED,
-    localSaveSchemaWriteEnabled: LOCAL_SAVE_SCHEMA_WRITE_ENABLED,
-    onlineReconnectEventAuthorityEnabled: ONLINE_RECONNECT_EVENT_AUTHORITY_ENABLED,
-};
 const indexContent = injectIndexBuildHash(indexTemplate, BUILD_HASH, indexBuildOptions);
 activeContentSecurityPolicyReportOnly = buildContentSecurityPolicyReportOnly(
     extractIndexInlineScripts(indexContent).map(hashInlineScript)
