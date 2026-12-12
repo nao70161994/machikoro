@@ -120,32 +120,18 @@ function checkOnlineReadiness() {
 }
 
 function leaveOnlineLobby() {
-    const session = onlineSessionSnapshot();
-    if (session.isOnlineGame || !session.myRoomId) return false;
-    const roomId = session.myRoomId;
-    return showConfirm('待機室から退出しますか？\n再参加にはルームIDが必要です', () => {
-        onlineDomEffects.setInputValue(OnlineDomEffects.ids.roomId, roomId);
-        let finished = false;
-        let leaveAckTimer = null;
-        const finishLeave = () => {
-            if (finished) return;
-            finished = true;
-            if (leaveAckTimer !== null) clearTimeout(leaveAckTimer);
-            _removeOnlineSessionStorageItem(roomId);
-            resetOnlineState();
-            onlineDomEffects.setStatusText(`ルーム ${roomId} から退出しました。再参加する場合は参加ボタンを押してください。`);
-            if (typeof switchTab === 'function') switchTab('online');
-            if (typeof switchOnlineTab === 'function') switchOnlineTab('join');
-            onlineDomEffects.focus(OnlineDomEffects.ids.roomId);
-            onlineClientEffects.updateResumeButton();
-        };
-        if (!session.socket) {
-            finishLeave();
-            return;
-        }
-        leaveAckTimer = setTimeout(finishLeave, 1000);
-        onlineSocketEffects.leaveWaitingRoom({ roomId }, session.socket, finishLeave);
-    });
+    return getOnlineLobbyRequestRuntime().leave();
+}
+
+function completeOnlineLobbyLeave(roomId) {
+    onlineDomEffects.setInputValue(OnlineDomEffects.ids.roomId, roomId);
+    _removeOnlineSessionStorageItem(roomId);
+    resetOnlineState();
+    onlineDomEffects.setStatusText(`ルーム ${roomId} から退出しました。再参加する場合は参加ボタンを押してください。`);
+    if (typeof switchTab === 'function') switchTab('online');
+    if (typeof switchOnlineTab === 'function') switchOnlineTab('join');
+    onlineDomEffects.focus(OnlineDomEffects.ids.roomId);
+    onlineClientEffects.updateResumeButton();
 }
 
 function removeOnlineLobbyPlayer(playerIndex) {
@@ -3104,6 +3090,11 @@ function scheduleOnlineLobbyPwaRefresh() {
 function getOnlineLobbyRequestRuntime() {
     if (onlineLobbyRequestRuntime) return onlineLobbyRequestRuntime;
     onlineLobbyRequestRuntime = OnlineLobbyRequestRuntime.createRuntime({
+        getSession: onlineSessionSnapshot,
+        confirmLeave: onOk => showConfirm('待機室から退出しますか？\n再参加にはルームIDが必要です', onOk),
+        leaveWaitingRoom: (roomId, socket, acknowledge) =>
+            onlineSocketEffects.leaveWaitingRoom({ roomId }, socket, acknowledge),
+        completeLeave: completeOnlineLobbyLeave,
         applyButtonView: (id, view) => onlineDomEffects.applyButtonView(id, view),
         cancelPendingReconnect: () => {
             if (typeof cancelPendingOnlineReconnectTransport === 'function') cancelPendingOnlineReconnectTransport();

@@ -1,0 +1,1313 @@
+/* Districts share roads and depth instead of presenting owned facilities as a grid. */
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-layout="districts"] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    aspect-ratio: var(--town-aspect, 640 / 480);
+    min-height: 220px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(35, 58, 67, 0.1), rgba(69, 91, 69, 0.24) 65%, rgba(56, 74, 66, 0.36));
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-layout="districts"]::before,
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-layout="districts"]::after { display: none; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-layout="districts"] .town-backdrop {
+    inset: 0 0 auto;
+    height: 42%;
+    opacity: 0.48;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .town-district-roads {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-layout="districts"] > .town-building,
+html:is([data-design="sunset"], [data-design="plaza"]) #players .player-box-self .town-street[data-town-layout="districts"] > .town-building,
+html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen .town-street[data-town-layout="districts"] > .town-building {
+    position: absolute;
+    left: var(--town-x);
+    top: var(--town-y);
+    width: var(--town-width);
+    max-width: none;
+    padding: 0;
+    margin: 0;
+    transform: none;
+    z-index: 2;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-layout="districts"] > .town-building .sunset-facility-art,
+html:is([data-design="sunset"], [data-design="plaza"]) #players .player-box-self .town-street[data-town-layout="districts"] > .town-building .sunset-facility-art,
+html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen .town-street[data-town-layout="districts"] > .town-building .sunset-facility-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+    overflow: hidden;
+    margin: 0;
+    filter: drop-shadow(0 3px 2px rgba(8, 20, 28, 0.18));
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-layout="districts"] > .town-landmark {
+    z-index: 1;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-layout="districts"] .town-building-count {
+    position: absolute;
+    right: 0;
+    bottom: -5px;
+    min-width: 22px;
+    padding: 1px 4px;
+    border-radius: 9px;
+    background: #203747;
+    color: #ffedc3;
+    font-size: 10px;
+    line-height: 1.4;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .sunset-town > .town-overflow {
+    display: block;
+    margin: 4px 0 0;
+    color: #c6d1d4;
+    font-size: 11px;
+    text-align: right;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body.accessibility-high-contrast .town-district-roads { display: none; }
+html:is([data-design="sunset"], [data-design="plaza"]) body.accessibility-high-contrast .town-street[data-town-layout="districts"] { background: #000; }
+@media (min-width: 1200px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen .town-street[data-town-layout="districts"] {
+        aspect-ratio: 640 / 480;
+        min-height: 360px;
+        max-height: none;
+    }
+}
+
+/* 夕暮れの広場: 市場・街・ダイスを一枚の盤面として見せる追加モード */
+html[data-design="plaza"] {
+    --plaza-ink: #f7e8c7;
+    --plaza-muted: #b8c8c4;
+    --plaza-gold: #e2b96f;
+    --plaza-surface: rgba(20, 49, 60, 0.72);
+}
+html[data-design="plaza"] body {
+    background:
+        radial-gradient(circle at 50% 0, rgba(226, 185, 111, 0.14), transparent 38rem),
+        linear-gradient(160deg, #0e2432 0%, #122f3b 52%, #0c1d2a 100%);
+}
+html[data-design="plaza"] #gameScreen[style*="display: block"] {
+    position: relative;
+    isolation: isolate;
+    max-width: 1480px;
+    padding: clamp(12px, 1.8vw, 24px);
+    overflow: hidden;
+    border: 1px solid rgba(226, 185, 111, 0.38);
+    border-radius: 30px;
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(92, 137, 130, 0.28), transparent 58%),
+        linear-gradient(150deg, rgba(24, 59, 70, 0.96), rgba(10, 34, 46, 0.98));
+    box-shadow: inset 0 1px rgba(255, 243, 208, 0.1), 0 24px 70px rgba(3, 15, 23, 0.42);
+}
+html[data-design="plaza"] #gameScreen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.45;
+    background: radial-gradient(circle at 20% 80%, rgba(226, 185, 111, 0.12) 0 1px, transparent 2px),
+        radial-gradient(circle at 80% 20%, rgba(226, 185, 111, 0.1) 0 1px, transparent 2px);
+    background-size: 72px 72px, 96px 96px;
+}
+html[data-design="plaza"] #status,
+html[data-design="plaza"] .player-area,
+html[data-design="plaza"] .game-action-panel,
+html[data-design="plaza"] #buildMenu,
+html[data-design="plaza"] #turnTimeline,
+html[data-design="plaza"] #gameConnectivityPanel,
+html[data-design="plaza"] #tutorialBox,
+html[data-design="plaza"] #gameLogContainer {
+    position: relative;
+    z-index: 1;
+}
+html[data-design="plaza"] .game-action-panel,
+html[data-design="plaza"] .player-area,
+html[data-design="plaza"] #buildMenu,
+html[data-design="plaza"] #turnTimeline,
+html[data-design="plaza"] #gameConnectivityPanel,
+html[data-design="plaza"] #tutorialBox,
+html[data-design="plaza"] #gameLogContainer {
+    border-color: rgba(226, 185, 111, 0.24);
+}
+html[data-design="plaza"] .game-action-panel {
+    background: linear-gradient(180deg, rgba(12, 37, 49, 0.78), rgba(15, 47, 56, 0.42));
+    border-radius: 22px;
+    box-shadow: inset 0 1px rgba(255, 243, 208, 0.07), 0 12px 28px rgba(2, 16, 24, 0.22);
+}
+html[data-design="plaza"] .player-area {
+    padding: 12px;
+    border-radius: 24px;
+    background: linear-gradient(145deg, rgba(12, 40, 51, 0.68), rgba(29, 70, 74, 0.35));
+    box-shadow: inset 0 1px rgba(255, 243, 208, 0.06);
+}
+html[data-design="plaza"] .player-box {
+    border-color: rgba(226, 185, 111, 0.26);
+    background: rgba(10, 32, 43, 0.56);
+}
+html[data-design="plaza"] .player-box.active,
+html[data-design="plaza"] .player-box.player-box-self {
+    border-color: rgba(226, 185, 111, 0.75);
+    box-shadow: 0 0 0 1px rgba(226, 185, 111, 0.16), 0 10px 26px rgba(3, 19, 25, 0.28);
+}
+html[data-design="plaza"] #buildMenu {
+    padding: 14px;
+    border-radius: 24px;
+    background: rgba(8, 30, 40, 0.34);
+}
+html[data-design="plaza"] #buildMenu .build-section,
+html[data-design="plaza"] #buildMenu .card-filter-bar {
+    border-color: rgba(226, 185, 111, 0.23);
+    background: rgba(18, 54, 62, 0.7);
+}
+html[data-design="plaza"] #buildMenu .card-filter-bar {
+    box-shadow: 0 6px 18px rgba(3, 18, 25, 0.2);
+}
+html[data-design="plaza"] .town-street {
+    border-color: rgba(226, 185, 111, 0.32);
+    box-shadow: inset 0 1px rgba(255, 243, 208, 0.08), 0 8px 22px rgba(5, 23, 30, 0.3);
+}
+html[data-design="plaza"] .dice-display {
+    filter: drop-shadow(0 8px 14px rgba(4, 20, 28, 0.38));
+}
+html[data-design="plaza"] .coin-float {
+    filter: drop-shadow(0 4px 10px rgba(226, 185, 111, 0.48));
+}
+html[data-design="plaza"] .turn-timeline,
+html[data-design="plaza"] #gameConnectivityPanel,
+html[data-design="plaza"] #tutorialBox,
+html[data-design="plaza"] #gameLogContainer {
+    border-radius: 18px;
+    background: rgba(9, 33, 44, 0.46);
+}
+html[data-design="plaza"] .design-switcher-current { color: #ffe2a0; }
+html[data-design="plaza"] .player-asset-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 4px 0 7px;
+    color: #dce8e2;
+    font-size: 11px;
+}
+html[data-design="plaza"] .player-color-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 27px;
+    justify-content: center;
+    padding: 2px 5px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: rgba(7, 22, 30, 0.4);
+    line-height: 1.2;
+}
+html[data-design="plaza"] .player-color-chip strong { font-size: 12px; }
+html[data-design="plaza"] .player-color-blue { color: #79b7ff; }
+html[data-design="plaza"] .player-color-green { color: #7be0a2; }
+html[data-design="plaza"] .player-color-red { color: #ff9696; }
+html[data-design="plaza"] .player-color-purple { color: #d1a5ff; }
+html[data-design="plaza"] .player-landmark-count {
+    margin-left: auto;
+    color: #f0d18c;
+    white-space: nowrap;
+}
+html[data-design="plaza"] #gameLogContainer {
+    max-height: 190px;
+    overflow: hidden;
+}
+html[data-design="plaza"] #gameLogContainer .log {
+    max-height: 120px;
+    overflow-y: auto;
+}
+html[data-design="plaza"] #gameLogContainer .log-summary {
+    display: block;
+    max-height: 54px;
+    overflow: hidden;
+}
+@media (min-width: 1200px) {
+    html[data-design="plaza"] body { max-width: 1480px; }
+    html[data-design="plaza"] #gameScreen[style*="display: block"] {
+        grid-template-columns: minmax(250px, 0.9fr) minmax(330px, 1.2fr) minmax(420px, 1.55fr);
+        grid-template-areas:
+            "status status status"
+            "connect connect connect"
+            "timeline timeline timeline"
+            "tutorial tutorial tutorial"
+            "players actions build"
+            "players actions build"
+            "players log log"
+            "leave leave leave"
+            "restart restart restart";
+        gap: 14px 18px;
+    }
+    html[data-design="plaza"] .player-area,
+    html[data-design="plaza"] .player-area:has(> #playerNavigation) { grid-column: 1; grid-row: 5 / span 3; }
+    html[data-design="plaza"] .game-action-panel { grid-column: 2; grid-row: 5 / span 2; min-height: 220px; }
+    html[data-design="plaza"] #buildMenu { grid-column: 3; grid-row: 5 / span 2; }
+    html[data-design="plaza"] #gameLogContainer { grid-column: 2 / span 2; grid-row: 7; }
+}
+@media (max-width: 1199px) {
+    html[data-design="plaza"] #gameScreen[style*="display: block"] { margin-inline: 8px; }
+}
+@media (max-width: 899px) {
+    html[data-design="plaza"] #gameScreen[style*="display: block"] {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "status"
+            "connect"
+            "timeline"
+            "log"
+            "players"
+            "actions"
+            "build"
+            "tutorial"
+            "leave"
+            "restart";
+        gap: 8px;
+    }
+    html[data-design="plaza"] #gameLogContainer {
+        grid-area: log;
+        max-height: 164px;
+    }
+    html[data-design="plaza"] #gameLogContainer .log { max-height: 76px; }
+    html[data-design="plaza"] .player-area {
+        position: static;
+        grid-area: players;
+        max-height: none;
+        overflow: visible;
+    }
+    html[data-design="plaza"] .player-asset-summary { margin-bottom: 3px; }
+    html[data-design="plaza"] .player-box-compact .player-asset-summary { padding-right: 62px; }
+}
+@media (max-width: 600px) {
+    html[data-design="plaza"] #gameScreen[style*="display: block"] { margin-inline: 0; padding: 8px; border-radius: 22px; }
+    html[data-design="plaza"] .player-area { padding: 8px; border-radius: 18px; }
+    html[data-design="plaza"] #buildMenu { padding: 8px; border-radius: 18px; }
+    html[data-design="plaza"] .game-action-panel { border-radius: 18px; }
+}
+/* The plaza is one table: opponents, shared market, then the local town.
+   Contents keeps the existing player IDs and event delegation intact. */
+#plazaEvents { display: none; }
+html[data-design="plaza"] #gameScreen[style*="display: block"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: none;
+    gap: 10px;
+    padding-bottom: 180px;
+}
+html[data-design="plaza"] #gameScreen > #status,
+html[data-design="plaza"] #gameScreen > #gameConnectivityPanel,
+html[data-design="plaza"] #gameScreen > #turnTimeline,
+html[data-design="plaza"] #gameScreen > #plazaEvents,
+html[data-design="plaza"] #gameScreen > #buildMenu,
+html[data-design="plaza"] #gameScreen > #tutorialBox,
+html[data-design="plaza"] #gameScreen > #gameLogContainer,
+html[data-design="plaza"] #gameScreen > #onlineLeaveHelp,
+html[data-design="plaza"] #gameScreen > #btnRestart {
+    grid-area: auto;
+    grid-column: 1 / -1;
+    grid-row: auto;
+}
+html[data-design="plaza"] #gameScreen > #status { order: 0; }
+html[data-design="plaza"] #gameConnectivityPanel { order: 1; }
+html[data-design="plaza"] #turnTimeline { order: 2; }
+html[data-design="plaza"] #plazaEvents {
+    display: block;
+    order: 3;
+    padding: 8px 12px;
+    background: #112e38;
+    border-radius: 12px;
+    border: 1px solid #d8b56b55;
+}
+html[data-design="plaza"] #plazaEvents h2 { margin: 0 0 4px; font-size: 12px; color: #f0d18c; }
+html[data-design="plaza"] #plazaRecentEvents .log-item {
+    margin: 2px 0;
+    padding: 3px 0;
+    width: 100%;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-height: 0;
+}
+html[data-design="plaza"] #gameScreen .player-area,
+html[data-design="plaza"] #players { display: contents; }
+html[data-design="plaza"] #playerNavigation { grid-column: 1 / -1; order: 4; }
+html[data-design="plaza"] #players > .player-box { order: 5; min-width: 0; margin: 0; padding: 8px; }
+html[data-design="plaza"] #players > .player-box-self { order: 7; grid-column: 1 / -1; }
+html[data-design="plaza"] #gameScreen > #buildMenu { order: 6; margin: 0; }
+html[data-design="plaza"] #gameScreen > #tutorialBox { order: 9; }
+html[data-design="plaza"] #gameScreen > #gameLogContainer { order: 10; max-height: none; overflow: visible; }
+html[data-design="plaza"] #gameLogContainer .log-summary { max-height: none; overflow: visible; }
+html[data-design="plaza"] #gameLogContainer .log { max-height: 260px; }
+html[data-design="plaza"] #onlineLeaveHelp,
+html[data-design="plaza"] #btnRestart { order: 11; }
+html[data-design="plaza"] #gameScreen > .game-action-panel {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(100%, 720px);
+    box-sizing: border-box;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 6px;
+    min-height: 0;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    border: 1px solid #d8b56b88;
+    border-radius: 16px 16px 0 0;
+    background: #102e39;
+    box-shadow: 0 -8px 24px #0006;
+}
+html[data-design="plaza"] .game-action-panel #diceResult { margin: 0; align-self: center; }
+html[data-design="plaza"] .game-action-panel .dice-face { width: 36px; height: 36px; padding: 5px; gap: 2px; }
+html[data-design="plaza"] .game-action-panel .dice-display { gap: 4px; }
+html[data-design="plaza"] .game-action-panel .buttons #btnRoll:disabled,
+html[data-design="plaza"] .game-action-panel .buttons #btnSkip:disabled { display: none; }
+html[data-design="plaza"] .game-action-panel .buttons { margin: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+html[data-design="plaza"] .game-action-panel .buttons button { flex: 1 1 100px; min-height: 44px; height: auto; margin: 0; padding: 6px; font-size: 13px; }
+html[data-design="plaza"] .game-action-toolbar { grid-column: 1 / -1; margin: 0; }
+html[data-design="plaza"] #diceChoose { grid-column: 1 / -1; }
+html[data-design="plaza"] #players .player-box-compact > summary { padding: 0; }
+html[data-design="plaza"] #players .player-header { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; }
+html[data-design="plaza"] #players .player-name-row { min-width: 0; gap: 3px; flex: 1 1 100%; }
+html[data-design="plaza"] #players .player-icon { width: 22px; height: 22px; padding: 0; }
+html[data-design="plaza"] #players .player-kind-icon { width: 22px; height: 22px; }
+html[data-design="plaza"] #players .player-kind-level { display: none; }
+html[data-design="plaza"] #players .player-name { max-height: 2.4em; font-size: 12px; overflow-wrap: anywhere; white-space: normal; overflow: hidden; text-overflow: clip; -webkit-line-clamp: 2; }
+html[data-design="plaza"] #players .player-coins { font-size: 17px; }
+html[data-design="plaza"] #players .player-asset-summary { padding: 0; gap: 3px; }
+html[data-design="plaza"] #players .player-color-chip { min-width: 0; padding: 2px 3px; font-size: 10px; }
+html[data-design="plaza"] #players .player-landmark-count { font-size: 10px; margin: 2px 0; width: 100%; }
+html[data-design="plaza"] #players .player-detail-hint { position: static; display: block; font-size: 11px; margin-top: 4px; }
+html[data-design="plaza"] #players .plaza-owned-cards { display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto; max-width: 100%; }
+html[data-design="plaza"] #players .plaza-owned-cards .card-badge { flex: 0 0 auto; font-size: 10px; padding: 3px; margin: 0; min-height: 28px; }
+html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner,
+html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaInstallBanner {
+    top: auto;
+    bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+}
+html[data-design="plaza"] #players .player-box-self .player-name-row { flex-basis: auto; }
+html[data-design="plaza"] #players .player-box-self .player-header { justify-content: space-between; }
+html[data-design="plaza"] #players .player-box-self .town-street { max-height: 150px; }
+html[data-design="plaza"] .plaza-opponent-town .town-summary { display: none; }
+html[data-design="plaza"] .plaza-opponent-town .sunset-town { margin: 4px 0; padding: 0; border: 0; }
+html[data-design="plaza"] .plaza-opponent-town .town-street { height: 55px; min-height: 0; }
+html[data-design="plaza"] #buildMenu .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+html[data-design="plaza"] #buildMenu .card-btn { min-height: 0; padding: 0; }
+html[data-design="plaza"] #buildMenu .card-btn .sunset-facility-art { height: 58px; }
+html[data-design="plaza"] #buildMenu .card-btn .card-body { padding: 5px; }
+html[data-design="plaza"] #buildMenu .card-btn .card-name { font-size: 12px; }
+html[data-design="plaza"] #buildMenu .card-effect { display: none; }
+html[data-design="plaza"] #buildMenu .card-category-tag { display: none; }
+html[data-design="plaza"] #buildMenu .card-detail-btn { min-height: 32px; }
+@media (max-width: 899px) {
+    html[data-design="plaza"] #gameScreen > #buildMenu {
+        max-height: 340px;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        scrollbar-gutter: stable;
+    }
+    html[data-design="plaza"] #buildMenu .card-filter-bar { top: 0; }
+    html[data-design="plaza"] #players .player-box-self .player-detail {
+        max-height: 220px;
+        overflow-y: auto;
+    }
+    html[data-design="plaza"] #buildMenu h3 { margin: 0 0 6px; font-size: 15px; }
+}
+@media (min-width: 900px) {
+    html[data-design="plaza"] #buildMenu .card-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    html[data-design="plaza"] #players .player-name { font-size: 17px; }
+    html[data-design="plaza"] #players .player-landmark-count { width: auto; margin-left: auto; }
+}
+
+/* Field and HUD occupy separate layers; the camera transforms only the field. */
+html[data-design="plaza"] #gameScreen[style*="display: block"] {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    --plaza-top: 178px;
+    --plaza-actions: 84px;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    overflow: hidden;
+    background: #163b38;
+    z-index: 10;
+    display: block;
+}
+html[data-design="plaza"] #gameScreen > #status {
+    position: absolute; top: 0; left: 0; right: 0; height: 30px;
+    box-sizing: border-box; margin: 0; padding: 4px; font-size: 14px;
+    border-radius: 0; z-index: 5;
+}
+html[data-design="plaza"] #plazaPlayerHud {
+    display: grid; position: absolute; top: var(--plaza-status, 30px); left: 0; right: 0;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    max-height: 180px; gap: 4px; padding: 4px; box-sizing: border-box;
+    overflow: auto; background: #102c35; z-index: 5;
+}
+html[data-design="plaza"] #plazaPlayerHud button {
+    flex: 1 0 74px; min-width: 0; width: auto; margin: 0; padding: 3px 4px;
+    border: 1px solid #6c8c88; border-radius: 8px; background: #203e48;
+    font-size: 12px; line-height: 1.2; color: #fff0d0; text-align: left;
+}
+html[data-design="plaza"] #plazaPlayerHud button.active {
+    border-color: #e9bf64;
+    background-color: #2a5057;
+    box-shadow: inset 0 0 0 1px #e9bf64, 0 2px 8px #e9bf6430;
+}
+html[data-design="plaza"] #plazaPlayerHud button.self { background: #31534b; }
+html[data-design="plaza"] #plazaPlayerHud strong { display: block; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+html[data-design="plaza"] #plazaPlayerHud button > span { display: block; white-space: nowrap; }
+html[data-design="plaza"] #plazaPlayerHud button > span:last-of-type {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    font-size: 12px; line-height: 1.2;
+}
+html[data-design="plaza"] #plazaPlayerHud small { font-size: 11px; }
+html[data-design="plaza"] #plazaViewport {
+    display: block; position: absolute; inset: var(--plaza-top) 0 calc(var(--plaza-actions) + 32px);
+    overflow: hidden; touch-action: none; cursor: grab; user-select: none;
+    background: radial-gradient(ellipse at center, #5b7860, #234b41);
+}
+html[data-design="plaza"] #plazaViewport:active { cursor: grabbing; }
+html[data-design="plaza"] #plazaWorld {
+    position: absolute; width: 1680px; height: 1380px; transform-origin: 0 0;
+    background: repeating-linear-gradient(35deg, transparent 0 130px, #a4b5800c 131px 133px), radial-gradient(ellipse, #648164, #385c45);
+}
+html[data-design="plaza"] #plazaWorld.plaza-camera-moving { transition: transform 260ms cubic-bezier(.2, .75, .25, 1); }
+html[data-design="plaza"] #plazaWorld.plaza-camera-moving #buildMenu { transition: left 260ms cubic-bezier(.2, .75, .25, 1), top 260ms cubic-bezier(.2, .75, .25, 1); }
+html[data-design="plaza"] #plazaWorld.plaza-camera-moving #players > .player-box { transition: left 260ms cubic-bezier(.2, .75, .25, 1), top 260ms cubic-bezier(.2, .75, .25, 1); }
+html[data-design="plaza"] body.accessibility-reduced-motion #plazaWorld.plaza-camera-moving { transition: none; }
+html[data-design="plaza"] body.accessibility-reduced-motion #plazaWorld.plaza-camera-moving #buildMenu { transition: none; }
+html[data-design="plaza"] body.accessibility-reduced-motion #plazaWorld.plaza-camera-moving #players > .player-box { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+    html[data-design="plaza"] #plazaWorld.plaza-camera-moving { transition: none; }
+    html[data-design="plaza"] #plazaWorld.plaza-camera-moving #buildMenu { transition: none; }
+    html[data-design="plaza"] #plazaWorld.plaza-camera-moving #players > .player-box { transition: none; }
+}
+html[data-design="plaza"] #plazaWorld .plaza-road { position: absolute; background: #acac86; border: 8px solid #829477; border-radius: 50px; opacity: 0.65; }
+html[data-design="plaza"] .plaza-road-horizontal { left: 80px; top: 610px; width: 1450px; height: 64px; }
+html[data-design="plaza"] .plaza-road-vertical { left: 805px; top: 160px; width: 64px; height: 950px; }
+html[data-design="plaza"] #plazaWorld.plaza-two-player-horizontal .plaza-road-horizontal {
+    left: 0; top: 50%; width: 100%; height: 48px; transform: translateY(-50%);
+}
+html[data-design="plaza"] #plazaWorld.plaza-two-player-horizontal .plaza-road-vertical,
+html[data-design="plaza"] #plazaWorld.plaza-two-player-vertical .plaza-road-horizontal { display: none; }
+html[data-design="plaza"] #plazaWorld.plaza-two-player-vertical .plaza-road-vertical {
+    left: 50%; top: 0; width: 48px; height: 100%; transform: translateX(-50%);
+}
+html[data-design="plaza"] #plazaWorld .player-area,
+html[data-design="plaza"] #plazaWorld #players { display: contents; }
+html[data-design="plaza"] #plazaWorld #playerNavigation { display: none !important; }
+html[data-design="plaza"] #plazaWorld #players > .player-box {
+    position: absolute; width: 450px; min-height: 250px; box-sizing: border-box;
+    padding: 14px; background: transparent; border: 0;
+    box-shadow: none; border-radius: 0;
+}
+html[data-design="plaza"] #plazaWorld .player-asset-summary,
+html[data-design="plaza"] #plazaWorld .player-coins,
+html[data-design="plaza"] #plazaWorld .town-backdrop,
+html[data-design="plaza"] #plazaWorld .plaza-owned-cards,
+html[data-design="plaza"] #plazaWorld .player-box-compact .player-detail .sunset-town { display: none; }
+html[data-design="plaza"] #plazaWorld .sunset-town { background: transparent; border: 0; box-shadow: none; }
+html[data-design="plaza"] #plazaWorld .town-street { background: transparent; }
+html[data-design="plaza"] #plazaWorld .player-name-row { padding: 4px 8px; background: #173e3bd9; border-radius: 8px; }
+html[data-design="plaza"] #plazaWorld #players .player-name { font-size: 18px; }
+html[data-design="plaza"] #plazaWorld .player-name-row { flex-basis: auto; }
+html[data-design="plaza"] #plazaWorld .player-header { justify-content: space-between; }
+html[data-design="plaza"] #plazaWorld .plaza-opponent-town .town-street,
+html[data-design="plaza"] #plazaWorld #players .player-box-self .town-street { height: auto; max-height: none; }
+html[data-design="plaza"] #plazaWorld #players .player-detail { max-height: none; overflow: visible; }
+html[data-design="plaza"] #plazaWorld .player-box-self { border-color: #edcb74; }
+html[data-design="plaza"] #plazaWorld #buildMenu {
+    position: absolute; left: 555px; top: 420px; width: 570px; height: 470px;
+    max-height: none; box-sizing: border-box; overflow: auto; padding: 12px;
+    background: #213f3bf5; border: 3px solid #dbc27e; border-radius: 28px;
+    box-shadow: 0 15px 25px #172b3388; touch-action: none;
+}
+html[data-design="plaza"] #plazaWorld #buildMenu .card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 600px) {
+    html[data-design="plaza"] #plazaWorld #buildMenu.plaza-market-exploring .card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+html[data-design="plaza"] #plazaCameraTools {
+    display: flex; position: absolute; left: 0; right: 0; top: calc(var(--plaza-status, 30px) + var(--plaza-hud, 74px));
+    flex-direction: row; flex-wrap: wrap; gap: 3px; padding: 4px; border-radius: 0;
+    width: auto; box-sizing: border-box;
+    max-width: none; background: #102c35; z-index: 6;
+}
+html[data-design="plaza"] .plaza-camera-menu { position: relative; }
+html[data-design="plaza"] .plaza-camera-menu > summary { min-height: 44px; display: flex; align-items: center; padding: 0 8px; font-size: 12px; cursor: pointer; }
+html[data-design="plaza"] .plaza-camera-menu > div { position: fixed; top: var(--plaza-top); right: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; width: min(300px, calc(100vw - 24px)); box-sizing: border-box; padding: 8px; border-radius: 10px; background: #102c35; box-shadow: 0 4px 12px #0006; }
+html[data-design="plaza"] #plazaCameraTools button { flex: 0 0 auto; width: auto; min-height: 44px; height: 44px; margin: 0; padding: 5px 8px; font-size: 12px; background: #2b4952; }
+html[data-design="plaza"] #plazaZoomLabel { align-self: center; font-size: 11px; }
+html[data-design="plaza"] #gameScreen > #plazaEvents {
+    position: absolute; left: 0; right: 0; bottom: var(--plaza-actions); height: 32px;
+    padding: 4px 8px; margin: 0; border-radius: 0; box-sizing: border-box;
+    overflow: auto; z-index: 5; background: #102c35;
+}
+html[data-design="plaza"] #gameScreen > #plazaEvents:not(.plaza-events-expanded):not(:has(#plazaBuildReceipt > *, #plazaDiceReceipt .plaza-receipt-dice, #plazaDiceReceipt .plaza-receipt-featured, #plazaDiceReceipt .plaza-important-event, #plazaDiceReceipt .plaza-receipt-totals:not(:empty), .plaza-recent-history[open])) {
+    display: none;
+}
+html[data-design="plaza"] #plazaEvents h2,
+html[data-design="plaza"] #plazaRecentEvents .log-item:not(:last-child) { display: none; }
+html[data-design="plaza"] #plazaRecentEvents .log-item { font-size: 11px; margin: 0; padding: 0; }
+html[data-design="plaza"] #gameScreen[style*="display: block"] > .game-action-panel {
+    position: absolute; inset: auto 0 0; transform: none;
+    grid-area: auto; align-self: auto; justify-self: stretch;
+    width: 100%; height: auto; min-height: 0; margin: 0; border-radius: 0;
+    grid-template-columns: 80px minmax(0, 1fr); gap: 4px;
+    max-height: 55dvh; overflow: visible;
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
+}
+html[data-design="plaza"] .game-action-panel #diceResult { grid-column: 1; grid-row: 1; }
+html[data-design="plaza"] #gameScreen .game-action-panel #diceResult .dice-display { margin: 0; }
+html[data-design="plaza"] #gameScreen .game-action-panel #diceResult .dice-face { box-sizing: border-box; flex: 0 0 36px; width: 36px; height: 36px; }
+html[data-design="plaza"] .game-action-panel #diceChoose { grid-column: 2; grid-row: 1; max-height: 42dvh; overflow: auto; }
+html[data-design="plaza"] .game-action-panel > .buttons { grid-column: 2; grid-row: 1; }
+html[data-design="plaza"] .game-action-panel:has(#diceChoose:not(:empty)) > .buttons { display: none; }
+html[data-design="plaza"] .game-action-panel .dice-choose { margin: 0; padding: 4px; }
+html[data-design="plaza"] .game-action-panel .dice-choose p { margin: 0 0 4px; font-size: 12px; }
+html[data-design="plaza"] .game-action-panel .dice-choose button { min-height: 44px; font-size: 13px; padding: 4px; }
+html[data-design="plaza"] .game-action-toolbar { grid-column: 1 / -1; grid-row: 2; }
+html[data-design="plaza"] .game-guide-settings,
+html[data-design="plaza"] .game-support-settings { position: relative; width: auto; }
+html[data-design="plaza"] .game-action-toolbar .panel-tools { position: fixed; bottom: calc(var(--plaza-actions) + 8px); left: 8px; right: 8px; width: min(320px, calc(100% - 16px)); margin-left: auto; max-height: 50dvh; overflow: auto; padding: 10px; box-sizing: border-box; border-radius: 10px; background: #102c35; box-shadow: 0 0 20px #0008; }
+html[data-design="plaza"] #gameConnectivityPanel { position: absolute; right: 8px; bottom: calc(var(--plaza-actions) + 36px); width: auto; z-index: 5; padding: 3px; font-size: 10px; }
+html[data-design="plaza"] #turnTimeline,
+html[data-design="plaza"] #onlineLeaveHelp,
+html[data-design="plaza"] #btnRestart { display: none !important; }
+html[data-design="plaza"] #gameScreen > #gameLogContainer { display: none; }
+html[data-design="plaza"] #gameScreen > #gameLogContainer.plaza-panel-open {
+    display: block; position: absolute; left: 8px; right: 8px; bottom: calc(var(--plaza-actions) + 36px);
+    height: min(300px, 50dvh); overflow: auto; z-index: 8; background: #102c35;
+}
+html[data-design="plaza"] #plazaLogClose {
+    display: block; position: sticky; top: 0; z-index: 1;
+    margin: 0 0 4px auto; min-height: 44px; width: auto; padding: 6px 12px;
+    background: #2b4952;
+}
+html[data-design="plaza"] #gameScreen > #tutorialBox { position: absolute; left: 8px; bottom: calc(var(--plaza-actions) + 36px); width: min(320px, calc(100% - 16px)); max-height: min(120px, 25dvh); overflow: auto; box-sizing: border-box; z-index: 7; background: #102c35; }
+html[data-design="plaza"] #gameScreen > #tutorialBox:has(.plaza-guide-disclosure:not([open])) {
+    width: min(280px, calc(100% - 16px));
+    height: 44px;
+    max-height: 44px;
+    padding: 0 8px;
+    overflow: hidden;
+}
+html[data-design="plaza"] #gameScreen > #tutorialBox:has(.plaza-guide-disclosure[open]) {
+    max-height: min(42dvh, 360px);
+}
+html[data-design="plaza"] .plaza-guide-disclosure[open] .tutorial-body { margin-top: 6px; }
+html[data-design="plaza"] body.game-finished #gameScreen[style*="display: block"] { overflow: auto; display: block !important; }
+html[data-design="plaza"] body.game-finished #gameScreen > #status { position: relative; height: auto; z-index: 20; padding: 12px; }
+html[data-design="plaza"] body.game-finished #plazaPlayerHud,
+html[data-design="plaza"] body.game-finished #plazaViewport,
+html[data-design="plaza"] body.game-finished #plazaCameraTools,
+html[data-design="plaza"] body.game-finished #plazaEvents { display: none !important; }
+html[data-design="plaza"] body.pwa-banner-open #gameScreen[style*="display: block"] { max-height: none; padding-bottom: 0; }
+html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { bottom: calc(var(--plaza-actions, 84px) + 40px + env(safe-area-inset-bottom, 0px)); max-height: 25dvh; overflow: auto; }
+html[data-design="plaza"] body.game-finished:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { top: 0; bottom: auto; left: 0; right: 0; width: 100%; max-width: none; transform: none; box-sizing: border-box; }
+html[data-design="plaza"] body.game-finished.pwa-banner-open #gameScreen[style*="display: block"] { top: var(--plaza-banner, 100px); height: calc(100dvh - var(--plaza-banner, 100px)); }
+@media (orientation: landscape) and (max-height: 600px) {
+    html[data-design="plaza"] #plazaPlayerHud { grid-template-columns: minmax(0, 1fr); left: auto; width: 216px; top: calc(var(--plaza-status, 30px) + var(--plaza-tools, 52px)); max-height: calc(100% - var(--plaza-top) - var(--plaza-actions)); }
+    html[data-design="plaza"] #plazaPlayerHud button { display: grid; grid-template-columns: 1fr auto; font-size: 11px; }
+    html[data-design="plaza"] #plazaPlayerHud strong { grid-column: 1 / -1; }
+    html[data-design="plaza"] #plazaPlayerHud button > span:last-of-type { grid-column: 1 / -1; grid-row: 3; }
+    html[data-design="plaza"] #plazaPlayerHud small { grid-column: 2; grid-row: 2; }
+    html[data-design="plaza"] #plazaViewport { right: 216px; }
+    html[data-design="plaza"] #plazaCameraTools { left: 0; right: 0; top: var(--plaza-status, 30px); padding-block: 0; }
+    html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { left: 8px; right: 8px; transform: none; max-width: calc(100% - 16px); }
+}
+
+html[data-design="plaza"] .plaza-seat-mark {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    min-width: 22px; width: auto; padding: 0 4px; height: 22px; margin-right: 5px; border: 2px solid var(--plaza-seat-color, #efc979);
+    border-radius: 11px; color: var(--plaza-seat-color, #efc979); background: #102c35;
+    font-size: 13px; font-weight: 800; line-height: 1;
+}
+html[data-design="plaza"] #plazaPlayerHud .plaza-turn-mark {
+    display: none; flex: 0 0 auto; align-items: center; padding: 2px 5px; border-radius: 999px;
+    background: #f5d36f; color: #193c38; font-size: 10px; font-weight: 900; line-height: 1.1;
+}
+html[data-design="plaza"] #plazaPlayerHud button.active .plaza-turn-mark { display: inline-flex; }
+html[data-design="plaza"] #plazaPlayerHud button { border-left: 4px solid var(--plaza-seat-color); }
+html[data-design="plaza"] .plaza-kind-mark { display: inline-flex; vertical-align: middle; margin-right: 4px; }
+html[data-design="plaza"] .plaza-kind-mark .player-kind-icon { width: 18px; height: 18px; }
+html[data-design="plaza"] .plaza-kind-mark .player-kind-level { display: none; }
+html[data-design="plaza"] #plazaWorld .player-name-row { border-left: 4px solid var(--plaza-seat-color); }
+html[data-design="plaza"] #plazaComparison:not([hidden]) {
+    display: flex; align-items: center; justify-content: center; position: fixed; z-index: 9;
+    inset: 0; margin: 0; padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px))
+        max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    box-sizing: border-box; min-height: 0; overflow: hidden;
+    background: rgba(6, 17, 22, 0.76);
+}
+html[data-design="plaza"] #plazaComparison .plaza-comparison-panel { display: flex; flex-direction: column; width: min(1200px, 100%); height: 100%; max-height: 100%; min-height: min(220px, 100%); padding: 12px; border: 2px solid #dbc27e; border-radius: 14px; box-sizing: border-box; background: #102c35; overflow: auto; }
+html[data-design="plaza"] .plaza-comparison-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+html[data-design="plaza"] .plaza-comparison-header h2 { margin: 0; font-size: 16px; flex: 1; }
+html[data-design="plaza"] #plazaComparisonClose { margin: 0; width: auto; min-height: 44px; padding: 6px 10px; }
+html[data-design="plaza"] #plazaComparison p { font-size: 12px; margin: 8px 0; }
+html[data-design="plaza"] #plazaComparisonBody { overflow: auto; min-height: 0; flex: 1; }
+html[data-design="plaza"] #plazaComparison table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+html[data-design="plaza"] #plazaComparison th,
+html[data-design="plaza"] #plazaComparison td { border: 1px solid #5e7b7a; padding: 8px; min-width: 85px; text-align: center; }
+html[data-design="plaza"] #plazaComparison thead th { position: sticky; top: 0; z-index: 2; background: #234850; }
+html[data-design="plaza"] #plazaComparison thead th > small { display: inline-block; margin: 3px 3px 0 0; padding: 2px 5px; border-radius: 99px; background: #e5c96e; color: #17313a; font-size: 10px; }
+html[data-design="plaza"] #plazaComparison .plaza-comparison-player-name { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+html[data-design="plaza"] #plazaComparison th[scope="row"] { position: sticky; left: 0; z-index: 1; background: #234850; text-align: left; }
+html[data-design="plaza"] #plazaComparison td.is-self { background: #1f453c; }
+html[data-design="plaza"] #plazaComparison :is(th, td).is-turn { box-shadow: inset 0 0 0 2px #f5d36f; }
+html[data-design="plaza"] #plazaComparison th[scope="row"] > .plaza-comparison-facility-art { display: inline-flex; width: 36px; height: 24px; align-items: center; vertical-align: middle; margin-right: 6px; }
+html[data-design="plaza"] #plazaComparison th[scope="row"] .sunset-facility-art { display: block; width: 36px; height: 22px; min-height: 0; border-radius: 4px; background: linear-gradient(145deg, #607f73, #36594f); }
+html[data-design="plaza"] #plazaComparison th[scope="row"] > span:last-child { vertical-align: middle; }
+html[data-design="plaza"] #plazaComparison .plaza-comparison-dice { display: block; margin: 2px 0 0 42px; color: #d9d0b5; font-size: 10px; font-weight: 700; }
+html[data-design="plaza"] #plazaComparison .plaza-comparison-landmark th[scope="row"] { border-left: 3px solid #d7bf7d; }
+html[data-design="plaza"] body.accessibility-high-contrast #plazaComparison .plaza-comparison-panel { border-color: #fff; background: #000; color: #fff; }
+html[data-design="plaza"] body.accessibility-high-contrast #plazaComparison th[scope="row"] { background: #000; color: #fff; }
+html[data-design="plaza"] body.accessibility-high-contrast #plazaComparison :is(th, td).is-turn { box-shadow: inset 0 0 0 2px #ffe66d; }
+html[data-design="plaza"] body.accessibility-high-contrast #plazaComparison th > small { background: #000; color: #ffe66d; border: 1px solid #fff; }
+html[data-design="plaza"] #plazaComparison caption { padding: 6px; text-align: left; }
+html[data-design="plaza"] body.game-finished #plazaComparison { display: none !important; }
+body.plaza-comparison-open :is(#pwaUpdateBanner, #pwaInstallBanner) { visibility: hidden; }
+
+html:is([data-design="sunset"], [data-design="plaza"]) .town-building[data-town-copy] { min-height: 0; }
+html[data-design="plaza"] .plaza-event-summary { padding: 3px 4px; font-size: 12px; line-height: 1.4; color: #ffe7ac; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-income-pulse { outline: 3px solid #f5d36f; outline-offset: 2px; filter: drop-shadow(0 0 8px #f5d36f); }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-payment-pulse { outline: 3px solid #ff8f9c; outline-offset: 2px; filter: drop-shadow(0 0 8px #f56f81); }
+html[data-design="plaza"] #gameScreen > #plazaEvents { height: auto; max-height: 118px; }
+html[data-design="plaza"] #plazaRecentEvents .log-item:not(:last-child) { display: block; }
+html[data-design="plaza"] #plazaRecentEvents .log-item { line-height: 1.35; }
+html[data-design="plaza"] #plazaViewport { bottom: calc(var(--plaza-actions) + var(--plaza-events, 32px)); }
+html[data-design="plaza"] #gameScreen > #gameLogContainer.plaza-panel-open,
+html[data-design="plaza"] #gameScreen > #tutorialBox { bottom: calc(var(--plaza-actions) + var(--plaza-events, 32px) + 4px); }
+/* At default widths, let each seat button participate in the auto-fit HUD grid. */
+html[data-design="plaza"] #plazaPlayerHud .plaza-hud-self,
+html[data-design="plaza"] #plazaPlayerHud .plaza-hud-opponents { display: contents; }
+@media (orientation: landscape) and (max-height: 600px) {
+    /* The highlighted seat already carries turn, name, and wallet information. */
+    html[data-design="plaza"] body:not(.game-finished) #gameScreen > #status { display: none; }
+    html[data-design="plaza"] #plazaPlayerHud {
+        --plaza-hud-seat-width: clamp(148px, calc((100vw - 32px) / 4), 204px);
+        top: calc(var(--plaza-status, 30px) + var(--plaza-tools, 52px)); left: 0; right: 0; width: auto;
+        height: 52px; max-height: 52px; display: flex; flex-wrap: nowrap; gap: 4px; padding: 0 4px;
+        overflow: hidden; background: #102c35;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-self,
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-opponents { display: flex; flex: 0 0 auto; min-width: 0; gap: 4px; }
+    /* WebKit needs an explicit basis on the self wrapper as well as its
+       child; auto intrinsic sizing can let the opponents cover the wallet. */
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-self { flex-basis: var(--plaza-hud-seat-width); }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-opponents {
+        flex: 1 1 auto; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin;
+    }
+    html[data-design="plaza"] #plazaPlayerHud button {
+        display: grid; flex: 0 0 var(--plaza-hud-seat-width); grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: 18px 18px; align-content: center; gap: 4px; width: auto; height: 52px; min-height: 52px;
+        box-sizing: border-box; padding: 2px 6px; font-size: 12px;
+    }
+    html[data-design="plaza"] #plazaPlayerHud strong { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-seat-mark { min-width: 18px; width: 18px; height: 18px; margin: 0; padding: 0; font-size: 10px; }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-kind-mark { display: none; }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html[data-design="plaza"] #plazaPlayerHud button > .plaza-player-coins { grid-column: 2; grid-row: 1; font-size: 11px; font-weight: 700; }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-player-coins {
+        display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-player-coins::before {
+        content: ""; width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%;
+        border: 1px solid #cfa94a; background: #f2d878; box-shadow: inset 1px 1px 0 #fff3b6;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-wallet-unit { display: none; }
+    html[data-design="plaza"] #plazaPlayerHud button > span:last-of-type {
+        display: flex; grid-column: 1; grid-row: 2; align-items: center; gap: 4px; font-size: 10px; white-space: nowrap;
+    }
+    html[data-design="plaza"] #plazaPlayerHud small { grid-column: 2; grid-row: 2; align-self: center; font-size: 10px; white-space: nowrap; }
+    html[data-design="plaza"] #plazaViewport { right: 0; }
+    html[data-design="plaza"] #gameScreen > #plazaEvents { right: 0; height: 28px; max-height: 28px; box-sizing: border-box; padding-block: 2px; }
+    /* Match the active-screen rule above so its portrait padding and auto height
+       cannot enlarge this 48px landscape dock and steal space from the field. */
+    html[data-design="plaza"] #gameScreen[style*="display: block"] > .game-action-panel {
+        position: absolute; inset: auto 0 0; transform: none; width: 100%; height: calc(48px + env(safe-area-inset-bottom, 0px)); min-height: 44px;
+        box-sizing: border-box; align-items: center; margin: 0; padding: 0 8px env(safe-area-inset-bottom, 0px); border-radius: 0;
+        grid-template-columns: 80px minmax(0, 1fr); grid-template-rows: minmax(44px, 1fr); gap: 0 4px;
+    }
+    html[data-design="plaza"] #gameScreen > .game-action-panel > .buttons { margin-right: 220px; }
+    html[data-design="plaza"] #gameScreen .game-action-panel > .buttons > button { min-height: 44px; padding: 4px; font-size: 13px; }
+    html[data-design="plaza"] .game-action-toolbar { position: absolute; right: 4px; bottom: calc(1px + env(safe-area-inset-bottom, 0px)); width: 216px; min-height: 44px; box-sizing: border-box; padding: 0; background: transparent; }
+    html[data-design="plaza"] #gameScreen:has(#diceChoose:not(:empty)) .game-action-toolbar { visibility: hidden; pointer-events: none; }
+    html[data-design="plaza"] .game-action-toolbar > details { flex: 1; }
+    html[data-design="plaza"] .game-action-toolbar > details > summary {
+        display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px;
+        padding: 4px; box-sizing: border-box; overflow: hidden; font-size: 0; white-space: nowrap;
+    }
+    html[data-design="plaza"] .game-design-switcher > summary::after,
+    html[data-design="plaza"] .game-guide-settings > summary::after,
+    html[data-design="plaza"] .game-support-settings > summary::after { font-size: 11px; }
+    html[data-design="plaza"] .game-design-switcher > summary::after { content: "画面"; }
+    html[data-design="plaza"] .game-guide-settings > summary::after { content: "ガイド"; }
+    html[data-design="plaza"] .game-support-settings > summary::after { content: "記録"; }
+}
+
+/* Keep the full town art at high device pixel ratios without allocating a
+   separate blurred SVG surface for every district on the camera's world.
+   The SVG scenes retain their own shadows; event highlights are on the lot. */
+html[data-design="plaza"] #plazaWorld #players .town-street[data-town-layout="districts"] > .town-building .sunset-facility-art,
+html[data-design="plaza"] #plazaWorld #players .town-skyline-lights,
+html[data-design="plaza"] #plazaWorld #buildMenu .card-btn .sunset-facility-art,
+html[data-design="plaza"] #plazaComparison .sunset-facility-art {
+    filter: none;
+}
+html[data-design="plaza"] #plazaWorld #buildMenu .card-filter-bar {
+    backdrop-filter: none;
+    background: #16363f;
+}
+
+/* State-derived town growth: bounded scenery beneath the owned facility lots. */
+.town-growth-scenery { display: none; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-growth-scenery {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-stage="quiet"] .town-district-roads,
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street[data-town-stage="neighborhood"] .town-district-roads { opacity: .25; }
+html:is([data-design="sunset"], [data-design="plaza"]) body.accessibility-high-contrast .town-growth-scenery { display: none; }
+
+/* Portrait HUD: keep your wallet visible and let opponents scroll in one row. */
+@media (orientation: portrait) and (max-width: 600px) {
+    html[data-design="plaza"] #plazaCameraTools button {
+        min-width: 44px;
+    }
+    html[data-design="plaza"] #plazaPlayerHud {
+        display: flex; flex-direction: column; gap: 4px; max-height: 112px; overflow: hidden;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-self {
+        display: flex; flex: 0 0 auto; min-width: 0;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-opponents {
+        display: flex; flex: 0 0 auto; gap: 4px; overflow-x: auto; overflow-y: hidden;
+        min-width: 0; padding-bottom: 0; scrollbar-width: thin;
+        overscroll-behavior-x: contain;
+    }
+    html[data-design="plaza"] #plazaPlayerHud button {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center; min-height: 44px; padding: 4px 6px;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-opponents button {
+        flex: 0 0 154px;
+    }
+    html[data-design="plaza"] #plazaPlayerHud strong {
+        display: flex; align-items: center; gap: 4px; min-width: 0; grid-column: 1 / -1;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-player-name {
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+    }
+    html[data-design="plaza"] #plazaPlayerHud button > .plaza-player-coins {
+        display: block; grid-column: 1; font-size: 12px; font-weight: 700;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-opponents button > .plaza-player-facilities {
+        display: none;
+    }
+    html[data-design="plaza"] #plazaPlayerHud small {
+        grid-column: 2; grid-row: 2; white-space: nowrap;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-self button {
+        flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) auto;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-self strong {
+        grid-column: 1; grid-row: 1;
+    }
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-self .plaza-player-coins {
+        grid-column: 2; grid-row: 1; font-size: 15px;
+    }
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardActionSlot {
+    border: 2px solid #fff;
+    background: #000;
+    box-shadow: none;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+    html[data-design="plaza"] #plazaPlayerHud .plaza-hud-self button > .plaza-player-facilities {
+        display: grid; grid-column: 1; grid-row: 2; font-size: 10px; gap: 2px;
+    }
+}
+
+/* High player counts keep every seat in one scannable, horizontally scrollable HUD row. */
+@media (min-width: 601px) and (min-height: 601px) {
+    html[data-design="plaza"] #plazaPlayerHud:has(button[data-player-index="4"]) {
+        display: flex; flex-wrap: nowrap; height: 94px; max-height: 94px;
+        overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin;
+    }
+    html[data-design="plaza"] #plazaPlayerHud:has(button[data-player-index="4"]) .plaza-hud-self,
+    html[data-design="plaza"] #plazaPlayerHud:has(button[data-player-index="4"]) .plaza-hud-opponents {
+        display: flex; flex: 0 0 auto; min-width: 0; gap: 4px;
+    }
+    html[data-design="plaza"] #plazaPlayerHud:has(button[data-player-index="4"]) button {
+        flex: 0 0 128px; width: 128px; height: 84px; min-height: 0; box-sizing: border-box;
+        overflow: hidden; padding: 5px 6px;
+    }
+    html[data-design="plaza"] #plazaPlayerHud:has(button[data-player-index="4"]) strong,
+    html[data-design="plaza"] #plazaPlayerHud:has(button[data-player-index="4"]) .plaza-player-name {
+        min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 601px) {
+    html[data-design="plaza"] #plazaWorld #buildMenu { padding: 4px; }
+    html[data-design="plaza"] body:not(.accessibility-high-contrast) #plazaWorld #buildMenu .build-card-section { padding: 0 6px 6px; }
+    html[data-design="plaza"] #plazaWorld #buildMenu .card-filter-bar { gap: 4px; margin-bottom: 2px; padding-block: 2px; }
+    html[data-design="plaza"] #plazaWorld #buildMenu .card-btn .sunset-facility-art {
+        height: 36px; min-height: 36px; aspect-ratio: auto; margin-block: 2px;
+    }
+}
+
+/* Plaza income travel and compact guide: device-local presentation only. */
+.plaza-coin-amount {
+    position: fixed; z-index: 1200; pointer-events: none;
+    padding: 3px 7px; border-radius: 12px; background: #f5d36f; color: #25372d;
+    font-size: 15px; font-weight: 800; line-height: 1.2;
+    animation: plazaCoinTravel calc(850ms * var(--effect-speed-scale, 1)) ease-out both;
+}
+.plaza-coin-payment { background: #ff8f9c; color: #492833; }
+.plaza-coin-static { animation: none; transform: translate(-50%, -50%); }
+@keyframes plazaCoinTravel {
+    0% { transform: translate(-50%, -50%); opacity: 1; }
+    80% { transform: translate(calc(-50% + var(--coin-dx)), calc(-50% + var(--coin-dy))); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--coin-dx)), calc(-50% + var(--coin-dy))); opacity: 0; }
+}
+html[data-design="plaza"] .plaza-guide-disclosure > summary {
+    display: block; cursor: pointer; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; min-height: 44px; line-height: 44px; font-size: 12px;
+}
+html[data-design="plaza"] .plaza-guide-disclosure > summary::before { content: '▶ '; }
+html[data-design="plaza"] .plaza-guide-disclosure[open] > summary::before { content: '▼ '; }
+body.accessibility-reduced-motion .plaza-coin-amount { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+    .plaza-coin-amount { animation: none; }
+}
+
+/* Keep all six camera entries reachable in one row at the narrowest portrait. */
+@media (orientation: portrait) and (max-width: 360px) {
+    html[data-design="plaza"] #plazaCameraTools > button,
+    html[data-design="plaza"] #plazaCameraTools > .plaza-camera-menu > summary {
+        min-width: 44px; min-height: 44px; box-sizing: border-box;
+        padding-left: 4px; padding-right: 4px; font-size: 11px;
+    }
+}
+
+/* Keep the expandable guide above a live update banner, including its safe area. */
+html[data-design="plaza"] body.pwa-banner-open:not(.game-finished) #gameScreen > #tutorialBox {
+    bottom: calc(var(--plaza-actions) + max(var(--plaza-events, 32px) + 4px, var(--plaza-banner, 0px) + 44px + env(safe-area-inset-bottom, 0px)));
+}
+
+/* Result notices follow the completed town instead of covering the celebration. */
+#pwaResultNotices {
+    order: 99;
+    grid-column: 1 / -1;
+    width: min(720px, 100%);
+    margin: 16px auto;
+    box-sizing: border-box;
+}
+#pwaResultNotices > summary {
+    min-height: 44px;
+    padding: 8px;
+    box-sizing: border-box;
+    font-size: 12px;
+    cursor: pointer;
+}
+html body.game-finished #pwaResultNotices :is(#pwaUpdateBanner, #pwaInstallBanner) {
+    position: static;
+    inset: auto;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 8px 0;
+    box-sizing: border-box;
+    z-index: auto;
+}
+html[data-design="plaza"] body.game-finished.pwa-notices-docked #gameScreen[style*="display: block"] {
+    top: 0;
+    height: 100dvh;
+}
+
+/* Lobby seats use one roster; narrow containers retain readable, ordered chairs. */
+.room-seats { container-type: inline-size; }
+.room-table-status, .room-table-next-step { font-size: 13px; line-height: 1.6; }
+.room-table-layout { position: relative; margin: 16px auto; }
+.room-game-table { display: grid; justify-items: center; gap: 6px; margin: 8px auto 20px; }
+.room-game-table-art { width: min(240px, 70%); height: auto; }
+.room-game-table > span { font-size: 12px; }
+.room-table-layout .room-seat-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.room-table-layout .room-seat-list .room-seat {
+    position: relative;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 6px;
+    align-content: start;
+    padding: 12px 8px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    background: rgba(78, 111, 102, .15);
+    box-shadow: 0 3px 8px #0002;
+}
+@container (max-width: 420px) {
+    .room-table-layout .room-seat-list { grid-template-columns: minmax(0, 1fr); }
+    .room-table-layout .room-seat-list .room-seat { padding: 10px 12px; }
+    .room-table-layout .room-game-table { margin-bottom: 12px; }
+}
+.room-seat-chair { grid-column: 1; width: 28px; height: 28px; color: #b8a47a; }
+.room-table-layout .room-seat-number { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; font-size: 11px; }
+.room-table-layout .room-seat-info { grid-column: 1 / -1; padding-right: 10px; }
+.room-table-layout .room-seat-roles { flex-wrap: wrap; }
+.room-table-layout .room-seat-state { grid-column: 1 / -1; margin-left: 0; }
+.room-table-layout .room-seat-remove { grid-column: 1 / -1; margin: 0; justify-self: start; }
+.room-table-layout .room-seat[data-seat-self="true"] { box-shadow: inset 0 0 0 2px #c5a65b, 0 3px 8px #0002; }
+@container (min-width: 640px) {
+    .room-table-layout {
+        display: grid;
+        grid-template-columns: repeat(var(--room-table-columns), minmax(0, 1fr));
+        gap: 16px;
+        width: 680px;
+        max-width: 100%;
+        margin: 24px auto;
+    }
+    .room-game-table {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        margin: 16px auto;
+        width: 320px;
+        max-width: 100%;
+    }
+    .room-game-table-art { width: 100%; }
+    .room-table-layout .room-seat-list { display: contents; }
+    .room-table-layout .room-seat-list .room-seat { width: 100%; max-width: 180px; justify-self: center; }
+    .room-table-layout .room-seat[data-seat-side="near"] { grid-row: 1; }
+    .room-table-layout .room-seat[data-seat-side="far"] { grid-row: 3; }
+}
+
+/* 大人数ロビーは席を小さく並べず、卓の案内と読みやすい名簿に分ける。 */
+@container (min-width: 640px) {
+    .room-table-layout-roster {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 16px;
+        width: min(680px, 100%);
+    }
+    .room-table-layout-roster .room-game-table {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        width: min(240px, 100%);
+        margin: 0 auto 8px;
+    }
+    .room-table-layout-roster .room-seat-list { display: contents; }
+    .room-table-layout-roster .room-seat-list .room-seat {
+        grid-row: auto;
+        width: 100%;
+        max-width: none;
+        min-height: 92px;
+    }
+}
+
+/* Keep seat identity readable when viewing every town at once. */
+html[data-design="plaza"] #plazaWorld .plaza-town-seat-flag {
+    position: absolute;
+    left: 0;
+    top: 0;
+    min-width: 22px;
+    width: max-content;
+    padding: 0 4px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    background: var(--plaza-seat-color);
+    color: #163e3b;
+    border: 1px solid #fff1c6;
+    border-radius: 3px 3px 7px 3px;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1;
+    z-index: 8;
+    pointer-events: none;
+    transform: scale(var(--plaza-inverse-scale, 1));
+    transform-origin: top left;
+}
+html[data-design="plaza"] #plazaWorld:not(.plaza-field-overview) .plaza-town-seat-flag { display: none; }
+html[data-design="plaza"] #plazaWorld:not(.plaza-field-market):not(.plaza-field-overview) #buildMenu { visibility: hidden; }
+
+/* Plaza player insights: separate from camera gestures and market scrolling. */
+#plazaPlayerInsights { display: none; }
+html[data-design="plaza"] #plazaPlayerInsights:not([hidden]) {
+    display: block; position: absolute; z-index: 9;
+    top: calc(var(--plaza-top) + 8px);
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--plaza-actions) + var(--plaza-events, 32px) + max(4px, env(safe-area-inset-bottom, 0px)));
+    left: max(8px, env(safe-area-inset-left, 0px));
+    width: auto; max-width: 420px;
+    padding: 12px; box-sizing: border-box; min-height: 0; overflow: auto;
+    background: #102c35; color: #f7edd2; border: 2px solid #dbc27e; border-radius: 14px;
+    touch-action: pan-y;
+}
+html[data-design="plaza"] .plaza-insights-header { display: flex; align-items: center; gap: 8px; }
+html[data-design="plaza"] .plaza-insights-header h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+html[data-design="plaza"] #plazaPlayerInsightsClose { width: auto; min-width: 44px; min-height: 44px; margin: 0; padding: 6px 8px; }
+html[data-design="plaza"] #plazaPlayerInsightsBody h3 { font-size: 14px; margin: 12px 0 6px; }
+html[data-design="plaza"] #plazaPlayerInsightsBody ul { list-style: none; margin: 0; padding: 0; }
+html[data-design="plaza"] #plazaPlayerInsightsBody button { width: 100%; min-height: 44px; text-align: left; margin: 3px 0; padding: 6px 8px; overflow-wrap: anywhere; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insights-facilities,
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insights-landmarks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px;
+}
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card { min-width: 0; --insight-accent: #88bddd; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card-green { --insight-accent: #82c99b; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card-red { --insight-accent: #f28b91; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card-purple { --insight-accent: #c09bdd; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insights-facilities .plaza-insight-card button,
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark button {
+    display: grid;
+    grid-template-rows: auto 64px minmax(2.2em, auto) auto;
+    gap: 4px;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+    padding: 7px;
+    border: 1px solid color-mix(in srgb, var(--insight-accent, #d7bf7d) 62%, transparent);
+    border-inline-start: 3px solid var(--insight-accent, #d7bf7d);
+    border-radius: 10px;
+    background: linear-gradient(155deg, #1b3b45, #17333d);
+    color: #f7edd2;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card-top { display: flex; justify-content: space-between; gap: 4px; color: var(--insight-accent); font-size: 11px; font-weight: 800; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card-top > span { min-width: 0; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card-top > span:first-child { overflow-wrap: anywhere; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-count { flex: 0 0 auto; padding: 1px 5px; border-radius: 999px; background: color-mix(in srgb, var(--insight-accent) 18%, #102c35); }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card .sunset-facility-art,
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark .sunset-facility-art {
+    display: block;
+    width: 100%;
+    height: 64px;
+    min-height: 64px;
+    border-radius: 6px;
+    background: linear-gradient(145deg, #607f73, #36594f);
+}
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card-name { min-height: 2.2em; font-size: 13px; font-weight: 800; line-height: 1.2; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-dormant,
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark small { color: #d7cda9; font-size: 10px; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-dormant { justify-self: start; padding: 2px 5px; border-radius: 999px; background: #583f35; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark button { --insight-accent: #d7bf7d; grid-template-rows: 64px auto auto; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark.is-built button { background: linear-gradient(155deg, #344d42, #203b38); box-shadow: inset 0 0 0 1px #d7bf7d44; }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card button:hover,
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card button:focus-visible,
+html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark button:focus-visible { outline: 3px solid #fff0ad; outline-offset: 2px; }
+html[data-design="plaza"] body.accessibility-high-contrast #plazaPlayerInsights:not([hidden]) { border: 2px solid #fff; background: #000; color: #fff; }
+html[data-design="plaza"] body.accessibility-high-contrast #plazaPlayerInsightsBody :is(.plaza-insight-card button, .plaza-insight-landmark button) { border: 2px solid #fff; background: #000; color: #fff; }
+html[data-design="plaza"] body.accessibility-high-contrast #plazaPlayerInsightsBody :is(.plaza-insight-card-top, .plaza-insight-dormant, .plaza-insight-landmark small) { color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+    html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card button,
+    html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark button { transition: none; }
+    html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-card button:hover,
+    html[data-design="plaza"] #plazaPlayerInsightsBody .plaza-insight-landmark button:hover { transform: none; }
+}
+html[data-design="plaza"] body.pwa-banner-open:not(.game-finished) #plazaPlayerInsights:not([hidden]) {
+    bottom: calc(var(--plaza-actions) + max(var(--plaza-events, 32px) + 4px, var(--plaza-banner, 0px) + 44px + env(safe-area-inset-bottom, 0px)));
+}
+html[data-design="plaza"] body.game-finished #plazaPlayerInsights { display: none !important; }
+@media (orientation: landscape) and (max-height: 600px) {
+    html[data-design="plaza"] #plazaPlayerInsights:not([hidden]) { left: auto; right: 224px; width: min(420px, calc(100% - 232px)); }
+}
+
+/* Fixed-screen receipts retain the roll and key outcome while the town stays
+   visible. Full transfers and history are explicit, independently scrollable. */
+html[data-design="plaza"] .plaza-event-receipt p { margin: 0; }
+html[data-design="plaza"] .plaza-receipt-dice { font-size: 17px; font-weight: 800; color: #ffe6a4; }
+html[data-design="plaza"] .plaza-receipt-totals { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; font-size: 12px; color: #f7edd2; }
+html[data-design="plaza"] .plaza-receipt-totals-label { color: #e8d19a; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+html[data-design="plaza"] .plaza-receipt-player-net[data-outcome="gain"] { color: #aaf0bc; }
+html[data-design="plaza"] .plaza-receipt-player-net[data-outcome="loss"] { color: #ffc0ae; }
+html[data-design="plaza"] body.accessibility-high-contrast .plaza-receipt-totals-label { color: #ffe66d; }
+html[data-design="plaza"] body.accessibility-high-contrast .plaza-receipt-player-net { color: #fff; }
+html[data-design="plaza"] .plaza-important-event { font-size: 13px; font-weight: 700; color: #ffe6a4; overflow-wrap: anywhere; }
+html[data-design="plaza"] .plaza-important-landmark { color: #ffd779; }
+html[data-design="plaza"] .plaza-receipt-details > summary,
+html[data-design="plaza"] .plaza-recent-history > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 12px; color: #f7edd2; }
+html[data-design="plaza"] .plaza-receipt-details ul { margin: 4px 0; padding-left: 18px; font-size: 12px; line-height: 1.5; }
+html[data-design="plaza"] .plaza-receipt-incomplete { color: #ffe6a4; font-size: 12px; }
+html[data-design="plaza"] #gameScreen > #plazaEvents { max-height: min(150px, 24dvh); overscroll-behavior: contain; touch-action: pan-y; }
+@media (orientation: landscape) and (max-height: 600px) {
+    html[data-design="plaza"] #gameScreen > #plazaEvents { max-height: 84px; }
+}
+
+html[data-design="plaza"] .income-preview-controls { display: grid; gap: 8px; }
+html[data-design="plaza"] .income-preview-controls label { display: grid; gap: 4px; font-size: 13px; }
+html[data-design="plaza"] .income-preview-controls select,
+html[data-design="plaza"] .income-preview-controls button { min-height: 44px; max-width: 100%; }
+html[data-design="plaza"] .income-preview-help,
+html[data-design="plaza"] .income-preview-notes { font-size: 12px; line-height: 1.5; }
+html[data-design="plaza"] .income-preview-expected { color: #ffe6a4; font-weight: 700; }
+html[data-design="plaza"] .income-preview-table-scroll { overflow-x: auto; overscroll-behavior: contain; }
+html[data-design="plaza"] .income-preview-table-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; }
+html[data-design="plaza"] .income-preview-table-scroll th,
+html[data-design="plaza"] .income-preview-table-scroll td { padding: 6px; border-bottom: 1px solid #53716e; text-align: left; }
+html[data-design="plaza"] .income-preview-table-scroll small { display: block; }
+
+html[data-design="plaza"] .plaza-wallet-purchase { outline: 2px solid #e8c477; outline-offset: 2px; }
+html[data-design="plaza"] .plaza-market-purchased { outline: 3px solid #ffe6a4; outline-offset: 2px; box-shadow: 0 0 12px #e8c47788; }
+html[data-design="plaza"] .plaza-purchase-feedback { box-shadow: inset 3px 0 #e8c477; }
+html[data-design="plaza"] .plaza-landmark-feedback { box-shadow: inset 5px 0 #ffd779, inset 0 0 20px #ffd77933; }
+html[data-design="plaza"] .plaza-important-feedback { background: #234850; }
+html[data-design="plaza"] .plaza-build-result {
+    display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px;
+    margin: 0; padding: 6px; border: 1px solid #806f45; border-radius: 10px;
+    background: linear-gradient(120deg, #294b46, #1d3a3c); color: #ffe6a4; font-size: 13px;
+}
+html[data-design="plaza"] .plaza-build-result-art .sunset-facility-art {
+    display: block; width: 76px; height: 48px; min-height: 0; box-sizing: border-box;
+    border: 1px solid #f0d78c66; border-radius: 7px; background: linear-gradient(145deg, #607f73, #36594f);
+}
+html[data-design="plaza"] .plaza-build-result-copy { min-width: 0; }
+html[data-design="plaza"] .plaza-build-result-copy p { margin: 0; overflow-wrap: anywhere; }
+html[data-design="plaza"] .plaza-build-landmark { border-color: #f3d078; font-weight: 800; background: linear-gradient(120deg, #4a4232, #2c3d39); }
+html[data-design="plaza"] body.accessibility-high-contrast .plaza-build-result { border: 2px solid #fff; background: #000; color: #fff; }
+html[data-design="plaza"] .plaza-build-result button { width: auto; min-height: 44px; margin: 2px 6px; padding: 4px 8px; font-size: 12px; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-featured { font-size: 12px; color: #ffe6a4; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-activation-count { display: inline-block; margin-right: 5px; font-weight: 900; white-space: nowrap; }
+html[data-design="cardboard"] .plaza-receipt-activation-count { padding: 0 4px; border-radius: 4px; background: #fff0bd; color: #674d14; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; margin-right: 5px; padding: 1px 4px; border: 1px solid #e2b96f55; border-radius: 6px; background: #102c3580; vertical-align: middle; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-order { display: inline-grid; flex: 0 0 auto; min-width: 16px; height: 16px; place-items: center; padding: 0 3px; border-radius: 999px; background: #f0cf79; color: #263b35; font-size: 9px; font-weight: 900; line-height: 1; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer > :is(strong, b) { color: #fff1cb; }
+html[data-design="cardboard"] .plaza-receipt-transfer .plaza-receipt-order { background: #f5df9d; color: #394f3d; }
+html:is([data-design="plaza"], [data-design="cardboard"]) body.accessibility-high-contrast .plaza-receipt-order { border: 1px solid #fff; background: #000; color: #ffe66d; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer > strong { font-weight: 700; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer > b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer::before { flex: 0 0 auto; font-size: 13px; font-weight: 900; line-height: 1; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer[data-flow="incoming"] { border-color: #7fd5a6; background: #123f3480; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer[data-flow="incoming"]::before { content: "←"; color: #a8f1c3; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer[data-flow="outgoing"] { border-color: #f09787; background: #49292380; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer[data-flow="outgoing"]::before { content: "→"; color: #ffc0ae; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer[data-flow="neutral"]::before { content: "·"; color: #ffe6a4; }
+html:is([data-design="plaza"], [data-design="cardboard"]) .plaza-receipt-transfer[data-large="true"] {
+    padding: 2px 6px;
+    border: 2px solid #f1c251;
+    background: linear-gradient(110deg, #57441b, #77602a);
+    box-shadow: 0 0 8px #f1c2514a;
+}
+
+html[data-design="plaza"] #plazaCameraTools .plaza-events-toggle { display: none; }
+@media (orientation: landscape) and (max-height: 600px) {
+    html[data-design="plaza"] #plazaCameraTools .plaza-events-toggle { display: block; }
+    html[data-design="plaza"] #gameScreen > #plazaEvents:not(.plaza-events-expanded) { height: 28px; max-height: 28px; padding-block: 2px; overflow: hidden; }
+    html[data-design="plaza"] #plazaEvents:not(.plaza-events-expanded) .plaza-event-receipt { display: flex; align-items: center; gap: 8px; height: 24px; overflow: hidden; }
+    html[data-design="plaza"] #plazaEvents:not(.plaza-events-expanded) .plaza-receipt-dice { flex: 0 0 auto; }
+    html[data-design="plaza"] #plazaEvents:not(.plaza-events-expanded) .plaza-receipt-featured,
+    html[data-design="plaza"] #plazaEvents:not(.plaza-events-expanded) .plaza-important-event { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html[data-design="plaza"] #plazaEvents:not(.plaza-events-expanded) .plaza-receipt-totals,
+    html[data-design="plaza"] #plazaEvents:not(.plaza-events-expanded) .plaza-receipt-details,
+    html[data-design="plaza"] #plazaEvents:not(.plaza-events-expanded) .plaza-recent-history,
+    html[data-design="plaza"] #plazaEvents:not(.plaza-events-expanded) #plazaBuildReceipt { display: none; }
+    html[data-design="plaza"] #gameScreen > #plazaEvents.plaza-events-expanded { max-height: min(200px, 55dvh); }
+}
+html[data-design="plaza"] .plaza-recent-history:has(#plazaRecentEvents:empty),
+html[data-design="plaza"] .plaza-receipt-totals:empty { display: none; }
+
+/* Keep triggered facilities visible in the town itself as well as the receipt. */
+html[data-design="plaza"] .town-building.plaza-town-building-activated {
+    z-index: 3 !important;
+    filter: drop-shadow(0 0 4px #ffe18c) drop-shadow(0 0 8px #ffc94d99);
+}
+html[data-design="plaza"] .plaza-town-building-activated .town-activation-mark {
+    position: absolute;
+    z-index: 2;
+    top: -7px;
+    left: -3px;
+    max-width: calc(100% + 6px);
+    padding: 2px 5px;
+    border: 1px solid #fff1ba;
+    border-radius: 999px;
+    background: #fff0b5;
+    color: #3b3426;
+    font: 900 9px/1.25 system-ui, sans-serif;
+    white-space: nowrap;
+    box-shadow: 0 2px 5px #10212b99;
+}
+html[data-design="plaza"] body.accessibility-high-contrast .plaza-town-building-activated .town-activation-mark {
+    border: 2px solid #fff;
+    background: #000;
+    color: #fff;
+}
+html[data-design="plaza"] #gameScreen > #plazaEvents { min-height: 32px; }
+@media (orientation: landscape) and (max-height: 600px) {
+    html[data-design="plaza"] #gameScreen > #plazaEvents:not(.plaza-events-expanded) {
+        height: 24px; min-height: 24px; max-height: 24px; box-sizing: border-box; padding-block: 2px;
+    }
+}
+html[data-design="plaza"] .plaza-income-disclosure > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #ffe6a4; font-weight: 700; }
+
+/* Auxiliary panels and an explicitly focused market temporarily yield the
+   guide overlay, preserving its setting and disclosure state on return. */
+html[data-design="plaza"] #gameScreen:has(> #gameLogContainer.plaza-panel-open, > #plazaComparison:not([hidden]), > #plazaPlayerInsights:not([hidden]), > #plazaEvents.plaza-events-expanded, > #plazaEvents details[open], #buildMenu.plaza-market-exploring) > #tutorialBox {
+    display: none !important;
+}
+
+/* Updates sit above the event receipt, leaving its disclosure operable. */
+html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[style*="display: block"]) #pwaUpdateBanner {
+    bottom: calc(var(--plaza-actions, 84px) + var(--plaza-events, 32px) + 4px + env(safe-area-inset-bottom, 0px));
+}
+/* Recovery is complete, so its informational toast must not keep covering
+   the receipt or action underneath while the notice fades away. */
+html[data-design="plaza"] #gameConnectivityPanel:has(.game-activity-status.is-recovered) {
+    pointer-events: none;
+}
+html[data-design="plaza"] body.plaza-update-visible:not(.game-finished) #plazaViewport,
+html[data-design="plaza"] body.plaza-update-visible:not(.game-finished) #plazaPlayerInsights:not([hidden]),
+html[data-design="plaza"] body.plaza-update-visible:not(.game-finished) #gameScreen > #tutorialBox,
+html[data-design="plaza"] body.plaza-update-visible:not(.game-finished) #gameScreen > #gameLogContainer.plaza-panel-open {
+    bottom: calc(var(--plaza-actions) + var(--plaza-events, 32px) + var(--plaza-banner, 0px) + 8px + env(safe-area-inset-bottom, 0px));
+}
+@media (orientation: landscape) and (max-height: 600px) {
+    html[data-design="plaza"] body.plaza-update-visible #gameScreen > #plazaEvents.plaza-events-expanded {
+        max-height: min(200px, max(84px, calc(100dvh - var(--plaza-top) - var(--plaza-actions) - var(--plaza-banner, 0px) - 100px)));
+    }
+}
+
+/* A pending choice owns attention; the market remains available to explore. */
+html[data-design="plaza"] #plazaWorld #buildMenu.plaza-market-secondary {
+    max-height: 180px; border-color: #698b83; box-shadow: none;
+}
+html[data-design="plaza"] #plazaWorld #buildMenu.plaza-market-secondary .sunset-facility-art {
+    opacity: .8;
+}
+html[data-design="plaza"] #plazaWorld #buildMenu.plaza-market-secondary.plaza-market-exploring,
+html[data-design="plaza"] #plazaWorld #buildMenu.plaza-market-secondary:focus-within {
+    max-height: none; border-color: #dbc27e;
+}
+html[data-design="plaza"] #plazaWorld #buildMenu.plaza-market-secondary.plaza-market-exploring .sunset-facility-art,
+html[data-design="plaza"] #plazaWorld #buildMenu.plaza-market-secondary:focus-within .sunset-facility-art {
+    opacity: 1;
+}

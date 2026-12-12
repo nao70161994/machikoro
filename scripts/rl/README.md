@@ -6,6 +6,11 @@ numpy のみで実装した Actor-Critic 強化学習 AI。
 
 Termuxでの開発・学習は `python3 -m pip install -r scripts/rl/requirements.txt` を使い、対応するNumPy major範囲を導入する。GitHub ActionsはPython 3.12と `requirements-ci.txt` の完全固定版を使い、依存更新による無関係なCI・export差分を防ぐ。CI固定版を更新する場合はRL parityとexportテストを同時に実行する。
 
+## 学習と評価の責務
+
+- `train.py` は学習ループ、`js_eval_metrics.py` はJS CPU対戦のログ、CSV、候補選択で共通の集計を担当します。
+- `heuristic.py` はJS oracleとPython代替方策を切り替えます。代替方策の建設選択と購入評価は `heuristic_build.py` にまとめています。
+
 ## ゴール監査
 
 改善ゴールの要件と証拠パスは、リポジトリ直下の
@@ -526,6 +531,8 @@ js=weak=25%(f50%/s0%/d0%)/0@122.5 normal=0%(f0%/s0%/d0%)/0@72.0 strong=25%(f0%/s
 `--js-eval-games 4` は1勝で25%動くため、best 判定や傾向確認用の軽量評価と考える。実力確認は `scripts/eval-rl-vs-js.js --games 20` 以上で再評価する。
 
 4人用モデルでは2人評価だけだと目的からズレるため、`--js-eval-lineups "rl,weak,normal,strong;rl,normal,normal,strong"` のように4人 lineup を指定する。4人自己対戦プリセットは既定で4人JS評価を使い、best checkpoint の算定もその lineup 勝率を優先する。
+
+全席がRLの自己対戦は `node scripts/eval-rl-vs-js.js --lineups rl,rl --games 2` で席別成績を確認する。対JS勝率を定義できないため、モデル順位評価と学習時のJS評価では全席RLの指定を拒否する。RL複数席とJS CPUの混成では全RL席の合計勝率と、勝者の席番号による席別成績を区別する。学習時のログ・CSV・checkpointスコアの集計は `scripts/rl/js_eval_metrics.py` が担当する。
 
 3人以上の lineup 評価では `STATE_DIM = 353` の多人数モデルだけを使う。`STATE_DIM = 145` の2人用モデルを多人数 lineup に混ぜると比較対象がずれるため、JS評価 / build pass 診断は2人用モデルを検出した時点でエラーにする。
 

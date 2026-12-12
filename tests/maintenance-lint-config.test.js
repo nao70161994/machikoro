@@ -13,7 +13,11 @@ runTest('maintenance lint script and scoped config contain the same file set', (
         .sort();
     const command = packageJson.scripts['lint:maintenance'];
     assert.ok(command.startsWith('eslint '));
-    const scriptedFiles = command.slice('eslint '.length).trim().split(/\s+/).sort();
+    const scriptedFiles = command.slice('eslint '.length).trim().split(/\s+/).flatMap(file => {
+        if (file.endsWith('.js')) return [file];
+        const directory = require('path').join(__dirname, '..', file);
+        return require('fs').readdirSync(directory).filter(name => name.endsWith('.js')).map(name => file + '/' + name);
+    }).sort();
 
     assert.deepStrictEqual(scriptedFiles, configuredFiles);
     assert.strictEqual(new Set(scriptedFiles).size, scriptedFiles.length);
@@ -61,4 +65,20 @@ runTest('maintenance lint keeps bug-detection rules enabled as errors', () => {
             assert.ok(value === 'error' || Array.isArray(value) && value[0] === 'error', rule);
         }
     }
+});
+
+runTest('生成する配布資産はHTMLの読込順とCSSの番号順を保持する', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const root = path.resolve(__dirname, '..');
+    const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+    const scripts = Array.from(read('index.html').matchAll(/<script src="(js\/[^"]+\.js)"/g), match => match[1]);
+    const precached = Array.from(read('sw.js').matchAll(/^\s*'\/(js\/[^']+\.js)',/gm), match => match[1]);
+    assert.deepStrictEqual(precached, scripts);
+    assert.strictEqual(new Set(scripts).size, scripts.length);
+    const styles = fs.readdirSync(path.join(root, 'styles')).filter(name => name.endsWith('.css')).sort();
+    assert.ok(styles.length > 1);
+    assert.ok(styles.every(name => /^\d{2}-/.test(name)));
+    assert.ok(read('style.css') === styles.map(name => read('styles/' + name)).join('\n'));
+    assert.ok(packageJson.scripts['test:static'].includes('node scripts/sync-assets.js'));
 });

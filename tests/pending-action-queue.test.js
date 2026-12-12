@@ -176,3 +176,20 @@ runTest('pending consume/clear planはqueue欠落時に更新後fieldから再�
     });
     assert.deepStrictEqual(PendingActionQueue.planClear(game, contract, 'unknown'), { ok: false });
 });
+
+runTest('resolutionOrderはITを優先し、保留中のqueueを修復せず解決後にだけ再構築する', () => {
+    const priority = { field: 'pendingIT', action: 'resolveIT' };
+    const game = { pendingIT: true, pendingTV: 2, pendingActionQueue: [] };
+    assert.deepStrictEqual(PendingActionQueue.resolutionOrder(game, contract, priority), [
+        { field: 'pendingIT', action: 'resolveIT', count: 1 },
+    ]);
+    assert.deepStrictEqual(game.pendingActionQueue, []);
+    game.pendingIT = false;
+    assert.deepStrictEqual(PendingActionQueue.resolutionOrder(game, contract, priority), [
+        { field: 'pendingTV', action: 'resolveTV', count: 2 },
+    ]);
+    assert.deepStrictEqual(game.pendingActionQueue, [
+        { field: 'pendingTV', action: 'resolveTV' },
+        { field: 'pendingTV', action: 'resolveTV' },
+    ]);
+});

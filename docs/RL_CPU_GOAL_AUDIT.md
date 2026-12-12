@@ -1,6 +1,6 @@
 # 深層学習CPU 次段階ゴール監査
 
-更新日: 2026-09-16
+更新日: 2026-12-12
 
 この表は、深層学習CPU改善ゴールの要求と、現ワークツリーで確認できる証拠を対応付ける。実装・計画・評価記録・検証完了を区別する。`環境外` は検証未実施であり、完了に算入しない。ファイルの存在だけでは要件全体の完了を証明しない。
 
@@ -16,7 +16,7 @@
 | target headの学習・JS/Python parity | 達成 | `scripts/rl/train.py`, `scripts/rl/network.py`, `js/RLCPU.js`, `tests/rl-train.test.js`, `tests/rlcpu.test.js` |
 | lazy load/hash検証/安全fallback/メモリ予算 | 機能実装（実機検証未確認） | `js/RLModelPortfolio.js`, `tests/rl-model-portfolio.test.js`, `compression-report.*` |
 | UIの自動・手動モデル選択と診断/export/行動説明 | 一部実装（全UIフローの検証未確認） | `js/localPlayerSettings.js`, `js/onlinePlayerSettings.js`, `js/appDiagnostics.js`, `js/main.js`, UI回帰テスト |
-| local/online/reconnect/save/PWA/CPU/RL回帰 | 未検証 | 過去の成功記載に対応する保存済み実行記録なし。`tests/run-all.js`, `TESTPLAN.md`に従う再確認が必要 |
+| local/online/reconnect/save/PWA/CPU/RL回帰 | 未検証 | `tests/storage.test.js` で実モデル再読込、`tests/saved-game-validation.test.js` で旧形式を検証。Chromium で seed71 の保存再開と建設フェーズ到達を確認。全モデル・全端末の回帰は未検証 |
 | Critical/High/Mediumの未解決 | 未確認 | registry validationや回帰テストだけでは未解決0件を証明できない |
 | 外部本番canary観測 | 環境外 | 実行環境に本番観測資格情報なし。採用条件には算入しない |
 | 実機Safari検証 | 環境外 | 実機・ブラウザ操作環境なし。自動回帰は実機検証の代替にはしない |

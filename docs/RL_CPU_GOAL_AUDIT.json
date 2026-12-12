@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-16",
+  "updatedAt": "2026-12-12",
   "goal": "deep-learning-cpu-next-stage",
   "requirements": [
     {
@@ -106,9 +106,11 @@
       "status": "unverified",
       "evidence": [
         "tests/run-all.js",
+        "tests/storage.test.js",
+        "tests/saved-game-validation.test.js",
         "TESTPLAN.md"
       ],
-      "note": "過去の終了コード0という記載に対応する保存済み実行記録なし。全体回帰と手動確認の完了は未検証。",
+      "note": "Chromium で seed71 の保存再開と建設フェーズ到達を確認。全モデル・全端末の回帰は未検証。",
       "verificationCommands": [
         "npm test",
         "npm run test:all"

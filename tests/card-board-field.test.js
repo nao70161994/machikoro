@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('assert');
 const { runTest } = require('./helpers/test-utils');
+const CardTableLayout = require('../js/cardTableLayout');
 const CardBoardField = require('../js/cardBoardField');
 function box(top, left, children = {}) {
     return { scrollTop: top, scrollLeft: left, querySelector: selector => children[selector] || null };
@@ -416,17 +417,11 @@ runTest('横へ回り込んだ所属札の接続線は自カードだけを結�
 });
 
 runTest('所有施設群の括弧は空いた外縁だけを使い市場と名前を覆わない', () => {
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../js/cardBoardField.js'), 'utf8');
-    const start = source.indexOf('    function ownerGroupBracket(');
-    const end = source.indexOf('    function updateOwnerLabels()', start);
-    assert.ok(start >= 0 && end > start);
-    const context = {};
-    require('vm').runInNewContext(source.slice(start, end), context);
     const cards = [{ left: 10, top: 20, right: 50, bottom: 60 }, { left: 10, top: 70, right: 50, bottom: 110 }];
     const label = { left: 65, top: 40, right: 120, bottom: 62 };
     const bounds = { left: 0, top: 0, right: 200, bottom: 200 };
     const build = (obstacles = cards, labels = [label], clip = bounds, badge = label) =>
-        context.ownerGroupBracket(cards, badge, obstacles, labels, clip);
+        CardTableLayout.ownerGroupBracket(cards, badge, obstacles, labels, clip);
     assert.ok(build(cards, [], bounds, { left: 54, top: 40, right: 110, bottom: 62 }), '既存4px間隔でもカードと名前の間へ線を収める');
     const lines = build();
     assert.strictEqual(lines.length, 4);
@@ -439,29 +434,23 @@ runTest('所有施設群の括弧は空いた外縁だけを使い市場と名�
     assert.strictEqual(build(cards, [], bounds, { left: 65, top: 120, right: 120, bottom: 142 }), null, '名前とつながらない範囲は描かない');
     const leftCards = cards.map(rect => ({ ...rect, left: rect.left + 70, right: rect.right + 70 }));
     const leftLabel = { left: 0, top: 40, right: 65, bottom: 62 };
-    const leftLines = context.ownerGroupBracket(leftCards, leftLabel, leftCards, [leftLabel], bounds);
+    const leftLines = CardTableLayout.ownerGroupBracket(leftCards, leftLabel, leftCards, [leftLabel], bounds);
     assert.deepStrictEqual(Array.from(leftLines[0]), [77.75, 20, 77.75, 110]);
     assert.deepStrictEqual(Array.from(leftLines[3]), [65, 51, 77.75, 51], '左側の名前も外縁へ接続する');
 });
 
 runTest('建設通知は320pxの購入施設と名前を避け市場の空間を使う', () => {
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../js/cardBoardField.js'), 'utf8');
-    const start = source.indexOf('    function buildNoticePosition(');
-    const end = source.indexOf('    function showBuildNotice(card)', start);
-    assert.ok(start >= 0 && end > start);
-    const context = {};
-    require('vm').runInNewContext(source.slice(start, end), context);
     const bounds = { left: 4, top: 120, right: 316, bottom: 500 };
     const own = { left: 50, top: 434, right: 270, bottom: 496 };
     const other = { left: 80, top: 133, right: 230, bottom: 190 };
     const names = [{ left: 144, top: 195, right: 238, bottom: 215 }, { left: 125, top: 407, right: 210, bottom: 430 }];
     const controls = { left: 50, top: 232, right: 270, bottom: 260 };
     const market = { left: 50, top: 267, right: 270, bottom: 386, width: 220, height: 119 };
-    const position = context.buildNoticePosition(288, 76, bounds, [own, other], [own, ...names, controls], market);
+    const position = CardTableLayout.buildNoticePosition(288, 76, bounds, [own, other], [own, ...names, controls], market);
     assert.deepStrictEqual({ ...position }, { left: 16, top: 288.5 });
     // A 12-character owner can wrap in the notice without requiring a smaller
     // illustration or a clipped caption. Reserve the actual expanded height.
-    const wrapped = context.buildNoticePosition(288, 110, bounds, [own, other], [own, ...names, controls], market);
+    const wrapped = CardTableLayout.buildNoticePosition(288, 110, bounds, [own, other], [own, ...names, controls], market);
     assert.ok(wrapped.left >= bounds.left + 8 && wrapped.left + 288 <= bounds.right - 8);
     assert.ok(wrapped.top >= bounds.top + 8 && wrapped.top + 110 <= bounds.bottom - 8);
     for (const rect of [own, other, ...names, controls]) {
@@ -473,11 +462,11 @@ runTest('建設通知は320pxの購入施設と名前を避け市場の空間を
     const zoomedShelf = { left: -67, top: -264, right: 727, bottom: 178, width: 794, height: 442 };
     const bought = { left: 56, top: 345, right: 334, bottom: 568 };
     const lowerSeat = { left: 4, top: 705, right: 386, bottom: 784 };
-    const portrait = context.buildNoticePosition(290, 78, tallBounds, [bought, lowerSeat], [bought, lowerSeat], zoomedShelf, true);
+    const portrait = CardTableLayout.buildNoticePosition(290, 78, tallBounds, [bought, lowerSeat], [bought, lowerSeat], zoomedShelf, true);
     assert.ok(portrait.top >= zoomedShelf.bottom, '縦持ちでは一部しか見えていない棚も覆わない');
     assert.ok(portrait.top + 78 <= bought.top, '建てた施設を覆わず棚と施設の隙間を使う');
 
-    const pc = context.buildNoticePosition(290, 76, { left: 4, top: 68, right: 1436, bottom: 876 }, [own], [own], market);
+    const pc = CardTableLayout.buildNoticePosition(290, 76, { left: 4, top: 68, right: 1436, bottom: 876 }, [own], [own], market);
     assert.deepStrictEqual({ ...pc }, { left: 1138, top: 792 }, '空いているPC右下は従来位置を維持する');
 });
 

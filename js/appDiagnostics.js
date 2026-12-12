@@ -26,6 +26,71 @@ const AppDiagnostics = (() => {
         missing: '不明',
     });
 
+    function contextFor(gameState, onlineState) {
+        if (onlineState.isReconnectingOnline) return 'reconnecting';
+        if (onlineState.isOnlineGame) return 'online';
+        if (onlineState.myRoomId) return 'lobby';
+        if (gameState.game) return 'local';
+        return 'title';
+    }
+
+    /** @param {typeof GAME_ACTIONS} actions */
+    function pendingActionsFor(currentGame, pendingPhase, actions) {
+        if (!currentGame || currentGame.phase !== pendingPhase) return [];
+        if (currentGame.pendingIT) return [actions.RESOLVE_IT];
+        const pendingFields = [
+            ['pendingTV', actions.RESOLVE_TV],
+            ['pendingBusiness', actions.RESOLVE_BUSINESS],
+            ['pendingCleaning', actions.RESOLVE_CLEANING],
+            ['pendingMover', actions.RESOLVE_MOVER],
+            ['pendingRenovation', actions.RESOLVE_RENOVATION],
+        ];
+        return pendingFields.flatMap(([field, action]) => {
+            const count = Number.isInteger(currentGame[field]) && currentGame[field] > 0
+                ? Math.min(5, currentGame[field]) : 0;
+            return Array.from({ length: count }, () => action);
+        }).slice(0, 5);
+    }
+
+    function recentEvents(currentGame, onlineActions, logTypes) {
+        if (onlineActions.length > 0) return onlineActions;
+        const knownLogTypes = new Set(Object.values(logTypes));
+        return Array.isArray(currentGame && currentGame.log)
+            ? currentGame.log.slice(-5).map(entry => entry && entry.type)
+                .filter(type => knownLogTypes.has(type)).map(type => `log:${type}`)
+            : [];
+    }
+
+    /** @param {typeof RLModelPortfolio | null} portfolio */
+    function rlModelState(gameState, portfolio, readSetup) {
+        if (!portfolio) return { rlModels: [], rlMemory: null };
+        const activeCpuPlayers = Array.isArray(gameState.cpuPlayers) ? gameState.cpuPlayers : [];
+        let playerCount = gameState.game && Array.isArray(gameState.game.players)
+            ? gameState.game.players.length : 0;
+        let settings = activeCpuPlayers.map(cpu => cpu && cpu.modelId ? {
+            type: 'cpu', difficulty: 'rl', rlModelId: cpu.modelId,
+        } : null);
+        if (!settings.some(Boolean) && readSetup) {
+            const setup = readSetup();
+            playerCount = setup.selectedCount;
+            settings = setup.playerSettings;
+        }
+        const models = [];
+        const seen = new Set();
+        for (const setting of settings.slice(0, Math.max(0, playerCount))) {
+            if (!setting || setting.type !== 'cpu' || setting.difficulty !== 'rl' || !setting.rlModelId) continue;
+            const model = portfolio.modelById(setting.rlModelId, playerCount);
+            if (!model || seen.has(model.id)) continue;
+            seen.add(model.id);
+            models.push(portfolio.modelDiagnostics(model));
+        }
+        let memory = null;
+        try {
+            if (models.length > 0) memory = portfolio.selectedMemoryBudget(playerCount, settings);
+        } catch (_) {}
+        return { rlModels: models, rlMemory: memory };
+    }
+
     function safeText(value, fallback = '不明', maxLength = 80) {
         const text = typeof value === 'string' ? value.trim() : '';
         return text ? text.slice(0, maxLength) : fallback;
@@ -261,6 +326,10 @@ const AppDiagnostics = (() => {
         buildHtml,
         buildMatchExport,
         buildSnapshot,
+        contextFor,
+        pendingActionsFor,
+        recentEvents,
+        rlModelState,
         escapeHtml,
         formatText,
         gameStateLabel,

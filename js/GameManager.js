@@ -216,12 +216,7 @@ class GameManager {
     // Returns pending action descriptors in the order they should be resolved.
     static pendingActionsFor(game) {
         if (!game || game.phase !== GAME_PHASES.PENDING) return [];
-        if (game.pendingIT) {
-            return [{ action: PENDING_IT_QUEUE_POLICY.action, field: PENDING_IT_QUEUE_POLICY.field, count: 1 }];
-        }
-        const queue = GameManager.ensurePendingActionQueue(game);
-        if (queue.length > 0) return GameManager._groupPendingQueue(queue);
-        return [];
+        return PendingActionQueue.resolutionOrder(game, PENDING_ACTION_CONTRACT, PENDING_IT_QUEUE_POLICY);
     }
 
     pendingActions() {

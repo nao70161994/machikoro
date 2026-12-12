@@ -72,6 +72,24 @@ function createSubject(overrides = {}) {
     return { subject, rooms, handlers, calls, emitted, io, socket };
 }
 
+runTest('明示退出は購読解除後に元の席でhost移譲を判定し最後の退出で部屋を削除する', () => {
+    const { subject, io, rooms, calls } = createSubject();
+    const room = rooms.ROOM1 = {
+        started: false,
+        hostPlayerIndex: 0,
+        players: [{ id: 'host', index: 0, name: 'Alice' }, { id: 'guest', index: 1, name: 'Bob' }],
+    };
+    for (const [playerIndex, id] of ['host', 'guest'].entries()) {
+        const socket = { id, roomId: 'ROOM1', playerIndex, leave: roomId => calls.push('leave-' + roomId) };
+        subject.removeWaitingRoomSocket(io, 'ROOM1', room, socket);
+        assert.strictEqual(socket.roomId, null);
+        assert.strictEqual(socket.playerIndex, null);
+        assert.strictEqual(room.hostPlayerIndex, 1);
+    }
+    assert.deepStrictEqual(calls, ['leave-ROOM1', 'remaining', 'set-host', 'emit-host', 'build-player-list', 'leave-ROOM1']);
+    assert.strictEqual(rooms.ROOM1, undefined);
+});
+
 runTest('namespace disconnectでも待機室identityを予約しhostを移譲する', () => {
     const subject = createSubject();
     subject.rooms.ROOM1 = {

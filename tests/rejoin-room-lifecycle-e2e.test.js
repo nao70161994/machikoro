@@ -206,9 +206,23 @@ runTest('rejoin room lifecycle e2e: namespace disconnectは席を予約し明示
             rejoined.emit('leaveWaitingRoom', { roomId: created.roomId }, resolve);
         });
         assert.strictEqual(await leaveAckPromise, true);
+        const departed = serverModule.__io.sockets.sockets.get(rejoined.id);
+        assert.ok(departed.connected);
+        assert.strictEqual(departed.rooms.has(created.roomId), false);
+        assert.strictEqual(departed.roomId, null);
+        assert.strictEqual(departed.playerIndex, null);
         rejoined.disconnect();
         assert.strictEqual((await leftListPromise).includes('Bob'), false);
         assert.strictEqual(room.players.some(player => player.index === joined.playerIndex), false);
+
+        const expiry = onceEvent(host, 'appError');
+        const hostSocket = serverModule.__io.sockets.sockets.get(host.id);
+        serverModule.cleanupExpiredRooms(Date.now() + serverModule.ROOM_LIFECYCLE_LIMITS.pendingRoomTtlMs + 1);
+        assert.match(await expiry, /待機室の有効期限/);
+        assert.strictEqual(hostSocket.rooms.has(created.roomId), false);
+        assert.strictEqual(hostSocket.roomId, null);
+        assert.strictEqual(hostSocket.playerIndex, null);
+        assert.strictEqual(serverModule.__rooms[created.roomId], undefined);
     } finally {
         host.close();
         guest.close();

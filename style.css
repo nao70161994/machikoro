@@ -605,6 +605,7 @@ body.modal-open #gameScreen {
 }
 
 .online-tab-btn {
+    min-height: 44px;
     flex: 1;
     padding: 8px;
     border-radius: 6px;
@@ -10109,6 +10110,17 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
     background: #e0ecd9;
     color: #365a40;
 }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-logo-deco span { color: inherit; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .online-advanced-settings {
+    border-color: #789582;
+    background: #fffdf5;
+    color: #244c39;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.online-advanced-copy small, .online-advanced-current, .online-advanced-separator) { color: #435b4c; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .online-advanced-settings > summary::after {
+    border-color: #789582;
+    color: #365a40;
+}
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .rules-btn {
     border: 1px solid #456c50;
     background: #28654b;
@@ -11434,6 +11446,7 @@ html[data-design="cardboard"] .compact-market-refilled { outline: 2px solid #d59
 html[data-design="cardboard"] #cardboardChoiceJump { position: fixed; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 6; min-height: 44px; margin: 0; padding: 6px 11px; border: 2px solid #fffdf5; border-radius: 9px; background: #1766bd; color: #fff; box-shadow: 0 3px 12px #18344740; }
 html[data-design="cardboard"] #cardboardChoiceJump[hidden] { display: none; }
 html[data-design="cardboard"] body.pwa-banner-open #cardboardChoiceJump { top: 8px; bottom: auto; }
+
 /* Only the existing rolling interval raises the die into a visual stage.
    The stage ignores pointers and stays above the bottom operation controls. */
 html[data-design="cardboard"] #cardboardActionSlot #diceResult:has(.rolling) {

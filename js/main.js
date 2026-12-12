@@ -22,28 +22,11 @@ function safeMainStorageSet(key, value) {
 }
 
 function diagnosticContext(gameState, onlineState) {
-    if (onlineState.isReconnectingOnline) return 'reconnecting';
-    if (onlineState.isOnlineGame) return 'online';
-    if (onlineState.myRoomId) return 'lobby';
-    if (gameState.game) return 'local';
-    return 'title';
+    return AppDiagnostics.contextFor(gameState, onlineState);
 }
 
 function diagnosticPendingActions(currentGame) {
-    if (!currentGame || currentGame.phase !== GAME_PHASES.PENDING) return [];
-    if (currentGame.pendingIT) return [GAME_ACTIONS.RESOLVE_IT];
-    const pendingFields = [
-        ['pendingTV', GAME_ACTIONS.RESOLVE_TV],
-        ['pendingBusiness', GAME_ACTIONS.RESOLVE_BUSINESS],
-        ['pendingCleaning', GAME_ACTIONS.RESOLVE_CLEANING],
-        ['pendingMover', GAME_ACTIONS.RESOLVE_MOVER],
-        ['pendingRenovation', GAME_ACTIONS.RESOLVE_RENOVATION],
-    ];
-    return pendingFields.flatMap(([field, action]) => {
-        const count = Number.isInteger(currentGame[field]) && currentGame[field] > 0
-            ? Math.min(50, currentGame[field]) : 0;
-        return Array.from({ length: count }, () => action);
-    }).slice(0, 5);
+    return AppDiagnostics.pendingActionsFor(currentGame, GAME_PHASES.PENDING, GAME_ACTIONS);
 }
 
 function diagnosticAcceptedOnlineActions(onlineState) {
@@ -57,14 +40,8 @@ function diagnosticAcceptedOnlineActions(onlineState) {
     return [];
 }
 
-function diagnosticRecentEvents(currentGame, onlineState) {
-    const onlineActions = diagnosticAcceptedOnlineActions(onlineState);
-    if (onlineActions.length > 0) return onlineActions;
-    const knownLogTypes = typeof LOG_TYPES !== 'undefined' ? new Set(Object.values(LOG_TYPES)) : new Set();
-    return Array.isArray(currentGame && currentGame.log)
-        ? currentGame.log.slice(-5).map(entry => entry && entry.type)
-            .filter(type => knownLogTypes.has(type)).map(type => `log:${type}`)
-        : [];
+function diagnosticRecentEvents(currentGame, onlineState, onlineActions = diagnosticAcceptedOnlineActions(onlineState)) {
+    return AppDiagnostics.recentEvents(currentGame, onlineActions, typeof LOG_TYPES !== 'undefined' ? LOG_TYPES : {});
 }
 
 async function readDiagnosticServiceWorkerState() {
@@ -106,32 +83,10 @@ async function readDiagnosticServerVersion() {
 }
 
 function diagnosticRlModelState(gameState) {
-    if (typeof RLModelPortfolio === 'undefined') return { rlModels: [], rlMemory: null };
-    const activeCpuPlayers = Array.isArray(gameState.cpuPlayers) ? gameState.cpuPlayers : [];
-    let playerCount = gameState.game && Array.isArray(gameState.game.players)
-        ? gameState.game.players.length : 0;
-    let settings = activeCpuPlayers.map(cpu => cpu && cpu.modelId ? {
-        type: 'cpu', difficulty: 'rl', rlModelId: cpu.modelId,
-    } : null);
-    if (!settings.some(Boolean) && typeof GameSetupState !== 'undefined' && GameSetupState.runtime) {
-        const setup = GameSetupState.runtime.snapshot();
-        playerCount = setup.selectedCount;
-        settings = setup.playerSettings;
-    }
-    const models = [];
-    const seen = new Set();
-    for (const setting of settings.slice(0, Math.max(0, playerCount))) {
-        if (!setting || setting.type !== 'cpu' || setting.difficulty !== 'rl' || !setting.rlModelId) continue;
-        const model = RLModelPortfolio.modelById(setting.rlModelId, playerCount);
-        if (!model || seen.has(model.id)) continue;
-        seen.add(model.id);
-        models.push(RLModelPortfolio.modelDiagnostics(model));
-    }
-    let memory = null;
-    try {
-        if (models.length > 0) memory = RLModelPortfolio.selectedMemoryBudget(playerCount, settings);
-    } catch (_) {}
-    return { rlModels: models, rlMemory: memory };
+    const portfolio = typeof RLModelPortfolio !== 'undefined' ? RLModelPortfolio : null;
+    const readSetup = typeof GameSetupState !== 'undefined' && GameSetupState.runtime
+        ? () => GameSetupState.runtime.snapshot() : null;
+    return AppDiagnostics.rlModelState(gameState, portfolio, readSetup);
 }
 
 async function collectAppDiagnostics() {
@@ -176,7 +131,7 @@ async function collectAppDiagnostics() {
             checkpoints: onlineContext ? [] : checkpoints,
         }),
         pendingActions: diagnosticPendingActions(currentGame),
-        recentEvents: diagnosticRecentEvents(currentGame, onlineState),
+        recentEvents: diagnosticRecentEvents(currentGame, onlineState, acceptedOnlineActions),
         actionInFlight: actionFlight.inFlight === true,
         pendingOutbound: actionFlight.hasPendingOutboundAction === true,
         reconnecting: onlineState.isReconnectingOnline === true,

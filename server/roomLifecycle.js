@@ -36,6 +36,9 @@ function makeRoomLifecycle(options) {
             }
             if (room && room.started && isRoomConnected(room)) continue;
             if (isRoomExpired(room, now)) {
+                if (!room.started && typeof options.expireWaitingRoom === 'function') {
+                    options.expireWaitingRoom(id, room);
+                }
                 delete targetRooms[id];
                 deleted++;
                 log.log(`ルーム削除（TTL）: ${id}`);

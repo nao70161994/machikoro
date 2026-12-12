@@ -155,3 +155,43 @@ runTest('対局exportは名前と接続資格を除きsnapshotとactionを回帰
     assert.ok(!text.includes('TOKEN'));
     assert.ok(AppDiagnostics.parseMatchExport(text));
 });
+
+runTest('診断は再接続とオンライン操作を優先し、ローカルログの未定義種別を除く', () => {
+    const game = { log: [{ type: 'gain' }, { type: 'secret' }] };
+    assert.strictEqual(AppDiagnostics.contextFor({ game }, {
+        isReconnectingOnline: true, isOnlineGame: true, myRoomId: 'test',
+    }), 'reconnecting');
+    assert.strictEqual(AppDiagnostics.contextFor({ game }, { myRoomId: 'test' }), 'lobby');
+    assert.strictEqual(AppDiagnostics.contextFor({ game }, {}), 'local');
+    const logTypes = { GAIN: 'gain' };
+    assert.deepStrictEqual(AppDiagnostics.recentEvents(game, [], logTypes), ['log:gain']);
+    assert.deepStrictEqual(AppDiagnostics.recentEvents(game, ['rollDice'], logTypes), ['rollDice']);
+});
+
+runTest('診断のpending一覧はITを優先し、巨大な件数も5件以内に抑える', () => {
+    const { actions, phases } = require('../js/actionContract');
+    const game = { phase: phases.PENDING, pendingTV: 1, pendingBusiness: Number.MAX_SAFE_INTEGER };
+    assert.deepStrictEqual(AppDiagnostics.pendingActionsFor(game, phases.PENDING, actions), [
+        actions.RESOLVE_TV, ...Array(4).fill(actions.RESOLVE_BUSINESS),
+    ]);
+    game.pendingIT = true;
+    assert.deepStrictEqual(AppDiagnostics.pendingActionsFor(game, phases.PENDING, actions), [actions.RESOLVE_IT]);
+    game.phase = phases.BUILD;
+    assert.deepStrictEqual(AppDiagnostics.pendingActionsFor(game, phases.PENDING, actions), []);
+});
+
+runTest('診断のRLモデルは対局中のモデルを重複排除し、未起動時だけ設定を使う', () => {
+    const portfolio = {
+        modelById: id => ({ id }),
+        modelDiagnostics: model => model.id,
+        selectedMemoryBudget: count => ({ count }),
+    };
+    const active = AppDiagnostics.rlModelState({
+        game: { players: [{}, {}] }, cpuPlayers: [{ modelId: 'A' }, { modelId: 'A' }],
+    }, portfolio, () => assert.fail('live model should take precedence'));
+    assert.deepStrictEqual(active, { rlModels: ['A'], rlMemory: { count: 2 } });
+    const setup = AppDiagnostics.rlModelState({}, portfolio, () => ({
+        selectedCount: 2, playerSettings: [null, { type: 'cpu', difficulty: 'rl', rlModelId: 'B' }],
+    }));
+    assert.deepStrictEqual(setup, { rlModels: ['B'], rlMemory: { count: 2 } });
+});

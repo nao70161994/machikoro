@@ -1,0 +1,1224 @@
+/* ===== ターン開始アナウンサー ===== */
+@keyframes announcerIn {
+    from { opacity: 0; transform: scale(0.88); }
+    to   { opacity: 1; transform: scale(1); }
+}
+@keyframes announcerOut {
+    from { opacity: 1; transform: scale(1); }
+    to   { opacity: 0; transform: scale(0.92); }
+}
+
+.turn-announcer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: var(--z-turn-announcer);
+}
+
+.turn-announcer-content {
+    background: linear-gradient(135deg, #1e1a30 0%, #0f0e1a 100%);
+    border: 1px solid rgba(240,192,64,0.45);
+    border-radius: 18px;
+    max-width: calc(100% - 32px);
+    padding: 18px 36px;
+    font-size: 20px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    text-align: center;
+    color: #f0c040;
+    text-shadow: 0 0 24px rgba(240,192,64,0.5);
+    box-shadow: 0 8px 40px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04);
+    animation: announcerIn 0.28s cubic-bezier(0.22,1,0.36,1) both;
+}
+
+html[data-design="cardboard"] .turn-announcer-content {
+    padding: 12px 24px;
+    border: 2px solid #b9902b;
+    border-radius: 12px;
+    background: #fff7dc;
+    color: #344f3d;
+    text-shadow: none;
+    box-shadow: 0 5px 18px #29463240;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast .turn-announcer-content {
+    border-color: #ffe66d;
+    background: #000;
+    color: #ffe66d;
+    box-shadow: none;
+}
+
+/* A turn cue stays inside the existing HUD and never covers the card table. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-turn-cue #cardboardRoster [aria-current="true"] {
+    outline: 2px solid #b9902b;
+    outline-offset: -3px;
+    background: #fff0b8;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-turn-cue #cardboardRoster [aria-current="true"] .cardboard-roster-name,
+html[data-design="cardboard"] #cardboardBoard.cardboard-turn-cue .cardboard-roster-turn-badge {
+    animation: cardboard-turn-cue 320ms ease-in-out alternate 4;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-turn-cue .cardboard-turn-status-name {
+    background: #fff0b8;
+    border-radius: 4px;
+    color: #234c47;
+}
+@keyframes cardboard-turn-cue {
+    from { opacity: .6; }
+    to { opacity: 1; }
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardBoard.cardboard-turn-cue #cardboardRoster [aria-current="true"] {
+    outline-color: #ffe66d;
+    background: #000;
+    color: #ffe66d;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardBoard.cardboard-turn-cue .cardboard-turn-status-name {
+    background: #000;
+    color: #ffe66d;
+}
+html[data-design="cardboard"] body.accessibility-reduced-motion #cardboardBoard.cardboard-turn-cue #cardboardRoster [aria-current="true"] .cardboard-roster-name,
+html[data-design="cardboard"] body.accessibility-reduced-motion #cardboardBoard.cardboard-turn-cue .cardboard-roster-turn-badge {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-turn-cue #cardboardRoster [aria-current="true"] .cardboard-roster-name,
+    html[data-design="cardboard"] #cardboardBoard.cardboard-turn-cue .cardboard-roster-turn-badge { animation: none; }
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    margin-right: 8px;
+    color: #f0c77b;
+    vertical-align: -6px;
+}
+
+.turn-announcer.hiding .turn-announcer-content {
+    animation: announcerOut 0.38s ease forwards;
+}
+
+/* ===== やり直しボタン ===== */
+.btn-restart {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px;
+    background: #2a2a4a;
+    border-radius: 8px;
+    font-size: 13px;
+    text-align: center;
+    color: #a7a9be;
+}
+
+/* ===== 勝利画面 ===== */
+.winner-screen {
+    text-align: center;
+    padding: 8px;
+}
+
+.winner-trophy-art {
+    display: block;
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 8px;
+    overflow: visible;
+    filter: drop-shadow(0 7px 10px rgba(181, 123, 41, 0.28));
+    animation: winnerFloat 2.8s ease-in-out infinite;
+}
+
+.winner-title {
+    font-size: 24px;
+    font-weight: bold;
+    color: #f0c040;
+    margin: 8px 0 4px;
+}
+
+.winner-title-name,
+.winner-title-outcome {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.winner-title-name { max-width: 100%; overflow-wrap: anywhere; }
+.winner-title-outcome { white-space: nowrap; }
+
+.winner-sub {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 8px;
+    font-size: 14px;
+    color: #a7a9be;
+}
+
+.winner-sub-turn { white-space: nowrap; }
+
+@keyframes winnerFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+/* ===== 勝利画面統計 ===== */
+.winner-stats {
+    margin-top: 12px;
+    background: #0f0e17;
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 12px;
+}
+
+.winner-stats-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 12px;
+    border-bottom: 1px solid #2a2a4a;
+    color: #a7a9be;
+}
+
+.winner-stats-row:last-child { border-bottom: none; }
+.winner-stats-row.highlight  { color: #f0c040; background: rgba(240,192,64,0.05); }
+
+.win-streak {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 13px;
+    color: #f0c040;
+    background: rgba(240,192,64,0.1);
+    border: 1px solid rgba(240,192,64,0.3);
+    border-radius: 20px;
+    padding: 4px 12px;
+}
+
+.winner-primary-action {
+    margin-top: 16px;
+    min-height: 44px;
+    background: linear-gradient(135deg, #f0c040, #e8a020);
+    border: none;
+    color: #0f0e17;
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.winner-secondary-action {
+    min-height: 44px;
+    margin-top: 8px;
+    border: 1px solid #6a7a8a;
+    background: #1a1a2e;
+    color: #c9cbdf;
+    font-size: 15px;
+}
+
+.winner-share-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: min(100%, 420px);
+    margin: 8px auto 0;
+}
+
+.winner-share-actions .winner-secondary-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    margin: 0;
+    padding: 8px;
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+@media (max-width: 360px) {
+    .winner-title {
+        font-size: 20px;
+    }
+    .winner-share-actions {
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+    }
+}
+
+.winner-review {
+    margin: 18px auto;
+    max-width: 560px;
+    text-align: left;
+}
+
+.winner-review h3 { margin: 0 0 10px; text-align: center; }
+
+.winner-review-details {
+    margin-top: 18px;
+    padding: 0 12px;
+    border: 1px solid #4f4f6f;
+    border-radius: 12px;
+    text-align: left;
+}
+
+.winner-review-details > summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    color: #d6d6e3;
+    font-weight: 700;
+}
+
+.winner-review-details > summary:focus-visible {
+    outline: 3px solid #f4c542;
+    outline-offset: 3px;
+}
+
+.winner-market-review {
+    margin: 18px auto;
+    max-width: 560px;
+    text-align: left;
+}
+
+.winner-market-review h3 { margin: 0 0 10px; text-align: center; }
+
+.winner-review-grid {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.winner-review-item {
+    align-items: center;
+    background: #202038;
+    border: 1px solid #4f4f6f;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    min-width: 0;
+    padding: 8px 10px;
+}
+
+/* ===== アクティブプレイヤーアニメーション ===== */
+@keyframes activePulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(240,192,64,0.3); border-color: #f0c040; }
+    50%       { box-shadow: 0 0 16px rgba(240,192,64,0.7); border-color: #f0c040; }
+}
+
+.player-box.active {
+    animation: activePulse 2s ease-in-out infinite;
+}
+
+/* ===== カード背景色づけ ===== */
+.card-color-blue   { background: linear-gradient(160deg, #161e2e, #14182a); }
+.card-color-green  { background: linear-gradient(160deg, #161e1a, #14201a); }
+.card-color-red    { background: linear-gradient(160deg, #1e1616, #201414); }
+.card-color-purple { background: linear-gradient(160deg, #1a1626, #181422); }
+.card-color-landmark { background: linear-gradient(160deg, #1e1c14, #1c1a12); }
+
+/* ===== コイン獲得アニメーション ===== */
+@keyframes coinFloat {
+    0%   { transform: translateY(5px) scale(0.8); opacity: 0; }
+    15%  { transform: translateY(0) scale(1.08); opacity: 1; }
+    50%  { transform: translateY(-1px) scale(1); opacity: 1; }
+    100% { transform: translateY(-5px) scale(0.96); opacity: 0; }
+}
+
+.coin-float {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    padding: 2px 4px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: rgba(15,14,23,0.72);
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: coinFloat calc(1.3s * var(--effect-speed-scale, 1)) ease-out forwards;
+    z-index: 2;
+    letter-spacing: 1px;
+}
+
+.coin-gain {
+    color: #4ade80;
+    text-shadow: 0 0 10px rgba(34,197,94,0.9), 0 0 20px rgba(34,197,94,0.5);
+}
+
+.coin-lose {
+    color: #f87171;
+    text-shadow: 0 0 10px rgba(239,68,68,0.9), 0 0 20px rgba(239,68,68,0.5);
+}
+
+/* ===== ログ折りたたみ ===== */
+.log-container {
+    margin-bottom: 12px;
+}
+
+.log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    background: #1a1a2e;
+    border: 1px solid #2a2a4a;
+    border-radius: 8px 8px 0 0;
+    font-size: 12px;
+    color: #a7a9be;
+    cursor: pointer;
+    user-select: none;
+}
+
+.log-container .log {
+    border-radius: 0 0 10px 10px;
+    margin-bottom: 0;
+    border-top: none;
+}
+
+.log-container .log.collapsed {
+    display: none;
+}
+
+.log-header.collapsed {
+    border-radius: 8px;
+}
+
+.tutorial-box {
+    margin-bottom: 12px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(240,192,64,0.12), rgba(59,130,246,0.08));
+    border: 1px solid rgba(240,192,64,0.25);
+    color: #fffffe;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+}
+
+.tutorial-title {
+    font-size: 12px;
+    color: #f0c040;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+}
+
+.tutorial-body {
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.panel-tools {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.game-action-toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.game-guide-settings,
+.game-support-settings {
+    margin: 0;
+    width: fit-content;
+}
+
+.game-guide-settings > summary,
+.game-support-settings > summary {
+    color: #a7a9be;
+    font-size: 12px;
+    cursor: pointer;
+    min-height: var(--touch-target-compact);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.game-guide-settings[open], .game-support-settings[open] { width: 100%; }
+.game-guide-settings .panel-tools, .game-support-settings .panel-tools { margin: 6px 0 0; }
+
+.game-diagnostics-copy {
+    width: auto;
+    min-height: var(--touch-target-compact);
+    padding: 6px 10px;
+    border: 1px solid #2a2a4a;
+    background: transparent;
+    color: #a7a9be;
+    font-size: 12px;
+}
+
+.tutorial-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    font-size: 12px;
+    background: #1a1a2e;
+    border: 1px solid #2a2a4a;
+    color: #c9cbdf;
+    min-height: var(--touch-target-compact);
+}
+
+.tutorial-toggle-icon { display: none; width: 16px; height: 16px; flex: 0 0 16px; }
+
+.tutorial-toggle-btn.active {
+    color: #0f0e17;
+    background: #f0c040;
+    border-color: #f0c040;
+}
+
+.tutorial-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.tutorial-tag {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: #f6e6a5;
+    background: rgba(15,14,23,0.35);
+    border: 1px solid rgba(240,192,64,0.18);
+}
+
+.log-detail-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+    width: 100%;
+}
+
+.log-detail-card {
+    flex: 1 1 110px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.05);
+}
+
+.log-detail-label {
+    display: block;
+    font-size: 10px;
+    color: #a7a9be;
+    margin-bottom: 2px;
+    letter-spacing: 0.5px;
+}
+
+.log-detail-value {
+    display: block;
+    font-size: 12px;
+    color: #fffffe;
+}
+
+/* ===== 確認ダイアログ ===== */
+.confirm-modal-content {
+    max-width: 300px;
+    opacity: 1;
+    transform: none;
+    animation: none;
+}
+
+.confirm-modal-body {
+    padding: 24px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+#confirmMessage {
+    color: #e0e0f0;
+    font-size: 15px;
+    line-height: 1.7;
+    text-align: center;
+    white-space: pre-wrap;
+}
+
+.confirm-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.confirm-btn-cancel {
+    flex: 1;
+    padding: 11px;
+    background: rgba(167,169,190,0.1);
+    border: 1px solid rgba(167,169,190,0.25);
+    border-radius: 10px;
+    color: #a7a9be;
+    font-size: 15px;
+}
+
+.confirm-btn-ok {
+    flex: 1;
+    padding: 11px;
+    background: linear-gradient(135deg, #c92f4b, #c73652);
+    border-radius: 10px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    border: none;
+    box-shadow: 0 4px 12px rgba(233,69,96,0.35);
+}
+
+/* ===== カードラッパー（詳細ボタン用）===== */
+.card-wrapper {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.card-wrapper .card-btn {
+    flex: 1;
+}
+
+.card-wrapper :is(.card-btn, .card-detail-btn) {
+    scroll-margin-top: var(--build-filter-focus-clearance);
+}
+
+.card-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: var(--touch-target-compact);
+    padding: 3px 4px 0;
+}
+
+.card-meta-row-detail-only {
+    justify-content: flex-start;
+}
+
+.card-stock {
+    color: #a7a9be;
+    font-size: 9px;
+}
+
+.card-detail-btn {
+    width: auto;
+    min-width: 44px;
+    height: var(--touch-target-compact);
+    border-radius: 18px;
+    background: rgba(167,169,190,0.2);
+    border: 1px solid rgba(167,169,190,0.35);
+    color: #a7a9be;
+    font-size: 10px;
+    text-align: center;
+    line-height: normal;
+    cursor: pointer;
+    padding: 0 7px;
+}
+
+.card-detail-icon,
+.card-built-icon { display: none; }
+.card-built-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.card-detail-btn:active {
+    background: rgba(167,169,190,0.4);
+}
+
+/* ===== カード詳細モーダル ===== */
+.card-detail-section {
+    background: #0f0e17;
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.card-detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: #a7a9be;
+}
+
+.card-detail-row span:last-child {
+    min-width: 0;
+    color: #fffffe;
+    font-weight: bold;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+.card-detail-dice-values {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    vertical-align: middle;
+}
+.card-detail-dice-value {
+    display: inline-grid;
+    min-width: 26px;
+    height: 26px;
+    place-items: center;
+    padding: 0 4px;
+    border: 1px solid #b29258;
+    border-radius: 7px;
+    background: linear-gradient(145deg, #fff6dc, #e9d5aa);
+    color: #31475a !important;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 900;
+    line-height: 1;
+}
+.card-detail-classification {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+}
+.card-detail-category { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; }
+.card-detail-trigger-rule { color: #c5c7d4; font-size: 11px; font-weight: 600; line-height: 1.4; text-align: right; }
+html[data-design="cardboard"] #cardDetailModal .card-detail-dice-value {
+    border-color: #bca15e;
+    background: linear-gradient(145deg, #fffdf5, #f4e6bd);
+    color: #294b39 !important;
+}
+html[data-design="cardboard"] #cardDetailModal .card-detail-trigger-rule { color: #526357; }
+.accessibility-high-contrast .card-detail-dice-value {
+    border: 2px solid #fff;
+    background: #000;
+    color: #ffe66d !important;
+}
+.accessibility-high-contrast .card-detail-trigger-rule { color: #fff; }
+
+html:is([data-design="sunset"], [data-design="plaza"]) .card-detail-mark {
+    width: 16px;
+    height: 16px;
+    margin-right: 3px;
+    vertical-align: -3px;
+    overflow: visible;
+}
+html:is([data-design="sunset"], [data-design="plaza"], [data-design="cardboard"]) .card-detail-art .sunset-facility-art {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    min-height: 112px;
+    aspect-ratio: 2 / 1;
+    margin: 0;
+    padding: 4px 7px 2px;
+    border: 1px solid rgba(48, 67, 75, 0.28);
+    border-radius: 11px;
+    background-color: #d9d6c3;
+    background-image:
+        radial-gradient(circle at 79% 25%, rgba(255, 222, 158, 0.94) 0 8px, rgba(255, 222, 158, 0.24) 9px 17px, transparent 18px),
+        radial-gradient(ellipse at 14% 112%, #788d78 0 30%, transparent 31%),
+        radial-gradient(ellipse at 74% 123%, #526f69 0 43%, transparent 44%),
+        linear-gradient(180deg, #7895a0 0%, #bdab9d 62%, #c5ad89 63%, #9c896d 100%);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.56), inset 0 -8px 16px rgba(44, 58, 58, 0.12);
+    filter: drop-shadow(0 2px 2px rgba(43, 48, 50, 0.18));
+}
+html:is([data-design="sunset"], [data-design="plaza"], [data-design="cardboard"]) .card-detail-art .sunset-facility-art > use {
+    transform-box: view-box;
+    transform-origin: center;
+    transform: translate(-6px, -3px) scale(1.08);
+}
+html:is([data-design="sunset"], [data-design="plaza"]) #cardDetailModal .modal-header {
+    background: linear-gradient(110deg, #76553f 0%, #33485a 68%, #213548 100%);
+    border-bottom-color: rgba(239, 196, 135, 0.38);
+}
+html:is([data-design="sunset"], [data-design="plaza"]) #cardDetailModal .modal-header h2 {
+    color: #ffe1a6;
+    text-shadow: none;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) #cardDetailModal .modal-header button {
+    color: #ffe1a6;
+    background: rgba(239, 196, 135, 0.14);
+    border-color: rgba(239, 196, 135, 0.42);
+}
+html:is([data-design="sunset"], [data-design="plaza"]) #cardDetailModal .modal-header button:hover {
+    background: rgba(239, 196, 135, 0.28);
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .card-detail-dice rect {
+    fill: #fff4d6;
+    stroke: #9b713f;
+    stroke-width: 1.5;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .card-detail-dice circle { fill: #31475a; }
+html:is([data-design="sunset"], [data-design="plaza"]) .card-detail-coin circle:first-child {
+    fill: #e9b84f;
+    stroke: #865b24;
+    stroke-width: 1.5;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .card-detail-coin circle:nth-child(2) {
+    fill: none;
+    stroke: #f9e3a0;
+    stroke-width: 1;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .card-detail-coin path {
+    fill: none;
+    stroke: #68471d;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+}
+
+.card-detail-effect {
+    font-size: 13px;
+    color: #fffffe;
+    line-height: 1.7;
+    padding: 8px 12px;
+    background: #0f0e17;
+    border-radius: 8px;
+    border-left: 3px solid #f0c040;
+}
+
+html[data-design="cardboard"] #cardDetailModal { background: #14291dcc; }
+html[data-design="cardboard"] #cardDetailModal .modal-content {
+    max-width: 520px;
+    border: 1px solid #789582;
+    border-radius: 16px;
+    background: linear-gradient(155deg, #fffdf5, #f4eedf);
+    color: var(--cardboard-ink);
+    box-shadow: 0 18px 48px #102a2a66, inset 0 1px #fff;
+}
+html[data-design="cardboard"] #cardDetailModal .modal-header {
+    background: linear-gradient(100deg, #e5f0d8, #fff3ce 72%, #f3dfae);
+    border-bottom-color: #c9ba93;
+}
+html[data-design="cardboard"] #cardDetailModal .modal-header h2 { color: var(--cardboard-ink); text-shadow: none; }
+html[data-design="cardboard"] #cardDetailModal .modal-header button {
+    border-color: #769483;
+    background: #fffdf5;
+    color: var(--cardboard-ink);
+}
+html[data-design="cardboard"] #cardDetailModal .modal-body { color: var(--cardboard-ink); }
+html[data-design="cardboard"] #cardDetailModal .card-detail-art { overflow: hidden; border-radius: 12px; box-shadow: 0 4px 12px #1834472b; }
+html[data-design="cardboard"] #cardDetailModal .card-detail-section {
+    border: 1px solid #d5c9a7;
+    background: #eee9d9;
+}
+html[data-design="cardboard"] #cardDetailModal .card-detail-row { color: #405767; }
+html[data-design="cardboard"] #cardDetailModal .card-detail-row span:last-child { color: var(--cardboard-ink); }
+html[data-design="cardboard"] #cardDetailModal .card-detail-effect {
+    border-left-color: #d69d20;
+    background: #fff8e7;
+    color: var(--cardboard-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal, #confirmModal) .modal-content {
+    border: 1px solid #789582;
+    border-radius: 16px;
+    background: linear-gradient(155deg, #fffdf5, #f4eedf);
+    color: var(--cardboard-ink);
+    box-shadow: 0 18px 48px #102a2a66, inset 0 1px #fff;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal, #confirmModal) .modal-header {
+    border-bottom-color: #c9ba93;
+    background: linear-gradient(100deg, #e5f0d8, #fff3ce 72%, #f3dfae);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal, #confirmModal) .modal-header h2 {
+    color: var(--cardboard-ink);
+    text-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal, #confirmModal) .modal-header button {
+    border-color: #b79a58;
+    background: #f8e7ba;
+    color: #344d3c;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal, #confirmModal) .modal-body {
+    color: var(--cardboard-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal) .rules-section,
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal) .card-set-section {
+    border: 1px solid #d1c5a8;
+    background: #f9f5e9;
+    color: var(--cardboard-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal) :is(.rules-section h3, .card-set-header, .card-set-title) {
+    color: #365a40;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal) .rules-section p {
+    color: #43545a;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #rulesModal .rules-turn-flow li {
+    border-color: #c6cbb8;
+    background: #fffdf5;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #rulesModal .rules-turn-flow li::before {
+    border-color: #8ca17e;
+    background: #e7eedc;
+    color: #28654b;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #rulesModal .rules-turn-flow li strong { color: #365a40; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #rulesModal .rules-turn-flow li span { color: #43545a; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #rulesModal .rules-start-note { color: #52645d; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #rulesModal .rules-victory-condition {
+    border-color: #c7a95f;
+    background: linear-gradient(115deg, #f6edcf, #fffaf0);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #rulesModal .rules-victory-condition h3 { color: #75560f; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#rulesModal, #cardSelectModal) .modal-body > p {
+    color: #43545a !important;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardSelectModal .set-toggle.off {
+    border: 1px solid #899780;
+    background: #e7e4d8;
+    color: #344d3c;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardSelectModal .card-toggle-btn {
+    border-color: #99a58e;
+    background: #fffdf5;
+    color: #263d38;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardSelectModal .card-toggle-btn.on {
+    border-color: #b4861a;
+    background: #f8e7ba;
+    color: #43320e;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardSelectModal .card-toggle-btn.off {
+    background: #e7e4d8;
+    color: #344d3c;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardSelectModal .card-select-confirm-btn {
+    border: 1px solid #17482f;
+    background: #28654b;
+    color: #fff;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmModal #confirmMessage {
+    color: var(--cardboard-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmModal .confirm-btn-cancel {
+    border-color: #a8aa97;
+    background: #e7e4d8;
+    color: #344d3c;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmModal .confirm-btn-ok {
+    border: 1px solid #8c2832;
+    box-shadow: 0 3px 0 #6d252d;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardSelectModal select.text-input {
+    border-color: #899780;
+    background-color: #fffdf5;
+    color: #263d38;
+    color-scheme: light;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .hotseat-handoff {
+    background: radial-gradient(ellipse at 50% 34%, #315947 0, #173b32 58%, #102922 100%);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .hotseat-handoff-card {
+    border: 2px solid #b99035;
+    background: linear-gradient(155deg, #fffdf5, #f1e8d0);
+    color: var(--cardboard-ink);
+    box-shadow: 0 18px 60px #071a1680;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .hotseat-handoff-card button {
+    border: 1px solid #17482f;
+    background: #28654b;
+    color: #fff;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-modal-inner {
+    border-color: #b99035;
+    background: linear-gradient(155deg, #fffdf5, #f1e8d0);
+    color: var(--cardboard-ink);
+    box-shadow: 0 12px 40px #071a1680;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-box > .pending-heading {
+    color: #365a40;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-box > p:not(.pending-heading):not(.pending-inspect-hint),
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-inspect-hint {
+    color: #43545a;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-box button,
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-box select {
+    border-color: #899780;
+    background: #fffdf5;
+    color: #263d38;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-box button.pending-player-choice {
+    border-color: #b7a36d;
+    background: linear-gradient(135deg, #fffdf5, #f3ebd5);
+    color: #263d38;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-player-avatar {
+    border-color: #78916f;
+    background: #e2ebd6;
+    color: #365a40;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-player-detail { color: #526357; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-box > .pending-heading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-wrap: balance;
+}
+html[data-design="cardboard"] .pending-heading .pending-facility-mark {
+    width: 40px;
+    height: 20px;
+    flex: 0 0 auto;
+    padding: 2px;
+    box-sizing: content-box;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-heading .pending-facility-mark {
+    border: 1px solid #c5a85e;
+    border-radius: 6px;
+    background: #f6ebca;
+    color: #365a40;
+}
+html[data-design="cardboard"] .pending-coin-mark {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    vertical-align: -3px;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-box .pending-facility-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    width: min(100%, 340px);
+    min-height: 82px;
+    padding: 8px;
+    border-radius: 12px;
+    text-align: left;
+    box-shadow: 0 2px 0 rgba(62, 78, 57, 0.12);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-choice-art {
+    display: block;
+    flex: 0 0 108px;
+    overflow: hidden;
+    border: 1px solid #d4c59c;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #f2e6c5, #d9dfbf);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-choice-art .sunset-facility-art {
+    display: block;
+    width: 100%;
+    height: 64px;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-choice-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-choice-name {
+    color: #263d38;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-choice-detail {
+    color: #526357;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #crashScreen {
+    background: radial-gradient(ellipse at 50% 34%, #315947 0, #173b32 58%, #102922 100%);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .crash-box {
+    border: 1px solid #b99035;
+    background: linear-gradient(155deg, #fffdf5, #f1e8d0);
+    color: var(--cardboard-ink);
+    box-shadow: 0 18px 60px #071a1680;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .crash-title {
+    color: #8b3c31;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .crash-message {
+    border: 1px solid #d4bca0;
+    background: #fff8eb;
+    color: #493e37;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .crash-btn-primary {
+    border: 1px solid #17482f;
+    background: #28654b;
+    color: #fff;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .crash-btn-secondary {
+    border: 1px solid #9d8653;
+    background: #f8e7ba;
+    color: #43320e;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast :is(#crashScreen, .hotseat-handoff) {
+    background: #000;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast :is(.crash-box, .hotseat-handoff-card) {
+    border: 2px solid #fff;
+    background: #000;
+    color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast :is(.crash-title, .crash-message, .hotseat-handoff-card h2, .hotseat-handoff-card p) {
+    background: #000;
+    color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast :is(.crash-message, .crash-btn-primary, .crash-btn-secondary, .hotseat-handoff-card button) {
+    border: 2px solid #fff;
+    background: #000;
+    color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast :is(.crash-btn-primary, .hotseat-handoff-card button) {
+    border-color: #ffe66d;
+    color: #ffe66d;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-label {
+    color: #43545a !important;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-chip {
+    border-color: #a4ae98 !important;
+    background: #fffdf5 !important;
+    color: #263d38 !important;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-chip.selected {
+    border-color: #a77a10 !important;
+    background: #f8e7ba !important;
+    color: #43320e !important;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-modal-inner .bc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 70px;
+    padding: 7px 9px !important;
+    border-radius: 12px !important;
+    text-align: left;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-modal-inner .bc-chip-blue { border-left: 5px solid #5489ad !important; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-modal-inner .bc-chip-green { border-left: 5px solid #5b9361 !important; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-modal-inner .bc-chip-red { border-left: 5px solid #bc6657 !important; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-modal-inner .bc-chip-purple { border-left: 5px solid #8a70a8 !important; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-chip-art {
+    display: grid;
+    flex: 0 0 68px;
+    width: 68px;
+    height: 48px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid #d4c59c;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #f2e6c5, #d9dfbf);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-chip-art .sunset-facility-art {
+    display: block;
+    width: 66px;
+    height: 44px;
+    margin: 0;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-chip-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-step-title { color: #244c39; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-step-help { color: #4a5d50 !important; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .pending-facility-choice .sunset-facility-art { display: block; }
+@media (max-width: 520px) {
+    html[data-design="cardboard"] .pending-modal-inner .bc-chip-group {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+    html[data-design="cardboard"] .pending-modal-inner .bc-chip {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        padding: 6px !important;
+    }
+    html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-chip-art {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-chip-name {
+    color: #263d38;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .bc-chip-category {
+    color: #657364;
+    font-size: 10px;
+    line-height: 1.2;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast .pending-modal-inner :is(.pending-facility-choice, .bc-chip) {
+    min-height: 56px;
+    border: 2px solid #fff !important;
+    background: #000 !important;
+    color: #fff !important;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast .pending-facility-mark {
+    border: 1px solid #fff;
+    background: #000;
+    color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast .pending-coin-mark { color: #fff; }
+html[data-design="cardboard"] body.accessibility-high-contrast .pending-box button.pending-player-choice,
+html[data-design="cardboard"] body.accessibility-high-contrast .pending-player-avatar {
+    border: 2px solid #fff;
+    background: #000;
+    color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast .pending-player-copy { color: #fff; }
+html[data-design="cardboard"] body.accessibility-high-contrast .pending-choice-art,
+html[data-design="cardboard"] body.accessibility-high-contrast .bc-chip-art {
+    border: 1px solid #fff;
+    background: #000;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast .pending-choice-copy :is(.pending-choice-name, .pending-choice-detail),
+html[data-design="cardboard"] body.accessibility-high-contrast .bc-chip-copy :is(.bc-chip-name, .bc-chip-category) {
+    color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal .modal-content,
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal :is(.modal-header, .card-detail-section, .card-detail-effect) {
+    border: 2px solid #fff;
+    background: #000 !important;
+    color: #fff !important;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal .modal-header h2,
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal .card-detail-row,
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal .card-detail-row span:last-child {
+    color: #fff !important;
+    text-shadow: none;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal .modal-header button {
+    border: 2px solid #ffe66d;
+    background: #000;
+    color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal .color-badge {
+    border: 1px solid #fff;
+    background: #000;
+    color: #fff;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal .card-detail-dice-value {
+    border: 2px solid #fff;
+    background: #000;
+    color: #ffe66d !important;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal .card-detail-trigger-rule { color: #fff; }
+
+/* ===== 建設可能カードのハイライト ===== */
+@keyframes affordGlow {
+    0%, 100% { box-shadow: 0 0 4px rgba(240,192,64,0.3); }
+    50%       { box-shadow: 0 0 14px rgba(240,192,64,0.8), 0 0 4px rgba(240,192,64,0.5); }
+}
+
+.card-btn.can-afford {
+    border-color: rgba(240,192,64,0.6);
+    animation: affordGlow 1.6s ease-in-out infinite;
+}

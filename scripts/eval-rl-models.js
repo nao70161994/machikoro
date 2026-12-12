@@ -5,6 +5,7 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 
 const {
     evaluateRlVsJs,
+    isRlSelfPlay,
     assertRlModelLineupCompatible,
     summarizeEvaluationEntry,
 } = require('./eval-rl-vs-js.js');
@@ -195,6 +196,7 @@ function scoreSummaries(summaries) {
     let weightedTotal = 0;
     let weightSum = 0;
     for (const summary of summaries) {
+        if (summary.rlWinRate === null) throw new Error('RL self-play has no JS win rate');
         const weight = weights[summary.opponent] || 1;
         weightedTotal += summary.rlWinRate * weight;
         weightSum += weight;
@@ -435,8 +437,16 @@ function logReusableModelResult(result) {
     return result;
 }
 
+function assertRankingLineups(args) {
+    const lineups = args.lineups?.length ? args.lineups : (args.opponents || []).map(player => ['rl', player]);
+    if (lineups.some(isRlSelfPlay)) {
+        throw new Error('RL self-play cannot be ranked against JS CPUs. Use eval-rl-vs-js for seat statistics.');
+    }
+    assertRlModelLineupCompatible(null, lineups, 'eval-rl-models');
+}
+
 function evaluateModelSpecs(specs, args, evaluator = evaluateRlVsJs) {
-    assertRlModelLineupCompatible(null, args.lineups, 'eval-rl-models');
+    assertRankingLineups(args);
     const reusable = reusableResultsFromFile(args.reuseResults);
     return sortModelResults(specs.map((spec, index) => {
         const cached = findReusableModelResult(spec, args, index, reusable);
@@ -445,7 +455,7 @@ function evaluateModelSpecs(specs, args, evaluator = evaluateRlVsJs) {
 }
 
 function evaluateModelSpecsParallel(specs, args, workerLimit = args.parallelModels) {
-    assertRlModelLineupCompatible(null, args.lineups, 'eval-rl-models');
+    assertRankingLineups(args);
     const limit = Math.max(1, Math.min(specs.length, Number.isSafeInteger(workerLimit) ? workerLimit : 1));
     if (limit <= 1 || specs.length <= 1) return Promise.resolve(evaluateModelSpecs(specs, args));
     const reusable = reusableResultsFromFile(args.reuseResults);

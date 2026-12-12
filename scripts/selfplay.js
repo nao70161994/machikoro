@@ -1233,6 +1233,15 @@ function summarizePlayer(player, enabledLandmarks) {
     };
 }
 
+function gameOutcome(game, steps, maxSteps) {
+    const winner = game.checkWinner();
+    return {
+        winner: winner ? game.players.indexOf(winner) : -1,
+        turns: game.turnCount,
+        exhausted: !winner && steps >= maxSteps,
+    };
+}
+
 function simulateGame(options = {}) {
     const runtime = options.runtime || loadRuntime();
     const difficulties = resolveSelfplayDifficulties(options.difficulties || ['expert', 'strong']);
@@ -1263,11 +1272,8 @@ function simulateGame(options = {}) {
             }
         }
 
-        const winnerPlayer = game.checkWinner();
         const result = {
-            winner: winnerPlayer ? game.players.indexOf(winnerPlayer) : -1,
-            turns: game.turnCount,
-            exhausted: safety >= maxSteps,
+            ...gameOutcome(game, safety, maxSteps),
             capturedBeforeNextTurn,
             difficulties: difficulties.slice(),
             seed,
@@ -1338,9 +1344,7 @@ function simulateGameLightweight(options = {}) {
         }
 
         return {
-            winner: game.checkWinner() ? game.players.indexOf(game.checkWinner()) : -1,
-            turns: game.turnCount,
-            exhausted: safety >= maxSteps,
+            ...gameOutcome(game, safety, maxSteps),
             difficulties: difficulties.slice(),
             seed,
             expertPreset: options.expertPreset || 'default',

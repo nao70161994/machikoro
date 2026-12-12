@@ -42,6 +42,37 @@ const CPUEvaluationCache = Object.freeze({
         return entry;
     },
 
+    rollEntry(cpu, game) {
+        return cpu._signatureCache("_cachedRollEvaluation", game, signature => ({
+            signature,
+            rollScores: Object.create(null),
+            expectedDiceScores: Object.create(null),
+            expectedDiceScoresWithHarbor: Object.create(null),
+        }));
+    },
+
+    stateEntry(cpu, game) {
+        return cpu._signatureCache("_cachedStateEvaluation", game, signature => ({
+            signature,
+            playerTurnValues: Object.create(null),
+            playerTurnScorePairs: Object.create(null),
+            stableIncomes: Object.create(null),
+            progressIncomes: Object.create(null),
+            winDistances: Object.create(null),
+            redPressures: Object.create(null),
+            opponentThreats: Object.create(null),
+            purchasePlanValues: Object.create(null),
+        }));
+    },
+
+    rollScore(cpu, game, dice) {
+        const cache = cpu._rollEvaluationCache(game);
+        if (!(dice in cache.rollScores)) {
+            cache.rollScores[dice] = cpu._estimateRollScore(game, dice);
+        }
+        return cache.rollScores[dice];
+    },
+
     withStableSignature(target, game, fn) {
         if (!target || !game || typeof fn !== 'function') return fn();
         const previous = activeSignatureScopes.get(target);

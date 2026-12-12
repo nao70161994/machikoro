@@ -1,0 +1,994 @@
+/* Special-effect choices use the same illustrated language as market cards. */
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px;
+    align-items: stretch;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 112px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 2px;
+    overflow: hidden;
+    padding: 6px 7px 8px !important;
+    border: 1px solid rgba(212, 195, 157, 0.32) !important;
+    border-radius: 12px !important;
+    background: linear-gradient(155deg, rgba(43, 69, 82, 0.96), rgba(26, 47, 61, 0.98)) !important;
+    color: #f6edda !important;
+    text-align: left;
+    white-space: normal !important;
+    box-shadow: inset 0 1px rgba(255, 244, 218, 0.08), 0 5px 12px rgba(7, 18, 25, 0.16);
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .pending-modal-inner .bc-chip {
+    flex: 1 1 96px;
+    width: auto !important;
+    min-width: 0;
+    min-height: 108px;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-art {
+    display: block;
+    width: 100%;
+    height: 58px;
+    margin: 0;
+    border-radius: 7px;
+    background: radial-gradient(ellipse at 50% 82%, rgba(244, 205, 135, 0.2), transparent 68%);
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-art .sunset-facility-art {
+    display: block;
+    width: 100%;
+    height: 58px;
+    margin: 0;
+    filter: drop-shadow(0 3px 2px rgba(8, 20, 28, 0.24));
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-copy {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3px;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-name {
+    overflow: hidden;
+    color: #fff1d4;
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-category {
+    flex: 0 0 auto;
+    color: rgba(232, 219, 193, 0.63);
+    font-size: 9px;
+    line-height: 1.2;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip.selected {
+    border-color: #f2ca79 !important;
+    background: linear-gradient(155deg, rgba(96, 76, 50, 0.96), rgba(49, 57, 58, 0.98)) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 221, 151, 0.52), 0 0 0 2px rgba(242, 202, 121, 0.14), 0 7px 16px rgba(7, 18, 25, 0.22);
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-dormant {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    display: grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(20, 36, 45, 0.88);
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-dormant-icon { width: 15px; height: 15px; }
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-step {
+    padding: 10px 0;
+    border: 0;
+    border-top: 1px solid rgba(226, 204, 163, 0.16);
+    border-radius: 0;
+    background: transparent;
+}
+
+/* Desktop keeps progress and contextual help in one compact band. */
+@media (min-width: 1200px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) #gameScreen[style*="display: block"] {
+        grid-template-columns: minmax(280px, 0.72fr) minmax(0, 2.28fr);
+        grid-template-areas:
+            "status status"
+            "players actions"
+            "players build"
+            "players timeline"
+            "players tutorial"
+            "players connect"
+            "log log"
+            "leave leave"
+            "restart restart";
+        row-gap: 12px;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) #turnTimeline { align-self: center; }
+    html:is([data-design="sunset"], [data-design="plaza"]) #tutorialBox { align-self: center; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .player-area,
+    html:is([data-design="sunset"], [data-design="plaza"]) .player-area:has(> #playerNavigation) {
+        grid-column: 1;
+        grid-row: 2 / span 5;
+        border-left: 0;
+        padding-left: 0;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-action-panel {
+        position: static;
+        display: grid;
+        grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+        align-items: center;
+        gap: 6px 18px;
+        padding: 12px 18px;
+        border: 0;
+        border-bottom: 1px solid rgba(215, 184, 123, 0.22);
+        border-radius: 0;
+        background: radial-gradient(ellipse at 15% 50%, rgba(233, 186, 101, 0.09), transparent 70%);
+        box-shadow: none;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .game-action-panel {
+        border: 0;
+        border-bottom: 1px solid rgba(215, 184, 123, 0.22);
+        background: radial-gradient(ellipse at 15% 50%, rgba(233, 186, 101, 0.09), transparent 70%);
+        box-shadow: none;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-action-panel #diceResult {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        justify-self: center;
+        min-width: 0;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-action-panel .dice-display { margin: 0; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-action-panel #diceChoose { grid-column: 2; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-action-panel #diceChoose:empty { display: none; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-action-panel > .buttons {
+        grid-column: 2;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-action-panel > .buttons > button {
+        width: auto;
+        flex: 1 1 180px;
+        margin: 0;
+        min-height: 48px;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-action-panel .game-action-toolbar { grid-column: 2; }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) #buildMenu .build-section .card-grid {
+        grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+        gap: 12px;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen {
+        max-width: 1320px;
+        padding-inline: clamp(48px, 7vw, 112px);
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen > #winnerRestartButton {
+        width: auto;
+        min-width: 220px;
+        margin: 16px auto 0;
+        border: 0;
+        background: transparent;
+        color: rgba(239, 231, 211, 0.68);
+        box-shadow: none;
+        text-decoration: underline;
+        text-decoration-color: rgba(239, 231, 211, 0.28);
+        text-underline-offset: 4px;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-share-actions .winner-secondary-action {
+        border-color: rgba(199, 180, 142, 0.25);
+        background: rgba(28, 49, 62, 0.58);
+    }
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .winner-title {
+    font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+    letter-spacing: 0.035em;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-name,
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-step-title {
+    letter-spacing: 0.025em;
+}
+
+@media (max-width: 520px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-group {
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: 6px;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip {
+        min-height: 102px;
+        padding: 5px 6px 7px !important;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .pending-modal-inner .bc-chip {
+        min-height: 102px;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-art,
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .bc-chip-art .sunset-facility-art { height: 52px; }
+}
+
+@media (min-width: 760px) and (max-height: 500px) {
+    body.pwa-banner-open #gameScreen[style*="display: block"] {
+        max-height: calc(100dvh - 96px - env(safe-area-inset-bottom, 0px));
+    }
+
+    #gameScreen[style*="display: block"] {
+        grid-template-areas:
+            "status status"
+            "connect connect"
+            "timeline timeline"
+            "tutorial tutorial"
+            "actions players"
+            "build players"
+            "log log"
+            "leave leave"
+            "restart restart";
+        gap: 6px 12px;
+        padding: 8px 10px 12px;
+    }
+
+    #status { padding: 6px 10px; }
+    .game-connectivity-panel {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 5px;
+        margin-bottom: 0;
+        padding: 4px 6px;
+    }
+    .game-activity-status {
+        min-width: 0;
+        min-height: 26px;
+        justify-content: flex-start;
+        padding: 3px 7px;
+        font-size: 11px;
+        text-align: left;
+    }
+    .game-connection-quality { min-height: 24px; padding: 2px 7px; }
+    .turn-timeline { margin: 0; padding: 4px 6px; }
+    .turn-timeline h2 { display: none; }
+    .turn-timeline-list { gap: 4px; }
+    .turn-timeline-step { padding: 3px 2px; }
+    .turn-timeline-marker,
+    .turn-timeline-detail { display: none; }
+    .turn-timeline-label { font-size: 10px; }
+    .tutorial-box { margin: 0; padding: 5px 8px; }
+    .tutorial-title { margin-bottom: 1px; font-size: 10px; }
+    .tutorial-body { font-size: 11px; line-height: 1.3; }
+    .tutorial-meta { display: none; }
+    .game-action-panel { gap: 4px; padding: 6px; }
+    .game-action-toolbar { gap: 4px; }
+    .dice-face { width: 48px; height: 48px; padding: 5px; }
+    .player-area {
+        grid-row: 5 / span 2;
+        grid-column: 2;
+        top: 8px;
+        max-height: calc(100dvh - 16px);
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) .title-content {
+        grid-template-columns: minmax(220px, 0.7fr) minmax(340px, 1.3fr);
+        grid-template-areas:
+            "hero tabs"
+            "content content"
+            "resume resume"
+            "about about"
+            "ad ad"
+            "legal legal";
+        gap: 8px 16px;
+        padding: 12px 16px;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) .title-header {
+        min-height: 146px;
+        padding: 14px 42% 14px 22px;
+        border-radius: 18px;
+    }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) .title-header h1 { font-size: 32px; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .title-header .title-brand-mark { width: 44px; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .title-header .title-brand-lockup { gap: 7px; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .title-header .title-logo-sub { margin: 5px 0 10px 3px; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .title-header .title-buttons-row { width: min(190px, 100%); }
+    html:is([data-design="sunset"], [data-design="plaza"]) .title-header .rules-btn { min-height: 36px; }
+    html:is([data-design="sunset"], [data-design="plaza"]) .tab-bar { align-self: end; }
+
+    html:is([data-design="sunset"], [data-design="plaza"]) .game-activity-status {
+        min-width: 0;
+        min-height: 26px;
+        justify-content: flex-start;
+        padding: 3px 7px;
+        font-size: 11px;
+        text-align: left;
+    }
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(104, 83, 54, 0.38);
+    border-radius: 13px;
+    background: linear-gradient(180deg, #fff9ed, #efdfc5);
+    box-shadow: 0 3px 0 #111e2d;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-btn {
+    border: 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: none;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-btn:disabled {
+    box-shadow: none;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-meta-row {
+    min-height: 44px;
+    margin-top: -1px;
+    padding: 0 9px 2px;
+    background: transparent;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-stock {
+    position: absolute;
+    z-index: 2;
+    top: 41px;
+    right: 8px;
+    color: #4e5960;
+    font-size: 9px;
+    font-variant-numeric: tabular-nums;
+    padding: 3px 6px;
+    border: 1px solid rgba(104, 83, 54, 0.22);
+    border-radius: 999px;
+    background: rgba(255, 249, 237, 0.88);
+    pointer-events: none;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-detail-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(104, 83, 54, 0.24);
+    border-radius: 50%;
+    background: transparent;
+    color: #6b6458;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-detail-icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-detail-emoji {
+    display: none;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-detail-label {
+    display: none;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-detail-btn:hover,
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-wrapper .card-detail-btn:focus-visible {
+    background: rgba(104, 83, 54, 0.1);
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .coin-float.coin-gain {
+    border-color: #e8bd67;
+    background: linear-gradient(145deg, rgba(54, 65, 65, 0.98), rgba(31, 47, 57, 0.98));
+    box-shadow: 0 3px 14px rgba(232, 189, 103, 0.32), inset 0 1px rgba(255, 242, 207, 0.2);
+    color: #ffe3a0;
+    text-shadow: 0 0 9px rgba(232, 189, 103, 0.82), 0 0 18px rgba(232, 189, 103, 0.34);
+}
+@keyframes coinGainAura {
+    0% { opacity: 0; transform: scale(0.82); }
+    18% { opacity: 0.9; }
+    100% { opacity: 0; transform: scale(1.55); }
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .coin-float.coin-gain-large {
+    border-width: 1.5px;
+    border-color: #ffe7a9;
+    box-shadow: 0 0 0 2px rgba(232, 189, 103, 0.14), 0 4px 18px rgba(232, 189, 103, 0.48), inset 0 1px rgba(255, 248, 221, 0.34);
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .coin-float.coin-gain-large::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border: 1px solid rgba(255, 226, 161, 0.8);
+    border-radius: inherit;
+    pointer-events: none;
+    animation: coinGainAura calc(850ms * var(--effect-speed-scale, 1)) ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+    html:is([data-design="sunset"], [data-design="plaza"]) .coin-float.coin-gain-large::before { animation: none; opacity: 0.35; }
+}
+
+@keyframes winner-town-lights {
+    0% { opacity: 0.78; transform: translateY(8px) scale(0.96); filter: brightness(0.82); }
+    48% { opacity: 1; transform: translateY(-2px) scale(1.025); filter: brightness(1.16) drop-shadow(0 0 9px rgba(249, 205, 120, 0.5)); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: brightness(1.04) drop-shadow(0 0 4px rgba(249, 205, 120, 0.25)); }
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building {
+    animation: winner-town-lights 1.1s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building:nth-child(2) { animation-delay: 90ms; }
+html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building:nth-child(3) { animation-delay: 180ms; }
+html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building:nth-child(4) { animation-delay: 270ms; }
+html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building:nth-child(5) { animation-delay: 360ms; }
+html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building:nth-child(6) { animation-delay: 450ms; }
+html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building:nth-child(7) { animation-delay: 540ms; }
+html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building:nth-child(8) { animation-delay: 630ms; }
+
+@media (prefers-reduced-motion: reduce) {
+    html:is([data-design="sunset"], [data-design="plaza"]) .winner-screen .sunset-town .town-building {
+        animation: none;
+        filter: brightness(1.04) drop-shadow(0 0 4px rgba(249, 205, 120, 0.25));
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes town-building-arrive {
+    0% { opacity: 0.35; transform: translateY(12px) scale(0.82); filter: brightness(1.35); }
+    62% { opacity: 1; transform: translateY(-3px) scale(1.04); }
+    100% { transform: translateY(0) scale(1); filter: brightness(1); }
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) .town-building-arrival {
+    transform-origin: center bottom;
+    animation: town-building-arrive calc(560ms * var(--effect-speed-scale, 1)) cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:is([data-design="sunset"], [data-design="plaza"]) .town-building-arrival {
+        animation: none;
+    }
+}
+
+@media (min-width: 1200px) {
+    #status .winner-screen {
+        max-width: 1200px;
+        padding: 24px clamp(28px, 4vw, 56px) 28px;
+    }
+
+    #status .winner-screen .sunset-town {
+        max-width: 1080px;
+        margin: 24px auto;
+        padding: 18px 22px 20px;
+        border-radius: 20px;
+        box-shadow: inset 0 1px rgba(255, 242, 214, 0.24), 0 12px 30px rgba(8, 20, 28, 0.2);
+    }
+
+    #status .winner-screen .town-summary {
+        padding: 0 8px 8px;
+        font-size: 14px;
+    }
+
+    #status .winner-screen .town-street {
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px 14px;
+        padding: 12px 8px 20px;
+    }
+
+    #status .winner-screen .town-building,
+    #status .winner-screen .town-street > .town-building {
+        width: 100%;
+        max-width: 180px;
+        justify-self: center;
+    }
+
+    #status .winner-screen .town-landmark { width: 150px; }
+
+    #status .winner-screen .town-building .sunset-facility-art {
+        height: 96px;
+        margin-top: 6px;
+        filter: drop-shadow(0 5px 4px rgba(8, 20, 28, 0.24));
+    }
+}
+
+/* 状態メッセージも夕暮れテーマの配色で意味を伝える */
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) :is(.online-status, .online-game-status)[data-status-kind="waiting"] {
+    color: #765221;
+    border-color: rgba(184, 128, 51, 0.48);
+    background: linear-gradient(110deg, rgba(255, 239, 199, 0.94), rgba(250, 224, 176, 0.84));
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) :is(.online-status, .online-game-status)[data-status-kind="restore"] {
+    color: #285b61;
+    border-color: rgba(70, 137, 133, 0.45);
+    background: linear-gradient(110deg, rgba(216, 239, 226, 0.96), rgba(193, 226, 216, 0.86));
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) :is(.online-status, .online-game-status)[data-status-kind="success"] {
+    color: #315c47;
+    border-color: rgba(88, 144, 106, 0.45);
+    background: linear-gradient(110deg, rgba(225, 242, 214, 0.96), rgba(205, 231, 197, 0.88));
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) :is(.online-status, .online-game-status)[data-status-kind="error"] {
+    color: #843d42;
+    border-color: rgba(175, 83, 81, 0.48);
+    background: linear-gradient(110deg, rgba(250, 224, 209, 0.98), rgba(242, 205, 195, 0.9));
+}
+
+.card-category-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.card-family-mark {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border: 1.5px solid currentColor;
+    background: currentColor;
+    opacity: 0.82;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .online-status[data-status-kind] {
+    display: inline-block;
+    min-width: min(100%, 240px);
+    padding: 5px 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+}
+
+/* 施設カテゴリはカード色とは別の小さな形でも識別できる */
+.card-family-mark[data-category="農園"] { transform: rotate(45deg) scale(0.82); }
+.card-family-mark[data-category="畜産"] { border-radius: 50%; box-shadow: inset 0 0 0 2px #fff9ed; }
+.card-family-mark[data-category="工業"] {
+    border-radius: 1px;
+    background: repeating-linear-gradient(0deg, currentColor 0 2px, transparent 2px 4px);
+}
+.card-family-mark[data-category="飲食店"] {
+    width: 9px;
+    flex-basis: 9px;
+    border: 0;
+    background: linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px, currentColor 4px 6px, transparent 6px 7px, currentColor 7px 9px);
+}
+.card-family-mark[data-category="商店"] { clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); }
+.card-family-mark[data-category="特殊"] {
+    border: 0;
+    background: linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat,
+        linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+}
+.card-family-mark[data-category="海産"] {
+    border: 0;
+    background: linear-gradient(170deg, transparent 0 24%, currentColor 26% 40%, transparent 42% 57%, currentColor 59% 73%, transparent 75%);
+}
+.card-family-mark[data-category="大施設"],
+.card-family-mark[data-category="ランドマーク"] {
+    border-radius: 3px 3px 1px 1px;
+    clip-path: polygon(0 32%, 24% 32%, 24% 0, 45% 0, 45% 48%, 68% 48%, 68% 18%, 100% 18%, 100% 100%, 0 100%);
+}
+
+/* 購入候補は常時点滅させず、押せる状態を静かな縁取りで示す */
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-btn.can-afford {
+    animation: none;
+    border-color: #b28a4d;
+    box-shadow: inset 0 0 0 1px rgba(255, 249, 237, 0.72);
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .card-btn:disabled .sunset-facility-art {
+    filter: saturate(0.62) brightness(0.92);
+}
+
+@keyframes sunset-board-arrive {
+    from { opacity: 0.72; }
+    to { opacity: 1; }
+}
+
+/* タイトルから盤面へ視線をなめらかに移す。opacityのみで盤面の配置とsticky操作を保つ。 */
+html:is([data-design="sunset"], [data-design="plaza"]) #gameScreen[style*="display: block"] {
+    animation: sunset-board-arrive 260ms ease-out both;
+}
+
+/* クリームの面と深い藍の目で、施設カードと同じ夕暮れの配色に揃える。 */
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .dice-face {
+    box-sizing: content-box;
+    border: 2px solid #ad8147;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #fff9e9 0%, #f5e7c8 58%, #e8d2a9 100%);
+    box-shadow:
+        0 4px 0 #263b4c,
+        0 7px 12px rgba(6, 16, 25, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.94),
+        inset 0 0 0 2px rgba(255, 250, 231, 0.7);
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .dice-face .dot {
+    background: #263d50;
+    box-shadow: inset 0 1px 1px rgba(6, 18, 29, 0.28), 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+@keyframes sunset-dice-land {
+    0% {
+        opacity: 0.45;
+        transform: translateY(-12px) rotate(-10deg) scale(0.82);
+        box-shadow: 0 4px 0 #263b4c, 0 7px 12px rgba(6, 16, 25, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 0 2px rgba(255, 250, 231, 0.7);
+    }
+    68% {
+        opacity: 1;
+        transform: translateY(2px) rotate(2deg) scale(1.06);
+        box-shadow: 0 4px 0 #263b4c, 0 0 18px rgba(255, 208, 121, 0.68), 0 7px 12px rgba(6, 16, 25, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 0 2px rgba(255, 250, 231, 0.7);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) rotate(0) scale(1);
+        box-shadow: 0 4px 0 #263b4c, 0 7px 12px rgba(6, 16, 25, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 0 2px rgba(255, 250, 231, 0.7);
+    }
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #diceResult.dice-result-arrival .dice-face:not(.rolling) {
+    animation-name: sunset-dice-land;
+}
+@media (prefers-reduced-motion: reduce) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #diceResult.dice-result-arrival .dice-face:not(.rolling) { animation: none; }
+}
+
+@media (min-width: 900px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #buildMenu .build-card-section .card-grid {
+        padding: 12px;
+        border-radius: 16px;
+        background:
+            radial-gradient(ellipse at 50% 0%, rgba(232, 190, 123, 0.12), transparent 72%),
+            linear-gradient(135deg, rgba(238, 225, 191, 0.035), rgba(14, 36, 51, 0.1));
+        box-shadow: inset 0 1px rgba(255, 239, 204, 0.12);
+    }
+}
+
+@media (min-width: 1200px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body:has(#gameScreen[style*="display: block"]) {
+        max-width: 1440px;
+    }
+}
+
+/* Keep declining a rematch quieter than starting the next game. */
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .winner-rematch-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 20px;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .winner-rematch-actions .winner-primary-action {
+    width: min(100%, 420px);
+    flex: 0 1 420px;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .winner-rematch-actions .winner-secondary-action {
+    width: auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #c9d5d8;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+/* 狭い端末では名称を価格から独立させ、施設名と出目を途中で分断しない。 */
+@media (max-width: 360px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) .card-btn .card-btn-top {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) .card-btn .card-name {
+        width: 100%;
+        text-wrap: balance;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) .card-btn .card-cost {
+        align-self: flex-end;
+        margin-left: 0;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) .card-btn .card-top-strip {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 3px;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) .card-btn .card-dice-num {
+        white-space: nowrap;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) .card-btn .card-category-tag {
+        align-self: flex-end;
+        white-space: nowrap;
+    }
+}
+
+/* A waiting room is a set of seats, with a single status per player. */
+.room-market-symbol { width: 20px; height: 20px; vertical-align: middle; margin-right: 6px; }
+.room-seat-list { list-style: none; padding: 0; margin: 12px 0; }
+.room-seat-list .room-seat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    min-width: 0;
+}
+.room-seat-number { flex: 0 0 28px; text-align: center; font-variant-numeric: tabular-nums; }
+.room-seat-info { flex: 1; min-width: 0; }
+.room-seat-name { display: -webkit-box; max-height: 2.8em; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.room-seat-roles { display: flex; gap: 5px; margin-top: 4px; font-size: 11px; }
+.room-seat-state { flex: 0 0 auto; font-size: 12px; }
+.room-seat-remove { width: auto; min-width: 44px; min-height: 44px; }
+.room-setup-summary > summary { padding: 8px 0; cursor: pointer; }
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat-list .room-seat {
+    border: 0;
+    border-bottom: 1px solid rgba(208, 184, 139, 0.16);
+    background: transparent;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat-number {
+    display: grid;
+    place-items: center;
+    height: 28px;
+    border-radius: 50%;
+    background: #29465a;
+    color: #f6deb1;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat-roles > span {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #29465a;
+    color: #f0dfba;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="ready"] .room-seat-state { color: #b3d3b8; }
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="reconnecting"] .room-seat-state { color: #efc487; }
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="empty"] { opacity: 0.7; }
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat-remove {
+    border: 0;
+    background: transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    color: #c9d5d8;
+}
+@media (max-width: 360px) {
+    .room-seat-list .room-seat { flex-wrap: wrap; }
+    .room-seat-info { flex-basis: calc(100% - 38px); }
+    .room-seat-state { margin-left: 38px; }
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) #buildMenu .build-card-section > h4 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+@media (max-width: 899px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #players .player-box-self:not(.active) {
+        border-color: #526b7a;
+        box-shadow: none;
+    }
+}
+
+/* Once a room exists, keep its participants ahead of the title illustration. */
+html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(.room-share-panel) .title-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 0;
+    padding: 12px;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(.room-share-panel) .sunset-hero,
+html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(.room-share-panel) .title-logo-sub { display: none; }
+html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(.room-share-panel) .title-brand-mark { width: 36px; }
+html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(.room-share-panel) .title-header h1 { font-size: 22px; margin: 0; }
+html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(.room-share-panel) .title-buttons-row { width: auto; margin: 0; }
+html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(.room-share-panel) .rules-btn { min-height: 44px; padding: 6px 12px; white-space: nowrap; }
+html:is([data-design="sunset"], [data-design="plaza"]) .room-share-panel .room-seats {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 8px 0;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .room-share-panel .room-market-rule,
+html:is([data-design="sunset"], [data-design="plaza"]) .room-share-panel .room-setup-summary,
+html:is([data-design="sunset"], [data-design="plaza"]) .room-share-panel .room-host-controls {
+    border: 0;
+    border-top: 1px solid rgba(208, 184, 139, 0.16);
+    border-radius: 0;
+    background: transparent;
+    padding: 12px 0;
+    margin: 0;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .room-share-panel .room-id-display {
+    background: #203c50;
+    color: #f5d89b;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) .room-share-panel .room-id-copy-btn,
+html:is([data-design="sunset"], [data-design="plaza"]) .room-share-panel .room-qr-toggle {
+    background: #29465a;
+    color: #f0e6d1;
+    min-height: 44px;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) .card-dice-num { white-space: nowrap; flex-shrink: 0; }
+html:is([data-design="sunset"], [data-design="plaza"]) .card-category-tag { min-width: 0; }
+html:is([data-design="sunset"], [data-design="plaza"]) #onlineStatus { text-wrap: balance; }
+@media (max-width: 360px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) .tab-bar .tab-btn { width: auto; flex: 1 1 auto; }
+}
+/* Joining and waiting are distinct stages; leave restores the original forms. */
+html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .setting-section,
+html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .online-tabs,
+html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .online-readiness,
+html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > #onlineCreate,
+html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > #onlineJoin,
+html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(#onlineWaitingPanel .room-share-panel) #onlineResumeSection { display: none !important; }
+
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="preparing"] .room-seat-state,
+html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="empty"] .room-seat-state { color: #b4c1ca; }
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .room-ready-btn[data-ready="true"] {
+    background: #efc487;
+    color: #183045;
+    border: 1px solid #ffe1a6;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .room-ready-btn[data-ready="false"] {
+    background: #29465a;
+    color: #f0e6d1;
+}
+
+/* The entrance leads into the town; reference material remains a disclosure. */
+.title-world-guide > summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    list-style: none;
+}
+.title-world-guide > summary::-webkit-details-marker { display: none; }
+.title-world-guide > summary::after { content: "+"; margin-left: auto; }
+.title-world-guide[open] > summary::after { content: "−"; }
+.title-world-guide > summary:focus-visible { outline: 3px solid #efc487; outline-offset: 4px; }
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .title-about {
+    margin-top: 4px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #c2cdd4;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .tab-bar {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    gap: 8px;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .tab-btn {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    min-height: 44px;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .tab-btn.active {
+    border: 0;
+    border-bottom: 2px solid #efc487;
+    background: transparent;
+    box-shadow: none;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) :is(#tabStats, #tabTournament) {
+    flex-grow: 0.65;
+    color: #b5c2ca;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #tabContentLocal {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    padding-inline: 12px;
+}
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .legal-links {
+    border: 0;
+    margin-top: 0;
+    padding-top: 4px;
+}
+
+/* A continuous tabletop carries the town, dice and market; only cards have edges. */
+@media (min-width: 1200px) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #gameScreen {
+        background: radial-gradient(ellipse at 18% 16%, rgba(230, 185, 103, 0.11), transparent 48%),
+            linear-gradient(135deg, #28404a, #1d3441 56%, #172e3b);
+        border-color: rgba(214, 190, 146, 0.28);
+        box-shadow: inset 0 1px 0 rgba(255, 231, 184, 0.12), 0 16px 36px rgba(7, 18, 26, 0.2);
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #buildMenu,
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #buildMenu .build-section,
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #buildMenu .card-filter-bar,
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .game-action-panel {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #buildMenu .card-filter-bar {
+        border-bottom: 1px solid rgba(229, 203, 156, 0.2);
+        background: #213845;
+    }
+    html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #players .sunset-town {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+}
+
+/* Celebrations finish quickly, leaving the completed town calm and readable. */
+html:is([data-design="sunset"], [data-design="plaza"]) .town-street { position: relative; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-landmark-completion { animation: townLandmarkLight calc(850ms * var(--effect-speed-scale, 1)) ease-out both; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-building-landmark-arrival { animation: townLandmarkArrival calc(850ms * var(--effect-speed-scale, 1)) ease-out both; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-income-celebration { animation: townIncomeLight calc(700ms * var(--effect-speed-scale, 1)) ease-out both; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-construction-arrival { animation: townIncomeLight calc(650ms * var(--effect-speed-scale, 1)) ease-out both; }
+html:is([data-design="sunset"], [data-design="plaza"]) .town-event-caption {
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 16px);
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #213848;
+    color: #ffe3a6;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    pointer-events: none;
+    box-shadow: 0 3px 10px rgba(8, 18, 26, 0.3);
+}
+@keyframes townLandmarkLight {
+    0% { box-shadow: inset 0 0 0 1px rgba(255, 222, 150, 0), 0 0 0 rgba(255, 213, 119, 0); }
+    35% { box-shadow: inset 0 0 0 2px rgba(255, 222, 150, 0.9), 0 0 20px rgba(255, 213, 119, 0.28); }
+    100% { box-shadow: inset 0 0 0 1px rgba(255, 222, 150, 0), 0 0 0 rgba(255, 213, 119, 0); }
+}
+@keyframes townLandmarkArrival {
+    0% { transform: translateY(8px) scale(0.94); }
+    45% { transform: translateY(-3px) scale(1.04); }
+    100% { transform: translateY(0) scale(1); }
+}
+@keyframes townIncomeLight {
+    0%, 100% { filter: brightness(1); }
+    35% { filter: brightness(1.18); }
+}
+
+body.accessibility-reduced-motion :is(.town-landmark-completion, .town-building-landmark-arrival, .town-income-celebration, .town-construction-arrival) { animation: none !important; }
+body.accessibility-reduced-motion .town-landmark-completion { outline: 2px solid #efc487; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    :is(.town-landmark-completion, .town-building-landmark-arrival, .town-income-celebration, .town-construction-arrival) { animation: none !important; }
+    .town-landmark-completion { outline: 2px solid #efc487; outline-offset: 2px; }
+}

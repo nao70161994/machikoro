@@ -648,7 +648,172 @@ const CardTableLayout = (() => {
         observe(market);
         return Object.freeze({ refresh, syncLayout, setReadingSeat, destroy });
     }
-    return Object.freeze({ create, computePinwheelGeometry, marketScaleWithinHole, endColumnCandidates, railColumnCandidates, ownerColumnGap, retainLayoutScore, marketColumnCandidates, preferPinwheelScore });
+
+    // A side badge can identify a whole ragged collection without a panel.
+    // Screen-space, axis-aligned strokes never cross a card, market or badge.
+    function ownerGroupBracket(cards, label, obstacles, labels, bounds) {
+        if (!cards.length) return null;
+        const left = Math.min(...cards.map(rect => rect.left));
+        const right = Math.max(...cards.map(rect => rect.right));
+        const top = Math.min(...cards.map(rect => rect.top));
+        const bottom = Math.max(...cards.map(rect => rect.bottom));
+        const center = (label.left + label.right) / 2;
+        const side = center < left ? -1 : center > right ? 1 : 0;
+        if (!side) return null;
+        const edge = side < 0 ? left : right;
+        // Leave a quarter-pixel gap after the 1px stroke radius. CSS
+        // positions may round to a layout unit before SVG paints.
+        const x = edge + side * 2.25;
+        const y = Math.max(top, Math.min((label.top + label.bottom) / 2, bottom));
+        if (y < label.top || y > label.bottom) return null;
+        const start = side < 0 ? label.right : label.left;
+        if ((start - x) * side < 1.5 || Math.abs(start - x) > 64) return null;
+        const spine = [x, top, x, bottom];
+        const capTop = [x, top, edge + side * 1.25, top];
+        const capBottom = [x, bottom, edge + side * 1.25, bottom];
+        const connector = [start, y, x, y];
+        const intersects = (segment, rect) =>
+            Math.min(segment[0], segment[2]) - 1 < rect.right &&
+            Math.max(segment[0], segment[2]) + 1 > rect.left &&
+            Math.min(segment[1], segment[3]) - 1 < rect.bottom &&
+            Math.max(segment[1], segment[3]) + 1 > rect.top;
+        const segments = [spine, capTop, capBottom, connector];
+        const rects = [...obstacles, ...labels];
+        if (segments.some((segment, index) => rects.some(rect =>
+            !(index === 3 && rect === label) && intersects(segment, rect)))) return null;
+        if (segments.some(segment => Math.min(segment[0], segment[2]) - 2 < bounds.left ||
+            Math.max(segment[0], segment[2]) + 2 > bounds.right ||
+            Math.min(segment[1], segment[3]) - 2 < bounds.top ||
+            Math.max(segment[1], segment[3]) + 2 > bounds.bottom)) return null;
+        return segments;
+    }
+
+    // Keep an adjacent receipt pocket when the table has room. This is a
+    // placement hint only: full names and the final all-owner collision check
+    // remain authoritative. Never shrink a name or a card to make it fit.
+    function ownerReceiptSpace(anchor, bounds, obstacles, otherAnchors = []) {
+        const width = Math.max(36, Math.min(96, anchor.right - anchor.left));
+        const height = 26;
+        const overlap = (a, b) => a.left < b.right + 2 && a.right > b.left - 2 &&
+            a.top < b.bottom + 2 && a.bottom > b.top - 2;
+        for (const [left, top] of [[anchor.left, anchor.top - height - 4],
+            [anchor.left, anchor.bottom + 4], [anchor.left - width - 4, anchor.top], [anchor.right + 4, anchor.top]]) {
+            const rect = { left, top, right: left + width, bottom: top + height };
+            if (rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top && rect.bottom <= bounds.bottom &&
+                    !obstacles.some(obstacle => overlap(rect, obstacle)) &&
+                    otherAnchors.every(other => Math.hypot((rect.left + rect.right - anchor.left - anchor.right) / 2,
+                        (rect.top + rect.bottom - anchor.top - anchor.bottom) / 2) <=
+                        Math.hypot((rect.left + rect.right - other.left - other.right) / 2,
+                            (rect.top + rect.bottom - other.top - other.bottom) / 2))) return rect;
+        }
+        return null;
+    }
+
+    // Keep one receipt-height of room to competing facilities where possible:
+    // a future owner's full name must not consume this owner's only pocket.
+    // This ranks legal name candidates; it never relaxes collision or ownership.
+    function ownerReceiptScore(anchor, bounds, obstacles, competingCards, otherAnchors = []) {
+        const space = ownerReceiptSpace(anchor, bounds, obstacles, otherAnchors);
+        if (!space) return -1;
+        return Math.min(26, ...competingCards.map(card => Math.hypot(
+            Math.max(card.left - space.right, space.left - card.right, 0),
+            Math.max(card.top - space.bottom, space.top - card.bottom, 0))));
+    }
+
+    function ownerReceiptCandidateClear(anchor, bounds, obstacles, competingCards, otherAnchors, clearance) {
+        return ownerReceiptScore(anchor, bounds, obstacles, competingCards, otherAnchors) >= 26 &&
+            competingCards.every(card => Math.hypot(
+                Math.max(card.left - anchor.right, anchor.left - card.right, 0),
+                Math.max(card.top - anchor.bottom, anchor.top - card.bottom, 0)) >= anchor.bottom - anchor.top + clearance * 2);
+    }
+
+    function ownerReceiptSideCandidates(cards, width, height, bounds, gap) {
+        /** @type {[number, number][]} */
+        const candidates = [];
+        for (const card of cards) for (const left of [card.left - width - gap, card.right + gap]) {
+            for (const top of [card.top - 26, card.top + 26]) candidates.push([
+                Math.max(bounds.left + gap, Math.min(left, bounds.right - gap - width)),
+                Math.max(bounds.top + gap, Math.min(top, bounds.bottom - gap - height)),
+            ]);
+        }
+        return candidates;
+    }
+
+    // WebKit stores positioned offsets on a 1/64 CSS-pixel layout grid.
+    // Admit and rank the same local offsets which the name will actually use.
+    /** @returns {[number, number]} */
+    function snapOwnerPosition(position, origin) {
+        return [origin.left + Math.round((position[0] - origin.left) * 64) / 64,
+            origin.top + Math.round((position[1] - origin.top) * 64) / 64];
+    }
+
+    // Equivalent transformed edge distances may differ by floating-point noise.
+    // Normalize only that noise, then break ties geometrically; collision and
+    // ownership admission retain the measured card rectangles and the exact
+    // snapped position which the label will use for rendering.
+    function compareOwnerPlacementScores(a, b) {
+        return Math.round(a.score * 1e6) - Math.round(b.score * 1e6) ||
+            a.position[0] - b.position[0] || a.position[1] - b.position[1];
+    }
+
+    function buildNoticePosition(width, height, bounds, occupied, protectedRects, market, avoidMarket = false) {
+        const inset = 8;
+        const left = bounds.left + inset;
+        const right = bounds.right - inset - width;
+        const top = bounds.top + inset;
+        const bottom = bounds.bottom - inset - height;
+        const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
+        /** @type {[number, number][]} */
+        const candidates = [[right, bottom], [right, top], [left, top], [left, bottom]];
+        if (market && market.width > 0 && market.height > 0) {
+            const x = clamp((market.left + market.right - width) / 2, left, right);
+            for (const y of [(market.top + market.bottom - height) / 2, market.top + 4, market.bottom - height - 4]) {
+                candidates.push([x, clamp(y, top, bottom)]);
+            }
+        }
+        const fits = ([x, y]) => x >= left && x <= right && y >= top && y <= bottom;
+        const overlap = ([x, y], rect) => Math.max(0, Math.min(x + width + 2, rect.right) - Math.max(x - 2, rect.left)) *
+            Math.max(0, Math.min(y + height + 2, rect.bottom) - Math.max(y - 2, rect.top));
+        let available = candidates.filter(fits);
+        if (avoidMarket && market?.width > 0 && market?.height > 0) {
+            // On a portrait camera the transformed shelf can fill the center.
+            // Search its outer edges before selecting a spot that would hide
+            // the notice. Do not sacrifice the bought card or critical controls.
+            const obstacles = [market, ...protectedRects].filter(rect => rect.right > bounds.left &&
+                rect.left < bounds.right && rect.bottom > bounds.top && rect.top < bounds.bottom);
+            // Any free rectangle can slide to an edge of the viewport or to
+            // a protected boundary. Consider both axes at each such corner.
+            const xs = new Set([left, right]);
+            const ys = new Set([top, bottom]);
+            for (const rect of obstacles) {
+                xs.add(rect.left - width - 2); xs.add(rect.right + 2);
+                ys.add(rect.top - height - 2); ys.add(rect.bottom + 2);
+            }
+            const outsideShelf = [...available];
+            for (const y of ys) for (const x of xs) outsideShelf.push([x, y]);
+            const safeOutsideShelf = outsideShelf.filter(position => fits(position) &&
+                obstacles.every(rect => overlap(position, rect) === 0));
+            if (safeOutsideShelf.length) available = safeOutsideShelf;
+        }
+        const clear = available.find(position => [...occupied, ...protectedRects].every(rect => overlap(position, rect) === 0));
+        if (clear) return { left: clear[0], top: clear[1] };
+        // When the table has no empty pocket, preserve the purchased facility,
+        // owner names and market controls before considering other card space.
+        const safe = available.filter(position => protectedRects.every(rect => overlap(position, rect) === 0));
+        const ranked = (safe.length ? safe : available).map(position => ({ position,
+            score: occupied.reduce((sum, rect) => sum + overlap(position, rect), 0) +
+                protectedRects.reduce((sum, rect) => sum + overlap(position, rect) * 100, 0) }));
+        ranked.sort((a, b) => a.score - b.score);
+        const position = ranked[0]?.position || [Math.max(left, right), Math.max(top, bottom)];
+        return { left: position[0], top: position[1] };
+    }
+
+    return Object.freeze({
+        create, computePinwheelGeometry, marketScaleWithinHole, endColumnCandidates,
+        railColumnCandidates, ownerColumnGap, retainLayoutScore, marketColumnCandidates, preferPinwheelScore,
+        ownerGroupBracket, ownerReceiptSpace, ownerReceiptScore, ownerReceiptCandidateClear,
+        ownerReceiptSideCandidates, snapOwnerPosition, compareOwnerPlacementScores, buildNoticePosition,
+    });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = CardTableLayout;

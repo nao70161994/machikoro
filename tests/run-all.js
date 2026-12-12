@@ -835,11 +835,22 @@ if (mode !== 'all' && !Object.prototype.hasOwnProperty.call(TEST_GROUPS, mode)) 
     process.exit(1);
 }
 
+const flags = process.argv.slice(3);
+const afterUnit = flags.includes('--after-unit');
+if (flags.some(flag => !['--after-unit', '--list'].includes(flag)) ||
+        (afterUnit && !['pwa', 'online'].includes(mode))) {
+    throw new Error('Unexpected test runner options');
+}
+const alreadyRun = new Set(afterUnit ? TEST_GROUPS.unit : []);
 const testFiles = mode === 'all'
-    ? [...TEST_GROUPS.unit, ...TEST_GROUPS.sim]
-    : TEST_GROUPS[mode];
+    ? [...new Set(Object.values(TEST_GROUPS).flat())]
+    : TEST_GROUPS[mode].filter(file => !alreadyRun.has(file));
 
 async function main() {
+    if (flags.includes('--list')) {
+        console.log(JSON.stringify(testFiles));
+        return;
+    }
     const env = mode === 'cpu-smoke'
         ? Object.assign({}, process.env, { MACHIKORO_CPU_SMOKE: '1' })
         : process.env;

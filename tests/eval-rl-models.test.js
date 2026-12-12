@@ -23,6 +23,13 @@ const {
     renderMarkdown,
 } = require('../scripts/eval-rl-models.js');
 
+runTest('全席RLを順位評価に混入させずキャッシュ再利用前に検出する', () => {
+    for (const evaluate of [evaluateModelSpecs, evaluateModelSpecsParallel]) {
+        assert.throws(() => evaluate([], { lineups: [['rl', 'normal'], ['rl', 'rl', 'rl']] }), /self-play/);
+        assert.throws(() => evaluate([], { opponents: ['rl'] }), /self-play/);
+    }
+});
+
 runTest('eval-rl-models は評価モデルのSHA-256を記録する', () => {
     const modelPath = path.join(__dirname, '..', 'models', 'rl_model', 'portfolio', 'seed71-top3.browser.json');
     const hash = modelSha256(modelPath);

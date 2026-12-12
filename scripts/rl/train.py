@@ -34,6 +34,10 @@ from scripts.rl.game_env import (
 )
 from scripts.rl.encode import encode_state, encode_state_v2, action_mask, state_dim_for_player_count, STATE_DIM_4P
 from scripts.rl.agent import RLAgent
+from scripts.rl.js_eval_metrics import (
+    _parse_js_eval_lineups, _validate_js_eval_opponents, _score_js_entries,
+    _format_js_eval_summary, summarize_js_entry,
+)
 from scripts.rl.network import SchemaVersionError, softmax
 from scripts.rl.cards import (
     NUM_CARDS, CARD_NAMES, CARD_INDEX, CARD_DEF, LANDMARK_ORDER, LANDMARK_COSTS,
@@ -1317,15 +1321,6 @@ def _parse_csv_list(value):
     return [item for item in (value or '').split(',') if item]
 
 
-def _parse_js_eval_lineups(value):
-    lineups = []
-    for part in (value or "").split(";"):
-        lineup = [item.strip() for item in part.split(",") if item.strip()]
-        if len(lineup) >= 2 and "rl" in lineup:
-            lineups.append(lineup)
-    return lineups
-
-
 def _parse_training_opponents(value):
     entries = []
     for part in (value or "").split(","):
@@ -1550,40 +1545,6 @@ def _build_metrics_summary_command(metrics_csv, output_path, options=None):
     if options.get("config_index_csv"):
         command.extend(["--config-index-csv", str(options["config_index_csv"])])
     return command
-
-
-def _score_js_entries(js_entries, weights_text="", draw_penalty=0.25, exhausted_penalty=0.01):
-    weights = {}
-    for part in (weights_text or "").split(","):
-        if not part:
-            continue
-        key, _, value = part.partition("=")
-        try:
-            weights[key] = float(value)
-        except (TypeError, ValueError):
-            continue
-    if not js_entries:
-        return None
-    total_score = 0.0
-    total_weight = 0.0
-    for entry in js_entries:
-        opponent = entry.get("opponent", "")
-        result = entry.get("result", {}) or {}
-        games = result.get("games", 0) or 0
-        wins = result.get("wins", {}) or {}
-        rl_wins = wins.get("rl", 0)
-        lineup = entry.get("lineup") or result.get("players") or ["rl", opponent]
-        opp_wins = sum(wins.get(player, 0) for player in set(lineup) if player != "rl")
-        draws = max(0, games - rl_wins - opp_wins)
-        draw_rate = (draws / games) if games > 0 else 0.0
-        win_rate = (rl_wins / games) if games > 0 else 0.0
-        exhausted = result.get("exhausted", 0) or 0
-        weight = weights.get(opponent, 1.0)
-        total_score += (win_rate - draw_rate * draw_penalty - exhausted * exhausted_penalty) * weight
-        total_weight += weight
-    if total_weight <= 0:
-        return None
-    return total_score / total_weight
 
 
 def _fallback_checkpoint_score(wr_rnd, wr_normal, wr_strong, wr_expert):
@@ -1895,67 +1856,6 @@ def _write_metrics_summary(metrics_csv, output_path, options=None):
     return output_path
 
 
-def _format_js_eval_summary(entries):
-    if not entries:
-        return "js=n/a"
-    parts = []
-    for entry in entries:
-        summary = {
-            "opponent": entry.get("opponent"),
-            "result": entry.get("result", {}),
-        }
-        result = summary["result"]
-        games = result.get("games", 0) or 0
-        wins = result.get("wins", {})
-        rl_wins = wins.get("rl", 0)
-        rate = (rl_wins / games) if games > 0 else 0.0
-        lineup = entry.get("lineup") or result.get("players") or ["rl", summary["opponent"]]
-        opponent_wins = sum(wins.get(player, 0) for player in set(lineup) if player != "rl")
-        draws = max(0, games - rl_wins - opponent_wins)
-        draw_rate = (draws / games) if games > 0 else 0.0
-        exhausted = result.get("exhausted", 0)
-        avg_turns = result.get("averageTurns", 0) or 0.0
-        match_log = result.get("matchLog", []) or []
-        rl_first_games = rl_first_wins = 0
-        rl_second_games = rl_second_wins = 0
-        seat_games = {}
-        seat_wins = {}
-        for match in match_log:
-            lineup = match.get("lineup", []) or []
-            try:
-                rl_seat = lineup.index("rl")
-            except (AttributeError, ValueError):
-                rl_seat = -1
-            if rl_seat >= 0:
-                seat_games[rl_seat] = seat_games.get(rl_seat, 0) + 1
-                if match.get("winnerDifficulty") == "rl":
-                    seat_wins[rl_seat] = seat_wins.get(rl_seat, 0) + 1
-            if rl_seat == 0:
-                rl_first_games += 1
-                if match.get("winnerDifficulty") == "rl":
-                    rl_first_wins += 1
-            elif rl_seat == 1:
-                rl_second_games += 1
-                if match.get("winnerDifficulty") == "rl":
-                    rl_second_wins += 1
-        first_rate = (rl_first_wins / rl_first_games) if rl_first_games > 0 else 0.0
-        second_rate = (rl_second_wins / rl_second_games) if rl_second_games > 0 else 0.0
-        seat_text = f"f{first_rate:.0%}/s{second_rate:.0%}"
-        if len(lineup) > 2:
-            seat_text = ",".join(
-                f"p{index}={(seat_wins.get(index, 0) / seat_games[index]):.0%}"
-                for index in sorted(seat_games)
-                if seat_games[index] > 0
-            ) or seat_text
-        parts.append(
-            f"{summary['opponent']}={rate:.0%}"
-            f"({seat_text}/d{draw_rate:.0%})"
-            f"/{exhausted}"
-            f"@{avg_turns:.1f}"
-        )
-    return "js=" + " ".join(parts)
-
-
 def _build_metrics_rows(
     game_i, epsilon, wr_rnd, wr_weak, wr_normal, wr_strong, wr_expert, wr_pool,
     train_wr, avg_pl, avg_vl, avg_adv, js_entries, metadata=None
@@ -2004,37 +1904,16 @@ def _build_metrics_rows(
     }
     rows = [dict(base)]
     for entry in js_entries or []:
-        result = entry.get("result", {})
-        games = result.get("games", 0) or 0
-        wins = result.get("wins", {})
-        rl_wins = wins.get("rl", 0)
-        opponent = entry.get("opponent", "")
-        lineup = entry.get("lineup") or result.get("players") or ["rl", opponent]
-        opponent_wins = sum(wins.get(player, 0) for player in set(lineup) if player != "rl")
-        draws = max(0, games - rl_wins - opponent_wins)
-        match_log = result.get("matchLog", []) or []
-        rl_first_games = rl_first_wins = 0
-        rl_second_games = rl_second_wins = 0
-        for match in match_log:
-            lineup = match.get("lineup", []) or []
-            rl_seat = lineup.index("rl") if isinstance(lineup, list) else -1
-            if rl_seat == 0:
-                rl_first_games += 1
-                if match.get("winnerDifficulty") == "rl":
-                    rl_first_wins += 1
-            elif rl_seat == 1:
-                rl_second_games += 1
-                if match.get("winnerDifficulty") == "rl":
-                    rl_second_wins += 1
+        summary = summarize_js_entry(entry)
         row = dict(base)
         row.update({
-            "js_opponent": opponent,
-            "js_win_rate": (rl_wins / games) if games > 0 else 0.0,
-            "js_first_rate": (rl_first_wins / rl_first_games) if rl_first_games > 0 else 0.0,
-            "js_second_rate": (rl_second_wins / rl_second_games) if rl_second_games > 0 else 0.0,
-            "js_draw_rate": (draws / games) if games > 0 else 0.0,
-            "js_exhausted": result.get("exhausted", 0),
-            "js_avg_turns": result.get("averageTurns", 0),
+            "js_opponent": summary.opponent,
+            "js_win_rate": summary.win_rate,
+            "js_first_rate": summary.seat_rates.get(0, 0.0),
+            "js_second_rate": summary.seat_rates.get(1, 0.0),
+            "js_draw_rate": summary.draw_rate,
+            "js_exhausted": summary.exhausted,
+            "js_avg_turns": summary.average_turns,
         })
         rows.append(row)
     return rows
@@ -2078,6 +1957,7 @@ def eval_vs_js_cpu(model_path, opponents, games=10, max_steps=5000, lineups=None
     lineups = lineups or []
     if games <= 0 or (not opponents and not lineups):
         return []
+    _validate_js_eval_opponents(opponents, lineups)
     browser_path = model_path + ".browser.json"
     export_checkpoint(model_path + ".npz", browser_path, fmt="json")
     command = [
@@ -2385,6 +2265,8 @@ def main():
     print(f"学習開始: {args.games} ゲーム, hidden={args.hidden}, lr={args.lr}, run={args.run_label}{oracle_text}{seed_text}{player_count_text}")
     js_eval_opponents = _parse_csv_list(args.js_eval_opponents)
     js_eval_lineups = _parse_js_eval_lineups(args.js_eval_lineups)
+    if args.js_eval_games > 0:
+        _validate_js_eval_opponents(js_eval_opponents, js_eval_lineups)
     js_eval_label = args.js_eval_lineups if js_eval_lineups else ",".join(js_eval_opponents)
     train_opponents = _parse_training_opponents(args.train_opponents)
     reward_config = {

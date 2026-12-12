@@ -83,6 +83,15 @@ const PendingActionQueue = Object.freeze({
         return entries;
     },
 
+    // The end-of-turn decision is never part of the serialized queue.
+    // Do not repair a deferred queue until that decision has been resolved.
+    resolutionOrder(game, contract, priority) {
+        if (game && game[priority.field]) {
+            return [{ action: priority.action, field: priority.field, count: 1 }];
+        }
+        return PendingActionQueue.group(PendingActionQueue.ensure(game, contract));
+    },
+
     serialize(game, contract) {
         return PendingActionQueue.ensure(game, contract)
             .map(entry => ({ action: entry.action, field: entry.field }));

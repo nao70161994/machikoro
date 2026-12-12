@@ -29,6 +29,22 @@ const {
     printDifficultyLadder,
 } = require(path.join(__dirname, '..', 'scripts', 'selfplay.js'));
 
+runTest('最終ステップで決着した試合は通常版・軽量版とも枯渇扱いせず次の評価を続ける', () => {
+    const players = ['weak', 'weak'];
+    const options = { seed: 1, difficulties: players };
+    for (const simulate of [simulateGame, simulateGameLightweight]) {
+        const unfinished = simulate({ ...options, maxSteps: 257 });
+        assert.strictEqual(unfinished.winner, -1);
+        assert.strictEqual(unfinished.exhausted, true);
+        const finished = simulate({ ...options, maxSteps: 258 });
+        assert.strictEqual(finished.winner, 0);
+        assert.strictEqual(finished.exhausted, false);
+    }
+    const series = runSeries({ games: 2, players, seed: 1, maxSteps: 258, abortOnExhaustion: true });
+    assert.strictEqual(series.games, 2);
+    assert.strictEqual(series.matchLog[0].exhausted, false);
+});
+
 runTest('selfplayはlive強CPUの性能方針を評価用optionで明示できる', () => {
     const players = createPlayers(loadRuntime(), ['strong', 'normal'], {
         strongSimulationMode: 'realtime',

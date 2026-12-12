@@ -380,3 +380,25 @@ assert.strictEqual(UiLogDisplay.projectHistoryActors([
     { type: 'gain', message: '🌾 街の主の麦畑発動 → +2コイン' },
 ], display, { players: [{ name: '街' }, { name: '街の主' }, { name: '街の主' }] })[1].turnActor,
 undefined);
+
+{
+    const history = UiLogDisplay.createTownCoinHistory(display);
+    const container = {};
+    const session = {};
+    const game = { players: [{ name: 'A' }, { name: 'B' }], currentPlayerIndex: 0, turnCount: 1, log: [] };
+    const read = (replaying = false) => history.read(container, game, session, replaying);
+    assert.strictEqual(read(), null);
+    const income = { type: 'gain', message: 'Aの麦畑発動 → +1コイン' };
+    const transfer = { type: 'lose', message: 'Bのカフェ発動 → 2コイン獲得' };
+    game.log.push(income, transfer, income);
+    assert.deepStrictEqual(read().map(({ index, subject, amount, transfer }) => [index, subject, amount, transfer]), [
+        [0, '麦畑', 2, false], [1, 'カフェ', 2, true],
+    ]);
+    assert.deepStrictEqual(read(), [], '同じログを描画しても既存の演出を消さない');
+    assert.strictEqual(history.read({}, game, session, false), null, '別の盤面は履歴を引き継がない');
+    game.log[0] = transfer;
+    assert.strictEqual(read(), null, '同じ長さのログが置き換われば演出を消す');
+    assert.strictEqual(read(true), null);
+    game.log.push(income);
+    assert.strictEqual(read(), null, '復元直後の差分は再生しない');
+}

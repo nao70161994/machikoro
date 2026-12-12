@@ -1,5 +1,13 @@
 'use strict';
 
+function leaveRoomMembership(socket, roomId) {
+    if (typeof socket.leave === 'function') socket.leave(roomId);
+    if (socket.roomId === roomId) {
+        socket.roomId = null;
+        socket.playerIndex = null;
+    }
+}
+
 function makeRoomSocketRuntime({
     defaultIo,
     emitAppError,
@@ -33,11 +41,7 @@ function makeRoomSocketRuntime({
         const oldSocket = defaultIo.sockets.sockets.get(socketId);
         if (!oldSocket) return;
         emitAppError(oldSocket, message);
-        oldSocket.leave(roomId);
-        if (oldSocket.roomId === roomId) {
-            oldSocket.roomId = null;
-            oldSocket.playerIndex = null;
-        }
+        leaveRoomMembership(oldSocket, roomId);
     }
 
     function detachExistingPlayerSocket(room, roomId, playerIndex, newSocketId) {
@@ -69,3 +73,4 @@ function makeRoomSocketRuntime({
 }
 
 module.exports = makeRoomSocketRuntime;
+module.exports.leaveRoomMembership = leaveRoomMembership;

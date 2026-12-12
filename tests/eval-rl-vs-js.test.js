@@ -73,6 +73,40 @@ function buildRlModel(overrides = {}) {
     };
 }
 
+runTest('全席RLの自己対戦は対JS勝率を出さず席別成績を示す', () => {
+    const entries = evaluateRlVsJs({
+        rlModelData: buildRlModel(),
+        games: 1,
+        maxSteps: 0,
+        lineups: [['rl', 'rl']],
+    });
+    assert.strictEqual(entries[0].opponent, 'self-play');
+    for (const lineup of [['rl', 'rl'], ['rl', 'rl', 'rl']]) {
+        const entry = {
+            lineup,
+            result: {
+                games: 1,
+                wins: { rl: 1 },
+                matchLog: [{ lineup, winnerIndex: 1, winnerDifficulty: 'rl' }],
+            },
+        };
+        const summary = summarizeEvaluationEntry(entry);
+        assert.strictEqual(summary.rlWinRate, null);
+        assert.strictEqual(summary.draws, 0);
+        assert.strictEqual(summary.rlSeatWinRatesByIndex[1], 1);
+        const lines = [];
+        const realLog = console.log;
+        try {
+            console.log = line => lines.push(line);
+            printEvaluation([entry]);
+        } finally {
+            console.log = realLog;
+        }
+        assert.match(lines[0], /self-play.*seat/);
+        assert.doesNotMatch(lines[0], /undefined|winRate=/);
+    }
+});
+
 runTest('parseArgs は RL vs JS 評価 CLI 引数を解釈する', () => {
     const args = parseArgs(['--model', 'tmp/model.json', '--games', '6', '--seed', '9', '--max-steps', '7000', '--format', 'json', '--progress-every', '10', '--abort-on-exhaustion', '--shared-seeds', '--paired-seats', '--opponents', 'strong,expert', '--lineups', 'rl,weak,normal,strong;rl,normal,normal,strong']);
     assert.strictEqual(args.modelPath, 'tmp/model.json');

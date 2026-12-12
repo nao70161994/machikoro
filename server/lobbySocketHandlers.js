@@ -1,3 +1,4 @@
+const { leaveRoomMembership } = require('./roomSocketRuntime');
 const { planCreateRoomAdmission, planJoinRoomAdmission } = require('./lobbyAdmission');
 
 function registerLobbySocketHandlers(socket, dependencies) {
@@ -192,10 +193,8 @@ function registerLobbySocketHandlers(socket, dependencies) {
         room.lastTouchedAt = now();
         const targetSocket = target.id && io.sockets?.sockets?.get(target.id);
         if (targetSocket) {
-            targetSocket.roomId = null;
-            targetSocket.playerIndex = null;
             emitAppError(targetSocket, 'ホストが待機室から外しました');
-            if (typeof targetSocket.leave === 'function') targetSocket.leave(roomId);
+            leaveRoomMembership(targetSocket, roomId);
             if (typeof targetSocket.disconnect === 'function') targetSocket.disconnect(true);
         }
         io.to(roomId).emit('playerList', buildPlayerList(room), buildLobbyState(room));

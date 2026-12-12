@@ -359,6 +359,9 @@ const {
     limits: ROOM_LIFECYCLE_LIMITS,
     defaultRooms: rooms,
     pruneWaitingRoomReservations: pruneExpiredWaitingReservations,
+    expireWaitingRoom(roomId, room) {
+        detachRoomSockets(roomId, room, '待機室の有効期限が切れました。');
+    },
     isRoomConnected(room) {
         return Array.isArray(room.players) && room.players.some(player =>
             player && player.id && io.sockets.sockets.has(player.id)
