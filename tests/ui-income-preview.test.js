@@ -77,9 +77,10 @@ runTest('港は別候補として10以上のみ+2し13/14とマグロ別ダイ�
     approximately(tuna.mean, 7);
     assert.strictEqual(tuna.min, 2);
     assert.strictEqual(tuna.max, 12);
-    assert.strictEqual(ordinary.simulationCount, 121);
+    assert.strictEqual(ordinary.simulationCount, 21);
     approximately(ordinary.target.mean, 7 / 36);
     const harbor = helper.evaluate(game, { playerIndex: 0, rollerIndex: 0, diceCount: 2, harborBonus: true });
+    assert.strictEqual(harbor.simulationCount, 41);
     for (const dice of [10, 11, 12]) {
         assert.strictEqual(row(harbor, dice).effectiveDice, dice + 2);
         approximately(row(harbor, dice).target.mean, 7);
@@ -87,6 +88,24 @@ runTest('港は別候補として10以上のみ+2し13/14とマグロ別ダイ�
     assert.strictEqual(row(harbor, 9).effectiveDice, 9);
     approximately(harbor.target.mean, 7 / 6);
     assert.strictEqual(helper.evaluate(game, { playerIndex: 0, rollerIndex: 0, harborBonus: true }).reason, 'harbor-unavailable');
+});
+
+runTest('別の席のマグロ漁船も発動する出目だけ別ダイスを試算し、休業解除では振らない', () => {
+    const { game, helper, runtime, card } = fixture(2);
+    const owner = game.players[1];
+    owner.landmarks[runtime.LANDMARK_NAMES.HARBOR] = true;
+    owner.cards = [card('マグロ漁船'), card('マグロ漁船')];
+    const evaluate = diceCount => helper.evaluate(game, { playerIndex: 1, rollerIndex: 0, diceCount });
+    assert.strictEqual(evaluate(1).simulationCount, 6);
+    const active = evaluate(2);
+    assert.strictEqual(active.simulationCount, 21);
+    approximately(row(active, 12).target.mean, 14);
+    owner.makeDormant(owner.cards[0]);
+    approximately(row(evaluate(2), 12).target.mean, 7);
+    owner.makeDormant(owner.cards[1]);
+    const sleeping = evaluate(2);
+    assert.strictEqual(sleeping.simulationCount, 11);
+    assert.strictEqual(row(sleeping, 12).target.mean, 0);
 });
 
 runTest('選択効果は未解決と注記し旧pendingを混ぜず即時収支だけを返す', () => {
@@ -185,6 +204,31 @@ runTest('モール建設時の高級フレンチと会員制BARは架空の加�
         assert.strictEqual(result.combos.filter(item => item.name === name).length, 1);
         assert.ok(result.combos.every(item => item.condition && item.next === undefined));
     }
+});
+
+runTest('港がない間はモールで寿司屋の収入が増えず、港の建設で発動する', () => {
+    const { game, runtime, helper, card } = fixture(2);
+    const { STATION, SHOPPING_MALL, HARBOR } = runtime.LANDMARK_NAMES;
+    game.phase = runtime.GAME_PHASES.BUILD;
+    const owner = game.currentPlayer();
+    owner.cards = [card('寿司屋'), card('サンマ漁船')];
+    owner.coins = 40;
+    game.players[1].coins = 10;
+    const forecast = (name, landmark = true) => helper.compareBuild(game, name, landmark, STATION);
+    const mall = forecast(SHOPPING_MALL);
+    assert.ok(!mall.combos.some(item => item.name === '寿司屋' && item.next > 0));
+    assert.strictEqual(mall.scenarios[1].next, 0);
+    owner.landmarks[SHOPPING_MALL] = true;
+    assert.ok(!forecast('寿司屋', false).combos.some(item => item.next > 0));
+    const harbor = forecast(HARBOR);
+    assert.deepStrictEqual(harbor.combos, [
+        { name: '寿司屋', previous: 0, next: 4 },
+        { name: 'サンマ漁船', previous: 0, next: 3 },
+    ]);
+    approximately(harbor.scenarios[1].next, 4 / 6);
+    owner.landmarks[SHOPPING_MALL] = false;
+    owner.landmarks[HARBOR] = true;
+    assert.deepStrictEqual(forecast(SHOPPING_MALL).combos, [{ name: '寿司屋', previous: 3, next: 4 }]);
 });
 
 runTest('同じ出目で複数の選択が発生するときは取得順に未解決の効果を表示する', () => {

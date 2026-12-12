@@ -159,6 +159,10 @@ test('市場の絞込・目標・ガイド・ログは補助パネルを重ね�
     await page.locator('#cardboardMarketClose').click();
     await guide.locator('summary').click();
     await expect(guide).toHaveAttribute('open', '');
+    await guide.locator('summary').focus();
+    await page.evaluate(() => render());
+    await expect(guide.locator('summary')).toBeFocused();
+    await expect(guide).toHaveAttribute('open', '');
     await expect(goals).not.toHaveAttribute('open', '');
     await page.locator('#cardboardMoreMenu > summary').click();
     await page.locator('#cardboardLogToggle').click();

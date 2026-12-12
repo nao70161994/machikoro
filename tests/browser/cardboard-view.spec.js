@@ -2505,6 +2505,26 @@ test('出目予測と市場詳細の建設試算は確定状態を変えず、�
     expect(await state(page)).toEqual(before);
 });
 
+test('港がない寿司屋はモールで増収せず港の建設試算で発動する', async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 2, false);
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.currentPlayer().cards = [createCardByName('寿司屋')];
+        game.rollDice(4);
+        render();
+    });
+    const market = page.locator('#cardboardMarketDialog');
+    if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
+    await page.locator('#cardboardMarketLandmarksTab').click();
+    const preview = page.locator('#cardDetailBody .build-forecast');
+    await market.locator('.compact-market-detail[data-landmark-name="ショッピングモール"]').click();
+    await expect(preview).toBeVisible();
+    await expect(preview).not.toContainText('寿司屋の発動額');
+    await page.keyboard.press('Escape');
+    await market.locator('.compact-market-detail[data-landmark-name="港"]').click();
+    await expect(preview).toContainText('寿司屋の発動額（1枚） 0 → 3');
+});
+
 test('席の顔と建設状況は10人の所有者に一致し街の発展と表示設定に追従する', async ({ page }) => {
     await prepare(page, { width: 390, height: 844 }, 10, false);
     const town = page.locator('#cardboardBoard');
