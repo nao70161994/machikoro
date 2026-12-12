@@ -1981,7 +1981,8 @@ function _savePendingOutboundAction(action, data) {
         session.myOriginalPlayerIndex,
         session.myRoomId,
         seq,
-        clientActionId
+        clientActionId,
+        session.gameGeneration
     );
     const memoryKey = _normalizeOnlineRoomId(entry.roomId) || '';
     _pendingOutboundState.store(entry, memoryKey);
@@ -2102,6 +2103,7 @@ function _clearPendingOutboundAction(roomId = onlineSessionSnapshot().myRoomId) 
 
 function _pendingOutboundActionBelongsToCurrentSession(entry, options = {}) {
     return OnlinePayload.pendingBelongsToSession(entry, onlineSessionSnapshot().myRoomId, Object.assign({
+        gameGeneration: onlineSessionSnapshot().gameGeneration,
         normalizeRoomId: _normalizeOnlineRoomId,
     }, options));
 }
@@ -2449,6 +2451,7 @@ function _flushOnlineRestoreEvents(generation, restoredThroughSeq, handlers) {
 function _appendPendingForRestore(actionLog, pending) {
     return OnlinePayload.appendPendingForRestore(actionLog, pending, {
         currentRoomId: onlineSessionSnapshot().myRoomId,
+        gameGeneration: onlineSessionSnapshot().gameGeneration,
         normalizeRoomId: _normalizeOnlineRoomId,
     });
 }
@@ -2458,6 +2461,7 @@ function _canResendPendingOutboundAction(pending) {
     const session = onlineSessionSnapshot();
     return OnlinePayload.canResendPendingOutboundAction(pending, {
         currentRoomId: session.myRoomId,
+        gameGeneration: onlineSessionSnapshot().gameGeneration,
         normalizeRoomId: _normalizeOnlineRoomId,
         game: gameState.game,
         originalPlayerIndex: session.myOriginalPlayerIndex,
@@ -2530,27 +2534,8 @@ function _setOnlineHostState(hostPlayerIndex) {
 }
 
 function _persistOnlineHostState(hostPlayerIndex, hostEpoch) {
-    const restoreMetadata = /** @type {any} */ (globalThis).OnlineRestoreMetadata;
-    const runtimeSession = onlineSessionSnapshot();
-    const session = _readOnlineStorageJson(ONLINE_SESSION_STORAGE_KEY, null);
-    if (session && typeof session === 'object') {
-        session.isRoomHost = runtimeSession.isRoomHost;
-        session.reconnectToken = runtimeSession.reconnectToken || session.reconnectToken || '';
-        _writeOnlineSessionStorageJson(session, session.roomId || runtimeSession.myRoomId);
-    }
-    try {
-        if (_isOnlineRestoreBundleIncomplete()) return;
-        const gameStartPayload = _readOnlineGameStartPayload();
-        if (gameStartPayload) {
-            if (Number.isInteger(hostPlayerIndex)) {
-                gameStartPayload.hostPlayerIndex = hostPlayerIndex;
-            }
-            gameStartPayload.hostEpoch = restoreMetadata.isNonnegativeSafeInteger(hostEpoch)
-                ? hostEpoch
-                : restoreMetadata.incrementEpoch(gameStartPayload.hostEpoch);
-            _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.gameStart, gameStartPayload);
-        }
-    } catch (_) {}
+    onlineStorage.persistHostState(onlineSessionSnapshot(), hostPlayerIndex, hostEpoch,
+        /** @type {any} */ (globalThis).OnlineRestoreMetadata);
 }
 
 const onlineInboundActionRuntime = OnlineInboundActionRuntime.createRuntime({
@@ -2738,6 +2723,7 @@ function initSocket() {
         applyReconnectStatus: event => {
             _applyOnlineReconnectLifecycleStatusEffectAuthority(event);
         },
+        setGameGeneration: value => onlineComposition.sessionState.setGameGeneration(value),
         calculateRank: (gameStartPayload, stateSnapshot, actionLog) =>
             _onlineRestoreRank(gameStartPayload, stateSnapshot, actionLog),
         clearRestoreBundleIncomplete: () => _clearOnlineRestoreBundleIncomplete(),
@@ -2772,7 +2758,11 @@ function initSocket() {
             ),
         pendingMatchesAccepted: (reference, pending) =>
             _acceptedClientActionMatchesPending(reference, pending),
-        readActionLog: () => _readOnlineActionLog(),
+        readActionLog: incoming => {
+            const stored = _readOnlineGameStartPayload();
+            return (stored?.gameGeneration ?? 0) === (incoming.gameGeneration ?? 0)
+                ? _readOnlineActionLog() : [];
+        },
         readLocalBundle: () => _readLocalRestoreBundle(),
         readPending: () => _readPendingOutboundAction(),
         readRestoreQueue: () => _readOnlineRestoreEventQueue(),
@@ -2828,11 +2818,7 @@ function initSocket() {
         },
         canResendPending: pending => _canResendPendingOutboundAction(pending),
         clearPending: () => _clearPendingOutboundAction(),
-        emitAction: (pending, targetSocket) => onlineSocketEffects.gameAction({
-            action: pending.action,
-            data: pending.data,
-            clientActionId: pending.clientActionId,
-        }, targetSocket),
+        emitAction: emitPendingOnlineAction,
         flushRestoreEvents: (generation, sequence, handlers) =>
             _flushOnlineRestoreEvents(generation, sequence, handlers),
         focusGame: () => UiScreenFocus.focusGameOrPending(document, {
@@ -3373,6 +3359,22 @@ function restoreOnlineSnapshot(state) {
     });
 }
 
+function emitPendingOnlineAction(pending, targetSocket) {
+    const encodedWire = encodeOnlineGameSchemaAction({
+        action: pending.action,
+        data: pending.data,
+        clientActionId: pending.clientActionId,
+        gameGeneration: pending.gameGeneration ?? 0,
+    });
+    if (!encodedWire.ok) {
+        _setOnlineActionInFlight(false);
+        _clearPendingOutboundAction();
+        return false;
+    }
+    onlineSocketEffects.gameAction(encodedWire.value, targetSocket);
+    return true;
+}
+
 function sendAction(action, data = {}) {
     const session = onlineSessionSnapshot();
     if (session.isOnlineGame && session.socket) {
@@ -3380,17 +3382,7 @@ function sendAction(action, data = {}) {
         _setOnlineActionInFlight(true);
         onlineClientEffects.invalidateCpuSchedule();
         const pending = _savePendingOutboundAction(action, data);
-        const encodedWire = encodeOnlineGameSchemaAction({
-            action, data, clientActionId: pending.clientActionId,
-            gameGeneration: session.gameGeneration,
-        });
-        if (!encodedWire.ok) {
-            _setOnlineActionInFlight(false);
-            _clearPendingOutboundAction();
-            return false;
-        }
-        onlineSocketEffects.gameAction(encodedWire.value, session.socket);
-        return true;
+        return emitPendingOnlineAction(pending, session.socket);
     }
     return !session.isOnlineGame;
 }

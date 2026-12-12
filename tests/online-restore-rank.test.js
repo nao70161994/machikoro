@@ -38,10 +38,12 @@ runTest('online restore rank はhostEpochとreplay可能進捗だけで順位を
         [{ action: 'rollDice', seq: 100 }],
         ACTIONS
     ), {
+        gameGeneration: 0,
         hostEpoch: 3,
         actionSeq: 6,
     });
     assert.deepStrictEqual(OnlineRestoreRank.build(null, null, null, ACTIONS), {
+        gameGeneration: 0,
         hostEpoch: 0,
         actionSeq: 0,
     });
@@ -60,7 +62,7 @@ runTest('online restore rank はmetadataをnonnegative safe integerへ制限す�
             { actionSeq: value },
             [],
             ACTIONS
-        ), { hostEpoch: 0, actionSeq: 0 });
+        ), { gameGeneration: 0, hostEpoch: 0, actionSeq: 0 });
     }
     assert.deepStrictEqual(OnlineRestoreRank.build(
         { hostEpoch: Number.MAX_SAFE_INTEGER },
@@ -68,6 +70,7 @@ runTest('online restore rank はmetadataをnonnegative safe integerへ制限す�
         [{ action: 'nextTurn' }],
         ACTIONS
     ), {
+        gameGeneration: 0,
         hostEpoch: Number.MAX_SAFE_INTEGER,
         actionSeq: Number.MAX_SAFE_INTEGER,
     });
@@ -172,4 +175,19 @@ runTest('online restore rank local host offer authorityは完全一致時だけp
     assert.strictEqual(fallback.matched, false);
     assert.strictEqual(fallback.plan, mismatch);
     assert.strictEqual(fallback.fallbackReason, 'local-host-restore-offer-plan-mismatch');
+});
+
+runTest('既存の試合を別世代の復元候補で置き換えず同世代の進行だけを比較する', () => {
+    const { isIncomingRestoreNewer, canReplaceRestoredRoom } = require('../server/restoreRank');
+    const gameStartPayload = { hostPlayerIndex: 0, gameGeneration: 1 };
+    const room = { restored: true, hostPlayerIndex: 0, gameStartPayload, actionLog: [] };
+    const serverRank = OnlineRestoreRank.build(gameStartPayload, null, [], ACTIONS);
+    const log = [{ action: 'rollDice' }];
+    for (const gameGeneration of [undefined, 0, 1, 2]) {
+        const candidate = { hostPlayerIndex: 0, gameGeneration, hostEpoch: 3 };
+        const localRank = OnlineRestoreRank.build(candidate, null, log, ACTIONS);
+        assert.strictEqual(OnlineRestoreRank.isNewer(localRank, serverRank), gameGeneration === 1);
+        assert.strictEqual(isIncomingRestoreNewer(room, candidate, null, log), gameGeneration === 1);
+        assert.strictEqual(canReplaceRestoredRoom(room, 0, candidate, null, log), gameGeneration === 1);
+    }
 });

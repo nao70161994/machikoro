@@ -735,6 +735,7 @@ runTest('online integration: hostChanged はホスト状態と保存済みセッ
     rt.initSocket();
     rt.initOnlineGame(['Bob', 'Alice'], [{ type: 'human' }, { type: 'human' }], [0, 1]);
     rt.__test.setOnlineState({
+        myRoomId: 'ROOM01',
         myOriginalPlayerIndex: 1,
         myPlayerIndex: 1,
         reconnectToken: 'new-token',
@@ -767,6 +768,7 @@ runTest('online integration: hostChanged は非ホスト化も保存セッショ
     rt.initSocket();
     rt.initOnlineGame(['Alice', 'Bob'], [{ type: 'human' }, { type: 'human' }], [0, 1]);
     rt.__test.setOnlineState({
+        myRoomId: 'ROOM01',
         myOriginalPlayerIndex: 0,
         myPlayerIndex: 0,
         reconnectToken: 'token-1',
@@ -782,6 +784,16 @@ runTest('online integration: hostChanged は非ホスト化も保存セッショ
     assert.strictEqual(snapshot.hostChangedPlanAuthority.source, 'pure-plan');
     assert.strictEqual(snapshot.hostChangedPlanAuthority.plan.isHost, false);
     assert.strictEqual(snapshot.hostChangedEffectAuthority.source, 'executor');
+});
+
+runTest('online integration: 現在の部屋が未確定ならhostChangedは共通保存を変更しない', () => {
+    const rt = loadIntegrationRuntime({ includeOnline: true });
+    const saved = JSON.stringify({ roomId: 'ROOM01', playerIndex: 0, reconnectToken: 'saved-token' });
+    rt.localStorage.setItem('onlineSession', saved);
+    rt.initSocket();
+    rt.__test.setOnlineState({ myRoomId: '', myOriginalPlayerIndex: 0, reconnectToken: 'other-token' });
+    rt.__test.socketHandlers.hostChanged({ newHostPlayerIndex: 0 });
+    assert.strictEqual(rt.localStorage.getItem('onlineSession'), saved);
 });
 
 runTest('online integration: 非ホストはオンラインCPU手番をスケジュールしない', () => {

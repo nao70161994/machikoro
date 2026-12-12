@@ -113,6 +113,39 @@ function createOnlineStorageFacade(options = {}) {
         refreshRestoreRoomIndex(roomId);
     }
 
+    function persistHostState(runtimeSession, hostPlayerIndex, hostEpoch, restoreMetadata) {
+        const roomId = normalizeRoomId(runtimeSession.myRoomId);
+        if (!roomId) return;
+        const common = readStorageJson(sessionKey, null);
+        const ownsCommon = normalizeRoomId(common?.roomId) === roomId;
+        const read = key => readScopedStorageJson(key, roomId,
+            ownsCommon ? readStorageJson(key, null) : null);
+        const session = read(sessionKey);
+        if (normalizeRoomId(session?.roomId) === roomId) {
+            session.isRoomHost = runtimeSession.isRoomHost;
+            session.reconnectToken = runtimeSession.reconnectToken || session.reconnectToken || '';
+            if (ownsCommon) writeSessionStorageJson(session, roomId);
+            else writeRoomStorageJson(sessionKey, session, roomId);
+        }
+        try {
+            const status = read(storageKeys.restoreBundleStatus);
+            if (status?.schemaVersion === 1 && status.status === 'incomplete') return;
+            const gameStartPayload = read(storageKeys.gameStart);
+            if (gameStartPayload) {
+                const mirrorStart = ownsCommon || (!common &&
+                    JSON.stringify(gameStartPayload) === JSON.stringify(readStorageJson(storageKeys.gameStart, null)));
+                if (Number.isInteger(hostPlayerIndex)) {
+                    gameStartPayload.hostPlayerIndex = hostPlayerIndex;
+                }
+                gameStartPayload.hostEpoch = restoreMetadata.isNonnegativeSafeInteger(hostEpoch)
+                    ? hostEpoch
+                    : restoreMetadata.incrementEpoch(gameStartPayload.hostEpoch);
+                if (mirrorStart) writeRestoreStorageJson(storageKeys.gameStart, gameStartPayload, roomId);
+                else writeRoomStorageJson(storageKeys.gameStart, gameStartPayload, roomId);
+            }
+        } catch (_) {}
+    }
+
     function removeSessionStorageItem(roomId = getCurrentRoomId()) {
         removeStorageItem(sessionKey);
         const scopedKey = roomStorageKey(sessionKey, roomId);
@@ -233,6 +266,7 @@ function createOnlineStorageFacade(options = {}) {
         writeRestoreStorageJson,
         removeRestoreStorageItem,
         writeSessionStorageJson,
+        persistHostState,
         removeSessionStorageItem,
         normalizeRestoreRoomIndexEntry,
         readRestoreRoomIndex,

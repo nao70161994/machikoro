@@ -97,8 +97,8 @@ function normalizeOnlineActionLog(value) {
         });
 }
 
-function buildPendingOutboundAction(action, data, playerIndex, roomId, seq, clientActionId) {
-    return { action, data, playerIndex, roomId, seq, clientActionId };
+function buildPendingOutboundAction(action, data, playerIndex, roomId, seq, clientActionId, gameGeneration = 0) {
+    return { action, data, playerIndex, roomId, seq, clientActionId, gameGeneration };
 }
 
 function normalizePendingOutboundAction(entry, options = {}) {
@@ -107,6 +107,10 @@ function normalizePendingOutboundAction(entry, options = {}) {
     if (!entry || !isKnownAction(entry.action)) return null;
     const normalized = { action: entry.action, data: entry.data || {} };
     if (Number.isInteger(entry.playerIndex)) normalized.playerIndex = entry.playerIndex;
+    if (entry.gameGeneration !== undefined) {
+        if (!Number.isSafeInteger(entry.gameGeneration) || entry.gameGeneration < 0) return null;
+        normalized.gameGeneration = entry.gameGeneration;
+    }
     const normalizedRoomId = normalizeRoomId(entry.roomId);
     if (normalizedRoomId) normalized.roomId = normalizedRoomId;
     if (Number.isInteger(entry.seq)) normalized.seq = entry.seq;
@@ -116,6 +120,7 @@ function normalizePendingOutboundAction(entry, options = {}) {
 
 function pendingBelongsToSession(entry, currentRoomId, options = {}) {
     if (!entry) return true;
+    if ((entry.gameGeneration ?? 0) !== (options.gameGeneration ?? 0)) return false;
     const normalizeRoomId = options.normalizeRoomId || (() => '');
     const normalizedCurrentRoomId = normalizeRoomId(currentRoomId);
     const entryRoomId = normalizeRoomId(entry.roomId);
@@ -130,6 +135,7 @@ function pendingBelongsToSession(entry, currentRoomId, options = {}) {
 function appendPendingForRestore(actionLog, pending, options = {}) {
     if (!pending) return actionLog;
     if (!pendingBelongsToSession(pending, options.currentRoomId, {
+        gameGeneration: options.gameGeneration,
         normalizeRoomId: options.normalizeRoomId,
         requireRoomId: true,
     })) return actionLog;
@@ -141,6 +147,7 @@ function appendPendingForRestore(actionLog, pending, options = {}) {
 
 function canResendPendingOutboundAction(pending, state = {}) {
     if (!pendingBelongsToSession(pending, state.currentRoomId, {
+        gameGeneration: state.gameGeneration,
         normalizeRoomId: state.normalizeRoomId,
         requireRoomId: true,
     })) return false;

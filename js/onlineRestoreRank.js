@@ -103,6 +103,7 @@ const OnlineRestoreRank = Object.freeze({
 
     build(gameStartPayload, stateSnapshot, actionLog, actionRegistry) {
         return {
+            gameGeneration: onlineRankRestoreMetadata.normalizeCounter(gameStartPayload?.gameGeneration),
             hostEpoch: onlineRankRestoreMetadata.normalizeCounter(gameStartPayload?.hostEpoch),
             actionSeq: OnlineRestoreRank.replaySeq(
                 stateSnapshot || null,
@@ -113,6 +114,7 @@ const OnlineRestoreRank = Object.freeze({
     },
 
     isNewer(localRank, serverRank) {
+        if ((localRank.gameGeneration ?? 0) !== (serverRank.gameGeneration ?? 0)) return false;
         return localRank.hostEpoch > serverRank.hostEpoch ||
             (localRank.hostEpoch === serverRank.hostEpoch &&
                 localRank.actionSeq > serverRank.actionSeq);
