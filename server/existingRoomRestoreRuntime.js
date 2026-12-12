@@ -1,5 +1,7 @@
 'use strict';
 
+const { leaveRoomMembership } = require('./roomSocketRuntime');
+
 function makeExistingRoomRestoreRuntime(dependencies = {}) {
     const required = [
         'planAdmission',
@@ -35,6 +37,7 @@ function makeExistingRoomRestoreRuntime(dependencies = {}) {
             return Object.freeze({ handled: false });
         }
 
+        let candidate;
         const effects = {
             detachExisting: () => dependencies.detachExisting(input),
             resolvePlayer: () => dependencies.resolvePlayer(input),
@@ -46,9 +49,25 @@ function makeExistingRoomRestoreRuntime(dependencies = {}) {
                 input.socket.playerIndex = input.playerIndex;
             },
             isHostConnected: () => dependencies.isHostConnected(input),
-            setHostPlayer: () => dependencies.setHostPlayer(input),
+            setHostPlayer: () => {
+                // Stage the epoch and payload together so a failed write can be retried.
+                const room = { ...input.room };
+                if (room.gameStartPayload) room.gameStartPayload = { ...room.gameStartPayload };
+                candidate = { ...input, room };
+                dependencies.setHostPlayer(candidate);
+            },
             emitHostChanged: () => dependencies.emitHostChanged(input),
-            persistHostReselected: () => dependencies.persistHostReselected(input),
+            persistHostReselected: () => {
+                const persistence = dependencies.persistHostReselected(candidate);
+                if (persistence?.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
+                    const player = input.room.players?.find(entry => entry.index === input.playerIndex);
+                    if (player?.id === input.socket.id) player.id = null;
+                    leaveRoomMembership(input.socket, input.roomId);
+                } else {
+                    Object.assign(input.room, candidate.room);
+                }
+                return persistence;
+            },
             logHostReselected: () => dependencies.logHostReselected(input),
             touchRoom: () => dependencies.touchRoom(input),
             emitRejoinData: () => dependencies.emitRejoinData(input),
@@ -77,8 +96,11 @@ function executeLegacyRejoin(effects) {
     effects.assignSocketPlayer();
     if (!effects.isHostConnected()) {
         effects.setHostPlayer();
+        const persistence = effects.persistHostReselected();
+        if (persistence?.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
+            return { ok: false, errorMessage: persistence.errorCode };
+        }
         effects.emitHostChanged();
-        effects.persistHostReselected();
         effects.logHostReselected();
     }
     effects.touchRoom();

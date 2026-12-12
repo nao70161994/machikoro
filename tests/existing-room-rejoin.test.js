@@ -72,8 +72,8 @@ runTest('existing room rejoin executorはhost再選出と永続化を通知前�
         'assignSocketPlayer',
         'isHostConnected',
         'setHostPlayer',
-        'emitHostChanged',
         'persistHostReselected',
+        'emitHostChanged',
         'logHostReselected',
         'touchRoom',
         'emitRejoinData',
@@ -127,8 +127,8 @@ function makeRuntimeHarness(options = {}) {
         'joinSocket',
         'isHostConnected',
         'setHostPlayer',
-        'emitHostChanged',
         'persistHostReselected',
+        'emitHostChanged',
         'logHostReselected',
         'touchRoom',
         'emitRejoinData',
@@ -141,6 +141,7 @@ function makeRuntimeHarness(options = {}) {
             return undefined;
         };
     }
+    Object.assign(dependencies, options.overrides);
     const runtime = makeExistingRoomRestoreRuntime(dependencies);
     const input = {
         socket,
@@ -171,8 +172,8 @@ runTest('existing room restore runtimeはlegacy fallbackのeffect順とsocket割
         'joinSocket',
         'isHostConnected',
         'setHostPlayer',
-        'emitHostChanged',
         'persistHostReselected',
+        'emitHostChanged',
         'logHostReselected',
         'touchRoom',
         'emitRejoinData',
@@ -205,4 +206,55 @@ runTest('existing room restore runtimeはadmissionとplayer不一致を同じapp
         'resolvePlayer',
         'emitAppError:再接続情報が一致しません',
     ]);
+});
+
+runTest('既存室でホスト再選出の正本保存に失敗したら通知せず、同じ世代で再試行できる', () => {
+    const lifecycle = require('../server/roomLifecycle')({});
+    for (const effectAuthorityEnabled of [false, true]) {
+        let attempts = 0;
+        const player = { index: 0, id: null };
+        const harness = makeRuntimeHarness({
+            effectAuthorityEnabled,
+            hostConnected: false,
+            overrides: {
+                resolvePlayer({ socket }) {
+                    player.id = socket.id;
+                    return player;
+                },
+                setHostPlayer({ room, playerIndex }) {
+                    lifecycle.setRoomHostPlayerIndex(room, playerIndex);
+                },
+                persistHostReselected({ room }) {
+                    assert.strictEqual(room.hostEpoch, 4);
+                    assert.strictEqual(room.gameStartPayload.hostPlayerIndex, 0);
+                    if (++attempts === 1) {
+                        room.canonicalStateUnavailable = true;
+                        return { errorCode: 'CANONICAL_STATE_UNAVAILABLE' };
+                    }
+                    return { ok: true };
+                },
+            },
+        });
+        const { input, socket, runtime, calls } = harness;
+        socket.leave = roomId => calls.push('leave:' + roomId);
+        const original = { hostPlayerIndex: 1, hostEpoch: 3 };
+        input.room = { ...original, gameStartPayload: { ...original }, players: [player] };
+        runtime.handle(input);
+        assert.deepStrictEqual(calls.slice(-2), ['leave:123456', 'emitAppError:CANONICAL_STATE_UNAVAILABLE']);
+        assert.ok(!calls.some(name => ['emitHostChanged', 'touchRoom', 'logHostReselected',
+            'emitRejoinData', 'broadcastPlayerRejoined'].includes(name)));
+        assert.deepStrictEqual(input.room, { ...original, gameStartPayload: original, players: [player] });
+        assert.strictEqual(player.id, null);
+        assert.strictEqual(socket.roomId, null);
+        assert.strictEqual(socket.playerIndex, null);
+        runtime.handle(input);
+        assert.strictEqual(attempts, 2);
+        assert.strictEqual(input.room.hostEpoch, 4);
+        assert.strictEqual(input.room.hostPlayerIndex, 0);
+        assert.strictEqual(input.room.gameStartPayload.hostEpoch, 4);
+        assert.strictEqual(player.id, socket.id);
+        assert.deepStrictEqual(calls.slice(-5), [
+            'emitHostChanged', 'logHostReselected', 'touchRoom', 'emitRejoinData', 'broadcastPlayerRejoined',
+        ]);
+    }
 });
