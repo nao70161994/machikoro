@@ -843,6 +843,46 @@ with patch.object(heuristic, "_oracle_action", oracle), patch.object(train, "Mac
 `);
 });
 
+runTest('rl train: 交換の比較記録はJSと同じ候補一覧を使い、交換を見送ったときは対象席を付けない', () => {
+    const { loadRuntime, listLegalActions } = require('../scripts/selfplay');
+    const runtime = loadRuntime();
+    const game = new runtime.GameManager(3);
+    game.phase = runtime.GAME_PHASES.PENDING;
+    game.pendingBusiness = 1;
+    game.players[1].cards = [runtime.createCardByName('カフェ')];
+    game.players[2].cards = [runtime.createCardByName('鉱山')];
+    const labels = listLegalActions(runtime, game, {}, new runtime.CPU('normal')).map(item => item.label).sort();
+    const result = JSON.parse(runPython(`
+import json
+from types import SimpleNamespace
+from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING, ACT_BC_BASE, ACT_PASS
+from scripts.rl.cards import CARD_INDEX, NUM_CARDS
+from scripts.rl.export_match_trace import _trace_entry
+
+env = MachikoroEnv(player_count=3)
+env.phase = PHASE_PENDING
+env.pending_biz = 1
+env._append_pending("pendingBusiness")
+for player, name in zip(env.players[1:], ["カフェ", "鉱山"]):
+    player.cards["麦畑"] = player.cards["パン屋"] = 0
+    env._add_one_card(player, name)
+env.set_pending_target_index(2)
+action = ACT_BC_BASE + CARD_INDEX["パン屋"] * NUM_CARDS + CARD_INDEX["鉱山"]
+normal = _trace_entry(env, "normal", action, False)
+legacy = _trace_entry(env, "rl", ACT_PASS, False)
+agent = SimpleNamespace(net=SimpleNamespace(target_slots=3, bc_target_head=object()))
+targeted = _trace_entry(env, "rl", ACT_PASS, False, agent=agent)
+assert normal["chosenAction"]["targetIndex"] == 2
+assert "targetIndex" not in legacy["chosenAction"] and "targetIndex" not in targeted["chosenAction"]
+assert env.pending_target_index == 2
+assert [row["action"] for row in targeted["legalActions"]] == env.valid_actions()
+print(json.dumps([sorted(row["label"] for row in entry["legalActions"]) for entry in (normal, legacy, targeted)]))
+`));
+    assert.deepStrictEqual(result[0], Array.from(labels));
+    assert.deepStrictEqual(result[1], result[0]);
+    assert.deepStrictEqual(result[2], result[0].filter(label => !label.endsWith('カフェ')));
+});
+
 runTest('rl train: JS CPU oracle はtargetIndexなし応答で古いpending targetを消す', () => {
     const output = runPython(`
 from scripts.rl.game_env import MachikoroEnv
@@ -908,6 +948,36 @@ runTest('rl train: JS CPU oracle は応答timeoutを持つ', () => {
     assert.ok(source.includes('timeout_seconds: float = 30.0'));
     assert.ok(source.includes('select.select'));
     assert.ok(source.includes('JS CPU oracle timed out'));
+});
+
+runTest('rl train: JS CPU oracle の起動失敗も記録して次の手で再試行し、strict時は例外を伝える', () => {
+    runPython(`
+import os
+from unittest.mock import patch, Mock
+from scripts.rl import heuristic
+from scripts.rl.game_env import MachikoroEnv, ACT_ROLL1
+
+os.environ["MACHIKORO_RL_JS_CPU_ORACLE"] = "1"
+env = MachikoroEnv()
+failure = BlockingIOError(11, "temporarily unavailable")
+oracle = Mock()
+oracle.action.return_value = ACT_ROLL1
+with patch("scripts.rl.js_cpu_oracle.JsCpuOracle", side_effect=[failure, failure, oracle]) as start:
+    os.environ["MACHIKORO_RL_JS_CPU_ORACLE_STRICT"] = "1"
+    try:
+        heuristic.heuristic_action(env, "normal")
+    except BlockingIOError:
+        pass
+    else:
+        raise AssertionError("expected strict oracle startup failure")
+    assert heuristic.js_cpu_oracle_failure_count() == 1
+    os.environ["MACHIKORO_RL_JS_CPU_ORACLE_STRICT"] = "0"
+    assert heuristic.heuristic_action(env, "normal") in env.valid_actions()
+    assert heuristic.js_cpu_oracle_failure_count() == 2
+    assert heuristic.heuristic_action(env, "normal") == ACT_ROLL1
+    assert start.call_count == 3
+    oracle.action.assert_called_once_with(env, "normal")
+`);
 });
 
 runTest('rl train: JS CPU oracle一時失敗は記録して合法heuristicへ一手fallbackする', () => {
@@ -1760,6 +1830,49 @@ print(env3.pending_biz)
     assert.strictEqual(lines[0], '2');
     assert.strictEqual(lines[1], '0');
     assert.strictEqual(lines[2], '1');
+});
+
+runTest('rl train: テレビ局は明示された0コインの相手を維持し、未指定・無効時だけ残高のある相手を優先する', () => {
+    runPython(`
+from scripts.rl.game_env import MachikoroEnv, ACT_TV_TARGET, PHASE_PENDING, PHASE_BUILD, LM_STATION
+from scripts.rl.train import _target_slot_mask
+from scripts.rl.export_match_trace import _trace_entry
+
+env = MachikoroEnv(player_count=3)
+env.phase = PHASE_PENDING
+env.pending_tv = 1
+env._append_pending("pendingTV")
+env.players[1].coins = 0
+env.players[1].landmarks[LM_STATION] = True
+env.players[2].coins = 1
+assert _target_slot_mask(env, 3, "tv").tolist() == [0, 1, 0]
+for target in (None, 0, -1, 3):
+    env.set_pending_target_index(target)
+    assert env._pending_target_index() == 2
+
+env.set_pending_target_index(1)
+entry = _trace_entry(env, "normal", ACT_TV_TARGET, include_state=False)
+assert entry["chosenAction"]["targetIndex"] == 1
+env.step(ACT_TV_TARGET)
+assert [player.coins for player in env.players] == [3, 0, 1]
+assert env.pending_tv == 0 and env.phase == PHASE_BUILD
+`);
+});
+
+runTest('rl train: テレビ局で相手全員の残高が0ならJSのRLCPUと同じ脅威度順を使う', () => {
+    runPython(`
+from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING, LM_STATION
+
+env = MachikoroEnv(player_count=3)
+env.phase = PHASE_PENDING
+env.pending_tv = 1
+env.players[1].coins = env.players[2].coins = 0
+assert env._pending_target_index() == 1
+env.players[2].landmarks[LM_STATION] = True
+assert env._pending_target_index() == 2
+env.set_pending_target_index(1)
+assert env._pending_target_index() == 1
+`);
 });
 
 runTest('rl train: pending target fallback はTV/Businessの合法対象を優先する', () => {

@@ -99,19 +99,24 @@ def _action_label(action):
     return f"ACTION:{action}"
 
 
-def _legal_actions(env):
-    return [{"action": int(action), "label": _action_label(int(action))} for action in env.valid_actions()]
+def _legal_actions(env, agent=None):
+    # selfplay.listLegalActions は交換相手を選ぶヘッドがある場合だけ候補をその席に絞る。
+    net = getattr(agent, "net", None)
+    has_business_target = (getattr(net, "bc_target_head", None) is not None
+                           and getattr(net, "target_slots", 0) > 0)
+    actions = env.valid_actions(all_business_targets=not has_business_target)
+    return [{"action": int(action), "label": _action_label(int(action))} for action in actions]
 
 
 def _trace_entry(env, actor_difficulty, action, include_state, roll_cursor=0, agent=None):
     target_index = None
-    if env.phase == PHASE_PENDING and (env.pending_tv > 0 or env.pending_biz > 0 or env.pending_mover > 0):
+    if env.phase == PHASE_PENDING and action != ACT_PASS and env._pending_target_kind() is not None:
         target_index = int(env._pending_target_index())
     entry = {
         "actorIndex": env.current,
         "actorDifficulty": actor_difficulty,
         "before": _serialize_env_setup(env),
-        "legalActions": _legal_actions(env),
+        "legalActions": _legal_actions(env, agent),
         "chosenAction": {
             "action": int(action),
             "label": _action_label(int(action)),

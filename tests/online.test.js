@@ -4530,6 +4530,11 @@ runTest('handleAppError は再接続中にオンラインセッションを破�
 
 runTest('一時的なrecreate拒否はsocketを閉じてもroom-scoped復元bundleを保持する', () => {
     for (const message of [
+        'SCHEMA_VERSION_UNSUPPORTED',
+        'SCHEMA_CAPABILITY_INVALID',
+        'この市場ルールで遊ぶにはアプリを更新してください',
+        '再接続情報を更新できませんでした',
+        '復元は元のホストのみ実行できます',
         'CANONICAL_STATE_UNAVAILABLE',
         'サーバー側の復元状態を確認できません',
         'サーバー側の復元状態を利用できません',
@@ -4583,8 +4588,15 @@ runTest('一時的なrecreate拒否はsocketを閉じてもroom-scoped復元bund
     }
 });
 
-runTest('認証済みrejoinの一時拒否は通常guestのroom-scoped復元bundleを保持する', () => {
+runTest('rejoinの互換性エラーと一時拒否は通常guestのroom-scoped復元bundleを保持する', () => {
+    const compatibilityErrors = [
+        'SCHEMA_VERSION_UNSUPPORTED',
+        'SCHEMA_CAPABILITY_INVALID',
+        'この市場ルールで遊ぶにはアプリを更新してください',
+    ];
     for (const message of [
+        ...compatibilityErrors,
+        '再接続情報を更新できませんでした',
         'CANONICAL_STATE_UNAVAILABLE',
         'サーバー側の復元状態を確認できません',
         'サーバー側の復元状態を利用できません',
@@ -4625,12 +4637,18 @@ runTest('認証済みrejoinの一時拒否は通常guestのroom-scoped復元bund
         assert.strictEqual(rt.localStorage.getItem('onlineGameStart:room:ROOM01') != null, true, message);
         assert.strictEqual(rt.localStorage.getItem('onlineActionLog:room:ROOM01') != null, true, message);
         assert.strictEqual(rt.getOnlineState().isReconnectingOnline, false, message);
-        assert.match(rt.document.getElementById('onlineStatus').textContent, /復元データは保持/, message);
+        const status = rt.document.getElementById('onlineStatus').textContent;
+        assert.match(status, /復元データは保持/, message);
+        if (compatibilityErrors.includes(message)) {
+            assert.match(status, /対応版で「続きから」/, message);
+            assert.doesNotMatch(status, /時間をおいて/, message);
+        }
     }
 });
 
 runTest('hostless選出中の一時的recreate拒否は非hostでも保存を保持してpendingを解除する', () => {
     for (const message of [
+        'サーバー側に復元可能な正本があります',
         '復元処理を続けて実行できません',
         'ルーム数が上限に達しています。しばらくしてから再試行してください',
         'ルーム作成が短時間に連続しています。少し待ってから再試行してください',

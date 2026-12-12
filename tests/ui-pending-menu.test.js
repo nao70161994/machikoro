@@ -166,6 +166,43 @@ runTest('ui pending menu はBusiness Centerを渡す施設・受け取る施設�
     assert.ok(!html.includes('<Bob>'));
 });
 
+runTest('引越し屋で小施設をすべて渡した席には交換ボタンを出さず他席の番号を保つ', () => {
+    const { GameManager, createCardByName } = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new GameManager(3);
+    game.currentPlayerIndex = 1;
+    game.currentPlayer().addCard(createCardByName('引越し屋'));
+    for (let count = 0; count < 3; count++) {
+        game.lastDiceResult = 9;
+        game.processIncome();
+        assert.strictEqual(game.resolveMover(0, 2), true);
+    }
+    game.currentPlayerIndex = 0;
+    game.currentPlayer().addCard(createCardByName('ビジネスセンター'));
+    game.lastDiceResult = 6;
+    game.processIncome();
+    assert.strictEqual(game.pendingBusiness, 1);
+    for (const illustrated of [false, true]) {
+        const html = UiPendingMenu.buildPendingBusinessHtml(game, escapeHtml, {}, {}, illustrated);
+        assert.ok(!html.includes('id="theirCardSelect_1"'));
+        assert.ok(!html.includes('data-target-index="1"'));
+        assert.ok(html.includes('data-action="resolveBusiness" data-target-index="2"'));
+        assert.ok(html.includes('data-action="skipBusiness"'));
+    }
+    assert.strictEqual(game.resolveBusiness(0, 2, 0), true);
+});
+
+runTest('施設交換の候補が片側にない場合は使用しない操作だけを表示する', () => {
+    for (const missing of [0, 1]) {
+        const game = makeGame();
+        game.players[missing].cards = [];
+        const html = UiPendingMenu.buildPendingBusinessHtml(game, escapeHtml);
+        assert.ok(html.includes('交換できる施設がありません'));
+        assert.ok(html.includes('data-action="skipBusiness"'));
+        assert.ok(!html.includes('data-action="resolveBusiness"'));
+        assert.ok(!html.includes('data-action="selectBusinessCard"'));
+    }
+});
+
 runTest('ui pending menu は夕暮れテーマの交換候補にカードアートを付ける', () => {
     const art = (name, _landmark, category) => `<svg data-card-art="${escapeHtml(name)}" data-category="${escapeHtml(category || '')}"></svg>`;
     const html = UiPendingMenu.buildPendingBusinessHtml(makeGame(), escapeHtml, {}, {}, true, art);

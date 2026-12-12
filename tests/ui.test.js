@@ -226,6 +226,40 @@ runTest('pending modalは表示遷移時だけ最初の操作へfocusし終了�
     assert.strictEqual(context.document.activeElement, elements.status);
 });
 
+runTest('連続する追加効果は消えた操作を同じ選択肢か次の先頭へ戻し、外部のfocusを維持する', () => {
+    const { context, elements } = loadUiRuntime();
+    context.game = { currentPlayerIndex: 0, players: [{ name: 'Alice' }, { name: 'Bob' }] };
+    const { document } = context;
+    const { pendingMenu, pendingModal } = elements;
+    let controls = [];
+    const update = html => context.updatePendingModalContent(pendingMenu, pendingModal, html);
+    pendingMenu.contains = element => controls.includes(element);
+    pendingMenu.querySelector = () => controls[0];
+    pendingMenu.querySelectorAll = () => controls;
+    Object.defineProperty(pendingMenu, 'innerHTML', {
+        set(html) {
+            if (pendingMenu.contains(document.activeElement)) document.activeElement = document.body;
+            controls = html ? html.split(',').map(landmarkName => ({
+                dataset: { action: 'resolveRenovation', landmarkName },
+                focus() { document.activeElement = this; },
+            })) : [];
+        },
+    });
+    update('港,駅,空港');
+    controls[1].focus();
+    update('港,空港,駅');
+    assert.strictEqual(document.activeElement, controls[2]);
+    update('港,空港');
+    assert.strictEqual(document.activeElement, controls[0]);
+    document.activeElement = elements.status;
+    update('空港');
+    assert.strictEqual(document.activeElement, elements.status);
+    elements.cardDetailModal.style.display = 'flex';
+    document.activeElement = elements.cardDetailModal;
+    update('駅');
+    assert.strictEqual(document.activeElement, elements.cardDetailModal);
+});
+
 runTest('pending modalはCPU・online replay・相手手番でfocusを奪わない', () => {
     const scenarios = [
         { cpuPlayers: [{ difficulty: 'strong' }, null] },

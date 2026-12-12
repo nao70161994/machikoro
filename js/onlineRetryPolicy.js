@@ -14,14 +14,33 @@ const RECREATE_RETRYABLE_APP_ERROR_REASONS = Object.freeze({
     ATTEMPT_RATE_LIMIT: 'attempt-rate-limit',
     REJOIN_COOLDOWN: 'rejoin-cooldown',
     REJOIN_IDENTITY_RATE_LIMIT: 'rejoin-identity-rate-limit',
+    REJOIN_IDENTITY_DELIVERY: 'rejoin-identity-delivery',
+    CLIENT_INCOMPATIBLE: 'client-incompatible',
+    RESTORE_HOST_REQUIRED: 'restore-host-required',
     CANONICAL_STATE_UNAVAILABLE: 'canonical-state-unavailable',
 });
 
-const RECREATE_RETRYABLE_APP_ERROR_MESSAGES = Object.freeze({
+// Rejoin can fail for any seat. A client version mismatch does not invalidate
+// the saved identity, even when the server has only reserved the waiting seat.
+const REJOIN_RETRYABLE_APP_ERROR_MESSAGES = Object.freeze({
     CANONICAL_STATE_UNAVAILABLE: RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
     'サーバー側の復元状態を確認できません': RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
     'サーバー側の復元状態を利用できません': RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
     'サーバー側の復元状態を保存できませんでした': RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE,
+    SCHEMA_VERSION_UNSUPPORTED: RECREATE_RETRYABLE_APP_ERROR_REASONS.CLIENT_INCOMPATIBLE,
+    SCHEMA_CAPABILITY_INVALID: RECREATE_RETRYABLE_APP_ERROR_REASONS.CLIENT_INCOMPATIBLE,
+    'この市場ルールで遊ぶにはアプリを更新してください': RECREATE_RETRYABLE_APP_ERROR_REASONS.CLIENT_INCOMPATIBLE,
+    '再接続情報を更新できませんでした': RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_IDENTITY_DELIVERY,
+    '再接続処理を続けて実行できません':
+        RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_COOLDOWN,
+    '再接続処理が短時間に集中しています。少し待ってから再試行してください':
+        RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_IDENTITY_RATE_LIMIT,
+});
+
+const RECREATE_RETRYABLE_APP_ERROR_MESSAGES = Object.freeze({
+    ...REJOIN_RETRYABLE_APP_ERROR_MESSAGES,
+    '復元は元のホストのみ実行できます': RECREATE_RETRYABLE_APP_ERROR_REASONS.RESTORE_HOST_REQUIRED,
+    'サーバー側に復元可能な正本があります': RECREATE_RETRYABLE_APP_ERROR_REASONS.RESTORE_HOST_REQUIRED,
     '復元処理を続けて実行できません':
         RECREATE_RETRYABLE_APP_ERROR_REASONS.RECREATE_COOLDOWN,
     'ルーム数が上限に達しています。しばらくしてから再試行してください':
@@ -32,10 +51,6 @@ const RECREATE_RETRYABLE_APP_ERROR_MESSAGES = Object.freeze({
         RECREATE_RETRYABLE_APP_ERROR_REASONS.IP_RATE_LIMIT,
     '復元処理が短時間に集中しています。少し待ってから再試行してください':
         RECREATE_RETRYABLE_APP_ERROR_REASONS.ATTEMPT_RATE_LIMIT,
-    '再接続処理を続けて実行できません':
-        RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_COOLDOWN,
-    '再接続処理が短時間に集中しています。少し待ってから再試行してください':
-        RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_IDENTITY_RATE_LIMIT,
 });
 
 function recreateRetryableAppErrorReason(message) {
@@ -52,16 +67,15 @@ const RECREATE_APP_ERROR_DECISIONS = Object.freeze({
 function recreateAppErrorPlan(message, state = {}) {
     const reason = recreateRetryableAppErrorReason(message);
     const hostlessRestorePending = state.hostlessRestorePending === true;
-    const retryableForAnySeat = reason === RECREATE_RETRYABLE_APP_ERROR_REASONS.CANONICAL_STATE_UNAVAILABLE ||
-        reason === RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_COOLDOWN ||
-        reason === RECREATE_RETRYABLE_APP_ERROR_REASONS.REJOIN_IDENTITY_RATE_LIMIT;
     const retryable = !!reason && state.isReconnectingOnline === true &&
-        (retryableForAnySeat || state.isRoomHost === true || hostlessRestorePending);
+        (Object.prototype.hasOwnProperty.call(REJOIN_RETRYABLE_APP_ERROR_MESSAGES, message) ||
+            state.isRoomHost === true || hostlessRestorePending);
     return Object.freeze({
         decision: retryable
             ? RECREATE_APP_ERROR_DECISIONS.RETRYABLE
             : RECREATE_APP_ERROR_DECISIONS.TERMINAL,
         reason,
+        requiresCompatibleClient: reason === RECREATE_RETRYABLE_APP_ERROR_REASONS.CLIENT_INCOMPATIBLE,
         clearHostlessPending: retryable && hostlessRestorePending,
     });
 }

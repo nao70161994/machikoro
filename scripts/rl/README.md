@@ -127,6 +127,10 @@ player_count正規化         1
 
 現時点の多人数モデルは、行動空間は2人モデルと同じ `NUM_ACTIONS = 1580` を使う。テレビ局・ビジネスセンター・引越し屋の対象プレイヤーは、Python checkpoint 内部名 `tv_target` / `bc_target` / `mover_target`、browser export / JS 側 `tvTargetHead` / `businessTargetHead` / `moverTargetHead` の optional target head があればその出力を使う。head が無い既存モデルでは、テレビ局・ビジネスセンターは脅威度最大の相手へ fallback し、引越し屋は渡すカードの価値と相手脅威度から recipient を選ぶ JS runtime fallback を使う。清掃業は action head が選んだカード名を基本にしつつ、相手被害と自分被害の差が明確に大きい場合だけ heuristic の最良カード名へ上書きする。target head の checkpoint / browser export / `js/RLCPU.js` / Python 推論 / 学習更新は実装済みで、学習ログでは `tgt=` として pending 発生率と更新率を確認できる。実装棚卸しと導入方針は [TARGET_HEAD_DESIGN.md](./TARGET_HEAD_DESIGN.md) を参照。
 
+テレビ局で JS CPU が指定した他席は残高が0でも有効です。未指定の自動選択では残高のある相手を優先し、全員0の場合も脅威度順で選びます。対戦の比較記録では、ビジネスセンターで交換相手を選ぶヘッドがない場合は全席の交換候補をまとめ、ヘッドがある場合は選んだ席の候補を記録します。交換を見送った手に相手の席番号は記録しません。
+
+JS CPU oracle の初回起動や通信に失敗すると、その失敗を数え、当該手は Python の代替方策で進めます。次の呼び出しで再起動を試みます。`MACHIKORO_RL_JS_CPU_ORACLE_STRICT=1` では初回起動時も含め、エラーを呼び出し元に返して停止します。
+
 ### 2〜10人ランダム化実験の導線
 
 `train.py` は `--player-count` による固定人数学習に加えて、`--player-count-min` / `--player-count-max` によるゲームごとの人数ランダム化を受け付ける。範囲に3人以上が含まれる場合は、2人戦も含めて `STATE_DIM = 353` の多人数モデルとして学習する。

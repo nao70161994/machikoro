@@ -34,15 +34,16 @@ def _oracle_action(env, level: str):
         return None
     if level not in ("normal", "strong", "expert"):
         return None
-    if _JS_CPU_ORACLE is None:
-        from .js_cpu_oracle import JsCpuOracle
-        _JS_CPU_ORACLE = JsCpuOracle()
     try:
+        if _JS_CPU_ORACLE is None:
+            from .js_cpu_oracle import JsCpuOracle
+            _JS_CPU_ORACLE = JsCpuOracle()
         return _JS_CPU_ORACLE.action(env, level)
     except (RuntimeError, OSError, ValueError) as exc:
         _JS_CPU_ORACLE_FAILURES += 1
         try:
-            _JS_CPU_ORACLE.close()
+            if _JS_CPU_ORACLE is not None:
+                _JS_CPU_ORACLE.close()
         except Exception:
             pass
         _JS_CPU_ORACLE = None

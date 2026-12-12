@@ -242,6 +242,30 @@ test('1440pxの共通カード卓は全席を保持して選んだ施設へ移�
     expect(await state(page)).toEqual(before);
 });
 
+test('連続するテレビ局と施設交換でキーボードの選択位置を保つ', async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 3);
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.players[0].cards = ['麦畑', 'パン屋', 'テレビ局', 'ビジネスセンター'].map(createCardByName);
+        game.players[1].cards = [createCardByName('スタジアム')];
+        game.lastDiceResult = 6;
+        game.processIncome();
+        render();
+    });
+    const menu = page.locator('#pendingMenu');
+    await expect(menu.locator('[data-action="resolveTV"]').first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(menu.locator('[data-input-id="myCardSelect"]').first()).toBeFocused();
+    await expect(menu.locator('[data-action="resolveBusiness"]')).toHaveCount(1);
+    await expect(menu.locator('[data-action="resolveBusiness"]')).toHaveAttribute('data-target-index', '2');
+    const theirCard = menu.locator('[data-input-id="theirCardSelect_2"][data-idx="1"]');
+    await theirCard.focus();
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => renderPending());
+    await expect(theirCard).toBeFocused();
+    await expect(theirCard).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('320pxの施設交換は手順を読めて施設アートを2列で選べる', async ({ page }, testInfo) => {
     await prepare(page, { width: 320, height: 844 });
     await page.evaluate(() => {

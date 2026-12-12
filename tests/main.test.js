@@ -3873,6 +3873,14 @@ runTest('PR release workflowはオンライン同期と再接続E2Eを必須gate
     );
     assert.ok(nightlyWorkflow.includes("run: xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' npm run test:browser-e2e -- --workers=1 --fully-parallel --shard=${{ matrix.shard }}/6 --reporter=line,json,blob"));
     const cpuResultsSpec = fs.readFileSync(path.join(__dirname, 'browser/cardboard-cpu-results.spec.js'), 'utf8');
+    const cpuWorkflow = fs.readFileSync(
+        path.join(__dirname, '..', '.github/workflows/cardboard-cpu-visual.yml'), 'utf8'
+    );
+    const paths = cpuWorkflow.split('paths:')[1].split('permissions:')[0];
+    for (const source of ['style.css', 'js/cardBoardField.js', 'js/cardBoardTransfers.js',
+        'tests/browser/cardboard-cpu-results.spec.js']) {
+        assert.ok(paths.includes(`- '${source}'`), `CPU frame review must run on changes to ${source}`);
+    }
     assert.ok(cpuResultsSpec.includes('headless: false'));
     assert.ok(cpuResultsSpec.includes('expect(headless).toBe(false)'));
     assert.ok(cpuResultsSpec.includes("type: 'browser-display', description: 'headed-xvfb'"));

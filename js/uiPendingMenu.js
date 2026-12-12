@@ -146,6 +146,7 @@ const UiPendingMenu = (() => {
         const inputId = `theirCardSelect_${playerIndex}`;
         const labelId = `businessTargetLabel_${playerIndex}`;
         const theirCards = businessCardOptionsForPlayer(player);
+        if (!theirCards.length) return '';
         const theirDefaultIdx = selectedBusinessIndex(theirCards, inputId, selections);
         const theirChips = buildBusinessCardChipGroupHtml(player, theirCards, inputId, escapeHtml, theirDefaultIdx, useSunsetIcons, renderFacilityArt);
         return `<div class="bc-target-group"><p id="${labelId}" class="bc-label">${escapeHtml(label)}の施設：</p><div class="bc-chip-group" role="group" aria-labelledby="${labelId}">${theirChips}</div><input type="hidden" id="${inputId}" value="${theirDefaultIdx}"><button class="bc-exchange-btn" data-action="resolveBusiness" data-target-index="${playerIndex}">⇄ ${escapeHtml(label)}と交換</button></div>`;
@@ -158,6 +159,9 @@ const UiPendingMenu = (() => {
         const myDefaultIdx = selectedBusinessIndex(myCards, 'myCardSelect', selections);
         const myChips = buildBusinessCardChipGroupHtml(current, myCards, 'myCardSelect', escapeHtml, myDefaultIdx, useSunsetIcons, renderFacilityArt);
         const othersHtml = others.map(({ player, index, label }) => buildBusinessTargetExchangeHtml(player, index, escapeHtml, selections, useSunsetIcons, renderFacilityArt, label)).join("");
+        if (!myCards.length || !othersHtml) {
+            return `<div class="pending-box">${pendingHeadingHtml('business-center', '🏢', 'ビジネスセンター：交換できる施設がありません', useSunsetIcons)}<button data-action="skipBusiness">使用しない</button></div>`;
+        }
         return `<div class="pending-box">${pendingHeadingHtml('business-center', '🏢', 'ビジネスセンター：施設を交換できます', useSunsetIcons)}<section class="bc-step" aria-labelledby="businessGiveHeading"><h3 id="businessGiveHeading" class="bc-step-title">1. 渡す自分の施設</h3><p class="bc-step-help">交換に出す施設を1つ選んでください。</p><div class="bc-chip-group" role="group" aria-labelledby="businessGiveHeading">${myChips}</div><input type="hidden" id="myCardSelect" value="${myDefaultIdx}"></section><section class="bc-step" aria-labelledby="businessReceiveHeading"><h3 id="businessReceiveHeading" class="bc-step-title">2. 受け取る相手の施設</h3><p class="bc-step-help">欲しい施設を選び、その相手の交換ボタンを押してください。</p>${othersHtml}</section><button data-action="skipBusiness">使用しない</button></div>`;
     }
 

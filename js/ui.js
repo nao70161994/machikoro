@@ -1019,14 +1019,19 @@ function updatePendingModalContent(el, modal, html) {
     return pendingModalUpdateController.run(() => {
         const documentRef = typeof document !== 'undefined' ? document : null;
         const activeElement = documentRef && documentRef.activeElement;
+        const activeWithin = UiPendingEffects.containsActiveElement(modal, el, activeElement);
         const focusPlan = pendingModalFocusController.transition(!!nextHtml, {
-            activeWithin: UiPendingEffects.containsActiveElement(modal, el, activeElement),
+            activeWithin,
             focusEligible: pendingModalFocusEligible(),
         });
-        if (el.innerHTML !== nextHtml) el.innerHTML = nextHtml;
+        const changed = el.innerHTML !== nextHtml;
+        if (changed) el.innerHTML = nextHtml;
         normalizePendingModalInteraction(el, modal, !!nextHtml);
         UiPendingEffects.applyFocusPlan(focusPlan, {
             content: el,
+            // A replacement can remove a focused control while the panel stays open.
+            replacedControl: changed && activeWithin && documentRef.activeElement === documentRef.body
+                ? activeElement : null,
             restoreGameFocus: () => UiScreenFocus.focusGame(documentRef),
         });
         return true;
