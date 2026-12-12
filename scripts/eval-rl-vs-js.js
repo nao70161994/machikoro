@@ -158,8 +158,8 @@ function summarizeEvaluationEntry(entry) {
     let rlFirstWins = 0;
     let rlSecondGames = 0;
     let rlSecondWins = 0;
-    const seatGames = [];
-    const seatWins = [];
+    const seatGames = Array(players?.length || 0).fill(0);
+    const seatWins = Array(seatGames.length).fill(0);
     for (const match of matchLog) {
         const lineup = Array.isArray(match.lineup) ? match.lineup : [];
         const rlSeats = lineup.flatMap((difficulty, index) => difficulty === 'rl' ? [index] : []);

@@ -31,7 +31,8 @@ function addArrays(target, values) {
     }
 }
 
-function seatRange(seatRates) {
+function seatRange(rates, games) {
+    const seatRates = rates.filter((_, index) => games[index] > 0);
     if (seatRates.length === 0) return { min: 0, max: 0, gap: 0 };
     const min = Math.min(...seatRates);
     const max = Math.max(...seatRates);
@@ -44,7 +45,9 @@ function requireSeatCounts(summary, label) {
     if (!Array.isArray(games) || !Array.isArray(wins) || games.length === 0 || games.length !== wins.length) {
         throw new Error(`${label}: seat game/win counts are required`);
     }
-    return { games, wins };
+    const length = Math.max(games.length, summary.lineup?.length || 0);
+    const padded = counts => Array.from({ length }, (_, index) => counts[index] ?? 0);
+    return { games: padded(games), wins: padded(wins) };
 }
 
 function buildSeatStabilityReport(documents) {
@@ -82,7 +85,7 @@ function buildSeatStabilityReport(documents) {
                 addArrays(group.seatGames, counts.games);
                 addArrays(group.seatWins, counts.wins);
                 const rates = counts.games.map((games, index) => games > 0 ? counts.wins[index] / games : 0);
-                group.seedRates.push({ seed, winRate: summary.rlWinRate || 0, seatGap: seatRange(rates).gap });
+                group.seedRates.push({ seed, winRate: summary.rlWinRate || 0, seatGap: seatRange(rates, counts.games).gap });
             }
         }
     }
@@ -99,7 +102,7 @@ function buildSeatStabilityReport(documents) {
             seatGames: group.seatGames,
             seatWins: group.seatWins,
             seatWinRates,
-            seatRange: seatRange(seatWinRates),
+            seatRange: seatRange(seatWinRates, group.seatGames),
             seedRates: group.seedRates.sort((a, b) => (a.seed || 0) - (b.seed || 0)),
         };
     }).sort((a, b) => a.lineup.join('+').localeCompare(b.lineup.join('+')));
