@@ -110,6 +110,22 @@ test('4テーマ混在オンラインは途中切替と再接続でも同じ正�
             await expect(page.locator('#players > .player-box')).toHaveCount(4);
         }
         const initial = await synchronized();
+        const observer = pages[1];
+        await observer.evaluate(() => {
+            const notice = document.getElementById('reactionNotice');
+            const listener = new MutationObserver(() => {
+                if (!notice.textContent) return;
+                notice.dataset.received = notice.textContent;
+                listener.disconnect();
+            });
+            listener.observe(notice, { childList: true });
+        });
+        const seat = await host.evaluate(() => onlineSessionSnapshot().myPlayerIndex + 1);
+        await host.locator('#cardboardMoreMenu > summary').click();
+        await host.locator('#tableReactions > summary').click();
+        await host.locator('#tableReactions [data-reaction="wow"]').click();
+        await expect(observer.locator('#reactionNotice')).toHaveAttribute('data-received', `席${seat}・混在1　すごい！`);
+        expect((await synchronized()).seq).toBe(initial.seq);
         let active;
         for (const page of pages) {
             if (await page.locator('#btnRoll').isVisible() && await page.locator('#btnRoll').isEnabled()) active = page;

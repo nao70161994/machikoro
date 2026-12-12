@@ -123,7 +123,41 @@ const UiIncomePreviewPanel = (() => {
             refresh();
             return true;
         }
-        return Object.freeze({ init, refresh });
+        let rollKey = null;
+        let rollHtml = '';
+        function rollForecast(game) {
+            const key = fingerprint(game);
+            if (key === rollKey) return rollHtml;
+            const playerIndex = game.currentPlayerIndex;
+            const player = game.players[playerIndex];
+            const diceCounts = player.landmarks[d.stationName] ? [1, 2] : [1];
+            const groups = diceCounts.map(diceCount => {
+                const result = d.preview.evaluate(game, { playerIndex, rollerIndex: playerIndex, diceCount });
+                if (!result.available) return '';
+                const chips = result.rows.map(row =>
+                    `<span><b>出目${row.dice}</b> ${amount(row.target.mean)}${row.pending.length ? '※' : ''}</span>`
+                ).join('');
+                return `<div class="roll-forecast-group"><strong>${diceCount}個</strong>${chips}</div>`;
+            }).join('');
+            rollKey = key;
+            rollHtml = groups ? `<section class="roll-forecast"><strong>${escape(player.name)}の収支試算</strong>${groups}<small>即時収支の平均 · 港の加算なし · ※選択効果を除く</small></section>` : '';
+            return rollHtml;
+        }
+        function buildForecast(game, name, landmark) {
+            const result = d.preview.compareBuild(game, name, landmark, d.stationName);
+            const owned = Number.isInteger(result.owned) ? `所有 ${result.owned}枚` : '';
+            if (!result.available) return owned ? `<p>${owned}（手番の人）</p>` : '';
+            const playerIndex = game.currentPlayerIndex;
+            const rows = result.scenarios.map(row => {
+                const roller = row.rollerIndex === playerIndex ? '本人' : escape(game.players[row.rollerIndex].name);
+                return `<li>${roller}が${row.diceCount}個振るとき　${row.previous === null ? '解禁' : amount(row.previous)} → ${amount(row.next)}</li>`;
+            }).join('');
+            const combos = result.combos.map(item =>
+                `<li>${escape(item.name)}の発動額（1枚） ${item.previous} → ${item.next}</li>`
+            ).join('');
+            return `<section class="build-forecast"><strong>${escape(game.players[playerIndex].name)}の建設後　残金 ${result.coins}コイン</strong>${owned ? `<div>${owned} → ${result.owned + 1}枚（休業含む）</div>` : ''}${combos ? `<h4>施設の組み合わせ・条件補正</h4><ul>${combos}</ul>` : ''}<h4>建設前 → 建設後の平均収支（試算）</h4><ul>${rows}</ul><small>現在の盤面で各1回振った場合の即時収支。港の加算・選択効果・振り直し・追加手番は含みません。</small></section>`;
+        }
+        return Object.freeze({ init, refresh, rollForecast, buildForecast });
     }
     return Object.freeze({ create, buildResultHtml });
 })();

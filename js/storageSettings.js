@@ -64,6 +64,7 @@ function normalizeSoundVolume(value) {
  *   soundCoinEnabled: boolean,
  *   soundBuildEnabled: boolean,
  *   soundWinEnabled: boolean,
+ *   musicEnabled: boolean,
  * }} values
  * @returns {{ selectedCount: number, playerSettings: string, [key: string]: string | number }}
  */
@@ -86,6 +87,7 @@ function serializeSettings(values) {
         soundCoinEnabled: values.soundCoinEnabled !== false ? 'true' : 'false',
         soundBuildEnabled: values.soundBuildEnabled !== false ? 'true' : 'false',
         soundWinEnabled: values.soundWinEnabled !== false ? 'true' : 'false',
+        musicEnabled: values.musicEnabled === true ? 'true' : 'false',
     };
     if (values.cpuSpeed !== null && values.cpuSpeed !== undefined) {
         result.cpuSpeed = values.cpuSpeed;
@@ -114,6 +116,7 @@ function normalizeStoredSettings(values, normalizeName) {
         soundCoinEnabled: normalizeStoredBooleanDefaultTrue(values.soundCoinEnabled),
         soundBuildEnabled: normalizeStoredBooleanDefaultTrue(values.soundBuildEnabled),
         soundWinEnabled: normalizeStoredBooleanDefaultTrue(values.soundWinEnabled),
+        musicEnabled: normalizeStoredBoolean(values.musicEnabled),
     });
 }
 

@@ -1,0 +1,74 @@
+/* Market opens a dialog. The adjacent camera group only moves the table. */
+html[data-design="cardboard"] #cardboardCameraButtons > [data-cardboard-camera="back"]:disabled {
+    display: none;
+}
+html[data-design="cardboard"] #cardboardCameraButtons > [data-cardboard-camera="market"] {
+    white-space: normal;
+    width: 44px;
+    padding-inline: 6px;
+    line-break: strict;
+}
+html[data-design="cardboard"] #cardboardMarketDialogHeading small {
+    display: block;
+    font-size: 0.72em;
+    font-weight: 500;
+}
+@media (max-width: 999px) {
+    html[data-design="cardboard"] #cardboardEventDetails[data-forecast="true"] > summary::before {
+        content: "予測";
+    }
+}
+.roll-forecast,
+.build-forecast {
+    background: #fff9e8;
+    color: #163e3b;
+    border: 1px solid #618b7c;
+    border-radius: 10px;
+    margin-block: 6px;
+    padding: 8px;
+    font: 500 0.9rem/1.45 system-ui, sans-serif;
+    text-align: start;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.roll-forecast-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-block: 4px;
+}
+.roll-forecast-group span {
+    border: 1px solid #618b7c;
+    border-radius: 6px;
+    padding: 2px 5px;
+}
+.roll-forecast-group b {
+    font-size: 0.85em;
+}
+.build-forecast h4,
+.build-forecast ul {
+    margin-block: 6px;
+}
+.build-forecast ul {
+    padding-inline-start: 1.4em;
+}
+body.accessibility-high-contrast :is(.roll-forecast, .build-forecast, .roll-forecast-group span) {
+    color: white;
+    background: black;
+    border-color: white;
+}
+
+body.accessibility-large-text :is(.roll-forecast, .build-forecast) {
+    font-size: 1.1rem;
+}
+body.accessibility-large-text #titleScreen :is(.entry-input-error, #localResumeMarketDetails),
+body.accessibility-large-text #tableReactions button {
+    font-size: 1rem;
+}
+html[data-design="cardboard"] body.accessibility-large-text #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-next-landmark {
+    font-size: 14px;
+}
+html[data-design="cardboard"] body.accessibility-large-text #cardboardBoard.cardboard-card-table .cardboard-roster-seat .cardboard-roster-name {
+    font-size: 12px;
+}

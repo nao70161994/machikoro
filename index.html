@@ -67,10 +67,10 @@
             </section>
 
             <div class="tab-bar" role="tablist" aria-label="ゲームモード">
-                <button class="tab-btn active" data-ui-action="switchTab" data-tab="local" id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">ひとりで遊ぶ</button>
-                <button class="tab-btn" data-ui-action="switchTab" data-tab="online" id="tabOnline" role="tab" aria-selected="false" aria-controls="tabContentOnline" tabindex="-1">友達と遊ぶ</button>
+                <button class="tab-btn active" data-ui-action="switchTab" data-tab="local" id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">この端末</button>
+                <button class="tab-btn" data-ui-action="switchTab" data-tab="online" id="tabOnline" role="tab" aria-selected="false" aria-controls="tabContentOnline" tabindex="-1">オンライン</button>
                 <button class="tab-btn" data-ui-action="switchTab" data-tab="stats" id="tabStats" role="tab" aria-selected="false" aria-controls="tabContentStats" tabindex="-1">統計</button>
-                <button class="tab-btn" data-ui-action="switchTab" data-tab="tournament" id="tabTournament" role="tab" aria-selected="false" aria-controls="tabContentTournament" tabindex="-1">その他</button>
+                <button class="tab-btn" data-ui-action="switchTab" data-tab="tournament" id="tabTournament" role="tab" aria-selected="false" aria-controls="tabContentTournament" tabindex="-1">設定</button>
             </div>
 
             <div id="tabContentLocal" class="tab-content" role="tabpanel" aria-labelledby="tabLocal">
@@ -93,7 +93,7 @@
                     <span class="setup-quick-play-copy"><strong>CPUとすぐ遊ぶ</strong><small>2人・普通のCPUで開始</small></span>
                     <span class="setup-quick-play-arrow" aria-hidden="true">→</span>
                 </button>
-                <div class="new-game-divider"><span>または自分で設定して遊ぶ</span></div>
+                <button type="button" class="setup-secondary-action shared-local-action" data-ui-action="switchTab" data-tab="local" data-open-local-setup="true">同じ端末で遊ぶ</button>
                 <details id="customGameSetup" class="local-game-setup">
                     <summary>
                         <span class="local-game-setup-copy"><strong>対戦設定</strong><small>人数・カード・市場ルールを選ぶ</small></span>
@@ -101,6 +101,7 @@
                     <div class="local-game-setup-content">
                         <div class="setting-section">
                             <div class="setting-label">プレイ人数</div>
+                            <p class="setting-help">端末を交代して遊ぶときは、参加する席を「人間」にしてください。</p>
                             <div class="player-select">
                                 <button data-ui-action="changeCount" data-delta="-1" aria-label="プレイ人数を減らす" aria-controls="playerCount">－</button>
                                 <output id="playerCount" role="status" aria-live="polite" aria-atomic="true">2人</output>
@@ -120,7 +121,7 @@
                             <div id="localRlModelStatus" class="model-load-status" role="status" aria-live="polite"></div>
                         </div>
                         <details class="setting-section play-flow-settings">
-                            <summary>CPU速度・チュートリアル</summary>
+                            <summary>CPU速度</summary>
                             <div class="setting-section">
                                 <label class="setting-label" for="cpuSpeed">CPUの速さ</label>
                                 <div class="speed-setting">
@@ -128,17 +129,6 @@
                                         data-ui-input="cpuSpeed" aria-describedby="speedLabel" aria-valuetext="1.5秒">
                                     <span id="speedLabel">1.5秒</span>
                                 </div>
-                            </div>
-                            <div class="setting-section">
-                                <div class="setting-label">チュートリアル表示</div>
-                                <label class="toggle-setting">
-                                    <input id="tutorialEnabled" type="checkbox" data-ui-change="toggleTutorialEnabled">
-                                    <span>現在のフェーズに応じたガイドを表示する</span>
-                                </label>
-                                <select id="tutorialLevel" class="text-input" data-ui-change="tutorialLevel" aria-label="チュートリアルの詳しさ">
-                                    <option value="beginner">初心者向け</option>
-                                    <option value="advanced">上級者向け</option>
-                                </select>
                             </div>
                         </details>
                         <details class="setting-section setup-presets">
@@ -151,45 +141,6 @@
                             </div>
                             <div id="setupPresetList" aria-live="polite"></div>
                         </details>
-                        <details class="setting-section accessibility-settings">
-                            <summary>見やすさ・効果音</summary>
-                            <label class="accessibility-setting-row" for="accessibilityFontScale">
-                                <span>文字サイズ</span>
-                                <select id="accessibilityFontScale" class="text-input" data-ui-change="onAccessibilitySettingsChange">
-                                    <option value="standard">標準</option>
-                                    <option value="large">大きめ</option>
-                                </select>
-                            </label>
-                            <label class="toggle-setting">
-                                <input id="accessibilityReducedMotion" type="checkbox" data-ui-change="onAccessibilitySettingsChange">
-                                <span>画面の動きを減らす</span>
-                            </label>
-                            <label class="toggle-setting">
-                                <input id="accessibilityHighContrast" type="checkbox" data-ui-change="onAccessibilitySettingsChange">
-                                <span>高コントラスト表示</span>
-                            </label>
-                            <label class="toggle-setting">
-                                <input id="accessibilityHaptics" type="checkbox" data-ui-change="onAccessibilitySettingsChange">
-                                <span>振動を使う</span>
-                            </label>
-                            <div class="effect-setting-grid" role="group" aria-label="振動する場面">
-                                <label class="toggle-setting"><input id="hapticTurnEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>手番開始</span></label>
-                                <label class="toggle-setting"><input id="hapticDiceEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>ダイス</span></label>
-                                <label class="toggle-setting"><input id="hapticBuildEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>建設</span></label>
-                                <label class="toggle-setting"><input id="hapticWinEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>勝利</span></label>
-                            </div>
-                            <label class="accessibility-setting-row" for="soundVolume">
-                                <span>効果音量</span>
-                                <input id="soundVolume" type="range" min="0" max="100" step="10" value="100" data-ui-change="onAccessibilitySettingsChange" aria-describedby="soundVolumeLabel">
-                                <output id="soundVolumeLabel">100%</output>
-                            </label>
-                            <div class="effect-setting-grid" role="group" aria-label="効果音を鳴らす場面">
-                                <label class="toggle-setting"><input id="soundDiceEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>ダイス</span></label>
-                                <label class="toggle-setting"><input id="soundCoinEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>コイン</span></label>
-                                <label class="toggle-setting"><input id="soundBuildEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>建設</span></label>
-                                <label class="toggle-setting"><input id="soundWinEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>勝利</span></label>
-                            </div>
-                        </details>
                     </div>
                 </details>
             </div>
@@ -197,7 +148,8 @@
             <div id="tabContentOnline" class="tab-content" role="tabpanel" aria-labelledby="tabOnline" style="display:none">
                 <div class="setting-section">
                     <label class="setting-label" for="playerNameInput">あなたの名前</label>
-                    <input id="playerNameInput" type="text" placeholder="名前を入力" maxlength="10" class="text-input">
+                    <input id="playerNameInput" type="text" placeholder="名前を入力" maxlength="10" class="text-input" aria-describedby="playerNameInputError">
+                    <p class="entry-input-error" id="playerNameInputError" role="alert"></p>
                 </div>
 
                 <div class="online-tabs" role="tablist" aria-label="オンライン操作">
@@ -260,7 +212,8 @@
                         <label class="setting-label" for="roomIdInput">ルームID</label>
                         <input id="roomIdInput" type="text" placeholder="6文字のルームID" maxlength="6"
                             class="text-input" style="text-transform:uppercase" autocapitalize="characters"
-                            spellcheck="false" autocomplete="off" enterkeyhint="join">
+                            spellcheck="false" autocomplete="off" enterkeyhint="join" aria-describedby="roomIdInputError">
+                        <p class="entry-input-error" id="roomIdInputError" role="alert"></p>
                     </div>
                     <button id="onlineJoinSubmitButton" class="setup-primary-cta" data-ui-action="joinRoom">参加する</button>
                 </div>
@@ -276,8 +229,7 @@
                 <div class="stats-empty">読み込み中...</div>
             </div>
             <div id="tabContentTournament" class="tab-content" role="tabpanel" aria-labelledby="tabTournament" style="display:none">
-                <h2 class="utility-heading">その他</h2>
-                <p class="utility-intro">大会・データ管理・問題報告用の機能です。</p>
+                <h2 class="utility-heading">この端末の設定</h2>
                 <details class="design-switcher" id="designSwitcher">
                     <summary class="design-switcher-summary">
                         <span>画面デザイン</span>
@@ -299,6 +251,61 @@
                         <p id="animationSpeedStatus" role="status" aria-live="polite"></p>
                     </div>
                 </details>
+                <div class="setting-section entry-guide">
+                    <label for="tutorialLevel" class="setting-label">対戦中のガイド</label>
+                    <label class="toggle-setting">
+                        <input id="tutorialEnabled" type="checkbox" data-ui-change="toggleTutorialEnabled">
+                        <span>手番に合わせてヒントを表示</span>
+                    </label>
+                    <select id="tutorialLevel" class="text-input" data-ui-change="tutorialLevel">
+                        <option value="beginner">初心者向け・操作とルール</option>
+                        <option value="advanced">熟練者向け・戦略のヒント</option>
+                    </select>
+                </div>
+                <details class="setting-section accessibility-settings">
+                    <summary>見やすさ・効果音・BGM</summary>
+                    <label class="accessibility-setting-row" for="accessibilityFontScale">
+                        <span>文字サイズ</span>
+                        <select id="accessibilityFontScale" class="text-input" data-ui-change="onAccessibilitySettingsChange">
+                            <option value="standard">標準</option>
+                            <option value="large">大きめ</option>
+                        </select>
+                    </label>
+                    <label class="toggle-setting">
+                        <input id="accessibilityReducedMotion" type="checkbox" data-ui-change="onAccessibilitySettingsChange">
+                        <span>画面の動きを減らす</span>
+                    </label>
+                    <label class="toggle-setting">
+                        <input id="accessibilityHighContrast" type="checkbox" data-ui-change="onAccessibilitySettingsChange">
+                        <span>高コントラスト表示</span>
+                    </label>
+                    <label class="toggle-setting">
+                        <input id="accessibilityHaptics" type="checkbox" data-ui-change="onAccessibilitySettingsChange">
+                        <span>振動を使う</span>
+                    </label>
+                    <div class="effect-setting-grid" role="group" aria-label="振動する場面">
+                        <label class="toggle-setting"><input id="hapticTurnEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>手番開始</span></label>
+                        <label class="toggle-setting"><input id="hapticDiceEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>ダイス</span></label>
+                        <label class="toggle-setting"><input id="hapticBuildEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>建設</span></label>
+                        <label class="toggle-setting"><input id="hapticWinEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>勝利</span></label>
+                    </div>
+                    <label class="accessibility-setting-row" for="soundVolume">
+                        <span>全体音量</span>
+                        <input id="soundVolume" type="range" min="0" max="100" step="10" value="100" data-ui-change="onAccessibilitySettingsChange" aria-describedby="soundVolumeLabel">
+                        <output id="soundVolumeLabel">100%</output>
+                    </label>
+                    <label class="toggle-setting">
+                        <input id="musicEnabled" type="checkbox" data-ui-change="onAccessibilitySettingsChange">
+                        <span>BGM「小さな広場」</span>
+                    </label>
+                    <div class="effect-setting-grid" role="group" aria-label="効果音を鳴らす場面">
+                        <label class="toggle-setting"><input id="soundDiceEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>ダイス</span></label>
+                        <label class="toggle-setting"><input id="soundCoinEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>コイン</span></label>
+                        <label class="toggle-setting"><input id="soundBuildEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>建設</span></label>
+                        <label class="toggle-setting"><input id="soundWinEnabled" type="checkbox" checked data-ui-change="onAccessibilitySettingsChange"><span>勝利</span></label>
+                    </div>
+                </details>
+                <h2 class="utility-heading">大会・データ管理・サポート</h2>
                 <details class="utility-section cpu-tournament-section">
                     <summary>CPU大会</summary>
                     <div class="cpu-tournament-intro">
@@ -374,6 +381,7 @@
     </div>
 
     <div id="gameScreen" role="main" aria-label="ゲーム画面" style="display:none">
+        <div id="reactionNotice" role="status" aria-live="polite" aria-atomic="true"></div>
         <div id="status" class="status"></div>
 
         <div id="cardboardBoard" hidden role="region" aria-label="にぎわい広場の全体盤面">
@@ -390,7 +398,7 @@
         </div>
         <dialog id="cardboardMarketDialog" aria-modal="true" aria-labelledby="cardboardMarketDialogHeading">
             <header class="cardboard-market-dialog-header">
-                <h2 id="cardboardMarketDialogHeading">中央市場</h2>
+                <h2 id="cardboardMarketDialogHeading">市場で建設<small>ⓘ で詳細・建設後の試算</small></h2>
                 <button type="button" id="cardboardMarketClose">盤面へ戻る</button>
             </header>
             <nav id="cardboardMarketSections" aria-label="建設する種類">
@@ -447,6 +455,7 @@
         <div id="coinChangeAnnouncer" class="screen-reader-only" role="status" aria-live="polite" aria-atomic="true"></div>
         <section class="player-area" aria-label="プレイヤー盤面">
             <nav id="playerNavigation" class="player-navigation" aria-label="プレイヤー・ログ・建設へ移動（横にスクロールできます）" style="display:none"></nav>
+            <div id="turnIncomeForecast" hidden></div>
             <div id="players" role="list" aria-label="プレイヤー状況"></div>
         </section>
         <div class="game-action-panel">
@@ -457,10 +466,19 @@
                 <button id="btnRoll" data-ui-action="onRoll"><span class="dice-roll-emoji" aria-hidden="true">🎲</span><svg class="dice-roll-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4" fill="#fff1d4" stroke="#806143" stroke-width="1.5"/><circle cx="8" cy="8" r="1.7" fill="#344858"/><circle cx="16" cy="8" r="1.7" fill="#344858"/><circle cx="12" cy="12" r="1.7" fill="#344858"/><circle cx="8" cy="16" r="1.7" fill="#344858"/><circle cx="16" cy="16" r="1.7" fill="#344858"/></svg><span>サイコロを振る</span></button>
                 <button id="btnReroll" data-ui-action="onReroll" hidden style="display:none"><span class="game-control-emoji" aria-hidden="true">📡</span><svg class="game-control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#radio"></use></svg><span>電波塔で振り直す</span></button>
                 <button id="btnBuildShortcut" class="build-shortcut-btn" data-ui-action="focusBuildMenu"
-                    aria-controls="buildMenu" hidden style="display:none"><span class="game-control-emoji" aria-hidden="true">🏗️</span><svg class="game-control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#build"></use></svg><span>建設候補を見る</span></button>
+                    aria-controls="buildMenu" hidden style="display:none"><span class="game-control-emoji" aria-hidden="true">🏗️</span><svg class="game-control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#build"></use></svg><span>市場で建設</span></button>
                 <button id="btnSkip" data-ui-action="onSkip" disabled>建設しないでターン終了</button>
             </div>
             <div class="game-action-toolbar">
+                <details id="tableReactions" hidden>
+                    <summary>応援</summary>
+                    <div class="panel-tools" role="group" aria-label="卓のみんなにリアクションを送る">
+                        <button type="button" data-reaction="nice">いいね！</button>
+                        <button type="button" data-reaction="wow">すごい！</button>
+                        <button type="button" data-reaction="cheer">がんばれ！</button>
+                        <label class="toggle-setting"><input type="checkbox" id="muteReactions">受信表示をオフ</label>
+                    </div>
+                </details>
                 <details class="game-design-switcher"><summary aria-label="表示テーマを変更">画面デザイン</summary><label for="gameDesignThemeSelect">この端末の表示</label><select id="gameDesignThemeSelect"><option value="classic">クラシック</option><option value="sunset">夕暮れの街</option><option value="plaza">夕暮れの広場</option><option value="cardboard" selected>にぎわい広場（カード盤面）</option></select><label for="gameAnimationSpeedSelect">演出スピード</label><select id="gameAnimationSpeedSelect"><option value="standard" selected>標準</option><option value="fast">速い</option><option value="minimal">最小</option></select></details>
                 <details class="game-guide-settings">
                     <summary aria-label="チュートリアルの表示と詳しさを設定">ガイド設定</summary>

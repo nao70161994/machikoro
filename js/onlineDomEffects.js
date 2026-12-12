@@ -211,10 +211,33 @@ const OnlineDomEffects = (() => {
             return target && target.value !== undefined ? String(target.value) : '';
         }
 
+        function clearInputError(target) {
+            const error = element(target.id + 'Error');
+            if (error) error.textContent = '';
+            target.removeAttribute?.('aria-invalid');
+        }
+
+        function handleCorrection(event) {
+            clearInputError(event.currentTarget);
+        }
+
+        function showInputError(id, message) {
+            const target = element(id);
+            const error = element(id + 'Error');
+            if (!target?.addEventListener || !error) return false;
+            target.setAttribute('aria-invalid', 'true');
+            error.textContent = message;
+            target.addEventListener('input', handleCorrection, { once: true });
+            focusWithoutScroll(target);
+            target.scrollIntoView?.({ block: 'center' });
+            return true;
+        }
+
         function setInputValue(id, value) {
             const target = element(id);
             if (!target) return false;
             target.value = String(value || '');
+            clearInputError(target);
             return true;
         }
 
@@ -237,7 +260,43 @@ const OnlineDomEffects = (() => {
             return titleChanged || gameChanged;
         }
 
+        let reactionTimer = null;
+        function showTableReaction(message) {
+            const notice = element('reactionNotice');
+            if (!notice) return;
+            clearTimeout(reactionTimer);
+            notice.textContent = message;
+            reactionTimer = setTimeout(() => { notice.textContent = ''; }, 1800);
+        }
+
+        function receiveTableReaction(kind, seat, name) {
+            const menu = element('tableReactions');
+            if (!menu || getDocument().hidden || element('muteReactions')?.checked) return;
+            const button = Array.from(menu.querySelectorAll('button[data-reaction]'))
+                .find(item => item.getAttribute('data-reaction') === kind);
+            if (button) showTableReaction(`席${seat + 1}・${name}　${button.textContent}`);
+        }
+
+        function bindTableReactions(send) {
+            const menu = element('tableReactions');
+            if (!menu?.addEventListener) return;
+            let readyAt = 0;
+            menu.addEventListener('click', event => {
+                const button = event.target.closest('button[data-reaction]');
+                if (!button) return;
+                if (Date.now() < readyAt) return showTableReaction('少し待ってから送れます');
+                if (!send(button.dataset.reaction)) return showTableReaction('接続後に送れます');
+                readyAt = Date.now() + 1800;
+                menu.open = false;
+                const parent = menu.parentElement?.closest('details');
+                if (parent) parent.open = false;
+                (parent || menu).querySelector('summary')?.focus();
+            });
+        }
+
         return Object.freeze({
+            bindTableReactions,
+            receiveTableReaction,
             applyButtonView,
             element,
             focus,
@@ -252,6 +311,7 @@ const OnlineDomEffects = (() => {
             setStatusText,
             setText,
             showGame,
+            showInputError,
             statusText: () => text(ids.status),
         });
     }

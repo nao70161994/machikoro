@@ -88,7 +88,42 @@ const UiIncomePreview = (() => {
                 rows, aggregate, target: { ...aggregate[playerIndex] }, simulationCount,
                 notes: NOTES.concat(harborBonus ? ['港ありの2個振りで、合計10以上のとき毎回+2する場合です。'] : []) };
         }
-        return Object.freeze({ evaluate });
+        // Apply the real purchase policy on an isolated copy, including loans and dormant cards.
+        function compareBuild(game, name, landmark, stationName) {
+            const playerIndex = game.currentPlayerIndex;
+            const before = game.players[playerIndex];
+            const clone = d.simulation.cloneGame(game, d);
+            const card = d.cards.find(candidate => candidate.name === name);
+            const owned = landmark ? null : before.countCardIncludingDormant(name);
+            const built = landmark ? clone.buildLandmark(name) : card && clone.buildCard(card);
+            if (!built) return { available: false, owned };
+            const after = clone.players[playerIndex];
+            const combos = [];
+            const income = (item, owner, state) => state.constructor.calcCardIncome(item, owner, state);
+            for (const item of new Set(before.cards.map(item => item.name))) {
+                const existing = before.cards.find(candidate => candidate.name === item);
+                const previous = income(existing, before, game);
+                const next = income(existing, after, clone);
+                if (previous !== next) combos.push({ name: item, previous, next });
+            }
+            if (!landmark) {
+                const next = income(card, after, clone);
+                if (next !== card.income) combos.push({ name, previous: card.income, next });
+            }
+            const scenarios = [];
+            const addScenario = (rollerIndex, diceCount) => {
+                const options = { playerIndex, rollerIndex, diceCount };
+                const previous = diceCount === 2 && !before.landmarks[stationName]
+                    ? null : evaluate(game, options).target?.mean;
+                const next = evaluate(clone, options).target?.mean;
+                if (Number.isFinite(next)) scenarios.push({ rollerIndex, diceCount, previous, next });
+            };
+            addScenario(playerIndex, 1);
+            if (after.landmarks[stationName]) addScenario(playerIndex, 2);
+            addScenario((playerIndex + 1) % game.players.length, 1);
+            return { available: true, owned, coins: after.coins, combos, scenarios };
+        }
+        return Object.freeze({ evaluate, compareBuild });
     }
     return Object.freeze({ create, NOTES });
 })();

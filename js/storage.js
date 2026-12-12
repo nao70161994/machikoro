@@ -749,6 +749,7 @@ function saveSettings() {
             soundCoinEnabled: document.getElementById('soundCoinEnabled')?.checked,
             soundBuildEnabled: document.getElementById('soundBuildEnabled')?.checked,
             soundWinEnabled: document.getElementById('soundWinEnabled')?.checked,
+            musicEnabled: document.getElementById('musicEnabled')?.checked,
         });
         storage.setItem('selectedCount', values.selectedCount);
         storage.setItem('playerSettings', values.playerSettings);
@@ -767,6 +768,7 @@ function saveSettings() {
         storage.setItem('soundCoinEnabled', values.soundCoinEnabled);
         storage.setItem('soundBuildEnabled', values.soundBuildEnabled);
         storage.setItem('soundWinEnabled', values.soundWinEnabled);
+        storage.setItem('musicEnabled', values.musicEnabled);
         if (Object.prototype.hasOwnProperty.call(values, 'cpuSpeed')) {
             storage.setItem('cpuSpeed', values.cpuSpeed);
         }
@@ -788,6 +790,7 @@ function applyAccessibilitySettings(values = {}) {
         soundCoinEnabled: values.soundCoinEnabled !== false,
         soundBuildEnabled: values.soundBuildEnabled !== false,
         soundWinEnabled: values.soundWinEnabled !== false,
+        musicEnabled: values.musicEnabled === true,
     };
     if (document.body && document.body.classList) {
         document.body.classList.toggle('accessibility-large-text', fontScale === 'large');
@@ -810,6 +813,7 @@ function applyAccessibilitySettings(values = {}) {
         const element = document.getElementById(id);
         if (element && 'checked' in element) element.checked = checked;
     });
+    if (typeof setMusicEnabled === 'function') setMusicEnabled(effectValues.musicEnabled);
     if (typeof setSoundVolume === 'function') setSoundVolume(volume);
     if (typeof setSoundEffectEnabled === 'function') {
         setSoundEffectEnabled('dice', effectValues.soundDiceEnabled);
@@ -836,6 +840,7 @@ function onAccessibilitySettingsChange() {
         soundCoinEnabled: document.getElementById('soundCoinEnabled')?.checked,
         soundBuildEnabled: document.getElementById('soundBuildEnabled')?.checked,
         soundWinEnabled: document.getElementById('soundWinEnabled')?.checked,
+        musicEnabled: document.getElementById('musicEnabled')?.checked,
     });
     saveSettings();
 }
@@ -864,6 +869,7 @@ function loadSettings() {
             soundCoinEnabled: storage.getItem('soundCoinEnabled'),
             soundBuildEnabled: storage.getItem('soundBuildEnabled'),
             soundWinEnabled: storage.getItem('soundWinEnabled'),
+            musicEnabled: storage.getItem('musicEnabled'),
         }, normalizeName);
         GameSetupState.runtime.setSelectedCount(values.selectedCount);
         UiPlayerCount.applyView(

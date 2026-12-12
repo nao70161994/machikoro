@@ -40,8 +40,11 @@ const UiTurnReceipt = (() => {
         const shortBalances = receipt.balances.map(balance => {
             const net = balance.income - balance.payment;
             const outcome = net > 0 ? 'gain' : net < 0 ? 'loss' : 'even';
+            const seat = Number.isInteger(balance.index) && balance.index >= 0 && balance.index < 10 &&
+                balance.name !== `席${balance.index + 1}`
+                ? `席${balance.index + 1}・` : '';
             const spokenNet = net > 0 ? `プラス${net}` : net < 0 ? `マイナス${Math.abs(net)}` : '差引なし';
-            return `<span class="plaza-receipt-player-net" data-outcome="${outcome}" aria-label="${escape(`${balance.name}、今回の収支 ${spokenNet}コイン`)}">${escape(balance.name)} ${net >= 0 ? '+' : ''}${escape(net)}</span>`;
+            return `<span class="plaza-receipt-player-net" data-outcome="${outcome}" data-seat-label="${seat}" aria-label="${escape(`${seat}${balance.name}、今回の収支 ${spokenNet}コイン`)}">${escape(balance.name)} ${net >= 0 ? '+' : ''}${escape(net)}</span>`;
         }).join('');
         const totalsHtml = shortBalances || receipt.incomplete ? `<p class="plaza-receipt-totals"><span class="plaza-receipt-totals-label">今回の収支${receipt.incomplete ? '（確認分）' : ''}</span>${shortBalances}${receipt.incomplete ? '<span>一部の効果は内訳を開いて確認</span>' : ''}</p>` : '';
         // Give the compact, always-visible line a sample of the whole chain.

@@ -530,3 +530,13 @@ runTest('10人の赤27施設とパン屋は上限1000のreceiptで0額を含む�
     assert.ok(compact.includes('<strong>席10・カフェ</strong> 席1 → 席10 <b>→3コイン</b>（3回）'));
     assert.ok(compact.includes('<strong>席9・カフェ</strong> 席1 → 席9 <b>→2コイン</b>（3回）'));
 });
+
+runTest('同名の相手も確認済み収支と席の組み合わせで判別できる', () => {
+    const html = UiTurnReceipt.buildHtml({
+        important: [], dice: null, participantNames: ['街', '街'], unparsed: [], activations: [],
+        balances: [{ name: '街', index: 0, income: 2, payment: 0 }, { name: '街', index: 1, income: 0, payment: 2 }],
+        omittedActivations: 0, incomplete: false, unparsedCount: 0,
+    }, String);
+    assert.ok(html.includes('data-seat-label="席1・" aria-label="席1・街、今回の収支 プラス2コイン"'));
+    assert.ok(html.includes('data-seat-label="席2・" aria-label="席2・街、今回の収支 マイナス2コイン"'));
+});

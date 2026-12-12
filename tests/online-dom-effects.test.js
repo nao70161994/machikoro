@@ -249,3 +249,27 @@ runTest('online DOM effectsの既存element ID契約はfrozenである', () => {
     assert.strictEqual(OnlineDomEffects.ids.createButton, 'onlineCreateSubmitButton');
     assert.strictEqual(OnlineDomEffects.ids.roomId, 'roomIdInput');
 });
+
+runTest('入力エラーは該当欄へ戻り、入力または招待リンクによる補完で消える', () => {
+    const { elements, runtime } = createRuntime();
+    const input = elements.playerNameInput;
+    elements.playerNameInputError = { textContent: '' };
+    Object.assign(input, {
+        id: 'playerNameInput',
+        setAttribute(name, value) { this[name] = value; },
+        removeAttribute(name) { delete this[name]; },
+        focus() { this.focused = true; },
+        addEventListener(name, listener) { this[name] = listener; },
+    });
+    assert.strictEqual(runtime.showInputError(input.id, '名前を入力してください'), true);
+    assert.strictEqual(input.focused, true);
+    assert.strictEqual(input['aria-invalid'], 'true');
+    assert.strictEqual(elements.playerNameInputError.textContent, '名前を入力してください');
+    input.input({ currentTarget: input });
+    assert.strictEqual(input['aria-invalid'], undefined);
+    assert.strictEqual(elements.playerNameInputError.textContent, '');
+    runtime.showInputError(input.id, '入力してください');
+    runtime.setInputValue(input.id, 'A');
+    assert.strictEqual(elements.playerNameInputError.textContent, '');
+    assert.strictEqual(runtime.showInputError('missing', ''), false);
+});

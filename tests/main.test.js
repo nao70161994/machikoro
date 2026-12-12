@@ -2642,10 +2642,10 @@ runTest('index.html は統計タブをオンラインタブの外に配置して
     assert.ok(scriptStats < scriptMain);
 });
 
-runTest('index.html は低頻度機能をその他tabへまとめCPU大会を取消可能にする', () => {
+runTest('index.html は低頻度機能を設定tabへまとめCPU大会を取消可能にする', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     assert.ok(html.includes('data-tab="tournament"'));
-    assert.ok(html.includes('aria-controls="tabContentTournament" tabindex="-1">その他</button>'));
+    assert.ok(html.includes('aria-controls="tabContentTournament" tabindex="-1">設定</button>'));
     assert.ok(html.includes('id="tabContentTournament"'));
     const otherStart = html.indexOf('id="tabContentTournament"');
     const otherEnd = html.indexOf('<section class="title-about"');
@@ -2813,14 +2813,14 @@ runTest('ローカル保存の再開導線は新しいゲーム設定より先�
     const localStart = html.indexOf('<div id="tabContentLocal"');
     const localEnd = html.indexOf('<div id="tabContentOnline"');
     const resumeStart = html.indexOf('<section id="resumeSection"');
-    const newGameDivider = html.indexOf('<div class="new-game-divider"');
+    const sharedAction = html.indexOf('class="setup-secondary-action shared-local-action"');
     const playerCountSetting = html.indexOf('<output id="playerCount"');
     const startButton = html.indexOf('<button id="btnStart"');
 
     assert.ok(localStart >= 0 && localEnd > localStart);
     assert.ok(resumeStart > localStart && resumeStart < localEnd);
-    assert.ok(resumeStart < newGameDivider);
-    assert.ok(newGameDivider < playerCountSetting);
+    assert.ok(resumeStart < sharedAction);
+    assert.ok(sharedAction < playerCountSetting);
     assert.ok(playerCountSetting < startButton);
     assert.ok(html.includes('aria-labelledby="localResumeHeading"'));
     assert.ok(html.includes('<h2 id="localResumeHeading">中断したゲーム</h2>'));
@@ -3528,7 +3528,7 @@ runTest('公開タイトル変更後のロゴ/PWA/公開ページはダイスシ
     assert.ok(!titleScreen.includes('?? ローカル'));
     assert.ok(!pwaBanners.includes('??'));
     assert.ok(html.includes('data-ui-action="showRules">ルール</button>'));
-    assert.ok(html.includes('id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">ひとりで遊ぶ</button>'));
+    assert.ok(html.includes('id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">この端末</button>'));
     assert.ok(html.includes('<span class="pwa-banner-icon">更新</span>'));
     assert.ok(html.includes('<span class="pwa-banner-icon">追加</span>'));
     assert.ok(html.includes('content="ダイスシティ'));
@@ -3718,7 +3718,7 @@ runTest('PWA と TWA の更新検知に必要な安全弁がある', () => {
     assert.ok(html.includes('aria-label="更新通知を閉じる"'));
     assert.ok(html.includes('aria-label="インストール案内を閉じる"'));
     assert.ok(html.includes('aria-label="チュートリアル表示を切り替える"'));
-    assert.ok(html.includes('aria-label="チュートリアルの詳しさ"'));
+    assert.ok(html.includes('<label for="tutorialLevel" class="setting-label">対戦中のガイド</label>'));
     assert.ok(html.includes('data-ui-input="cpuSpeed"'));
     assert.ok(html.includes('data-ui-change="toggleTutorialEnabled"'));
     assert.ok(!html.includes('onclick='));
@@ -4342,7 +4342,7 @@ runTest('広告 placeholder は許可された画面だけに配置される', (
     assert.ok(rules.includes('勝利'));
     assert.ok(rules.includes('ランドマークをすべて建設'));
     assert.ok(rules.includes('はじめて遊ぶ方へ'));
-    for (const label of ['ひとりで遊ぶ', 'CPUとすぐ遊ぶ', '対戦設定', 'ゲーム開始', '友達と遊ぶ',
+    for (const label of ['この端末', 'CPUとすぐ遊ぶ', '対戦設定', 'ゲーム開始', 'オンライン',
         '招待する', '招待リンクを作る', '招待で参加', '参加する']) {
         assert.ok(html.includes('>' + label + '<'), '対戦画面のラベル: ' + label);
         assert.ok(rules.includes('「' + label + '」'), 'ルール案内のラベル: ' + label);

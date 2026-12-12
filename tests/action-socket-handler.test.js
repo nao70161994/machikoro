@@ -250,3 +250,26 @@ runTest('action socket handlerはpure snapshot採用失敗時にmutable結果で
     assert.strictEqual(subject.emitted.some(item => item.event === 'actionAccepted'), true);
     assert.strictEqual(subject.broadcast.some(item => item.event === 'gameAction'), true);
 });
+
+runTest('応援は参加中の席からだけシャッフル順で送信し古い世代と連打を除外する', () => {
+    const { handlers, room, socket } = createSubject();
+    room.gameStartPayload = { playerOrder: [1, 0] };
+    room.gameGeneration = 2;
+    const deliveries = [];
+    const sink = target => ({ emit: (event, data) => deliveries.push({ target, event, data }) });
+    socket.to = id => ({ volatile: sink(id) });
+    socket.volatile = sink('self');
+    const payload = { roomId: 'ROOM1', generation: 2, kind: 'wow' };
+    const before = JSON.stringify(room);
+    for (const change of [{ roomId: 'OTHER' }, { generation: 1 }, { kind: 'free text' }]) {
+        handlers.tableReaction({ ...payload, ...change });
+    }
+    handlers.tableReaction({ ...payload, seat: 0, name: 'fake' });
+    handlers.tableReaction(payload);
+    assert.deepStrictEqual(deliveries, ['ROOM1', 'self'].map(target =>
+        ({ target, event: 'tableReaction', data: { ...payload, seat: 1 } })));
+    assert.strictEqual(JSON.stringify(room), before);
+    const stale = createSubject({ isActiveRoomSocket: () => false });
+    stale.handlers.tableReaction({ ...payload, generation: 0 });
+    assert.deepStrictEqual(stale.broadcast, []);
+});

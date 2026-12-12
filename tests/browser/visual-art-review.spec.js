@@ -107,7 +107,7 @@ test('夕暮れの市場・統計・勝利画面は共通SVG記号を使いク�
     expect(await classicReview.locator('.market-status-emoji').evaluate(element => getComputedStyle(element).display)).not.toBe('none');
 });
 
-test('初期画面は遊ぶ導線を優先し、その他からデザインを切り替えられる', async ({ page }, testInfo) => {
+test('初期画面は遊ぶ導線を優先し、設定からデザインを切り替えられる', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubAds(page);
     await page.goto('/');
@@ -365,8 +365,8 @@ test('夕暮れのルール説明は専用UI記号とランドマークアート
 
 test('クイック開始から2人のCPU戦へ進める', async ({ page }) => {
     await prepareSunset(page);
-    await expect(page.locator('#tabLocal')).toHaveText('ひとりで遊ぶ');
-    await expect(page.locator('#tabOnline')).toHaveText('友達と遊ぶ');
+    await expect(page.locator('#tabLocal')).toHaveText('この端末');
+    await expect(page.locator('#tabOnline')).toHaveText('オンライン');
     await expect(page.locator('.setup-quick-play')).toContainText('CPUとすぐ遊ぶ');
     await expect(page.locator('#customGameSetup')).toHaveJSProperty('open', false);
     await expect(page.locator('#playerCount')).toBeHidden();

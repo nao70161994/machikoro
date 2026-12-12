@@ -11549,7 +11549,9 @@ html[data-design="cardboard"] #cardboardDiceReceipt > .cardboard-transfer-summar
 @keyframes cardboard-card-activate {
     /* Keep SVG artwork and blur out of per-frame paint interpolation. */
     0% { transform: translateY(0); }
-    34% { transform: translateY(-3px); }
+    30% { transform: translateY(-5px) scale(1.035); }
+    54% { transform: translateY(0) scale(.99); }
+    70% { transform: translateY(-1px) scale(1); }
     100% { transform: translateY(0); }
 }
 @keyframes cardboard-card-arrival {
@@ -12305,13 +12307,6 @@ html[data-design="cardboard"] body.accessibility-high-contrast #onlineWaitingPan
     html[data-design="cardboard"] #titleScreen .title-buttons-row .rules-btn { min-height: 36px; }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-notice { padding: 8px; }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy > p:first-of-type { display: none; }
-    html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy .local-resume-market-details {
-        display: -webkit-box;
-        max-height: 2.8em;
-        overflow: hidden;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
     html[data-design="cardboard"] #titleScreen:has(#resumeSection[style*="display: flex"]) .title-header .sunset-hero {
         display: none;
     }
@@ -12360,13 +12355,6 @@ html[data-design="cardboard"] body.accessibility-high-contrast #onlineWaitingPan
     }
     html[data-design="cardboard"] #titleScreen #resumeSection.local-resume-notice { padding: 8px; }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy > p:first-of-type { display: none; }
-    html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy .local-resume-market-details {
-        display: -webkit-box;
-        max-height: 3em;
-        overflow: hidden;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-actions { grid-template-columns: minmax(0, 1fr) 64px; gap: 6px; }
     html[data-design="cardboard"] #titleScreen .local-save-generation-label { gap: 2px; font-size: 11px; }
 }
@@ -16184,9 +16172,6 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
     color: #f0c040;
 }
 
-html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .player-next-landmark {
-    color: #6f451d;
-}
 
 html[data-design="cardboard"] .cardboard-reach-badge {
     padding: 2px 5px;
@@ -16210,21 +16195,36 @@ html[data-design="cardboard"] .cardboard-next-landmark {
     font-weight: 600;
 }
 
-/* UI/UX 第1段修正：カード盤面（card-table）ではガイドをフローから外す。
-   盤面はパネルの実寸を計測してレイアウトを決めるため、ガイドの行高が
-   自席パネルを縦に伸ばすと、計測ジオメトリ全体が main からずれてしまう。
-   HUD（コイン・目標・リーチバッジ）が盤面で非表示なのと同じ理由で、
-   ガイドはヘッダー帯右端へのオーバーレイ表示にし、計測に影響させない。
-   盤面以外（通常表示）では従来どおりヘッダー直下の行として表示する。 */
+/* The guide belongs to the measured seat header. Reserve its row even
+   when the overview uses screen-space owner names instead of seat headings. */
+html[data-design="cardboard"] .cardboard-goal-compact { display: none; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-header:has(.cardboard-next-landmark) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 2px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-self .cardboard-player-heading {
+    font-size: 15px;
+    line-height: 1.2;
+}
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-next-landmark {
-    position: absolute;
-    top: 3px;
-    right: 8px;
     margin: 0;
-    max-width: 62%;
-    text-align: right;
-    font-size: 11px;
-    pointer-events: none;
+    color: #fff1b8;
+    line-height: 1.25;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+html[data-design="cardboard"] .cardboard-card-table .cardboard-goal-description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+html[data-design="cardboard"] .cardboard-card-table .cardboard-goal-compact { display: block; }
+html[data-design="cardboard"] #cardboardTableViewport[data-table-mode="overview"] .cardboard-next-landmark {
+    visibility: hidden;
 }
 
 /* Device-local effect timing. Do not alter action scheduling or CPU timing. */
@@ -16237,4 +16237,394 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSea
 .accessibility-reduced-motion :is(.cardboard-card-activated, .cardboard-card-additional-activation, .cardboard-event-preview-card) { animation-delay: 0ms !important; }
 @media (prefers-reduced-motion: reduce) {
     :is(.cardboard-card-activated, .cardboard-card-additional-activation, .cardboard-event-preview-card) { animation-delay: 0ms !important; }
+}
+
+/* Local play, saved games and online entry */
+#titleScreen .shared-local-action {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    margin: 10px 0;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+#customGameSetup { scroll-margin-top: 8px; }
+
+#titleScreen .entry-input-error {
+    margin: 6px 0 0;
+    text-align: start;
+    font-weight: 700;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+#titleScreen .entry-input-error:empty { margin: 0; }
+#titleScreen .text-input[aria-invalid="true"] { border: 3px solid currentColor; }
+
+#tabContentTournament .entry-guide,
+#tabContentTournament .accessibility-settings {
+    margin: 12px 0;
+    text-align: start;
+}
+
+#tabContentTournament .entry-guide select {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+}
+
+#tabContentTournament .accessibility-settings > summary {
+    padding-block: 12px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+#titleScreen #resumeSection .local-resume-copy .local-resume-market-details {
+    max-height: none;
+    overflow: visible;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Market opens a dialog. The adjacent camera group only moves the table. */
+html[data-design="cardboard"] #cardboardCameraButtons > [data-cardboard-camera="back"]:disabled {
+    display: none;
+}
+html[data-design="cardboard"] #cardboardCameraButtons > [data-cardboard-camera="market"] {
+    white-space: normal;
+    width: 44px;
+    padding-inline: 6px;
+    line-break: strict;
+}
+html[data-design="cardboard"] #cardboardMarketDialogHeading small {
+    display: block;
+    font-size: 0.72em;
+    font-weight: 500;
+}
+@media (max-width: 999px) {
+    html[data-design="cardboard"] #cardboardEventDetails[data-forecast="true"] > summary::before {
+        content: "予測";
+    }
+}
+.roll-forecast,
+.build-forecast {
+    background: #fff9e8;
+    color: #163e3b;
+    border: 1px solid #618b7c;
+    border-radius: 10px;
+    margin-block: 6px;
+    padding: 8px;
+    font: 500 0.9rem/1.45 system-ui, sans-serif;
+    text-align: start;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.roll-forecast-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-block: 4px;
+}
+.roll-forecast-group span {
+    border: 1px solid #618b7c;
+    border-radius: 6px;
+    padding: 2px 5px;
+}
+.roll-forecast-group b {
+    font-size: 0.85em;
+}
+.build-forecast h4,
+.build-forecast ul {
+    margin-block: 6px;
+}
+.build-forecast ul {
+    padding-inline-start: 1.4em;
+}
+body.accessibility-high-contrast :is(.roll-forecast, .build-forecast, .roll-forecast-group span) {
+    color: white;
+    background: black;
+    border-color: white;
+}
+
+body.accessibility-large-text :is(.roll-forecast, .build-forecast) {
+    font-size: 1.1rem;
+}
+body.accessibility-large-text #titleScreen :is(.entry-input-error, #localResumeMarketDetails),
+body.accessibility-large-text #tableReactions button {
+    font-size: 1rem;
+}
+html[data-design="cardboard"] body.accessibility-large-text #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-next-landmark {
+    font-size: 14px;
+}
+html[data-design="cardboard"] body.accessibility-large-text #cardboardBoard.cardboard-card-table .cardboard-roster-seat .cardboard-roster-name {
+    font-size: 12px;
+}
+
+/* Keep seat colours on the borders while using legible text on each surface. */
+body:not(.accessibility-high-contrast) #titleScreen .player-setting-seat {
+    color: #fff4df;
+}
+
+html[data-design="classic"] body:not(.accessibility-high-contrast) .title-logo-deco span {
+    color: #efc56d;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.player-setting-seat, .utility-heading, .stats-empty-onboarding strong) {
+    color: #244c39;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.title-logo-copy, .utility-intro, .stats-empty, .app-diagnostics-help) {
+    color: #435b4c;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(#playerCount, #onlinePlayerCount) {
+    color: #76521b;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #onlineReadinessSummary {
+    color: #206344;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card-green {
+    --table-card-accent: #25764e;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBuildFlight.cardboard-card-green > :is(.cardboard-dice, .cardboard-name) {
+    background: #25764e;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .player-next-landmark {
+    color: #ffe1a6;
+}
+
+/* Grass and buildings behind the text vary with the town. */
+html[data-design="plaza"] body:not(.accessibility-high-contrast) #plazaWorld :is(.town-summary, .player-next-landmark) {
+    background: #193c36;
+    border-radius: 4px;
+}
+
+html[data-design="plaza"] body:not(.accessibility-high-contrast) #plazaPlayerHud :is(.player-color-blue, .player-color-green, .player-color-red, .player-color-purple) {
+    background: #102c35;
+    border-radius: 4px;
+}
+
+html[data-design="plaza"] body:not(.accessibility-high-contrast) #plazaPlayerHud .plaza-seat-mark {
+    color: #fff4df;
+}
+
+/* The populated statistics view uses light labels and coloured ranking bars. */
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentStats:has(.stats-filter-tabs) {
+    background: #142e2c;
+    border-radius: 10px;
+    padding: 10px;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentStats:has(.stats-filter-tabs) :is(.stats-empty, .stats-ov-label, .stats-filter-group-label, .stats-hint, .stats-rank) {
+    color: #d5e8df;
+}
+
+html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #titleScreen .rules-btn {
+    color: #f4f5ff;
+    background-color: #283545;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .setup-quick-play-arrow {
+    color: #fff4d0;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-header {
+    background-color: #105454;
+    border-radius: 5px;
+}
+
+/* One segment per enabled landmark, in the same order as the collection. */
+.cardboard-roster-seat .seat-skyline {
+    position: absolute;
+    inset: auto 4px 0;
+    display: flex;
+    gap: 2px;
+    height: 3px;
+    pointer-events: none;
+}
+.seat-skyline i {
+    flex: 1;
+    border-bottom: 1px solid currentColor;
+}
+.seat-skyline .built { background: currentColor; }
+.cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b {
+    background: #ffdb68;
+    color: #462700;
+    border-radius: 4px;
+    padding: 0 2px;
+}
+.cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b::before { content: "★"; }
+.player-kind-icon[data-expression="celebrate"] { transform: rotate(-9deg); }
+@media (max-width: 600px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat .cardboard-roster-kind {
+        display: inline-flex;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        height: 15px;
+        background: transparent;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat > strong {
+        gap: 1px;
+        padding-right: 21px;
+    }
+    .cardboard-roster-kind .player-kind-level { display: none; }
+}
+
+/* A skyline behind the felt stays outside the camera's transformed world. */
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard[data-town-stage] #cardboardTableViewport {
+    --town-horizon: 28px;
+    --town-sky: #258c89;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 90' preserveAspectRatio='none'%3E%3Cpath fill='%23033345' fill-opacity='.46' d='M0 90V61L12 48 24 61V70H34V34H44V24H52V34H60V64H73V50L87 39 101 50V72H116V44H124V21H130V7H134V21H140V44H148V60H163V51L178 38 193 51V70H207V62H220V90Z'/%3E%3Cpath stroke='%23ffd375' stroke-width='4' opacity='.55' stroke-dasharray='4 5' d='M40 41V69M49 41V55M81 57V69M91 57V63M130 29V70M139 50V65M173 55V66M182 55V68M9 68V77'/%3E%3C/svg%3E") center bottom / 220px var(--town-horizon) repeat-x,
+        radial-gradient(ellipse at center, var(--town-sky), #116a6a 68%, #0b4f57);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard[data-town-stage="street"] #cardboardTableViewport {
+    --town-horizon: 42px;
+    --town-sky: #248f79;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard[data-town-stage="district"] #cardboardTableViewport {
+    --town-horizon: 62px;
+    --town-sky: #337fa0;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard[data-town-stage="city"] #cardboardTableViewport {
+    --town-horizon: 88px;
+    --town-sky: #55518c;
+}
+
+.winner-screen .winner-result-name .player-kind-icon {
+    width: 1.4em;
+    height: 1.4em;
+    vertical-align: middle;
+    margin-inline-end: .25em;
+}
+.winner-screen .winner-result-name .player-kind-level { display: none; }
+.winner-screen .winner-result-progress { display: block; white-space: normal; }
+@media (prefers-reduced-motion: no-preference) {
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .winner-stats-row.highlight .player-kind-icon {
+        animation: citizen-salute calc(800ms * var(--effect-speed-scale)) ease-out both;
+    }
+}
+@keyframes citizen-salute {
+    0%, 100% { transform: rotate(-9deg); }
+    35% { transform: translateY(-3px) rotate(12deg); }
+    70% { transform: translateY(-1px) rotate(-14deg); }
+}
+
+/* Secondary feedback stays on the existing roll, replay and purchase clocks. */
+@media (prefers-reduced-motion: no-preference) {
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) #diceResult.dice-result-arrival .dice-face:not(.rolling) {
+        position: relative;
+    }
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) #diceResult.dice-result-arrival .dice-face:not(.rolling)::after {
+        content: "";
+        position: absolute;
+        inset: 1px;
+        border: 2px solid #f5bd3c;
+        border-radius: inherit;
+        pointer-events: none;
+        animation: dice-impact calc(370ms * var(--effect-speed-scale)) calc(230ms * var(--effect-speed-scale)) ease-out both;
+    }
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) #diceResult.dice-result-arrival .dice-face:nth-child(2)::after {
+        animation-delay: calc(305ms * var(--effect-speed-scale));
+    }
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .cardboard-landmark-newly-built::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(110deg, transparent 38%, #fff9cfcc 50%, transparent 62%) 100% 0 / 300% 100%;
+        animation: landmark-glint calc(850ms * var(--effect-speed-scale)) ease-in-out both;
+    }
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .cardboard-transfer[data-mode="parallel"]::after {
+        content: "";
+        display: block;
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(105deg, transparent 35%, #fffbe5 50%, transparent 65%) 100% 0 / 300% 100%;
+        animation: landmark-glint calc(420ms * var(--effect-speed-scale)) linear 2 both;
+    }
+}
+@keyframes dice-impact {
+    0% { opacity: 0; transform: scale(.94); }
+    22% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.38); }
+}
+@keyframes landmark-glint {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+}
+
+/* Seat numbers distinguish players even when their names are identical. */
+#cardboardEventDetails .plaza-receipt-player-net::before,
+#plazaEvents .plaza-receipt-player-net::before {
+    content: attr(data-seat-label);
+    font-weight: 700;
+}
+
+/* Overview keeps the full card footprint and enlarges short, high-value labels. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card .cardboard-dice[data-dice-count="1"] {
+    font-size: 25px;
+    letter-spacing: .03em;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card .cardboard-name[data-short-name="true"] {
+    font-size: 14px;
+    justify-content: center;
+    letter-spacing: 0;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-effect::before {
+    font-size: 12px;
+    font-weight: 800;
+}
+
+#tableReactions[hidden], #reactionNotice:empty { display: none !important; }
+#tableReactions > summary {
+    cursor: pointer;
+    min-height: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+html[data-design="cardboard"] #cardboardControls .game-action-toolbar > #tableReactions > summary {
+    font-size: 12px;
+}
+#tableReactions .panel-tools { flex-wrap: wrap; gap: 4px; }
+#tableReactions button {
+    min-height: 44px;
+    padding: 6px;
+    background: #fff5cb;
+    color: #42351b;
+    border: 1px solid #815f10;
+    border-radius: 8px;
+}
+#gameScreen #reactionNotice:not(:empty) {
+    display: block;
+    position: fixed;
+    z-index: 110;
+    left: 50%;
+    top: max(22%, env(safe-area-inset-top));
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 85vw;
+    overflow-wrap: anywhere;
+    padding: 6px 12px;
+    border: 2px solid #f4d280;
+    border-radius: 18px;
+    background: #123646;
+    color: #fff;
+    font-weight: bold;
+    pointer-events: none;
+}
+body.accessibility-high-contrast #tableReactions button,
+body.accessibility-high-contrast #gameScreen #reactionNotice:not(:empty) {
+    color: #fff;
+    border-color: #fff;
+    background: #000;
 }

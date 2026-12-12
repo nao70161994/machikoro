@@ -100,7 +100,9 @@ html[data-design="cardboard"] #cardboardDiceReceipt > .cardboard-transfer-summar
 @keyframes cardboard-card-activate {
     /* Keep SVG artwork and blur out of per-frame paint interpolation. */
     0% { transform: translateY(0); }
-    34% { transform: translateY(-3px); }
+    30% { transform: translateY(-5px) scale(1.035); }
+    54% { transform: translateY(0) scale(.99); }
+    70% { transform: translateY(-1px) scale(1); }
     100% { transform: translateY(0); }
 }
 @keyframes cardboard-card-arrival {
@@ -856,13 +858,6 @@ html[data-design="cardboard"] body.accessibility-high-contrast #onlineWaitingPan
     html[data-design="cardboard"] #titleScreen .title-buttons-row .rules-btn { min-height: 36px; }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-notice { padding: 8px; }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy > p:first-of-type { display: none; }
-    html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy .local-resume-market-details {
-        display: -webkit-box;
-        max-height: 2.8em;
-        overflow: hidden;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
     html[data-design="cardboard"] #titleScreen:has(#resumeSection[style*="display: flex"]) .title-header .sunset-hero {
         display: none;
     }
@@ -911,13 +906,6 @@ html[data-design="cardboard"] body.accessibility-high-contrast #onlineWaitingPan
     }
     html[data-design="cardboard"] #titleScreen #resumeSection.local-resume-notice { padding: 8px; }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy > p:first-of-type { display: none; }
-    html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy .local-resume-market-details {
-        display: -webkit-box;
-        max-height: 3em;
-        overflow: hidden;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-actions { grid-template-columns: minmax(0, 1fr) 64px; gap: 6px; }
     html[data-design="cardboard"] #titleScreen .local-save-generation-label { gap: 2px; font-size: 11px; }
 }

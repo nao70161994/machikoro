@@ -21,7 +21,7 @@ const LocalResumeView = (() => {
         const visibleNames = playerStates.length > 4
             ? [...namedPlayers.slice(0, 3).map(player => player.name), `ほか${playerStates.length - 3}人`]
             : namedPlayers.map(player => player.name);
-        const participants = visibleNames.length ? `・参加者 ${visibleNames.join(' / ')}` : '';
+        const participants = visibleNames.length ? `\n参加者 ${visibleNames.join(' / ')}` : '';
         const currentPlayer = Number.isInteger(savedState.currentPlayerIndex) &&
             savedState.currentPlayerIndex >= 0 && savedState.currentPlayerIndex < playerStates.length
             ? playerStates[savedState.currentPlayerIndex] : null;
@@ -51,10 +51,10 @@ const LocalResumeView = (() => {
                 ? savedState.turnCount : 0;
             const warning = deckCount === 0 ? '・山札切れ'
                 : deckCount <= 10 ? '・残りわずか' : '';
-            return `🏪 公式10種類市場${playerCount ? `・${playerCount}` : ''}${participants}・${turnCount}ターン${turnOwner}・補充${refillCount}回・山札${deckCount}枚${warning}`;
+            return `🏪 公式10種類市場${playerCount ? `・${playerCount}` : ''}${participants}\n${turnCount}ターン${turnOwner}\n補充${refillCount}回・山札${deckCount}枚${warning}`;
         }
         const turnCount = Number.isSafeInteger(savedState.turnCount) && savedState.turnCount >= 0
-            ? `・${savedState.turnCount}ターン` : '';
+            ? `\n${savedState.turnCount}ターン` : '';
         return `🏪 通常市場${playerCount ? `・${playerCount}` : ''}${participants}${turnCount}${turnOwner}`;
     }
 

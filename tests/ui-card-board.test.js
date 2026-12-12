@@ -422,3 +422,40 @@ runTest('俯瞰の基本効果は共有説明だけを短縮し条件や特殊�
     });
     assert.ok(escaped.includes('data-effect-overview="基本 +&lt;1&gt;"'));
 });
+
+runTest('自分の見出し内に最安の未建設目標と不足額を安全に表示する', () => {
+    const names = ['駅', '<港>', '空港'];
+    const settings = { ...options, landmarkNames: names, enabledLandmarks: new Set(names),
+        landmarkCost: name => name === '<港>' ? 12 : 30 };
+    const html = UiCardBoard.buildPlayerHtml({ ...player, landmarks: { '駅': true, '<港>': false, '空港': false } }, settings);
+    assert.match(html, /<header[^>]*>.*次のランドマーク：&lt;港&gt;（12コイン・あと3コイン）.*&lt;港&gt; · あと3.*<\/header>/);
+    assert.ok(!html.includes('<港>'));
+    assert.ok(!UiCardBoard.buildPlayerHtml(player, { ...settings, selfIndex: 0 }).includes('cardboard-next-landmark'));
+});
+
+runTest('席のランドマーク進捗と入金時の表情はプレイヤーごとに分離する', () => {
+    const { renderPlayerKindIcon } = require('../js/uiPlayerDisplay');
+    const html = UiCardBoard.buildRosterHtml([player, { ...player, landmarks: {} }], {
+        ...options, playerSettings: [{ type: 'human' }, { type: 'cpu' }], renderPlayerKindIcon,
+        events: { activations: [{ owner: 0, to: 1, from: 0, amount: 2 }] },
+    });
+    assert.match(html, /data-citizen-seat="0" data-expression="turn"/);
+    assert.match(html, /data-citizen-seat="1" data-expression="celebrate"/);
+    assert.strictEqual((html.match(/勝利まであと1棟/g) || []).length, 1);
+    assert.ok(html.includes('seat-near-win"><i class="built"></i><i></i>'));
+});
+
+runTest('背景は初期街・重複購入・建設・Undoと有効ランドマークに追従する', () => {
+    const town = { cards: [forest, forest], landmarks: { '駅': false, '港': true } };
+    const enabled = new Set(['駅']);
+    assert.strictEqual(UiCardBoard.townStage(town, enabled), 'village');
+    town.cards.push(forest);
+    assert.strictEqual(UiCardBoard.townStage(town, enabled), 'street');
+    town.landmarks['駅'] = true;
+    assert.strictEqual(UiCardBoard.townStage(town, enabled), 'district');
+    town.cards.push(...Array(6).fill(forest));
+    assert.strictEqual(UiCardBoard.townStage(town, enabled), 'city');
+    town.cards.length = 3;
+    town.landmarks['駅'] = false;
+    assert.strictEqual(UiCardBoard.townStage(town, enabled), 'street');
+});

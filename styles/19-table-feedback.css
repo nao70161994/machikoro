@@ -1,0 +1,65 @@
+/* Secondary feedback stays on the existing roll, replay and purchase clocks. */
+@media (prefers-reduced-motion: no-preference) {
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) #diceResult.dice-result-arrival .dice-face:not(.rolling) {
+        position: relative;
+    }
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) #diceResult.dice-result-arrival .dice-face:not(.rolling)::after {
+        content: "";
+        position: absolute;
+        inset: 1px;
+        border: 2px solid #f5bd3c;
+        border-radius: inherit;
+        pointer-events: none;
+        animation: dice-impact calc(370ms * var(--effect-speed-scale)) calc(230ms * var(--effect-speed-scale)) ease-out both;
+    }
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) #diceResult.dice-result-arrival .dice-face:nth-child(2)::after {
+        animation-delay: calc(305ms * var(--effect-speed-scale));
+    }
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .cardboard-landmark-newly-built::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(110deg, transparent 38%, #fff9cfcc 50%, transparent 62%) 100% 0 / 300% 100%;
+        animation: landmark-glint calc(850ms * var(--effect-speed-scale)) ease-in-out both;
+    }
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .cardboard-transfer[data-mode="parallel"]::after {
+        content: "";
+        display: block;
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(105deg, transparent 35%, #fffbe5 50%, transparent 65%) 100% 0 / 300% 100%;
+        animation: landmark-glint calc(420ms * var(--effect-speed-scale)) linear 2 both;
+    }
+}
+@keyframes dice-impact {
+    0% { opacity: 0; transform: scale(.94); }
+    22% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.38); }
+}
+@keyframes landmark-glint {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+}
+
+/* Seat numbers distinguish players even when their names are identical. */
+#cardboardEventDetails .plaza-receipt-player-net::before,
+#plazaEvents .plaza-receipt-player-net::before {
+    content: attr(data-seat-label);
+    font-weight: 700;
+}
+
+/* Overview keeps the full card footprint and enlarges short, high-value labels. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card .cardboard-dice[data-dice-count="1"] {
+    font-size: 25px;
+    letter-spacing: .03em;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card .cardboard-name[data-short-name="true"] {
+    font-size: 14px;
+    justify-content: center;
+    letter-spacing: 0;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-effect::before {
+    font-size: 12px;
+    font-weight: 800;
+}

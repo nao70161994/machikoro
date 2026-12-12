@@ -130,3 +130,36 @@ runTest('マグロ平均は公園の丸め後に集計し平均ダイスの代�
     assert.strictEqual(outcome.target.max, 4);
     assert.notStrictEqual(outcome.target.mean, Math.ceil(7 / 3));
 });
+
+runTest('建設試算は所有数、組み合わせ、貸金業の残金を正本に影響せず返す', () => {
+    const { game, runtime, helper, card } = fixture(2);
+    game.phase = runtime.GAME_PHASES.BUILD;
+    const owner = game.players[0];
+    owner.cards = [card('チーズ工場'), card('牧場')];
+    owner.dormantCards = [owner.cards[1]];
+    const original = JSON.stringify(game);
+    const compare = name => helper.compareBuild(game, name, false, runtime.LANDMARK_NAMES.STATION);
+    const forecast = compare('牧場');
+    assert.strictEqual(forecast.owned, 1);
+    assert.strictEqual(forecast.coins, 2);
+    assert.deepStrictEqual(forecast.combos, [{ name: 'チーズ工場', previous: 3, next: 6 }]);
+    assert.strictEqual(forecast.scenarios.length, 2);
+    for (const row of forecast.scenarios) approximately(row.next - row.previous, 1 / 6);
+    assert.strictEqual(compare('貸金業').coins, owner.coins + 5);
+    assert.strictEqual(compare('チーズ工場').available, false);
+    assert.strictEqual(JSON.stringify(game), original);
+});
+
+runTest('駅の建設試算は2個振りの新規解禁を通常の平均収支と区別する', () => {
+    const { game, runtime, helper } = fixture(10);
+    game.currentPlayerIndex = 9;
+    game.phase = runtime.GAME_PHASES.BUILD;
+    game.players[9].coins = 30;
+    const station = runtime.LANDMARK_NAMES.STATION;
+    const comparison = helper.compareBuild(game, station, true, station);
+    assert.strictEqual(comparison.scenarios[1].diceCount, 2);
+    assert.strictEqual(comparison.scenarios[1].previous, null);
+    assert.strictEqual(comparison.scenarios[2].rollerIndex, 0);
+    assert.strictEqual(comparison.coins, 30 - runtime.Player.landmarkCost(station));
+    assert.ok(!game.players[9].landmarks[station]);
+});

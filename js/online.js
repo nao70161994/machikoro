@@ -2602,6 +2602,15 @@ const onlineInboundActionRuntime = OnlineInboundActionRuntime.createRuntime({
 
 // Loading transport is asynchronous; game initialization remains synchronous
 // once it is ready. Callers own cancellation of their pending UI operation.
+onlineDomEffects.bindTableReactions(kind => {
+    const session = onlineSessionSnapshot();
+    return session.isOnlineGame && onlineSocketEffects.tableReaction({
+        kind,
+        roomId: session.myRoomId,
+        generation: session.gameGeneration ?? 0,
+    });
+});
+
 function ensureOnlineSocketReady() {
     if (typeof io === 'function') return true;
     if (typeof SocketIoDelivery === 'undefined' || typeof document === 'undefined') return false;
@@ -2910,6 +2919,14 @@ function initSocket() {
 
     socketEvents.on(OnlineSocketRegistry.keys.GAME_ACTION, handleGameAction);
     socketEvents.on(OnlineSocketRegistry.keys.ACTION_ACCEPTED, handleActionAccepted);
+    socketEvents.on(OnlineSocketRegistry.keys.TABLE_REACTION, payload => {
+        const session = onlineSessionSnapshot();
+        if (!payload || !session.isOnlineGame || session.socket !== currentSocket ||
+                payload.roomId !== session.myRoomId || payload.generation !== (session.gameGeneration ?? 0) ||
+                !Number.isInteger(payload.seat)) return;
+        const player = onlineGameRuntimeSnapshot().game?.players[payload.seat];
+        if (player) onlineDomEffects.receiveTableReaction(payload.kind, payload.seat, player.name);
+    });
     socketEvents.on(OnlineSocketRegistry.keys.ONLINE_REMATCH_STATUS, payload => {
         if (!payload || payload.state === 'cancelled') {
             onlineDomEffects.setStatusText('オンライン再戦は成立しませんでした。');
@@ -3128,6 +3145,7 @@ function getOnlineLobbyRequestRuntime() {
         setText: (id, text) => onlineDomEffects.setText(id, text),
         setTimer: (callback, delay) => setTimeout(callback, delay),
         setupRuntime: onlineSetupStateController,
+        showInputError: onlineDomEffects.showInputError,
         showNotice: (...args) => onlineClientEffects.showNotice(...args),
         warn: (reason, error, asError) => {
             if (typeof console === 'undefined') return;

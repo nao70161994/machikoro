@@ -1,0 +1,77 @@
+/* One segment per enabled landmark, in the same order as the collection. */
+.cardboard-roster-seat .seat-skyline {
+    position: absolute;
+    inset: auto 4px 0;
+    display: flex;
+    gap: 2px;
+    height: 3px;
+    pointer-events: none;
+}
+.seat-skyline i {
+    flex: 1;
+    border-bottom: 1px solid currentColor;
+}
+.seat-skyline .built { background: currentColor; }
+.cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b {
+    background: #ffdb68;
+    color: #462700;
+    border-radius: 4px;
+    padding: 0 2px;
+}
+.cardboard-roster-seat:has(.seat-near-win) .cardboard-roster-progress b::before { content: "★"; }
+.player-kind-icon[data-expression="celebrate"] { transform: rotate(-9deg); }
+@media (max-width: 600px) {
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat .cardboard-roster-kind {
+        display: inline-flex;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        height: 15px;
+        background: transparent;
+    }
+    html[data-design="cardboard"] #cardboardBoard.cardboard-card-table .cardboard-roster-seat > strong {
+        gap: 1px;
+        padding-right: 21px;
+    }
+    .cardboard-roster-kind .player-kind-level { display: none; }
+}
+
+/* A skyline behind the felt stays outside the camera's transformed world. */
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard[data-town-stage] #cardboardTableViewport {
+    --town-horizon: 28px;
+    --town-sky: #258c89;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 90' preserveAspectRatio='none'%3E%3Cpath fill='%23033345' fill-opacity='.46' d='M0 90V61L12 48 24 61V70H34V34H44V24H52V34H60V64H73V50L87 39 101 50V72H116V44H124V21H130V7H134V21H140V44H148V60H163V51L178 38 193 51V70H207V62H220V90Z'/%3E%3Cpath stroke='%23ffd375' stroke-width='4' opacity='.55' stroke-dasharray='4 5' d='M40 41V69M49 41V55M81 57V69M91 57V63M130 29V70M139 50V65M173 55V66M182 55V68M9 68V77'/%3E%3C/svg%3E") center bottom / 220px var(--town-horizon) repeat-x,
+        radial-gradient(ellipse at center, var(--town-sky), #116a6a 68%, #0b4f57);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard[data-town-stage="street"] #cardboardTableViewport {
+    --town-horizon: 42px;
+    --town-sky: #248f79;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard[data-town-stage="district"] #cardboardTableViewport {
+    --town-horizon: 62px;
+    --town-sky: #337fa0;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardBoard[data-town-stage="city"] #cardboardTableViewport {
+    --town-horizon: 88px;
+    --town-sky: #55518c;
+}
+
+.winner-screen .winner-result-name .player-kind-icon {
+    width: 1.4em;
+    height: 1.4em;
+    vertical-align: middle;
+    margin-inline-end: .25em;
+}
+.winner-screen .winner-result-name .player-kind-level { display: none; }
+.winner-screen .winner-result-progress { display: block; white-space: normal; }
+@media (prefers-reduced-motion: no-preference) {
+    html:not([data-animation-speed="minimal"]) body:not(.accessibility-reduced-motion) .winner-stats-row.highlight .player-kind-icon {
+        animation: citizen-salute calc(800ms * var(--effect-speed-scale)) ease-out both;
+    }
+}
+@keyframes citizen-salute {
+    0%, 100% { transform: rotate(-9deg); }
+    35% { transform: translateY(-3px) rotate(12deg); }
+    70% { transform: translateY(-1px) rotate(-14deg); }
+}

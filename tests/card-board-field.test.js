@@ -282,7 +282,7 @@ runTest('閲覧カードの位置復元は対象消失を呼出元へ返し比�
     let cards = [], destination = null, snapped = false;
     const context = {
         destroyed: false, focusPlayer: 1, viewport: { clientWidth: 300, clientHeight: 500 },
-        seat: () => ({ querySelectorAll: () => cards }),
+        seat: () => ({ querySelectorAll: () => cards, getBoundingClientRect: () => ({ width: 320, height: 550 }) }),
         paint() {}, updateFocus() {}, cacheInspectionAnchor() {},
         clientToWorld: (x, y) => ({ x, y }), alignPoint: (point, target, snap) => { destination = target; snapped = snap; },
     };

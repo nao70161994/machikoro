@@ -279,11 +279,15 @@ const OnlineLobbyRequestRuntime = (() => {
             return emitCreate(name, playerCount, fallback.settings);
         }
 
+        function reportInputError(id, message) {
+            if (!dependencies.showInputError?.(id, message)) dependencies.showNotice(message);
+        }
+
         function showCreate() {
             if (dependencies.controller.snapshot().createPending) return false;
             const name = dependencies.inputValue(dependencies.ids.playerName).trim();
             if (!name) {
-                dependencies.showNotice(TEXT.NAME_REQUIRED);
+                reportInputError(dependencies.ids.playerName, TEXT.NAME_REQUIRED);
                 return false;
             }
             cancelPendingReconnect();
@@ -338,11 +342,11 @@ const OnlineLobbyRequestRuntime = (() => {
                 .trim()
                 .toUpperCase();
             if (!name) {
-                dependencies.showNotice(TEXT.NAME_REQUIRED);
+                reportInputError(dependencies.ids.playerName, TEXT.NAME_REQUIRED);
                 return false;
             }
             if (roomId.length !== 6) {
-                dependencies.showNotice(TEXT.ROOM_ID_INVALID);
+                reportInputError(dependencies.ids.roomId, TEXT.ROOM_ID_INVALID);
                 return false;
             }
             cancelPendingReconnect();

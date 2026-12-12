@@ -146,3 +146,33 @@ runTest('カード卓のタイトル装飾とオンライン設定は淡い背�
     assert.ok(contrastRatio(declaration(':is(.online-advanced-copy small, .online-advanced-current, .online-advanced-separator)', 'color'),
         background) >= 4.5);
 });
+
+runTest('4テーマの席番号・人数・接続チェック・施設案内は背景に対して4.5:1以上を保つ', () => {
+    const normal = 'body:not(.accessibility-high-contrast) ';
+    const paper = 'html[data-design="cardboard"] ' + normal + '#titleScreen ';
+    const plaza = 'html[data-design="plaza"] ' + normal;
+    function color(selector, property = 'color') {
+        const match = ruleFor(selector).match(new RegExp(property + ':\\s*(#[a-f0-9]{6});'));
+        assert.ok(match, selector);
+        return match[1];
+    }
+    function readable(foreground, background) {
+        assert.ok(contrastRatio(foreground, background) >= 4.5, foreground + ' on ' + background);
+    }
+    readable(color(normal + '#titleScreen .player-setting-seat'), '#293c4f');
+    readable(color('html[data-design="classic"] ' + normal + '.title-logo-deco span'), '#130d1d');
+    readable(color(paper + ':is(.player-setting-seat, .utility-heading, .stats-empty-onboarding strong)'), '#efece5');
+    readable(color(paper + ':is(.title-logo-copy, .utility-intro, .stats-empty, .app-diagnostics-help)'), '#efece5');
+    readable(color(paper + ':is(#playerCount, #onlinePlayerCount)'), '#fffdf5');
+    readable(color(paper + '#onlineReadinessSummary'), '#efece5');
+    const accent = color('html[data-design="cardboard"] ' + normal +
+        '#cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card-green', '--table-card-accent');
+    readable('#ffffff', accent);
+    const guide = color('html:is([data-design="sunset"], [data-design="plaza"]) ' + normal + '.player-next-landmark');
+    readable(guide, '#213548');
+    readable(guide, color(plaza + '#plazaWorld :is(.town-summary, .player-next-landmark)', 'background'));
+    const hud = color(plaza + '#plazaPlayerHud :is(.player-color-blue, .player-color-green, .player-color-red, .player-color-purple)', 'background');
+    for (const name of ['blue', 'green', 'red', 'purple']) {
+        readable(color('html[data-design="plaza"] .player-color-' + name), hud);
+    }
+});
