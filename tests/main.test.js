@@ -570,10 +570,8 @@ function loadMainRuntime(options = {}) {
             canRunLocalHumanAction: (expectedPlayerIndex) => canRunLocalHumanAction(expectedPlayerIndex),
             isMainOnlineReconnectInputBlocked: () => isMainOnlineReconnectInputBlocked(),
             cancelCpuSchedule: (reason) => cpuTurnScheduler.cancel(reason),
-            expireCpuScheduleLease: () => { cpuSchedulerStateController.expireLease(0); },
             expireDelayedHumanAction: () => { pageActivationRuntime.setDelayedDeadline(0); },
             getDelayedHumanActionPending: () => pageActivationRuntime.isDelayedPending(),
-            setPageHiddenAt: (value) => { pageActivationRuntime.setHiddenAt(value); },
             scheduleCPU: () => scheduleCPU(),
             cpuDo: (action, data, fallback) => cpuDo(action, data, fallback),
             updateGameActivityStatus: (now) => updateGameActivityStatus(now),
@@ -1671,19 +1669,27 @@ runTest('main cpuTurnScheduler は画面復帰時に未予約のローカルCPU�
         chooseHarbor() { return false; },
         build() { return false; },
     }, null]);
-    rt.__test.scheduleCpuTurn('test-page-resume-pending');
+    // This VM queues timers without running them. Advance its clock only at
+    // the lease boundary and on page activation, independent of host load.
+    let now = 1000000;
+    rt.Date = class extends Date {
+        static now() { return now; }
+    };
+    const initial = rt.__test.scheduleCpuTurn('test-page-resume-pending');
+    assert.strictEqual(initial.stepScheduled, true);
+    assert.ok(initial.scheduledUntil > now);
     const tokenBeforeResume = rt.__test.getCpuScheduleToken();
-    rt.__test.expireCpuScheduleLease();
+    now = initial.scheduledUntil;
     const expiredHealth = rt.__test.getCpuSchedulerHealth();
     assert.strictEqual(expiredHealth.stepScheduled, false);
     assert.ok(Number.isInteger(expiredHealth.token));
-    rt.__test.setPageHiddenAt(Date.now() - 198131);
     rt.document.hidden = true;
     rt.__test.eventHandlers['document:visibilitychange']();
     const hiddenActivation = rt.window.__machikoroClientCheckpoints.find(entry => entry.event === 'page-activation-hidden');
     assert.ok(hiddenActivation);
     assert.strictEqual(hiddenActivation.details.cpuOutcome, 'page-hidden');
     assert.strictEqual(rt.__test.getCpuSchedulerHealth().stepScheduled, false);
+    now += 198131;
     rt.document.hidden = false;
 
     rt.__test.eventHandlers['document:visibilitychange']();
@@ -1699,8 +1705,10 @@ runTest('main cpuTurnScheduler は画面復帰時に未予約のローカルCPU�
     assert.strictEqual(activation.details.cpuOutcome, 'rescheduled');
     assert.strictEqual(activation.details.cpuBefore.stepScheduled, false);
     assert.strictEqual(activation.details.cpuAfter.stepScheduled, true);
-    assert.ok(activation.details.hiddenForMs >= 198131);
-    assert.ok(activation.details.hiddenForMs < 199000);
+    assert.strictEqual(activation.details.hiddenForMs, 198131);
+    assert.ok(health.scheduledUntil > now);
+    now = health.scheduledUntil;
+    assert.strictEqual(rt.__test.getCpuSchedulerHealth().stepScheduled, false);
 });
 
 runTest('main scheduleCPU はローカルCPU build failureをpass扱いでnextTurnへ進める', () => {
