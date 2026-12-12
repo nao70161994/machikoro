@@ -672,8 +672,8 @@ runTest('restored room builderはhostless metadataと既存fallback値を維持�
         hostlessRestoreGeneration: 0,
         hostlessRestoreCount: 0,
     }));
-    assert.deepStrictEqual(room.enabledCards, []);
-    assert.deepStrictEqual(room.enabledLandmarks, []);
+    assert.strictEqual(room.enabledCards, null);
+    assert.strictEqual(room.enabledLandmarks, null);
     assert.strictEqual(room.cpuSpeed, 1500);
     assert.strictEqual(room.provisionalRestore, true);
     assert.strictEqual(room.hostlessRestoreGeneration, 0);
@@ -683,4 +683,37 @@ runTest('restored room builderはhostless metadataと既存fallback値を維持�
 
 runTest('restored room builderはsanitize dependency欠落を副作用前に拒否する', () => {
     assert.throws(() => makeRestoredRoom(), /sanitizeStateSnapshot/);
+});
+
+runTest('復元後の再戦は省略設定で全施設を使い、明示設定と再復元の互換性を維持する', () => {
+    const { buildRestoredRoom } = makeRestoredRoom({ sanitizeStateSnapshot: snapshot => snapshot });
+    const { buildGameStartPayload } = require('../server/gameStartPayload')({
+        ...require('../server/roomProjection')(),
+        gameSchemaStartMetadata: () => null,
+    });
+    const cards = [{ name: '麦畑' }, { name: '牧場' }];
+    const { isValidGameStartPayload } = require('../server/restoreValidation')({
+        cards, landmarkNames: () => ['駅', '港'], sanitizeName: name => name,
+    });
+    const market = require('../js/marketSupply');
+    for (const [enabledCards, enabledLandmarks, expectedStock] of [
+        [undefined, undefined, { 麦畑: 6, 牧場: 6 }],
+        [null, null, { 麦畑: 6, 牧場: 6 }],
+        [['麦畑'], ['駅'], { 麦畑: 6, 牧場: 0 }],
+        [[], ['港'], { 麦畑: 0, 牧場: 0 }],
+    ]) {
+        const room = buildRestoredRoom(fixture({
+            enabledCards, enabledLandmarks,
+            restoredPlayers: [{ id: 'socket-a', index: 0, name: 'Alice' }],
+        }));
+        room.gameGeneration++;
+        const rematch = buildGameStartPayload(new Map(), room, () => 0.5);
+        const wire = JSON.parse(JSON.stringify(rematch));
+        assert.strictEqual(isValidGameStartPayload(wire, 2), true);
+        assert.deepStrictEqual(wire.enabledLandmarks, enabledLandmarks ?? null);
+        assert.deepStrictEqual(wire.enabledCards, enabledCards ?? null);
+        const shopStock = {};
+        market.initialize({ cards, enabledCardNames: wire.enabledCards, initialStock: () => 6, shopStock });
+        assert.deepStrictEqual(shopStock, expectedStock);
+    }
 });
