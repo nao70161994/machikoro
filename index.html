@@ -386,7 +386,7 @@
 
         <div id="cardboardBoard" hidden role="region" aria-label="にぎわい広場の全体盤面">
             <button type="button" id="cardboardChoiceJump" hidden aria-controls="diceChoose">選択へ戻る</button>
-            <div id="cardboardControls"><details id="cardboardMoreMenu"><summary aria-label="メニュー">メニュー</summary><div id="cardboardMoreMenuContent"><button type="button" data-ui-action="restartGame">終了</button><button type="button" id="cardboardLogToggle" data-ui-action="toggleLog" aria-controls="gameLogContainer" aria-expanded="false">ログ</button><button type="button" id="cardboardCompareToggle" aria-controls="plazaComparison" aria-haspopup="dialog" aria-label="全員の施設カードを比較" aria-expanded="false">施設比較</button></div></details><p>全員の施設を見比べて、中央市場からカードを選びましょう。</p></div>
+            <div id="cardboardControls"><details id="cardboardMoreMenu"><summary aria-label="メニュー">メニュー</summary><div id="cardboardMoreMenuContent"><button type="button" data-ui-action="restartGame">終了</button><button type="button" id="cardboardLogToggle" data-ui-action="toggleLog" aria-controls="gameLogContainer" aria-expanded="false">ログ</button><button type="button" id="cardboardCompareToggle" aria-controls="plazaComparison" aria-haspopup="dialog" aria-label="施設比較（全員の施設カードを比較）" aria-expanded="false">施設比較</button></div></details><p>全員の施設を見比べて、中央市場からカードを選びましょう。</p></div>
             <div id="cardboardRoster"></div>
             <div id="cardboardSeats">
                 <div id="cardboardCenter">
@@ -427,7 +427,7 @@
             <button type="button" data-field-target="all">全体</button>
             <button type="button" data-field-panel="log" aria-controls="gameLogContainer" aria-expanded="false">ログ</button>
             <button type="button" class="plaza-events-toggle" data-field-panel="events" aria-controls="plazaEvents" aria-expanded="false">出来事</button>
-            <button type="button" data-field-panel="comparison" aria-controls="plazaComparison" aria-haspopup="dialog" aria-label="全員の施設カードを比較" aria-expanded="false">施設比較</button>
+            <button type="button" data-field-panel="comparison" aria-controls="plazaComparison" aria-haspopup="dialog" aria-label="施設比較（全員の施設カードを比較）" aria-expanded="false">施設比較</button>
             <details class="plaza-camera-menu"><summary>その他</summary><div>
                 <button type="button" data-field-section="facilities">施設へ</button>
                 <button type="button" data-field-section="landmarks">ランドマークへ</button>
@@ -479,21 +479,21 @@
                         <label class="toggle-setting"><input type="checkbox" id="muteReactions">受信表示をオフ</label>
                     </div>
                 </details>
-                <details class="game-design-switcher"><summary aria-label="表示テーマを変更">画面デザイン</summary><label for="gameDesignThemeSelect">この端末の表示</label><select id="gameDesignThemeSelect"><option value="classic">クラシック</option><option value="sunset">夕暮れの街</option><option value="plaza">夕暮れの広場</option><option value="cardboard" selected>にぎわい広場（カード盤面）</option></select><label for="gameAnimationSpeedSelect">演出スピード</label><select id="gameAnimationSpeedSelect"><option value="standard" selected>標準</option><option value="fast">速い</option><option value="minimal">最小</option></select></details>
+                <details class="game-design-switcher"><summary aria-label="画面デザイン（表示テーマを変更）">画面デザイン</summary><label for="gameDesignThemeSelect">この端末の表示</label><select id="gameDesignThemeSelect"><option value="classic">クラシック</option><option value="sunset">夕暮れの街</option><option value="plaza">夕暮れの広場</option><option value="cardboard" selected>にぎわい広場（カード盤面）</option></select><label for="gameAnimationSpeedSelect">演出スピード</label><select id="gameAnimationSpeedSelect"><option value="standard" selected>標準</option><option value="fast">速い</option><option value="minimal">最小</option></select></details>
                 <details class="game-guide-settings">
-                    <summary aria-label="チュートリアルの表示と詳しさを設定">ガイド設定</summary>
+                    <summary aria-label="ガイド設定（チュートリアルの表示と詳しさを設定）">ガイド設定</summary>
                     <div class="panel-tools">
                         <button id="btnTutorialToggle" class="tutorial-toggle-btn" data-ui-action="toggleTutorial" aria-label="チュートリアル表示を切り替える"><span class="tutorial-toggle-emoji" aria-hidden="true">💡</span><svg class="tutorial-toggle-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#book"></use></svg><span class="tutorial-toggle-label"></span></button>
                         <button id="btnTutorialLevel" class="tutorial-toggle-btn" data-ui-action="cycleTutorialLevel" aria-label="チュートリアルの詳しさを切り替える"><span class="tutorial-toggle-emoji" aria-hidden="true">🧠</span><svg class="tutorial-toggle-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#target"></use></svg><span class="tutorial-toggle-label"></span></button>
                     </div>
                 </details>
                 <details class="game-support-settings">
-                    <summary aria-label="対局データと問題報告の操作">対局データ・問題報告</summary>
+                    <summary aria-label="対局データ・問題報告（対局データと問題報告の操作）">対局データ・問題報告</summary>
                     <div class="panel-tools">
                         <button type="button" class="game-diagnostics-copy" data-ui-action="copyAppDiagnostics"
                             aria-label="問題報告用の対局診断をコピー">診断をコピー</button>
                         <button type="button" class="game-diagnostics-copy" data-ui-action="exportMatchData"
-                            aria-label="匿名化した現在の対局データを書き出す">対局を書き出す</button>
+                            aria-label="対局を書き出す（匿名化した現在の対局データを書き出す）">対局を書き出す</button>
                     </div>
                 </details>
             </div>

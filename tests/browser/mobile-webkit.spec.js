@@ -980,6 +980,11 @@ test('320pxから480pxで10人盤面を要約し次操作とCPU理由を表示�
     await expect(page.locator('#btnRoll')).toBeEnabled();
     await expect(page.locator('#playerNavigation .player-navigation-link.destination svg'))
         .toHaveCount(2);
+    const mismatches = await page.locator('summary[aria-label], button[aria-label]').evaluateAll(nodes =>
+        nodes.filter(node => ['施設比較', '画面デザイン', 'ガイド設定', '対局データ・問題報告', '対局を書き出す']
+            .includes(node.textContent.trim()) && !node.getAttribute('aria-label').includes(node.textContent.trim()))
+            .map(node => node.textContent));
+    expect(mismatches).toEqual([]);
     const link = page.locator('#playerNavigation a').nth(3);
     await link.focus();
     await page.evaluate(() => {

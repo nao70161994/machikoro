@@ -91,6 +91,10 @@ for (const [type, subject, message, delta] of [
         { players: [{ name: 'Alice' }, { name: 'Bob' }] });
     for (const text of ['Alice', 'Bob', subject, delta + 'コイン']) assert.ok(html.includes('>' + text + '</span>'), text);
 }
+const exchangeButton = UiLogDisplay.buildLogEntriesHtml([
+    { type: 'special', message: '🔄 麦畑 ⇔ Aliceの牧場 を交換しました' },
+], display, escapeHtml);
+assert.match(exchangeButton, /data-target-name="Alice" data-card-name="麦畑"/);
 const summary = UiLogDisplay.buildLogSummaryHtml([{
     type: 'gain',
     message: '🌾 Aliceの麦畑発動 +2コイン',

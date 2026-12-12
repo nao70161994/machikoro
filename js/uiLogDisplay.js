@@ -47,7 +47,7 @@ const UiLogDisplay = (() => {
         const exchange = entryMessage.match(/^🔄 (.+) ⇔ (.+)の(.+) を交換しました$/u);
         if (exchange) return {
             actor: entry.turnActor || options.turnPlayerName || '', target: exchange[2],
-            subject: exchange[1] + ' ⇔ ' + exchange[3], amount: '',
+            subject: options.forHighlight ? exchange[1] : exchange[1] + ' ⇔ ' + exchange[3], amount: '',
         };
         const tv = entryMessage.match(/^📺 (.+)から(\d+)コイン奪いました$/u);
         if (tv) return {
@@ -111,7 +111,7 @@ const UiLogDisplay = (() => {
             const details = entry.coinEvent
                 ? { actor: entry.coinEvent.actor, target: '', subject: entry.coinEvent.subject,
                     amount: `${entry.coinEvent.payment ? '-' : '+'}${entry.coinEvent.amount}` }
-                : extractLogDetails(entry);
+                : extractLogDetails(entry, { forHighlight: true });
             if (entry.turnActor) details.actor = entry.turnActor;
             const hasRelatedBoardItem = !!(details.actor || details.target || details.subject);
             const actorPrefix = entry.turnActor && !visibleLogMessage(entry.message,
