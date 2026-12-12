@@ -1696,6 +1696,9 @@ const CardBoardField = (() => {
             const nextSeat = /** @type {HTMLButtonElement | undefined} */ (seats[nextIndex]);
             nextSeat?.focus({ preventScroll: true });
             nextSeat?.click();
+            // Selection redraws the roster and restores its old horizontal offset.
+            const selected = node('cardboardRoster').querySelectorAll('.cardboard-roster-seat')[nextIndex];
+            selected?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         });
         const captureThemeFocus = () => {
             const active = /** @type {HTMLElement | null} */ (document.activeElement);

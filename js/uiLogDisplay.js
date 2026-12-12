@@ -316,8 +316,13 @@ const UiLogDisplay = (() => {
             if (details.actor) detailCards.push(`<span class="log-detail-card"><span class="log-detail-label">主体</span><span class="log-detail-value">${escapeHtml(details.actor)}</span></span>`);
             if (details.subject) detailCards.push(`<span class="log-detail-card"><span class="log-detail-label">対象カード</span><span class="log-detail-value">${escapeHtml(details.subject)}</span></span>`);
             if (details.target) detailCards.push(`<span class="log-detail-card"><span class="log-detail-label">相手/対象</span><span class="log-detail-value">${escapeHtml(details.target)}</span></span>`);
-            if (details.amount) {
-                const amountText = `${/^[+-]/.test(details.amount) ? '' : '+'}${details.amount}コイン`;
+            const { cls } = classifyLogEntry(latest, display);
+            const amounts = Array.from(String(latest.message || '').matchAll(/([+-]?\d+)コイン/g));
+            const amount = amounts[amounts.length - 1]?.[1];
+            if (amount && (cls === 'log-gain' || cls === 'log-lose' ||
+                    (['log-special', 'log-build'].includes(cls) && /[+-]\d+コイン$/.test(latest.message)))) {
+                const sign = cls === 'log-lose' ? '-' : '+';
+                const amountText = `${/^[+-]/.test(amount) ? '' : sign}${amount}コイン`;
                 detailCards.push(`<span class="log-detail-card"><span class="log-detail-label">コイン変動</span><span class="log-detail-value">${escapeHtml(amountText)}</span></span>`);
             }
             if (detailCards.length > 0) parts.push(`<div class="log-detail-row">${detailCards.join('')}</div>`);

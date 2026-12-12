@@ -357,6 +357,29 @@ test('キーボードでログを開閉すると見出しからメニューに�
     await expect(summary).toBeFocused();
 });
 
+test('過去ログを閲覧中は追記後も位置とキーボードフォーカスを保つ', async ({ page }) => {
+    await prepare(page);
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        for (let i = 0; i < 300; i++) game.addLog(LOG_TYPES.GAIN, `🌾 街${i}の麦畑発動 +1コイン`);
+        render();
+    });
+    await page.locator('#cardboardMoreMenu > summary').press('Enter');
+    await page.locator('#cardboardLogToggle').press('Enter');
+    const log = page.locator('#log');
+    const button = log.locator('button[data-log-message*="街150の"]');
+    await button.focus();
+    await button.scrollIntoViewIfNeeded();
+    const top = (await button.boundingBox()).y;
+    expect(await log.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await page.evaluate(() => {
+        GameRuntimeState.runtime.snapshot().game.addLog(LOG_TYPES.SYSTEM, '次の手番');
+        render();
+    });
+    await expect(button).toBeFocused();
+    expect(Math.abs((await button.boundingBox()).y - top)).toBeLessThan(2);
+});
+
 test('横に溢れた市場で矢印は同種のボタンへ移動し画面外の建設を防ぐ', async ({ page }) => {
     await prepare(page);
     await page.locator('#cardboardPurchaseMarket').click();

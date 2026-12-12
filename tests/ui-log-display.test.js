@@ -64,6 +64,18 @@ assert.strictEqual(
     UiLogDisplay.buildLogSummaryHtml([], display, escapeHtml),
     '<span class="log-chip">ログはまだありません</span>'
 );
+assert.match(UiLogDisplay.buildLogSummaryHtml([
+    { type: 'lose', message: '💳 貸金業×1：2コイン支払い' },
+], display, escapeHtml), />-2コイン<\/span>/);
+for (const message of ['💻 ITベンチャー：1コイン積立しますか？（現在3コイン積立中）', '🌳 公園発動 → 全員4コインに均等分配']) {
+    assert.doesNotMatch(UiLogDisplay.buildLogSummaryHtml([{ type: 'special', message }], display, escapeHtml), /コイン変動/);
+}
+assert.match(UiLogDisplay.buildLogSummaryHtml([
+    { type: 'special', message: '💻 ITベンチャー発動 → 積立2コイン × 3人 → +6コイン' },
+], display, escapeHtml), />\+6コイン<\/span>/);
+assert.doesNotMatch(UiLogDisplay.buildLogSummaryHtml([
+    { type: 'system', message: '👤 +5コインのターン' },
+], display, escapeHtml), /コイン変動/);
 const summary = UiLogDisplay.buildLogSummaryHtml([{
     type: 'gain',
     message: '🌾 Aliceの麦畑発動 +2コイン',
