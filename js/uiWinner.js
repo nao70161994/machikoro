@@ -27,8 +27,12 @@ function createStreakController(initial = {}) {
         return snapshot();
     }
 
-    function recordWinner(winnerName) {
-        if (winnerName === state.lastWinnerName) state.winStreak++;
+    function recordWinner(winnerName, players = []) {
+        // Seats are shuffled on rematch and cannot identify a returning player.
+        if (!winnerName || players.filter(player => player.name === winnerName).length > 1) {
+            state.lastWinnerName = '';
+            state.winStreak = 0;
+        } else if (winnerName === state.lastWinnerName) state.winStreak++;
         else {
             state.winStreak = 1;
             state.lastWinnerName = winnerName;

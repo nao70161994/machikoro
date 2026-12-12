@@ -309,6 +309,19 @@ runTest('ui winner streak controllerは同一勝者を加算し別勝者でreset
     });
 });
 
+runTest('同名の勝者は再戦で席が入れ替わっても別人の連勝を引き継がない', () => {
+    const controller = UiWinner.createStreakController({ lastWinnerName: '席1 · 街', winStreak: 2 });
+    const first = { name: '街' };
+    const second = { name: '街' };
+    for (const players of [[first, second], [second, first]]) {
+        assert.deepStrictEqual(controller.recordWinner(players[0].name, players), {
+            lastWinnerName: '', winStreak: 0,
+        });
+        assert.strictEqual(UiWinner.seatDisplayName(players, players[0]), '席1 · 街');
+    }
+    assert.strictEqual(controller.recordWinner(first.name, [first]).winStreak, 1);
+});
+
 runTest('ui winner streak compatibility globalsは既存値を保持してcontrollerへ投影する', () => {
     const root = { winStreak: 4, lastWinnerName: 'Alice' };
     const controller = UiWinner.createStreakController(root);

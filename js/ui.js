@@ -501,7 +501,7 @@ function renderWinnerState(winner) {
     const isCPUWinner = !!currentCpuPlayerAt(winnerIdx);
     let streakState = UiWinner.streakRuntime.snapshot();
     if (!winSoundPlayed) {
-        streakState = UiWinner.streakRuntime.recordWinner(UiWinner.seatDisplayName(currentGame.players, winner));
+        streakState = UiWinner.streakRuntime.recordWinner(winner.name, currentGame.players);
         safeUiStorageSet('winStreak', streakState.winStreak);
         safeUiStorageSet('lastWinnerName', streakState.lastWinnerName);
     }
