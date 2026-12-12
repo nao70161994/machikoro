@@ -16,7 +16,7 @@ const OnlineRejoinPreparationRuntime = (() => {
         }
         const requiredEffects = [
             'applyHostPayload', 'applyReconnectStatus', 'calculateRank', 'clearHostlessState',
-            'clearPending', 'clearQuarantine', 'clearRetry', 'getDefaultLandmarks',
+            'clearPending', 'clearQuarantine', 'clearRetry', 'getDefaultCards', 'getDefaultLandmarks',
             'getOriginalPlayerIndex', 'incrementRestoreGeneration', 'invalidateCpuSchedule',
             'isActionLogPlanAuthorityEnabled', 'isPendingPlanAuthorityEnabled',
             'isPersistencePlanAuthorityEnabled', 'isQueueCarryRequired',
@@ -239,7 +239,7 @@ const OnlineRejoinPreparationRuntime = (() => {
             const persistenceSelection = selectPersistencePlan({
                 acceptedPending: pendingResult.selection.plan.accepted,
                 cpuSpeed: gameStartPayload.cpuSpeed,
-                enabledCards: gameStartPayload.enabledCards,
+                enabledCards: gameStartPayload.enabledCards ?? dependencies.getDefaultCards(),
                 enabledLandmarks: gameStartPayload.enabledLandmarks,
                 hostPlayerIndex: input.hostPlayerIndex,
                 playerIndex: input.playerIndex,

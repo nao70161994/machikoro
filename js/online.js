@@ -2676,6 +2676,7 @@ function initSocket() {
         clearRestoreEventQueue: () => _clearOnlineRestoreEventQueue(),
         clearRestoreQuarantine: () => _clearOnlineRestoreQuarantine(),
         console,
+        defaultCards: () => CARDS.map(card => card.name),
         defaultLandmarks: () => Player.landmarkNames(),
         finishLobbyRequest: kind => finishOnlineLobbyRequest(kind),
         flushRestoreEvents: (generation, sequence, handlers) =>
@@ -2747,6 +2748,7 @@ function initSocket() {
         clearPending: () => _clearPendingOutboundAction(),
         clearQuarantine: () => _clearOnlineRestoreQuarantine(),
         clearRetry: () => _clearRejoinRetry(),
+        getDefaultCards: () => CARDS.map(card => card.name),
         getDefaultLandmarks: () => Player.landmarkNames(),
         getOriginalPlayerIndex: () => onlineSessionSnapshot().myOriginalPlayerIndex,
         incrementRestoreGeneration: () => _incrementOnlineRestoreGeneration(),

@@ -1850,3 +1850,26 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
         assert.strictEqual(rt.rejoinRequests.length, last === 'rejoin' ? 1 : 0, `${action}/${last}: rejoin`);
     }
 });
+
+runTest('旧保存に施設選択がない場合は全施設と在庫を復元し、再保存後も読み込める', () => {
+    for (const generationIndex of [0, 1]) {
+        const rt = loadStorageRuntime();
+        const state = makeSavedGameState({ cpuSettings: [null, null] });
+        delete state.enabledCardsList;
+        for (const player of state.players) player.cards = ['麦畑', 'パン屋'];
+        if (generationIndex === 0) {
+            state.shopStock = { 麦畑: 6, パン屋: 6, スタジアム: 2 };
+            rt.localStorage.setItem('savedGame', JSON.stringify(state));
+        } else {
+            delete state.shopStock;
+            rt.localStorage.setItem('savedGameHistoryV1', JSON.stringify([{ state }]));
+        }
+        assert.strictEqual(rt.isValidSavedGameState(state), true);
+        assert.strictEqual(rt.resumeGame({ generationIndex }), true);
+        assert.deepStrictEqual([...rt.enabledCards], Array.from(rt.CARDS, card => card.name));
+        assert.strictEqual(rt.saveGameState().saved, true);
+        const saved = JSON.parse(rt.localStorage.getItem('savedGame'));
+        assert.strictEqual(rt.isValidSavedGameState(saved), true);
+        assert.strictEqual(rt.resumeGame({ generationIndex: 0 }), true);
+    }
+});
