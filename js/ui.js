@@ -29,17 +29,22 @@ function plazaTurnEventsFor(game, maxActivations = 12) {
     plazaTurnEventsCache.set(game, { key, log, first, last, events });
     return events;
 }
-const plazaIncomePreviewPanel = typeof UiIncomePreviewPanel !== 'undefined' ? UiIncomePreviewPanel.create({
+const uiIncomePreviewCache = typeof UiIncomePreviewPanel !== 'undefined' ? UiIncomePreviewPanel.createCache(UiIncomePreview.create({
+    simulation: CPUSimulation, createGame: count => new GameManager(count),
+    cloneCard: card => createCardByName(card.name),
+    defaultLandmarks: () => Player.landmarkNames(), cards: CARDS,
+    tunaEffect: CARD_EFFECTS.TUNA, harborName: LANDMARK_NAMES.HARBOR,
+})) : null;
+const rollIncomePreview = uiIncomePreviewCache ? UiIncomePreviewPanel.createCompact({
+    document, preview: uiIncomePreviewCache,
+    stationName: LANDMARK_NAMES.STATION, harborName: LANDMARK_NAMES.HARBOR,
+}) : null;
+const plazaIncomePreviewPanel = uiIncomePreviewCache ? UiIncomePreviewPanel.create({
     document,
     getGame: () => uiGameRuntimeSnapshot().game,
     getSelectedPlayerIndex: () => PlazaField.selectedPlayerIndex(),
     getSession: () => uiGameRuntimeSnapshot().cpuPlayers,
-    preview: UiIncomePreview.create({
-        simulation: CPUSimulation, createGame: count => new GameManager(count),
-        cloneCard: card => createCardByName(card.name),
-        defaultLandmarks: () => Player.landmarkNames(), cards: CARDS,
-        tunaEffect: CARD_EFFECTS.TUNA, harborName: LANDMARK_NAMES.HARBOR,
-    }),
+    preview: uiIncomePreviewCache,
     stationName: LANDMARK_NAMES.STATION, harborName: LANDMARK_NAMES.HARBOR,
 }) : null;
 if (plazaIncomePreviewPanel) {
@@ -182,6 +187,7 @@ function applyHotseatHandoff(view) {
 
 function acceptHotseatHandoff() {
     applyHotseatHandoff(hotseatHandoffController.dismiss());
+    safeRenderStep('rollIncomePreview', refreshRollIncomePreview);
     UiScreenFocus.ensureCurrentScreenFocus(document);
     return true;
 }
@@ -472,6 +478,7 @@ function _render() {
 }
 
 function renderWinnerState(winner) {
+    rollIncomePreview?.refresh(null, false);
     dismissTurnGreeting();
     plazaFeedback?.reset();
     if (typeof PlazaField !== 'undefined') PlazaField.toggleComparison(false);
@@ -844,6 +851,16 @@ function renderActiveGameState(current) {
     });
     plazaFeedback?.refresh();
     if (handoff.visible) applyHotseatHandoff(handoff);
+    safeRenderStep('rollIncomePreview', refreshRollIncomePreview);
+}
+
+function refreshRollIncomePreview() {
+    if (!rollIncomePreview) return;
+    const game = uiGameRuntimeSnapshot().game;
+    const eligible = !!game && !game.checkWinner() && !uiOnlineRuntimeSnapshot().isReplaying &&
+        !hotseatHandoffController.snapshot().visible &&
+        (canShowUiAction('rollDice') || canShowUiAction('selectDice'));
+    rollIncomePreview.refresh(game, eligible);
 }
 
 function persistAfterRender() {
@@ -2077,6 +2094,7 @@ function compareCardNamesForDisplay(a, b) {
 function resetFullLog() {
     logHistoryController.reset();
     activeGameTurnStateController.reset();
+    rollIncomePreview?.refresh(null, false);
     applyHotseatHandoff(hotseatHandoffController.reset());
     buildMenuFilterController.clear();
 }

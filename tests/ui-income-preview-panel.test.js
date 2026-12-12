@@ -136,3 +136,72 @@ runTest('同対局の所持金や施設変更は有効な2個港選択を保ち�
     assert.strictEqual(f.fields().dice.value, '1');
     assert.strictEqual(f.fields().harbor.checked, false);
 });
+
+
+runTest('共通キャッシュは出目条件と収支に関係する状態を識別する', () => {
+    const f = fixture();
+    let calls = 0;
+    const cache = UiIncomePreviewPanel.createCache({ evaluate() { return ++calls; } });
+    const options = { playerIndex: 0, rollerIndex: 0, diceCount: 1, harborBonus: false };
+    const read = () => cache.evaluate(f.game, options);
+    assert.strictEqual(read(), 1);
+    assert.strictEqual(read(), 1);
+    assert.strictEqual(cache.evaluate(f.game, { ...options, diceCount: 2 }), 2);
+    assert.strictEqual(read(), 1);
+    for (const change of [
+        () => f.game.players[1].coins++,
+        () => f.game.players[0].dormantCards.push(f.game.players[0].cards[0]),
+        () => { f.game.players[0].landmarks['駅'] = true; },
+        () => { f.game.players[0].hasYakusho = false; },
+        () => { f.game.players[0].itVentureCoins = 2; },
+        () => f.game.enabledLandmarks.delete('港'),
+        () => { f.game.marketSupply = { mode: 'ten-type', deck: ['麦畑'] }; },
+        () => f.game.currentPlayerIndex++,
+        () => { f.game.phase = 'selectDice'; },
+    ]) {
+        const before = calls;
+        change();
+        read();
+        assert.strictEqual(calls, before + 1);
+    }
+});
+
+runTest('主導線は許可局面だけを評価し、駅の1個と2個を比較して最良最悪と全員を表示する', () => {
+    const f = fixture();
+    const root = { hidden: true, innerHTML: '', querySelector() { return null; } };
+    let calls = 0;
+    const preview = UiIncomePreviewPanel.createCompact({
+        document: { getElementById: () => root }, stationName: '駅', harborName: '港',
+        preview: { evaluate(game, options) {
+            calls++;
+            const rows = Array.from({ length: options.diceCount === 2 ? 11 : 6 }, (_, index) => {
+                const value = { mean: index - 2, min: index - 2, max: index - 2 };
+                return { dice: index + options.diceCount, target: value, players: [value, value],
+                    pending: [], probability: 1 / 6 };
+            });
+            return { available: true, rows, target: { mean: 1 }, notes: [] };
+        } },
+    });
+    preview.refresh(f.game, false);
+    assert.strictEqual(calls, 0);
+    preview.refresh(f.game, true);
+    assert.strictEqual(calls, 1);
+    assert.ok(root.innerHTML.includes('▲'));
+    assert.ok(root.innerHTML.includes('▼'));
+    assert.ok(root.innerHTML.includes('全員の予測純収支'));
+    assert.ok(root.innerHTML.includes('16.67%'));
+    assert.ok(!root.innerHTML.includes('+16.67%'));
+    assert.ok(root.innerHTML.includes('&lt;あなた&gt;'));
+    assert.ok(!root.innerHTML.includes('<あなた>'));
+    preview.refresh(f.game, true);
+    assert.strictEqual(calls, 1);
+    f.game.players[0].landmarks['駅'] = true;
+    preview.refresh(f.game, true);
+    assert.strictEqual(calls, 3);
+    assert.ok(root.innerHTML.includes('2個振り'));
+    assert.ok(root.innerHTML.includes('出目12'));
+    preview.refresh(f.game, false);
+    assert.strictEqual(root.hidden, true);
+    assert.strictEqual(root.innerHTML, '');
+    assert.strictEqual(calls, 3);
+});

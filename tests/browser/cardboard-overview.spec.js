@@ -166,6 +166,49 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }
     });
 }
 
+// Pre-roll predictions must not participate in the fixed-height table grid.
+for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+    test(`収支予測の表示と詳細開閉でカード卓の表示領域と倍率を変えない ${viewport.width}`, async ({ page }) => {
+        await prepare(page, viewport);
+        // A new match can start in the current seat's close-up. Establish
+        // the same explicit overview precondition as the existing table tests.
+        await cameraCommand(page, 'overview');
+        await expect(page.locator('#cardboardTableViewport')).toHaveAttribute('data-table-mode', 'overview');
+        await expectWholeTable(page, 4);
+        const preview = page.locator('#rollIncomePreview');
+        await expect(preview).toBeVisible();
+        await expect(preview.locator('.roll-income-outcomes li')).toHaveCount(6);
+        const before = await snapshot(page);
+        const table = page.locator('#cardboardTableViewport');
+        const geometry = () => table.evaluate(node => ({
+            width: node.clientWidth, height: node.clientHeight, scale: node.dataset.tableScale,
+        }));
+        const initial = await geometry();
+        // The prediction must not resize the dock/table even when first shown.
+        const layout = await preview.evaluate(element => {
+            const table = document.getElementById('cardboardTableViewport');
+            const roll = document.getElementById('btnRoll');
+            const measure = () => [table.clientWidth, table.clientHeight,
+                roll.getBoundingClientRect().top, roll.getBoundingClientRect().left];
+            const visible = measure();
+            element.hidden = true;
+            const hidden = measure();
+            element.hidden = false;
+            return { visible, hidden };
+        });
+        expect(layout.visible).toEqual(layout.hidden);
+        const summary = preview.locator('summary');
+        await summary.click();
+        await expect(preview.locator('details')).toHaveAttribute('open', '');
+        await expect.poll(geometry).toEqual(initial);
+        await summary.click();
+        await expect(preview.locator('details')).not.toHaveAttribute('open', '');
+        await expect.poll(geometry).toEqual(initial);
+        await expectWholeTable(page, 4);
+        expect(await snapshot(page)).toEqual(before);
+    });
+}
+
 async function expectWholeTable(page, count) {
     await expect(page.locator('#cardboardTableCanvas > #cardboardSeats .cardboard-player')).toHaveCount(count);
     await expect(page.locator('#cardboardSeats #cardboardCenter #cardboardMarket')).toHaveCount(1);
