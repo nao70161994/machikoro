@@ -2058,7 +2058,7 @@ runTest('main showCrashScreen はオンラインロビー参加中にlocal save�
 runTest('main showCrashScreen はオンライン接続要求中にlocal save復帰を提示しない', () => {
     const rt = loadMainRuntime();
     rt.localStorage.setItem('savedGame', '{"ok":true}');
-    rt._isOnlineFlowActive = () => true;
+    rt.window.onlineCreateRoomPending = true;
 
     rt.showCrashScreen(new Error('request crash'));
 
@@ -2632,16 +2632,6 @@ runTest('appShell initMainView は shell 初期化をまとめて呼ぶ', () => 
     assert.strictEqual(rt.__test.eventAddCounts['window:online'], 1);
     assert.strictEqual(rt.__test.eventAddCounts['window:offline'], 1);
     assert.strictEqual(rt.__test.eventAddCounts['window:beforeinstallprompt'], 1);
-});
-
-runTest('index.html はオンライン待機室と接続要求中のPWA更新を保留する', () => {
-    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-    assert.ok(html.includes('function _isOnlineFlowActive()'));
-    assert.ok(html.includes("typeof myRoomId !== 'undefined' && !!myRoomId"));
-    assert.ok(html.includes("typeof onlineCreateRoomPending !== 'undefined' && onlineCreateRoomPending"));
-    assert.ok(html.includes("typeof onlineJoinRoomPending !== 'undefined' && onlineJoinRoomPending"));
-    assert.ok(html.includes("if (!_isInGame() && !_isOnlineFlowActive())"));
-    assert.ok(html.includes("if ((_isInGame() || _isOnlineFlowActive()) && !updateRequestedByUser)"));
 });
 
 runTest('index.html は通常市場と公式10種類市場をlabel付きで選択できる', () => {
@@ -3467,7 +3457,6 @@ runTest('PWA と TWA の更新検知に必要な安全弁がある', () => {
     assert.ok(html.includes('window.__machikoroCheckOnlineDelivery = checkOnlineDelivery;'));
     assert.ok(html.includes('function shouldKeepPwaUpdateBannerVisible()'));
     assert.ok(html.includes('window.shouldKeepPwaUpdateBannerVisible = shouldKeepPwaUpdateBannerVisible;'));
-    assert.ok(html.includes('(_versionMismatchDetected || !!_waitingSW || _controllerReloadPending) && _isOnlineFlowActive()'));
     const mainUiEventRuntimeSource = fs.readFileSync(path.join(__dirname, '..', 'js/mainUiEventRuntime.js'), 'utf8');
     assert.ok(mainUiEventRuntimeSource.includes("resolveEffect('shouldKeepPwaUpdateBannerVisible')"));
     assert.ok(html.includes('checkOnlineDelivery();'));
@@ -3492,7 +3481,6 @@ runTest('PWA と TWA の更新検知に必要な安全弁がある', () => {
     assert.ok(watchdogRuntimeSource.includes('reporting.execute({'));
     assert.ok(!appShellSource.includes('UiWatchdogReporting.execute({'));
     assert.ok(!appShellSource.includes("markClientFlowCheckpoint('freeze-watchdog-tick'"));
-    assert.ok(html.includes('if ((_isInGame() || _isOnlineFlowActive()) && !updateRequestedByUser) {\n            _controllerReloadPending = true;\n            _showPwaUpdateBanner();\n            return;\n          }'));
     assert.ok(html.includes('_waitingSW = null;'));
     assert.ok(html.includes('updateRequestedByUser = true;'));
     assert.ok(html.includes('_forceVersionReload();'));

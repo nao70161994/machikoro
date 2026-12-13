@@ -2225,6 +2225,51 @@ runTest('UiBuildMenu filter controllerは自動filterより利用者の選択を
     assert.strictEqual(controller.get(), '');
 });
 
+runTest('UiBuildMenuの市場表示と監視は同じ在庫・選択・フィルター・建設条件を使う', () => {
+    const menu = require('../js/uiBuildMenu');
+    const filter = menu.createFilterController();
+    const stock = { 麦畑: 1, カフェ: 1, スタジアム: 1 };
+    const cards = [
+        { name: '麦畑', cost: 1, color: 'blue' },
+        { name: 'カフェ', cost: 2, color: 'red' },
+        { name: 'スタジアム', cost: 6, color: 'purple' },
+    ];
+    const enabled = new Set(cards.map(card => card.name));
+    const landmarks = new Set(['駅']);
+    const current = { coins: 6, landmarks: { 駅: false, 港: false },
+        countCardIncludingDormant: name => name === 'スタジアム' ? 1 : 0 };
+    const market = menu.createMarketController({
+        filter, cards, getShopStock: () => stock,
+        getShopStockCount: (inventory, card) => inventory[card.name] || 0,
+        getEnabledCards: () => enabled, getEnabledLandmarks: () => landmarks,
+        landmarkCost: () => 4, buildPhase: 'build',
+        isHumanTurn: () => true, allowedActions: () => ['buildCard', 'buildLandmark'],
+    });
+    const game = { phase: 'build', pendingRenovation: 0, builtThisTurn: false, lastDiceResult: 2 };
+    assert.strictEqual(market.prepareActions(game, true).canBuildCardAction, true);
+    assert.strictEqual(filter.get(), 'affordable');
+    assert.strictEqual(market.hasBuildableCard(current), true);
+    stock.麦畑 = 0;
+    enabled.delete('カフェ');
+    assert.strictEqual(market.hasBuildableCard(current), false);
+    assert.strictEqual(market.hasBuildableLandmark(current), true);
+    landmarks.clear();
+    assert.strictEqual(market.hasBuildableLandmark(current), false);
+    enabled.add('カフェ');
+    filter.set('blue');
+    market.prepareActions(game, true);
+    assert.strictEqual(market.hasBuildableCard(current), false);
+    const compact = market.buildHtml(game, current, true, true, { renderCompact: options => options });
+    assert.strictEqual(compact.cardFilter, 'blue');
+    assert.strictEqual(compact.activeDiceValue, 2);
+    assert.strictEqual(compact.enabledLandmarks.size, 0);
+    current.coins = 1;
+    filter.set('red');
+    assert.strictEqual(market.hasBuildableCard(current), false);
+    game.builtThisTurn = true;
+    assert.strictEqual(market.prepareActions(game, true).canBuildCardAction, false);
+});
+
 runTest('UiBuildMenu filter viewはactiveとaria-pressedを同じstateから生成する', () => {
     const helper = require('../js/uiBuildMenu');
     assert.deepStrictEqual({ ...helper.cardFilterButtonView('red', 'red') }, {

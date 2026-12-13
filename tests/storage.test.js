@@ -45,11 +45,11 @@ function loadStorageRuntime(options = {}) {
             },
         },
         window: {
+            onlineJoinRoomPending: options.onlineFlowActive === true,
             MACHIKORO_CLIENT_VERSION: 'storage-build',
             MACHIKORO_LOCAL_SAVE_SCHEMA_WRITE_ENABLED:
                 options.localSaveSchemaWriteEnabled === true,
         },
-        _isOnlineFlowActive: () => options.onlineFlowActive === true,
         elements,
         alerts,
         GameManager: class GameManager {

@@ -1512,34 +1512,12 @@ function renderLandmarkBuildButton(name, built, cost, canBuildThis, currentCoins
     });
 }
 
-function buildCardFilterBarHtml() {
-    return UiBuildMenu.buildCardFilterBarHtml(buildMenuFilterController.get());
+function uiHasBuildableCardCandidate(current) {
+    return buildMarketController.hasBuildableCard(current);
 }
 
-function buildVisibleCardButtonsHtml(current, canBuildCardAction, highlightedCardNames = []) {
-    return UiBuildMenu.buildVisibleCardButtonsHtml({
-        cards: CARDS,
-        cardFilter: buildMenuFilterController.get(),
-        enabledCards: getEnabledCardSelection(),
-        shopStock: SHOP_STOCK,
-        current,
-        canBuildCardAction,
-        compareCardsForDisplay,
-        getShopStockCount,
-        renderBuildCardButton,
-        highlightedCardNames,
-    });
-}
-
-function buildLandmarkButtonsHtml(current, canBuildLandmarkAction) {
-    return UiBuildMenu.buildLandmarkButtonsHtml({
-        landmarks: current.landmarks,
-        enabledLandmarks: getEnabledLandmarkSelection(),
-        currentCoins: current.coins,
-        canBuildLandmarkAction,
-        landmarkCost: Player.landmarkCost,
-        renderLandmarkBuildButton,
-    });
+function uiHasBuildableLandmarkCandidate(current) {
+    return buildMarketController.hasBuildableLandmark(current);
 }
 
 function currentUndoBuildActionState() {
@@ -1586,36 +1564,12 @@ function buildBuildMenuHtml(current, canBuildCardAction, canBuildLandmarkAction,
         typeof MarketSupply.consumePendingHighlightNames === 'function'
         ? MarketSupply.consumePendingHighlightNames(currentGame && currentGame.marketSupply)
         : [];
-    const filterBtnsHtml = buildCardFilterBarHtml();
-    if (compact) return UiCompactMarket.buildHtml({
-        cards: CARDS, cardFilter: buildMenuFilterController.get(), enabledCards: getEnabledCardSelection(),
-        shopStock: SHOP_STOCK, current, canBuildCardAction, canBuildLandmarkAction,
-        activeDiceValue: currentGame?.phase === GAME_PHASES.BUILD && currentGame.builtThisTurn !== true
-            ? currentGame.lastDiceResult : null,
-        compareCardsForDisplay, getShopStockCount, highlightedCardNames,
-        landmarks: current.landmarks, enabledLandmarks: getEnabledLandmarkSelection(),
-        currentCoins: current.coins, landmarkCost: Player.landmarkCost,
-        filterBtnsHtml, undoBtn: buildUndoBuildButtonHtml(), escapeHtml, getEffectText, getLandmarkEffectText,
+    return buildMarketController.buildHtml(currentGame, current, canBuildCardAction, canBuildLandmarkAction, {
+        highlightedCardNames, compareCardsForDisplay, renderBuildCardButton, renderLandmarkBuildButton,
+        undoBtn: buildUndoBuildButtonHtml(), escapeHtml, getEffectText, getLandmarkEffectText,
+        renderCompact: compact ? UiCompactMarket.buildHtml : null,
         renderFacilityArt: document.documentElement?.dataset?.design === 'cardboard'
             ? UiBuildMenu.renderTableFacilityArt : UiBuildMenu.renderFacilityArt,
-        marketStatusHtml: UiBuildMenu.buildMarketStatusHtml(currentGame?.marketSupply, SHOP_STOCK, currentGame?.players),
-    });
-    const cardHtml = buildVisibleCardButtonsHtml(current, canBuildCardAction, highlightedCardNames) ||
-        UiBuildMenu.buildCardEmptyStateHtml(buildMenuFilterController.get());
-    const landmarkHtml = buildLandmarkButtonsHtml(current, canBuildLandmarkAction);
-    const undoBtn = buildUndoBuildButtonHtml();
-    return UiBuildMenu.buildBuildMenuHtml({
-        canBuildCardAction,
-        canBuildLandmarkAction,
-        filterBtnsHtml,
-        cardHtml,
-        landmarkHtml,
-        undoBtn,
-        marketStatusHtml: UiBuildMenu.buildMarketStatusHtml(
-            currentGame && currentGame.marketSupply,
-            SHOP_STOCK,
-            currentGame && currentGame.players
-        ),
     });
 }
 
@@ -1686,25 +1640,10 @@ function renderBuildMenu() {
         landmarkName: actionElement?.dataset?.landmarkName,
     } : {}, uiOnlineRuntimeSnapshot().isReplaying !== true && isCurrentHumanUiTurn());
     const current = currentGame.currentPlayer();
-    const buildState = {
-        phase: currentGame.phase,
-        buildPhase: GAME_PHASES.BUILD,
-        pendingRenovation: currentGame.pendingRenovation,
-        builtThisTurn: currentGame.builtThisTurn,
-    };
-    const buildGateOpen = UiBuildMenu.isBuildGateOpen(buildState);
-    const actionState = UiBuildMenu.buildActionState({
-        ...buildState,
-        isHumanTurn: buildGateOpen && isCurrentHumanUiTurn(),
-        allowedActions: buildGateOpen ? currentUiAllowedActions() : new Set(),
-    });
     const compactMarketViewport = document.documentElement?.dataset?.design === 'plaza' ||
         typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
         window.matchMedia('(max-width: 480px)').matches;
-    if (compactMarketViewport && actionState.canBuildCardAction &&
-            !buildMenuFilterController.wasManuallySelected()) {
-        buildMenuFilterController.setAutomatic('affordable');
-    }
+    const actionState = buildMarketController.prepareActions(currentGame, compactMarketViewport);
     const marketHtml = buildBuildMenuHtml(current, actionState.canBuildCardAction, actionState.canBuildLandmarkAction, compact);
     if (compact && typeof CardBoardField !== 'undefined') CardBoardField.updateMarket(marketHtml);
     else UiBuildMenu.updateBuildMenuHtml(buildMenu, marketHtml);
@@ -2002,6 +1941,18 @@ if (typeof MutationObserver !== 'undefined') {
 }
 
 const buildMenuFilterController = UiBuildMenu.createFilterController();
+const buildMarketController = UiBuildMenu.createMarketController({
+    filter: buildMenuFilterController,
+    cards: CARDS,
+    getShopStock: () => SHOP_STOCK,
+    getShopStockCount,
+    getEnabledCards: getEnabledCardSelection,
+    getEnabledLandmarks: getEnabledLandmarkSelection,
+    landmarkCost: Player.landmarkCost,
+    buildPhase: GAME_PHASES.BUILD,
+    isHumanTurn: isCurrentHumanUiTurn,
+    allowedActions: currentUiAllowedActions,
+});
 const modalRuntimeController = UiModalPolicy.createRuntimeController();
 
 const MODAL_INERT_ROOT_IDS = UiModalPolicy.inertRootIds;

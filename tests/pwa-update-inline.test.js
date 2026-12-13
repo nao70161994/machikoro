@@ -55,6 +55,8 @@ function createRuntime(options = {}) {
     };
     const windowRef = {
         MACHIKORO_CLIENT_VERSION: 'test-version',
+        onlineCreateRoomPending: options.createPending === true,
+        onlineJoinRoomPending: options.joinPending === true,
         addEventListener(name, handler) { windowListeners[name] = handler; },
     };
     const context = vm.createContext({
@@ -67,10 +69,7 @@ function createRuntime(options = {}) {
             getElementById(id) { return elements[id] || null; },
         },
         fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
-        isOnlineGame: options.online === true,
-        isReconnectingOnline: false,
-        onlineCreateRoomPending: options.createPending === true,
-        onlineJoinRoomPending: false,
+        PwaShell: require('../js/pwaShell'),
         location: {
             href: 'https://example.test/',
             origin: 'https://example.test',
@@ -81,6 +80,11 @@ function createRuntime(options = {}) {
     });
     windowRef.window = windowRef;
     windowRef.location = context.location;
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/onlineRuntimeState.js'), 'utf8'), context);
+    const session = context.OnlineRuntimeState.runtime;
+    session.setOnline(options.online === true);
+    session.setReconnecting(options.reconnecting === true);
+    if (options.roomId) session.acceptRoom({ roomId: options.roomId, playerIndex: 0 });
     vm.runInContext(inlinePwaSource(), context, { filename: 'index-inline-pwa.js' });
     return {
         context,
@@ -89,7 +93,7 @@ function createRuntime(options = {}) {
         serviceWorkerListeners,
         testApi: windowRef.__pwaUpdateTest,
         applyUpdate: windowRef.pwaApplyUpdate,
-        setCreatePending(value) { context.onlineCreateRoomPending = value === true; },
+        setCreatePending(value) { windowRef.onlineCreateRoomPending = value === true; },
         reloadCount: () => reloadCount,
     };
 }
@@ -207,6 +211,54 @@ runTest('PWA inline更新はonline lobby timeout後の再評価でdeferred reloa
     runtime.setCreatePending(false);
     assert.strictEqual(runtime.testApi.refresh(), true);
 
+    assert.strictEqual(runtime.reloadCount(), 1);
+});
+
+runTest('更新操作後に部屋作成を開始した場合はcontrollerchangeでも再読み込みを保留する', () => {
+    const runtime = createRuntime({ inGame: true });
+    const waiting = createWorker();
+    runtime.testApi.handleWaiting(waiting);
+    runtime.applyUpdate();
+    assert.deepStrictEqual(plain(waiting.messages), [{ type: 'SKIP_WAITING' }]);
+
+    runtime.elements.gameScreen.style.display = 'none';
+    runtime.setCreatePending(true);
+    runtime.serviceWorkerListeners.controllerchange();
+    assert.strictEqual(runtime.reloadCount(), 0);
+    assert.strictEqual(runtime.elements.pwaUpdateBtn.disabled, true);
+    assert.strictEqual(runtime.testApi.snapshot().controllerReloadPending, true);
+
+    runtime.setCreatePending(false);
+    runtime.testApi.refresh();
+    runtime.testApi.refresh();
+    assert.strictEqual(runtime.reloadCount(), 1);
+});
+
+runTest('待機室・参加要求・再接続中はタイトルでも更新を保留する', () => {
+    for (const options of [{ roomId: 'ROOM01' }, { joinPending: true }, { reconnecting: true }]) {
+        const runtime = createRuntime({ inGame: false, ...options });
+        const waiting = createWorker();
+        runtime.testApi.handleWaiting(waiting);
+        runtime.applyUpdate();
+        assert.deepStrictEqual(waiting.messages, []);
+        assert.strictEqual(runtime.elements.pwaUpdateBtn.disabled, true);
+        assert.strictEqual(runtime.dismiss.style.display, 'none');
+        runtime.serviceWorkerListeners.controllerchange();
+        assert.strictEqual(runtime.reloadCount(), 0);
+    }
+});
+
+runTest('版不一致のキャッシュ更新中に開始した接続要求も再読み込み前に確認する', async () => {
+    const runtime = createRuntime({ inGame: false });
+    runtime.context.fetch = async () => ({ ok: true, json: async () => ({ hash: 'new-version' }) });
+    await runtime.context.window.__machikoroCheckVersionMismatch();
+    runtime.applyUpdate();
+    runtime.setCreatePending(true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(runtime.reloadCount(), 0);
+    assert.strictEqual(runtime.testApi.snapshot().controllerReloadPending, true);
+    runtime.setCreatePending(false);
+    runtime.testApi.refresh();
     assert.strictEqual(runtime.reloadCount(), 1);
 });
 

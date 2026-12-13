@@ -8,13 +8,6 @@ function storageGameRuntimeSnapshot() {
 function storageOnlineRuntimeSnapshot() {
     return OnlineRuntimeState.runtime.snapshot();
 }
-function storageHasActiveOnlineContext(snapshot = storageOnlineRuntimeSnapshot()) {
-    let lobbyRequestPending = false;
-    try {
-        lobbyRequestPending = typeof _isOnlineFlowActive === 'function' && _isOnlineFlowActive();
-    } catch (_) {}
-    return OnlineRuntimeState.hasActiveContext(snapshot, { lobbyRequestPending });
-}
 const LOCAL_SAVE_SCHEMA_WRITE_ENABLED = typeof window !== 'undefined' &&
     window.MACHIKORO_LOCAL_SAVE_SCHEMA_WRITE_ENABLED === true;
 let localSaveRepository = null;
@@ -367,7 +360,7 @@ function cancelPendingLocalResume() {
 
 function resumeGame(options = {}) {
     const onlineState = storageOnlineRuntimeSnapshot();
-    if (storageHasActiveOnlineContext(onlineState)) return false;
+    if (OnlineRuntimeState.hasActiveFlow(onlineState)) return false;
     const resumePending = localResumePreloadRuntime.snapshot().pending;
     if (!LocalResumePolicy.shouldInspectRepository({
         resumePending,

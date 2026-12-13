@@ -1538,27 +1538,50 @@ runTest('integration: render直後syncはpost-build undoBuild子ボタン欠落�
     assert.strictEqual(rt.validateUiInteractability(after).find(item => item.action === 'undoBuild'), undefined);
 });
 
-runTest('integration: card filterで建設可能カードが非表示ならbuildCard子ボタン欠落をlock扱いしない', () => {
+runTest('integration: 絞り込み後に購入できない施設だけなら正常、建設可ボタンの欠落は検出する', () => {
     const rt = loadIntegrationRuntime();
-    rt.enabledCards = new Set(rt.CARDS.map(card => card.name));
-    rt.enabledLandmarks = new Set(rt.Player.landmarkNames());
-    rt.__test.setPlayerSettings([
-        { type: 'human', difficulty: 'normal' },
-        { type: 'human', difficulty: 'normal' },
-    ]);
-
-    rt.startGame();
-    const game = rt.__test.getGame();
-    game.phase = rt.GAME_PHASES.BUILD;
-    game.currentPlayer().coins = 1;
-    hideAllTestModals(rt);
+    rt.GameSelectionState.runtime.replaceCards(['麦畑', 'パン屋', 'カフェ']);
+    rt.__test.startLocalGame();
+    rt.__test.startBuildPhase({ coins: 1 });
+    rt.__test.hideAllModals();
     rt.render();
     rt.setCardFilter('red');
 
+    const menu = rt.__test.elements.buildMenu;
+    assert.match(menu.innerHTML, /data-card-name="カフェ"/);
+    assert.doesNotMatch(menu.innerHTML, /data-card-name="麦畑"/);
     const snapshot = rt.collectUiLockSnapshot('build-card-filter-hidden-buildable-card');
     assert.ok(snapshot.allowedActions.includes('buildCard'));
     assert.strictEqual(rt.validateUiInteractability(snapshot).find(item => item.action === 'buildCard'), undefined);
     assert.strictEqual(rt.classifyLikelyFreeze(snapshot), '');
+
+    rt.setCardFilter('affordable');
+    assert.match(menu.innerHTML, /data-card-name="麦畑"/);
+    assert.strictEqual(rt.classifyLikelyFreeze(rt.collectUiLockSnapshot('affordable')), '');
+    menu.innerHTML = '<button data-action="setCardFilter">絞り込み</button>';
+    const missing = rt.collectUiLockSnapshot('affordable-missing-buttons');
+    assert.ok(rt.validateUiInteractability(missing).some(item => item.action === 'buildCard'));
+});
+
+runTest('integration: Service Worker非対応でも部屋作成・参加の待機中は保存復帰を保留する', () => {
+    for (const kind of ['create', 'join']) {
+        const rt = loadIntegrationRuntime({ includeOnline: true });
+        rt.__test.startLocalGame();
+        rt.saveGameState();
+        rt.__test.setGame(null);
+        const saved = rt.localStorage.getItem('savedGame');
+        assert.ok(saved);
+        rt.beginOnlineLobbyRequest(kind);
+        assert.strictEqual(rt.resumeGame(), false);
+        assert.strictEqual(rt.__test.getGame(), null);
+        assert.strictEqual(rt.localStorage.getItem('savedGame'), saved);
+        rt.showCrashScreen(new Error('lobby pending'));
+        assert.strictEqual(rt.__test.elements.crashResumeBtn.style.display, 'none');
+
+        rt.finishOnlineLobbyRequest(kind);
+        assert.strictEqual(rt.resumeGame(), true);
+        assert.ok(rt.__test.getGame());
+    }
 });
 
 runTest('integration: card filter再描画は選択ARIAと同一filter focusを同期する', () => {

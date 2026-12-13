@@ -40,7 +40,6 @@ declare var isReconnectingOnline: boolean;
 declare var _clearOnlineRestoreBundle: (() => void) | undefined;
 declare var _clearRejoinRetry: (() => void) | undefined;
 declare var _emitOnlineRejoinRequest: ((session: unknown) => boolean) | undefined;
-declare var _isOnlineFlowActive: (() => boolean) | undefined;
 declare var cancelAutoSkip: () => void;
 declare var createCpuPlayer: ((difficulty: string, options?: unknown) => CPU) | undefined;
 declare var createOnlineStorageFacade: typeof import("../js/onlineStorage").createOnlineStorageFacade | undefined;

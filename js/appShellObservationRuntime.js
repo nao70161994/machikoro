@@ -35,44 +35,24 @@ const AppShellObservationRuntime = (() => {
             return domSnapshot.interactiveState(el);
         }
 
-        function hasBuildableCardCandidate() {
+        function hasBuildableCandidate(dependency) {
             try {
-                const currentGame = getGameRuntimeSnapshot().game;
-                if (!currentGame || currentGame.builtThisTurn) return false;
-                const current = currentGame.currentPlayer && currentGame.currentPlayer();
-                const cards = resolveDependency('cards');
-                const cardFilter = resolveDependency('cardFilter');
-                const shopStock = resolveDependency('shopStock');
-                if (!current || !Array.isArray(cards)) return false;
-                return cards.some(card => {
-                    if (!card) return false;
-                    if (cardFilter && card.color !== cardFilter) return false;
-                    const stock = shopStock ? shopStock[card.name] : 0;
-                    if (stock <= 0 || current.coins < card.cost) return false;
-                    return !(card.color === 'purple' && typeof current.countCardIncludingDormant === 'function' && current.countCardIncludingDormant(card.name) > 0);
-                });
+                const game = getGameRuntimeSnapshot().game;
+                if (!game || game.builtThisTurn) return false;
+                const current = game.currentPlayer?.();
+                const hasCandidate = resolveDependency(dependency);
+                return !!current && typeof hasCandidate === 'function' && hasCandidate(current);
             } catch (_) {
                 return true;
             }
         }
 
+        function hasBuildableCardCandidate() {
+            return hasBuildableCandidate('buildableCard');
+        }
+
         function hasBuildableLandmarkCandidate() {
-            try {
-                const currentGame = getGameRuntimeSnapshot().game;
-                if (!currentGame || currentGame.builtThisTurn) return false;
-                const current = currentGame.currentPlayer && currentGame.currentPlayer();
-                const enabledLandmarks = resolveDependency('enabledLandmarks');
-                const playerClass = resolveDependency('playerClass');
-                if (!current || !current.landmarks) return false;
-                return Object.entries(current.landmarks).some(([name, built]) => {
-                    if (built) return false;
-                    if (enabledLandmarks && typeof enabledLandmarks.has === 'function' && !enabledLandmarks.has(name)) return false;
-                    if (!playerClass || typeof playerClass.landmarkCost !== 'function') return false;
-                    return current.coins >= playerClass.landmarkCost(name);
-                });
-            } catch (_) {
-                return true;
-            }
+            return hasBuildableCandidate('buildableLandmark');
         }
 
         function expectedChildSpecForAction(action) {
