@@ -280,21 +280,23 @@ function reconnectOnline() {
             else cancelPendingLocalResume();
             const status = document.getElementById('onlineStatus');
             if (status) status.textContent = 'オンライン機能を読み込んでいます…';
-            Promise.resolve(ready).then(loaded => {
-                if (generation !== reconnectTransportGeneration ||
-                    !storageOnlineRuntimeSnapshot().isReconnectingOnline ||
-                    JSON.stringify(readOnlineSession()) !== identity) return;
+            function finishTransport(loaded) {
+                if (generation !== reconnectTransportGeneration || !reconnectTransportPending) return;
                 reconnectTransportPending = false;
+                if (!storageOnlineRuntimeSnapshot().isReconnectingOnline) return;
                 setStorageOnlineReconnectLegacyFlag(false);
-                if (loaded) reconnectOnline();
-                else initSocket();
-            }).catch(() => {
-                if (generation !== reconnectTransportGeneration ||
-                    !storageOnlineRuntimeSnapshot().isReconnectingOnline) return;
-                reconnectTransportPending = false;
-                setStorageOnlineReconnectLegacyFlag(false);
-                initSocket();
-            });
+                if (JSON.stringify(readOnlineSession()) !== identity) {
+                    if (status) status.textContent = '保存された接続情報が変わったため、再接続を中止しました。';
+                    updateResumeButton();
+                } else if (loaded) {
+                    reconnectOnline();
+                    return;
+                } else {
+                    initSocket();
+                }
+                if (typeof refreshPwaUpdateState === 'function') refreshPwaUpdateState();
+            }
+            Promise.resolve(ready).then(finishTransport, () => finishTransport(false));
             return;
         }
     }

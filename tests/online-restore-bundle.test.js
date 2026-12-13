@@ -1353,3 +1353,100 @@ runTest('サーバーの現ホストは同じ世代の新しい履歴を提示�
     assert.strictEqual(offers.length, 1);
     assert.strictEqual(offers[0].payload.actionLog[0].seq, 1);
 });
+
+function prepareSnapshotRejoin() {
+    const { rt, start } = restoreHostRuntime();
+    start.cpuSpeed = 1500;
+    start.enabledCards = CARDS.map(card => card.name);
+    start.enabledLandmarks = Player.landmarkNames();
+    start.actionSeq = 2;
+    start.gameGeneration = 0;
+    start.hostlessRestoreCapabilities = [1, 1];
+    start.hostlessRestoreGeneration = 0;
+    rt.setEnabledCards(new Set(start.enabledCards));
+    rt.setEnabledLandmarks(new Set(start.enabledLandmarks));
+    rt.setGame(new rt.GameManager(2));
+    for (const card of CARDS) rt.getShopStock()[card.name] = 6;
+    const stateSnapshot = rt.buildOnlineSnapshot();
+    stateSnapshot.actionSeq = 2;
+    const log = [
+        { action: 'rollDice', data: { forceDice: 1 }, playerIndex: 0, seq: 1 },
+        { action: 'nextTurn', data: {}, playerIndex: 0, seq: 2 },
+    ];
+    for (const suffix of ['', ':room:ROOM01']) {
+        rt.localStorage.setItem('onlineGameStart' + suffix, JSON.stringify(start));
+        rt.localStorage.setItem('onlineActionLog' + suffix, JSON.stringify(log));
+    }
+    const reply = {
+        gameStartPayload: start, stateSnapshot, actionLog: [],
+        playerIndex: 0, hostPlayerIndex: 0, hostEpoch: 1,
+    };
+    return { rt, reply, log, rejoin: rt.getSocketHandlers().rejoinData };
+}
+
+runTest('再戦の保存失敗後は前局の連番を復元候補に使わず、新しい完全履歴で復旧する', () => {
+    for (const failedKey of ['onlineActionLog', 'onlineActionLog:room:ROOM01', 'onlineRestoreBundleStatus']) {
+        const { rt, reply, log, rejoin } = prepareSnapshotRejoin();
+        rt.setOnlineState({
+            myOriginalPlayerIndex: 1, myPlayerName: 'Bob', reconnectToken: 'token-bob', isRoomHost: false,
+        });
+        reply.playerIndex = 1;
+        reply.gameStartPayload.gameGeneration = 1;
+        const fullActionLog = [{ ...log[0], data: { forceDice: 4 } }, log[1]];
+        const original = rt.localStorage.setItem.bind(rt.localStorage);
+        rt.localStorage.setItem = (key, value) => {
+            if (key === failedKey) throw new Error('quota');
+            original(key, value);
+        };
+        rejoin({ ...reply, fullActionLog });
+        rt.localStorage.setItem = original;
+        assert.strictEqual(rt._isOnlineRestoreBundleIncomplete(), true);
+        assert.strictEqual(rt._readOnlineGameStartPayload().gameGeneration,
+            failedKey === 'onlineRestoreBundleStatus' ? 0 : 1);
+        rejoin(reply);
+        assert.strictEqual(rt._isOnlineRestoreBundleIncomplete(), true);
+        assert.strictEqual(rt._submitHostlessRestoreCandidate(0), false);
+        assert.strictEqual(rt.getSocketEmits().some(event => event.name === 'submitHostlessRestoreCandidate'), false);
+
+        rejoin({ ...reply, fullActionLog });
+        assert.strictEqual(rt._isOnlineRestoreBundleIncomplete(), false);
+        assert.strictEqual(rt._submitHostlessRestoreCandidate(0), true);
+        const candidate = rt.getSocketEmits().pop().payload;
+        assert.strictEqual(candidate.gameStartPayload.gameGeneration, 1);
+        assert.strictEqual(candidate.actionLog[0].data.forceDice, 4);
+    }
+});
+
+runTest('署名済み範囲の操作や連番なしの旧ログで同じ進行のサーバーに復元を再提示しない', () => {
+    for (const legacy of [false, true]) {
+        const { rt, reply, log, rejoin } = prepareSnapshotRejoin();
+        if (legacy) {
+            const legacyLog = log.map(entry => ({ ...entry, seq: undefined }));
+            rt.localStorage.setItem('onlineActionLog:room:ROOM01', JSON.stringify(legacyLog));
+            assert.strictEqual(rt._readLocalRestoreBundle().actionLog.length, 2);
+        }
+        rt.localStorage.setItem('onlineStateSnapshot', JSON.stringify(reply.stateSnapshot));
+        rt.localStorage.setItem('onlineRestoreAudit', JSON.stringify({ signed: true, signedStartSeq: 2 }));
+        assert.strictEqual(rt._readLocalRestoreBundle().actionLog.length, 0);
+        assert.strictEqual(rt._readOnlineActionLog().length, 2);
+        assert.strictEqual(rejoin(reply), true);
+        assert.strictEqual(rejoin(reply), true);
+        assert.strictEqual(rt.getSocketEmits().filter(event => event.name === 'recreateRoom').length, 0);
+    }
+});
+
+runTest('署名済み範囲の後続だけをホストの復元に送り、混在した連番欠損は拒否する', () => {
+    const { rt, reply, log } = prepareSnapshotRejoin();
+    rt.localStorage.setItem('onlineStateSnapshot', JSON.stringify(reply.stateSnapshot));
+    rt.localStorage.setItem('onlineRestoreAudit', JSON.stringify({ signed: true, signedStartSeq: 2 }));
+    const tail = { action: 'rollDice', data: { forceDice: 3 }, playerIndex: 1, seq: 3 };
+    const saveLog = entry => rt.localStorage.setItem('onlineActionLog:room:ROOM01', JSON.stringify([...log, entry]));
+    saveLog(tail);
+    assert.strictEqual(rt._tryRestoreRoom(), true);
+    const emitted = rt.getSocketEmits().pop();
+    assert.strictEqual(emitted.name, 'recreateRoom');
+    assert.deepStrictEqual(Array.from(emitted.payload.actionLog, entry => entry.seq), [3]);
+    saveLog({ ...tail, seq: undefined });
+    assert.strictEqual(rt._tryRestoreRoom(), false);
+    assert.strictEqual(rt._isOnlineRestoreBundleIncomplete(), true);
+});

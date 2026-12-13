@@ -973,20 +973,8 @@ function _readOnlineRoomStorageJson(key, fallback = null, roomId = onlineSession
     return onlineStorage.readRoomStorageJson(key, fallback, roomId);
 }
 
-function _normalizeOnlineRestoreRoomIndexEntry(entry) {
-    return onlineStorage.normalizeRestoreRoomIndexEntry(entry);
-}
-
 function _readOnlineRestoreRoomIndex() {
     return onlineStorage.readRestoreRoomIndex();
-}
-
-function _writeOnlineRestoreRoomIndex(entries) {
-    return onlineStorage.writeRestoreRoomIndex(entries);
-}
-
-function _readOnlineScopedStorageJson(key, roomId, fallback = null) {
-    return onlineStorage.readScopedStorageJson(key, roomId, fallback);
 }
 
 function _buildOnlineRestoreRoomIndexEntry(roomId, now = Date.now()) {
@@ -995,10 +983,6 @@ function _buildOnlineRestoreRoomIndexEntry(roomId, now = Date.now()) {
 
 function _refreshOnlineRestoreRoomIndex(roomId = onlineSessionSnapshot().myRoomId, now = Date.now()) {
     return onlineStorage.refreshRestoreRoomIndex(roomId, now);
-}
-
-function _removeOnlineRestoreRoomIndexEntry(roomId = onlineSessionSnapshot().myRoomId) {
-    return onlineStorage.removeRestoreRoomIndexEntry(roomId);
 }
 
 function _pruneOnlineRestoreRoomIndex() {
@@ -1012,14 +996,7 @@ function clearCurrentOnlineRoomStorage() {
 }
 
 function _clearOnlineRestoreBundle() {
-    const roomIdBeforeClear = onlineSessionSnapshot().myRoomId;
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.gameStart);
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.actionLog);
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.stateSnapshot);
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.restoreAudit);
-    _clearOnlineRestoreBundleIncomplete();
-    _clearPendingOutboundAction();
-    _removeOnlineRestoreRoomIndexEntry(roomIdBeforeClear);
+    onlineStorage.clearRestoreBundle(_clearPendingOutboundAction);
 }
 
 function _isOnlineRestoreBundleIncomplete() {
@@ -1944,13 +1921,7 @@ function _readOnlineGameStartPayload() {
 }
 
 function _writeOnlineGameStartPatch(patch) {
-    try {
-        if (_isOnlineRestoreBundleIncomplete()) return;
-        const payload = _readOnlineGameStartPayload();
-        if (!payload) return;
-        Object.assign(payload, patch);
-        _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.gameStart, payload);
-    } catch (e) {}
+    onlineStorage.patchGameStart(patch);
 }
 
 function _currentOnlineActionSeq(log = null) {
@@ -2687,7 +2658,7 @@ function initSocket() {
         setStatusText: message => onlineDomEffects.setStatusText(message),
         showGame: () => onlineDomEffects.showGame(),
         startRestore: () => _startOnlineRestore(),
-        writeRestoreJson: (key, value) => _writeOnlineRestoreStorageJson(key, value),
+        writeRestoreJson: onlineStorage.writeRestoreBundlePart,
     });
     const onlineRejoinPreparationRuntime = OnlineRejoinPreparationRuntime.createRuntime({
         applyHostPayload: (payload, hostPlayerIndex, hostEpoch) =>
@@ -2730,11 +2701,7 @@ function initSocket() {
             ),
         pendingMatchesAccepted: (reference, pending) =>
             _acceptedClientActionMatchesPending(reference, pending),
-        readActionLog: incoming => {
-            const stored = _readOnlineGameStartPayload();
-            return (stored?.gameGeneration ?? 0) === (incoming.gameGeneration ?? 0)
-                ? _readOnlineActionLog() : [];
-        },
+        readActionLog: incoming => _normalizeOnlineActionLog(onlineStorage.readActionLogForRejoin(incoming)),
         readLocalBundle: () => _readLocalRestoreBundle(),
         readPending: () => _readPendingOutboundAction(),
         readRestoreQueue: () => _readOnlineRestoreEventQueue(),
@@ -2780,7 +2747,7 @@ function initSocket() {
         startRestore: () => _startOnlineRestore(),
         storageKeys: ONLINE_STORAGE_KEYS,
         supportsResetUiLocks: () => onlineClientEffects.supportsResetUiLocks(),
-        writeRestoreJson: (key, value) => _writeOnlineRestoreStorageJson(key, value),
+        writeRestoreJson: onlineStorage.writeRestoreBundlePart,
     });
     const onlineRejoinActivationRuntime = OnlineRejoinActivationRuntime.createRuntime({
         abortRestore: (generation, message) => _abortOnlineRestore(generation, message),

@@ -121,12 +121,16 @@ function createOnlineStorageFacade(options = {}) {
         return status?.schemaVersion === 1 && status.status === 'incomplete';
     }
 
-    function markRestoreBundleIncomplete(observedSeq, completeThroughSeq, roomId = getCurrentRoomId()) {
-        const status = {
+    function incompleteStatus(observedSeq, completeThroughSeq) {
+        return {
             schemaVersion: 1, status: 'incomplete',
             observedSeq: Number.isSafeInteger(observedSeq) ? observedSeq : 0,
             completeThroughSeq: Number.isSafeInteger(completeThroughSeq) ? completeThroughSeq : 0,
         };
+    }
+
+    function markRestoreBundleIncomplete(observedSeq, completeThroughSeq, roomId = getCurrentRoomId()) {
+        const status = incompleteStatus(observedSeq, completeThroughSeq);
         // A quota failure may also prevent saving the marker. Stop appending
         // to this room even when neither durable copy can be updated.
         const id = normalizeRoomId(roomId);
@@ -140,6 +144,43 @@ function createOnlineStorageFacade(options = {}) {
     function clearRestoreBundleIncomplete(roomId = getCurrentRoomId()) {
         removeRestoreStorageItem(storageKeys.restoreBundleStatus, roomId);
         unsavedIncompleteRooms.delete(normalizeRoomId(roomId));
+    }
+
+    function readActionLogForRejoin(incoming, roomId = getCurrentRoomId()) {
+        if (isRestoreBundleIncomplete(roomId)) return [];
+        const stored = readRoomStorageJson(storageKeys.gameStart, null, roomId);
+        if (!stored || (stored.gameGeneration ?? 0) !== (incoming.gameGeneration ?? 0)) return [];
+        return readRoomStorageJson(storageKeys.actionLog, [], roomId);
+    }
+
+    function writeRestoreBundlePart(key, value, roomId = getCurrentRoomId()) {
+        if (key === storageKeys.gameStart) {
+            const previous = readRoomStorageJson(key, null, roomId);
+            if (previous && (previous.gameGeneration ?? 0) !== (value.gameGeneration ?? 0)) {
+                // A rematch reuses sequence numbers. Persist the marker before
+                // replacing the start, even if the page closes between writes.
+                writeRestoreStorageJson(storageKeys.restoreBundleStatus, incompleteStatus(value.actionSeq, 0), roomId);
+            }
+        }
+        writeRestoreStorageJson(key, value, roomId);
+    }
+
+    function patchGameStart(patch, roomId = getCurrentRoomId()) {
+        try {
+            if (isRestoreBundleIncomplete(roomId)) return;
+            const payload = readRoomStorageJson(storageKeys.gameStart, null, roomId);
+            if (!payload) return;
+            writeRestoreStorageJson(storageKeys.gameStart, Object.assign(payload, patch), roomId);
+        } catch (_) {}
+    }
+
+    function clearRestoreBundle(clearPending, roomId = getCurrentRoomId()) {
+        for (const key of [storageKeys.gameStart, storageKeys.actionLog, storageKeys.stateSnapshot, storageKeys.restoreAudit]) {
+            removeRestoreStorageItem(key, roomId);
+        }
+        clearRestoreBundleIncomplete(roomId);
+        clearPending(roomId);
+        removeRestoreRoomIndexEntry(roomId);
     }
 
     function writeSessionStorageJson(value, roomId = getCurrentRoomId()) {
@@ -332,6 +373,10 @@ function createOnlineStorageFacade(options = {}) {
         isRestoreBundleIncomplete,
         markRestoreBundleIncomplete,
         clearRestoreBundleIncomplete,
+        readActionLogForRejoin,
+        writeRestoreBundlePart,
+        patchGameStart,
+        clearRestoreBundle,
         writeSessionStorageJson,
         persistHostState,
         removeSessionStorageItem,

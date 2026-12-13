@@ -1792,6 +1792,61 @@ runTest('saved reconnect waits for transport retry without changing stored ident
     assert.strictEqual(rt.rejoinRequests[0].reconnectToken, 'token-1');
 });
 
+function preparePendingReconnect() {
+    const rt = loadStorageRuntime();
+    const session = { roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' };
+    rt.localStorage.setItem('onlineSession', JSON.stringify(session));
+    const setReconnect = rt.setOnlineReconnectLegacyFlag;
+    rt.setOnlineReconnectLegacyFlag = value => {
+        rt.OnlineRuntimeState.runtime.setReconnecting(value);
+        return setReconnect(value);
+    };
+    const waits = [];
+    rt.ensureOnlineSocketReady = () => new Promise((resolve, reject) => waits.push({ resolve, reject }));
+    rt.reconnectOnline();
+    assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), true);
+    return { rt, session, waits };
+}
+
+runTest('再接続待ちに保存が変更・削除されたら、読込成功・失敗のどちらでも現在の待機を終了する', async () => {
+    for (const deleted of [false, true]) for (const outcome of ['loaded', 'failed', 'rejected']) {
+        const { rt, session, waits } = preparePendingReconnect();
+        const replacement = deleted ? null : JSON.stringify({ ...session, reconnectToken: 'token-2' });
+        if (deleted) rt.localStorage.removeItem('onlineSession');
+        else rt.localStorage.setItem('onlineSession', replacement);
+        let sockets = 0;
+        let refreshes = 0;
+        rt.initSocket = () => { sockets++; };
+        rt.refreshPwaUpdateState = () => { refreshes++; };
+        if (outcome === 'rejected') waits[0].reject(new Error('unavailable'));
+        else waits[0].resolve(outcome === 'loaded');
+        await new Promise(resolve => setImmediate(resolve));
+        assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), false);
+        assert.strictEqual(rt.cancelPendingOnlineReconnectTransport(), false);
+        assert.strictEqual(rt.rejoinRequests.length, 0);
+        assert.strictEqual(sockets, 0);
+        assert.strictEqual(refreshes, 1);
+        assert.strictEqual(rt.localStorage.getItem('onlineSession'), replacement);
+        assert.strictEqual(rt.elements.onlineResumeSection.style.display, deleted ? 'none' : 'block');
+        assert.match(rt.elements.onlineStatus.textContent, /再接続を中止/);
+    }
+});
+
+runTest('古い再接続待ちの失敗は、新しい再接続の待機も要求も取り消さない', async () => {
+    const { rt, session, waits } = preparePendingReconnect();
+    rt.localStorage.setItem('onlineSession', JSON.stringify({ ...session, reconnectToken: 'token-2' }));
+    rt.reconnectOnline();
+    waits[0].reject(new Error('unavailable'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), true);
+    assert.strictEqual(rt.rejoinRequests.length, 0);
+    rt.ensureOnlineSocketReady = () => true;
+    waits[1].resolve(true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(rt.rejoinRequests.length, 1);
+    assert.strictEqual(rt.rejoinRequests[0].reconnectToken, 'token-2');
+});
+
 runTest('cancelled saved reconnect ignores late transport completion', async () => {
     const rt = loadStorageRuntime();
     rt.localStorage.setItem('onlineSession', JSON.stringify({ roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' }));

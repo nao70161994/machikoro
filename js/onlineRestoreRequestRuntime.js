@@ -26,24 +26,30 @@ function createOnlineRestoreRequestRuntime(dependencies = {}) {
         }
         const restoreAudit = dependencies.readRestoreAudit();
         const stateSnapshot = restoreAudit ? dependencies.readStateSnapshot() : null;
-        const actionLog = dependencies.readActionLog();
+        const storedLog = dependencies.readActionLog();
         // gameStart.actionSeq may include an unacknowledged action. Only
         // inspect the replay sequence, never use this metadata as a target.
-        const bundle = { gameStartPayload, stateSnapshot, actionLog, restoreAudit };
-        // Keep legacy logs without sequence metadata intact. Never infer
-        // missing numbers or attach a synthetic sequence to signed data.
-        if (actionLog.every(entry => entry.seq === undefined)) return { bundle };
         const base = restoreAudit?.signed === true && Number.isSafeInteger(stateSnapshot?.actionSeq)
             ? stateSnapshot.actionSeq : 0;
+        // Rank and send the same suffix that the server will replay.
+        // With a signed base the server skips unnumbered legacy entries.
+        const bundle = { gameStartPayload, stateSnapshot, actionLog: storedLog, restoreAudit };
+        if (storedLog.every(entry => entry.seq === undefined)) {
+            if (base > 0) bundle.actionLog = [];
+            return { bundle };
+        }
+        const suffix = [];
         let through = base;
-        for (const entry of actionLog) {
-            if (Number.isSafeInteger(entry.seq) && entry.seq <= base && base > 0) continue;
+        for (const entry of storedLog) {
+            if (base > 0 && Number.isSafeInteger(entry.seq) && entry.seq <= base) continue;
             if (!Number.isSafeInteger(entry.seq) || entry.seq !== through + 1) {
                 dependencies.markRestoreBundleIncomplete(entry.seq, through);
                 return { error: incompleteMessage };
             }
             through = entry.seq;
+            suffix.push(entry);
         }
+        bundle.actionLog = suffix;
         return { bundle };
     }
 
