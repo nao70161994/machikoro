@@ -5,6 +5,63 @@ const os = require('os');
 const fs = require('fs');
 const { runTest } = require('./helpers/test-utils');
 
+runTest('rl train: Python代替CPUは評価対象の席を除いて相手を選ぶ', () => {
+    runPython(`
+from math import isclose
+from scripts.rl.game_env import MachikoroEnv
+from scripts.rl.heuristic import _evaluation_opponent, _state_value
+
+for count in (2, 3, 4, 10):
+    env = MachikoroEnv(player_count=count)
+    for seat in range(count):
+        player = env.players[seat]
+        other = env.players[(seat + 1) % count]
+        other.coins += 1
+        baseline = _state_value(env, seat)
+        player.coins += 10
+        assert _evaluation_opponent(env, seat) is other
+        assert isclose(_state_value(env, seat) - baseline, 6)
+        player.coins -= 10
+        other.coins -= 1
+`);
+});
+
+runTest('rl train: Python代替CPUの交換評価は休業中を含む相手の交換可能な所有枚数を使う', () => {
+    runPython(`
+from scripts.rl.game_env import MachikoroEnv
+from scripts.rl.heuristic_build import _strong_card_value
+
+env = MachikoroEnv()
+me, other = env.players
+def value():
+    return _strong_card_value(env, me, other, "ビジネスセンター", "strong")
+assert value() == 1.5
+env._add_one_card(other, "テレビ局")
+assert value() == 1.5
+env._add_one_card(other, "パン屋")
+env._add_one_card(other, "パン屋", dormant=True)
+assert value() == 2.4
+`);
+});
+
+runTest('rl train: Python代替CPUの購入の先読みから在庫切れと対象外ランドマークを除く', () => {
+    runPython(`
+from scripts.rl.game_env import MachikoroEnv, PHASE_BUILD, ACT_PASS
+from scripts.rl.heuristic import _estimate_purchase_plan_value
+
+env = MachikoroEnv(enabled_lm=["空港"])
+env.phase = PHASE_BUILD
+env.players[0].coins = 5
+env.shop_stock = {name: 0 for name in env.shop_stock}
+assert env.valid_actions() == [ACT_PASS]
+assert _estimate_purchase_plan_value(env, 0, "strong") == 0
+env.shop_stock["貸金業"] = 1
+assert _estimate_purchase_plan_value(env, 0, "strong") == 3
+env.enabled_lm.append("駅")
+assert _estimate_purchase_plan_value(env, 0, "strong") > 3
+`);
+});
+
 runTest('rl train: 出目の先読みと複製先での効果解決は元の保留キューを変更しない', () => {
     runPython(`
 from scripts.rl.game_env import MachikoroEnv, LM_STATION, ACT_ROLL1, ACT_TV_TARGET
