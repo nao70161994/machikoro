@@ -1833,6 +1833,7 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
         const ids = { playerName: 'name', roomId: 'room', cpuSpeed: 'speed', createButton: 'create', joinButton: 'join', rlStatus: 'rl' };
         const setup = { selectedCount: 2, playerSettings: settings, cpuSpeed: 1500 };
         const lobby = LobbyRuntime.createRuntime({
+            normalizePlayerName: rt.OnlinePayloadApi.normalizePlayerName,
             getSession: () => ({}), confirmLeave() {}, leaveWaitingRoom() {}, completeLeave() {},
             controller: LobbyState.createController(), ids, playerSettings: PlayerSettings,
             setupRuntime: { snapshot: () => setup, setCpuSpeed: () => setup, replaceSettings() {} },
