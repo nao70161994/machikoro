@@ -5654,6 +5654,30 @@ runTest('別室が共通キーを使う間のホスト移譲は現在の部屋�
     }
 });
 
+runTest('再戦の開始は前の対局のスナップショットと署名を対で破棄する', () => {
+    const rt = loadOnlineRuntime();
+    rt.initSocket();
+    rt.setOnlineState({
+        myOriginalPlayerIndex: 0, myPlayerName: 'Alice', myRoomId: 'ROOM01',
+        reconnectToken: 'token-a', isRoomHost: true,
+    });
+    for (const suffix of ['', ':room:ROOM01', ':room:ROOM02']) {
+        rt.localStorage.setItem('onlineStateSnapshot' + suffix, JSON.stringify({ actionSeq: 42 }));
+        rt.localStorage.setItem('onlineRestoreAudit' + suffix, JSON.stringify({ signed: true }));
+    }
+    rt.getSocketHandlers().gameStart({
+        gameGeneration: 1, playerNames: ['Alice', 'Bob'],
+        playerSettings: [{ type: 'human' }, { type: 'human' }],
+        playerOrder: [0, 1], enabledCards: CARDS.map(card => card.name),
+        enabledLandmarks: Player.landmarkNames(), hostPlayerIndex: 0, actionSeq: 0,
+    });
+    for (const key of ['onlineStateSnapshot', 'onlineRestoreAudit']) {
+        assert.strictEqual(rt.localStorage.getItem(key), null);
+        assert.strictEqual(rt.localStorage.getItem(key + ':room:ROOM01'), null);
+        assert.ok(rt.localStorage.getItem(key + ':room:ROOM02'));
+    }
+});
+
 runTest('再戦直後の再接続は旧試合の履歴を提案せず新世代で送信する', () => {
     const rt = loadOnlineRuntime();
     rt.initSocket();

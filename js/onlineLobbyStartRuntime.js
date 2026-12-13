@@ -104,6 +104,7 @@ const OnlineLobbyStartRuntime = (() => {
                     gameStartPayload
                 );
                 dependencies.removeRestoreItem(dependencies.restoreKeys.stateSnapshot);
+                dependencies.removeRestoreItem(dependencies.restoreKeys.restoreAudit);
                 dependencies.writeRestoreJson(dependencies.restoreKeys.actionLog, []);
                 dependencies.clearRestoreBundleIncomplete();
                 dependencies.clearPending();

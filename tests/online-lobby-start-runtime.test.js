@@ -75,7 +75,7 @@ function createHarness(options = {}) {
         resetReconnectCompletion: () => calls.push(['resetReconnectCompletion']),
         resetUiLocks: reason => calls.push(['resetUiLocks', reason]),
         roomShare: OnlineRoomShare,
-        restoreKeys: { gameStart: 'game-start', stateSnapshot: 'snapshot', actionLog: 'log' },
+        restoreKeys: { gameStart: 'game-start', stateSnapshot: 'snapshot', restoreAudit: 'audit', actionLog: 'log' },
         restoreSchemaVersion: 2,
         saveSession: () => calls.push(['saveSession']),
         setActionFlight: value => calls.push(['setActionFlight', value]),
@@ -173,7 +173,7 @@ runTest('online game start runtimeはschemaからactive gameまで既存effect�
         'clearRestoreEventQueue', 'applyHostPayload', 'preloadModels',
         'getRestoreGeneration', 'resetReconnectCompletion', 'setOnline', 'setHostState',
         'setCpuSpeed', 'replaceEnabledCards', 'replaceEnabledLandmarks',
-        'writeRestoreJson', 'removeRestoreItem', 'writeRestoreJson',
+        'writeRestoreJson', 'removeRestoreItem', 'removeRestoreItem', 'writeRestoreJson',
         'clearRestoreBundleIncomplete', 'clearPending',
         'saveSession', 'resetUiLocks', 'showGame', 'initGame', 'focusGame', 'notifyLifecycleStart',
         'replaceActionSequence', 'getRestoreEventHandlers', 'flushRestoreEvents',
@@ -186,7 +186,10 @@ runTest('online game start runtimeはschemaからactive gameまで既存effect�
     assert.strictEqual(built.hostlessRestoreGeneration, 1);
     assert.deepStrictEqual(built.enabledCards, ['麦畑']);
     assert.notStrictEqual(built.enabledCards, payload.enabledCards);
-    assert.deepStrictEqual(harness.calls[23], [
+    assert.deepStrictEqual(harness.calls.filter(call => call[0] === 'removeRestoreItem'), [
+        ['removeRestoreItem', 'snapshot'], ['removeRestoreItem', 'audit'],
+    ]);
+    assert.deepStrictEqual(harness.calls.find(call => call[0] === 'resetUiLocks'), [
         'resetUiLocks', OnlineLobbyStartRuntime.UI_RESET_REASON,
     ]);
     assert.ok(harness.calls.findIndex(call => call[0] === 'initGame') <
