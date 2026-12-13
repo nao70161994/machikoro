@@ -4,6 +4,8 @@ const path = require('path');
 const os = require('os');
 const fs = require('fs');
 const { runTest } = require('./helpers/test-utils');
+const { loadGameRuntime } = require('./helpers/runtime-loaders');
+const { runPython } = require('./helpers/rl-python');
 
 runTest('rl train: Python代替CPUは評価対象の席を除いて相手を選ぶ', () => {
     runPython(`
@@ -150,9 +152,6 @@ runTest('rl train: 最終評価は長時間無出力にせず段階を表示す�
     assert.ok(source.includes('最終評価進捗: random完了'));
     assert.ok(source.includes('最終評価進捗: JS CPU評価開始'));
 });
-const { loadGameRuntime } = require('./helpers/runtime-loaders');
-
-const { runPython } = require('./helpers/rl-python');
 
 runTest('rl parity report: ワイナリー集約結果はJSと差分がない', () => {
     const output = runPython(`
