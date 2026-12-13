@@ -447,8 +447,13 @@ function planRejoinActionLogPersistence(
 }
 
 function rejoinActionLogPersistencePlansMatch(planned, legacy) {
-    return !!planned && !!legacy && planned.actionLog === legacy.actionLog &&
-        planned.reason === legacy.reason;
+    if (!planned || !legacy || planned.reason !== legacy.reason ||
+            planned.persistBundle !== legacy.persistBundle) return false;
+    if (planned.actionLog === legacy.actionLog) return true;
+    // Merging allocates a new array but must reuse the selected entries, in order.
+    return planned.reason === REJOIN_ACTION_LOG_REASONS.MERGED_UNSIGNED_FULL_LOG &&
+        Array.isArray(legacy.actionLog) && planned.actionLog.length === legacy.actionLog.length &&
+        planned.actionLog.every((entry, index) => entry === legacy.actionLog[index]);
 }
 
 function selectRejoinActionLogPersistencePlan(
@@ -467,6 +472,9 @@ function selectRejoinActionLogPersistencePlan(
         replayActionLog,
         serverFullActionLog
     );
+    // Both rollout paths now use the same planner. Only compare a separately
+    // supplied legacy plan when one exists.
+    if (legacyPlan === undefined) legacyPlan = purePlan;
     const matched = rejoinActionLogPersistencePlansMatch(purePlan, legacyPlan);
     const enabled = options.authorityEnabled === true;
     const usePure = enabled && matched;

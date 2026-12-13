@@ -21,6 +21,7 @@
 | --- | --- | --- | --- |
 | `onlineGameStart` | client | 復元の root payload。`schemaVersion` と開始時設定を含む。 | schema mismatch、壊れた JSON、再接続不能な session |
 | `onlineActionLog` | client | snapshot 以降の action 差分。各 entry は replay 可能な action。 | snapshot 圧縮時、schema mismatch |
+| `onlineRestoreBundleStatus` | client | `schemaVersion: 1` と `status: "incomplete"` で不完全な履歴を隔離する。`observedSeq` と `completeThroughSeq` は診断用。 | 完全な履歴の保存成功、新しい対戦の開始時保存成功、明示削除 |
 | `onlineStateSnapshot` | client | `GameManager` 相当の復元用状態。action log 圧縮後の基準点。 | 新規ゲーム開始、schema mismatch、壊れた JSON |
 | `onlinePendingAction` | client | 送信済みだが ack 前の action。再接続時に canonical log/snapshot または `rejoinData.acceptedClientActions` と照合し、重複しない場合だけ再送する。 | ack、reset、schema mismatch |
 | `onlineSession` | client | タイトル画面の再接続 UI 用 session 情報。 | reconnect failure、明示削除 |

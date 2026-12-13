@@ -116,7 +116,37 @@ function executeOnlineActionLogAppend(plan, handlers = {}) {
     });
 }
 
+function createOnlineActionLogWriter(dependencies) {
+    const { storage, keys } = dependencies;
+    const handlers = {
+        patchGameStart: actionSeq => dependencies.patchGameStart({ actionSeq }),
+        // Never overwrite the signed base for a pruned prefix.
+        buildCompactionSnapshot: () => dependencies.readRestoreAudit() ? null : dependencies.buildSnapshot(),
+        writeStateSnapshot: snapshot => storage.writeRestoreStorageJson(keys.stateSnapshot, snapshot),
+        removeRestoreAudit: () => storage.removeRestoreStorageItem(keys.restoreAudit),
+        writeRestoreAudit: audit => storage.writeRestoreStorageJson(keys.restoreAudit, audit),
+        writeActionLog: log => storage.writeRestoreStorageJson(keys.actionLog, log),
+    };
+    return function saveActionLog(action, data, options = {}) {
+        if (storage.isRestoreBundleIncomplete()) return;
+        const log = dependencies.readActionLog();
+        const hasExplicitSeq = Number.isInteger(options.seq);
+        const seq = hasExplicitSeq ? options.seq : dependencies.nextActionSeq(log);
+        try {
+            const plan = planOnlineActionLogAppend({
+                action, data, options, log, seq, hasExplicitSeq,
+                actionLogLimit: dependencies.actionLogLimit,
+                hasGame: dependencies.hasGame(),
+            });
+            executeOnlineActionLogAppend(plan, handlers);
+        } catch (_) {
+            storage.markRestoreBundleIncomplete(seq, log[log.length - 1]?.seq);
+        }
+    };
+}
+
 const OnlineActionLog = Object.freeze({
+    createWriter: createOnlineActionLogWriter,
     effects: ONLINE_ACTION_LOG_EFFECTS,
     buildEntry: buildActionLogEntry,
     planAppend: planOnlineActionLogAppend,

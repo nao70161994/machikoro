@@ -92,9 +92,7 @@ const OnlineRejoinPreparationRuntime = (() => {
                     input.replayActionLog
                 )
                 : null;
-            const canOffer = ownsLocalHostBundle &&
-                (input.hostPlayerIndex === originalPlayerIndex ||
-                    localRank.hostEpoch > serverRank.hostEpoch);
+            const canOffer = ownsLocalHostBundle && input.hostPlayerIndex === originalPlayerIndex;
             const shouldOffer = canOffer && dependencies.restoreRank.isNewer(localRank, serverRank);
             const reasons = dependencies.restoreRank.localHostRestoreOfferReasons;
             const legacyPlan = Object.freeze({
@@ -267,25 +265,20 @@ const OnlineRejoinPreparationRuntime = (() => {
         function persistRestoreBundle(prepared) {
             try {
                 const storedActionLog = dependencies.readActionLog(prepared.gameStartPayload);
-                const legacyPlan = dependencies.payload.planRejoinActionLogPersistence(
-                    prepared.stateSnapshot,
-                    prepared.restoreAudit,
-                    storedActionLog,
-                    prepared.actionLog,
-                    prepared.fullActionLog
-                );
                 const selection = dependencies.payload.selectRejoinActionLogPersistencePlan(
                     prepared.stateSnapshot,
                     prepared.restoreAudit,
                     storedActionLog,
                     prepared.actionLog,
-                    legacyPlan,
+                    undefined,
                     { authorityEnabled: dependencies.isActionLogPlanAuthorityEnabled() },
                     prepared.fullActionLog
                 );
                 dependencies.recordDiagnostic('rejoinActionLogPlanSelection', selection);
                 if (selection.plan.persistBundle === false) {
-                    dependencies.markRestoreBundleIncomplete(prepared, storedActionLog);
+                    dependencies.markRestoreBundleIncomplete(
+                        prepared.restoredThroughSeq, storedActionLog[storedActionLog.length - 1]?.seq
+                    );
                     return false;
                 }
                 dependencies.writeRestoreJson(
@@ -315,7 +308,7 @@ const OnlineRejoinPreparationRuntime = (() => {
                 dependencies.clearRestoreBundleIncomplete();
                 return true;
             } catch (_) {
-                // Existing rejoin persistence is best effort.
+                dependencies.markRestoreBundleIncomplete(prepared.restoredThroughSeq, 0);
                 return false;
             }
         }

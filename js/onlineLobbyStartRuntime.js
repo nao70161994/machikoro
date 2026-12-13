@@ -24,7 +24,7 @@ const OnlineLobbyStartRuntime = (() => {
             'clearRestoreBundleIncomplete', 'clearRestoreQuarantine', 'defaultCards', 'defaultLandmarks', 'flushRestoreEvents',
             'finishLobbyRequest', 'focusGame', 'getGame', 'getRestoreEventHandlers',
             'getRestoreGeneration', 'getSession', 'initGame', 'incrementRestoreGeneration',
-            'notifyLifecycleStart', 'observeReconnect',
+            'markRestoreBundleIncomplete', 'notifyLifecycleStart', 'observeReconnect',
             'preloadModels', 'removeRestoreItem', 'replaceActionSequence',
             'replaceEnabledCards', 'replaceEnabledLandmarks', 'resetReconnectCompletion',
             'resetUiLocks', 'saveSession', 'setActionFlight', 'setCpuSpeed',
@@ -109,7 +109,7 @@ const OnlineLobbyStartRuntime = (() => {
                 dependencies.clearRestoreBundleIncomplete();
                 dependencies.clearPending();
             } catch (_) {
-                // The existing online start path treats local persistence as best effort.
+                dependencies.markRestoreBundleIncomplete(gameStartPayload.actionSeq, 0);
             }
         }
 

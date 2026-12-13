@@ -86,8 +86,8 @@ function createHarness(options = {}) {
             return options.carry !== false;
         },
         isRestoreOfferPlanAuthorityEnabled: () => true,
-        markRestoreBundleIncomplete: (prepared, storedActionLog) =>
-            calls.push(['markRestoreBundleIncomplete', prepared.restoredThroughSeq, storedActionLog]),
+        markRestoreBundleIncomplete: (observedSeq, completeThroughSeq) =>
+            calls.push(['markRestoreBundleIncomplete', observedSeq, completeThroughSeq]),
         normalizeActionLog: value => {
             calls.push(['normalizeActionLog', value]);
             return Array.isArray(value) ? value.filter(entry => entry && entry.action) : [];
@@ -193,14 +193,14 @@ runTest('online rejoin preparation runtimeはqueue引継ぎから復元context�
     );
 });
 
-runTest('online rejoin preparation runtimeは新しい元host bundleを送ってserver復元を止める', () => {
+runTest('online rejoin preparation runtimeは現hostの新しいbundleを送ってserver復元を止める', () => {
     const localBundle = {
         gameStartPayload: gameStartPayload({ hostEpoch: 4, hostPlayerIndex: 0 }),
         stateSnapshot: { actionSeq: 10 },
         actionLog: [],
     };
     const harness = createHarness({ localBundle });
-    const prepared = harness.runtime.prepare(prepareInput({ hostPlayerIndex: 1 }));
+    const prepared = harness.runtime.prepare(prepareInput({ hostPlayerIndex: 0 }));
     assert.deepStrictEqual(prepared, { ready: false, reason: 'local-bundle-offered' });
     assert.deepStrictEqual(harness.calls.slice(-3), [
         ['setReconnectFlag', true],
@@ -355,4 +355,23 @@ runTest('旧形式の再接続は開始データを変えずに全カードで�
     assert.deepStrictEqual(harness.calls.find(call => call[0] === 'replaceEnabledCards'),
         ['replaceEnabledCards', ['麦畑', 'パン屋']]);
     assert.strictEqual(prepared.gameStartPayload.enabledCards, null);
+});
+
+runTest('再参加で保存済みの先頭履歴と残差を統合しても誤ったfallbackを記録しない', () => {
+    const stored = [{ seq: 1 }, { seq: 2 }];
+    const harness = createHarness({ storedActionLog: stored });
+    const prepared = harness.runtime.prepare(prepareInput());
+    assert.strictEqual(harness.runtime.persistRestoreBundle(prepared), true);
+    const selection = harness.diagnostics.rejoinActionLogPlanSelection;
+    assert.strictEqual(selection.source, 'pure-plan');
+    assert.strictEqual(selection.matched, true);
+    assert.strictEqual(selection.fallbackReason, '');
+    assert.deepStrictEqual(selection.plan.actionLog, [...stored, ...prepared.actionLog]);
+});
+
+runTest('再参加の保存失敗は不完全な履歴として隔離する', () => {
+    const harness = createHarness({ storageError: true });
+    const prepared = harness.runtime.prepare(prepareInput({ stateSnapshot: null }));
+    assert.strictEqual(harness.runtime.persistRestoreBundle(prepared), false);
+    assert.deepStrictEqual(harness.calls.at(-1), ['markRestoreBundleIncomplete', 3, 0]);
 });

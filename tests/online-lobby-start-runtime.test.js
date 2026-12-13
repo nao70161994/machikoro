@@ -64,6 +64,7 @@ function createHarness(options = {}) {
         incrementRestoreGeneration: () => { generation++; calls.push(['incrementRestoreGeneration', generation]); return generation; },
         initGame: (...args) => calls.push(['initGame', ...args]),
         logTypes: { SYSTEM: 'system' },
+        markRestoreBundleIncomplete: (...args) => calls.push(['markRestoreBundleIncomplete', ...args]),
         notifyLifecycleStart: () => calls.push(['notifyLifecycleStart']),
         observeReconnect: event => calls.push(['observeReconnect', event]),
         preloadModels: (...args) => { calls.push(['preloadModels', ...args]); return options.preload || null; },
@@ -264,6 +265,7 @@ runTest('online game start runtimeはRL preload失敗を同一世代だけrollba
 runTest('online game start runtimeはstorage失敗を開始処理の外へ伝播しない', () => {
     const harness = createHarness({ storageError: true });
     assert.doesNotThrow(() => harness.runtime.handle(startPayload()));
+    assert.ok(harness.calls.some(call => call[0] === 'markRestoreBundleIncomplete'));
     assert.ok(harness.calls.some(call => call[0] === 'initGame'));
     assert.ok(harness.calls.some(call => call[0] === 'observeReconnect'));
 });

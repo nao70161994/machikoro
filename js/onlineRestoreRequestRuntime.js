@@ -14,16 +14,42 @@ function createOnlineRestoreRequestRuntime(dependencies = {}) {
         return { ...bundle, gameStartPayload };
     }
 
+    const incompleteMessage = '❌ 完全な復元履歴を取得できないため、自動復元を停止しました';
+
+    function readBundle() {
+        if (dependencies.isRestoreBundleIncomplete()) return { error: incompleteMessage };
+        const gameStartPayload = dependencies.readGameStartPayload();
+        if (!gameStartPayload) return { error: '❌ 復元データが見つかりません' };
+        if (gameStartPayload.schemaVersion !== dependencies.schemaVersion ||
+                !Array.isArray(gameStartPayload.reconnectTokenHashes)) {
+            return { error: '❌ 古い復元データのため再接続できません', obsolete: true };
+        }
+        const restoreAudit = dependencies.readRestoreAudit();
+        const stateSnapshot = restoreAudit ? dependencies.readStateSnapshot() : null;
+        const actionLog = dependencies.readActionLog();
+        // gameStart.actionSeq may include an unacknowledged action. Only
+        // inspect the replay sequence, never use this metadata as a target.
+        const bundle = { gameStartPayload, stateSnapshot, actionLog, restoreAudit };
+        // Keep legacy logs without sequence metadata intact. Never infer
+        // missing numbers or attach a synthetic sequence to signed data.
+        if (actionLog.every(entry => entry.seq === undefined)) return { bundle };
+        const base = restoreAudit?.signed === true && Number.isSafeInteger(stateSnapshot?.actionSeq)
+            ? stateSnapshot.actionSeq : 0;
+        let through = base;
+        for (const entry of actionLog) {
+            if (Number.isSafeInteger(entry.seq) && entry.seq <= base && base > 0) continue;
+            if (!Number.isSafeInteger(entry.seq) || entry.seq !== through + 1) {
+                dependencies.markRestoreBundleIncomplete(entry.seq, through);
+                return { error: incompleteMessage };
+            }
+            through = entry.seq;
+        }
+        return { bundle };
+    }
+
     function readLocalRestoreBundle() {
         try {
-            if (dependencies.isRestoreBundleIncomplete()) return null;
-            const gameStartPayload = dependencies.readGameStartPayload();
-            if (!gameStartPayload || gameStartPayload.schemaVersion !== dependencies.schemaVersion ||
-                    !Array.isArray(gameStartPayload.reconnectTokenHashes)) return null;
-            const restoreAudit = dependencies.readRestoreAudit();
-            const stateSnapshot = restoreAudit ? dependencies.readStateSnapshot() : null;
-            const actionLog = dependencies.readActionLog();
-            return { gameStartPayload, stateSnapshot, actionLog, restoreAudit };
+            return readBundle().bundle || null;
         } catch (_) {
             return null;
         }
@@ -62,33 +88,16 @@ function createOnlineRestoreRequestRuntime(dependencies = {}) {
 
     function tryRestoreRoom() {
         try {
-            if (dependencies.isRestoreBundleIncomplete()) {
-                dependencies.setStatusText('❌ 完全な復元履歴を取得できないため、自動復元を停止しました');
+            const result = readBundle();
+            if (!result.bundle) {
+                if (result.obsolete) dependencies.clearRestoreBundle();
+                dependencies.setStatusText(result.error);
                 return false;
             }
-            const gameStartPayload = dependencies.readGameStartPayload();
-            if (!gameStartPayload) {
-                dependencies.setStatusText('❌ 復元データが見つかりません');
-                return;
-            }
-            if (gameStartPayload.schemaVersion !== dependencies.schemaVersion ||
-                    !Array.isArray(gameStartPayload.reconnectTokenHashes)) {
-                dependencies.clearRestoreBundle();
-                dependencies.setStatusText('❌ 古い復元データのため再接続できません');
-                return;
-            }
             const session = dependencies.getSession();
-            if (gameStartPayload.hostPlayerIndex !== session.myOriginalPlayerIndex) return false;
-            const restoreAudit = dependencies.readRestoreAudit();
-            const stateSnapshot = restoreAudit ? dependencies.readStateSnapshot() : null;
-            const actionLog = dependencies.readActionLog();
+            if (result.bundle.gameStartPayload.hostPlayerIndex !== session.myOriginalPlayerIndex) return false;
             dependencies.setStatusText('♻️ サーバー再起動を検知。ゲームを復元中...');
-            return sendRecreateRoomFromBundle({
-                gameStartPayload,
-                stateSnapshot,
-                actionLog,
-                restoreAudit,
-            });
+            return sendRecreateRoomFromBundle(result.bundle);
         } catch (_) {
             dependencies.setStatusText('❌ 復元に失敗しました');
             return false;

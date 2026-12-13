@@ -29,6 +29,7 @@ function createOnlineStorageFacade(options = {}) {
         ? options.maxRestoreActionSeq
         : maxRestoreActionSeq;
     const storageMissing = Symbol('onlineStorageMissing');
+    const unsavedIncompleteRooms = new Set();
 
     function currentRoomId(roomId) {
         return typeof roomId === 'undefined' ? getCurrentRoomId() : roomId;
@@ -114,6 +115,33 @@ function createOnlineStorageFacade(options = {}) {
         refreshRestoreRoomIndex(roomId);
     }
 
+    function isRestoreBundleIncomplete(roomId = getCurrentRoomId()) {
+        if (unsavedIncompleteRooms.has(normalizeRoomId(roomId))) return true;
+        const status = readRoomStorageJson(storageKeys.restoreBundleStatus, null, roomId);
+        return status?.schemaVersion === 1 && status.status === 'incomplete';
+    }
+
+    function markRestoreBundleIncomplete(observedSeq, completeThroughSeq, roomId = getCurrentRoomId()) {
+        const status = {
+            schemaVersion: 1, status: 'incomplete',
+            observedSeq: Number.isSafeInteger(observedSeq) ? observedSeq : 0,
+            completeThroughSeq: Number.isSafeInteger(completeThroughSeq) ? completeThroughSeq : 0,
+        };
+        // A quota failure may also prevent saving the marker. Stop appending
+        // to this room even when neither durable copy can be updated.
+        const id = normalizeRoomId(roomId);
+        try {
+            writeRestoreStorageJson(storageKeys.restoreBundleStatus, status, roomId);
+        } catch (_) {
+            unsavedIncompleteRooms.add(id);
+        }
+    }
+
+    function clearRestoreBundleIncomplete(roomId = getCurrentRoomId()) {
+        removeRestoreStorageItem(storageKeys.restoreBundleStatus, roomId);
+        unsavedIncompleteRooms.delete(normalizeRoomId(roomId));
+    }
+
     function writeSessionStorageJson(value, roomId = getCurrentRoomId()) {
         const scopedKey = roomStorageKey(sessionKey, roomId);
         if (scopedKey !== sessionKey) writeStorageJson(scopedKey, value);
@@ -161,8 +189,7 @@ function createOnlineStorageFacade(options = {}) {
             }
         }
         try {
-            const status = read(storageKeys.restoreBundleStatus);
-            if (status?.schemaVersion === 1 && status.status === 'incomplete') return;
+            if (isRestoreBundleIncomplete(roomId)) return;
             const gameStartPayload = read(storageKeys.gameStart);
             if (gameStartPayload) {
                 const mirrorStart = ownsCommon || (!common &&
@@ -302,6 +329,9 @@ function createOnlineStorageFacade(options = {}) {
         removeRoomStorageItem,
         writeRestoreStorageJson,
         removeRestoreStorageItem,
+        isRestoreBundleIncomplete,
+        markRestoreBundleIncomplete,
+        clearRestoreBundleIncomplete,
         writeSessionStorageJson,
         persistHostState,
         removeSessionStorageItem,

@@ -21,9 +21,8 @@ function planLocalHostRestoreOffer(
     const ownsOriginalHostBundle = !!localBundle &&
         localBundle.gameStartPayload?.hostPlayerIndex === originalPlayerIndex;
     if (ownsOriginalHostBundle) {
-        const canOffer = serverHostPlayerIndex === originalPlayerIndex ||
-            localRank.hostEpoch > serverRank.hostEpoch;
-        if (!canOffer) {
+        // Existing rooms only accept replacement from the current server host.
+        if (serverHostPlayerIndex !== originalPlayerIndex) {
             reason = LOCAL_HOST_RESTORE_OFFER_REASONS.SERVER_HOST_AUTHORITY;
         } else if (!OnlineRestoreRank.isNewer(localRank, serverRank)) {
             reason = LOCAL_HOST_RESTORE_OFFER_REASONS.NOT_NEWER;

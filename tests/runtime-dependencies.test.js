@@ -33,7 +33,7 @@ const prerequisites = {
     ],
     'js/GameManager.js': ['js/Card.js', 'js/Player.js', 'js/gamePendingResolutionPolicy.js'],
     'js/Player.js': ['js/Card.js'],
-    'js/RLCPU.js': ['js/CPU.js'],
+    'js/RLCPU.js': ['js/CPU.js', 'js/cpuBuildExecution.js', 'js/cpuLegalMoves.js', 'js/cpuSimulation.js'],
     'js/RLModelPortfolio.js': ['js/rlModelCatalog.js'],
     'js/appShell.js': [
         'js/actionUiRegistry.js',
@@ -594,7 +594,7 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/uiRuntimeSnapshot.js', 'js/ui.js'],
             ['js/uiRenderRuntime.js', 'js/ui.js'],
         ]],
-        ['tests/online.test.js', [
+        ['tests/helpers/online-runtime.js', [
             ['js/actionContract.js', 'js/gameEngine.js'],
             ['js/gameSnapshot.js', 'js/gameEngineRuntimeAdapter.js'],
             ['js/gameEngineRuntimeAdapter.js', 'js/onlineGameEngineRuntime.js', 'js/online.js'],
