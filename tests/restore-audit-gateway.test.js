@@ -113,3 +113,17 @@ runTest('restore audit gatewayは不正依存を生成時に拒否する', () =>
         );
     }
 });
+
+runTest('復元署名のハッシュは文字列だけを受け付け、大文字の16進表記を正規化する', () => {
+    const { validateRestoreAuditRecord } = require('../server/restoreAudit');
+    const record = { schemaVersion: 1, roomId: 'ROOM01' };
+    for (const [field, reason] of [['canonicalHash', 'canonical-hash'], ['payloadHash', 'payload-hash']]) {
+        for (const value of [1234567890123456, ['a'.repeat(64)], Object.create(null)]) {
+            assert.deepStrictEqual(validateRestoreAuditRecord({ ...record, [field]: value }), {
+                ok: false, reason,
+            });
+        }
+        const valid = validateRestoreAuditRecord({ ...record, [field]: 'AB'.repeat(32) });
+        assert.strictEqual(valid.record[field], 'ab'.repeat(32));
+    }
+});
