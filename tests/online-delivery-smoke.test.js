@@ -1,5 +1,7 @@
 const assert = require('assert');
 const http = require('http');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const { runTest } = require('./helpers/test-utils');
 const {
     parseArgs,
@@ -11,7 +13,8 @@ const {
 function withMockDeliveryServer(handler, overrides = {}) {
     const server = http.createServer((req, res) => {
         if (overrides[req.url]) {
-            const { type, body } = overrides[req.url];
+            const { type, body, headers } = overrides[req.url];
+            for (const [name, value] of Object.entries(headers || {})) res.setHeader(name, value);
             res.setHeader('Content-Type', type);
             res.setHeader('Cache-Control', 'no-store');
             res.end(body);
@@ -102,4 +105,18 @@ runTest('配信確認は200でも代替HTML、無関係なJS、古いバージ�
     ]) {
         await assert.rejects(withMockDeliveryServer(check, { [url]: { type, body } }), expected);
     }
+});
+
+runTest('配信確認CLIはレスポンス本文の途中で切断されても失敗終了する', async () => {
+    const script = require.resolve('../scripts/check-online-delivery');
+    await withMockDeliveryServer(async origin => {
+        await assert.rejects(promisify(execFile)(process.execPath, [script, '--origin', origin]), error =>
+            error.code === 1 && error.stderr.includes('online delivery check failed'));
+    }, {
+        '/api/version': {
+            type: 'application/json',
+            headers: { Connection: 'close', 'Content-Length': 100 },
+            body: '{"hash":"part',
+        },
+    });
 });

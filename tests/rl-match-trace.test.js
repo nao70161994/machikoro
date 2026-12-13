@@ -82,6 +82,15 @@ runTest('rl match trace: parseArgs は seed/maxSteps の 0 指定を保持する
     assert.strictEqual(args.maxSteps, 0);
 });
 
+runTest('rl match trace: 不正な編成を拒否し、編成を省略した場合だけ既定の2人戦を使う', () => {
+    for (const value of ['', 'rl', 'weak,normal,strong', 'rl,,weak', 'rl,other', 'rl,weak;rl,strong', 'rl' + ',weak'.repeat(10)]) {
+        assert.throws(() => parseArgs(['--lineup', value]), /Invalid --lineup/);
+        assert.throws(() => resolvePlayers({ lineup: value.split(',') }), /Invalid --lineup/);
+    }
+    assert.deepStrictEqual(resolvePlayers(parseArgs([])), ['rl', 'strong']);
+    assert.deepStrictEqual(resolvePlayers(parseArgs(['--lineup', 'rl, rl'])), ['rl', 'rl']);
+});
+
 runTest('rl match trace: buildPlayers は席に応じて lineup を返す', () => {
     assert.deepStrictEqual(buildPlayers('strong', 'first'), ['rl', 'strong']);
     assert.deepStrictEqual(buildPlayers('strong', 'second'), ['strong', 'rl']);

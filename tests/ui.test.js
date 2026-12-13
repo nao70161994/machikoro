@@ -3506,3 +3506,58 @@ runTest('広場収支cacheは同長の実振り直しログとsnapshot置換と�
     assert.notStrictEqual(context.plazaTurnEventsFor(game, 1000), capped);
     assert.strictEqual(calls, 7, '上限を含む従来cache keyも維持する');
 });
+
+runTest('広場の直近履歴は同一描画とログ追記でキーボードフォーカスを保つ', () => {
+    const { context, elements } = loadUiRuntime();
+    const { GameManager, LOG_TYPES } = loadGameRuntime();
+    const game = context.game = new GameManager(2);
+    game.addLog(LOG_TYPES.SYSTEM, '👤 空のターン');
+    context.document.documentElement = { dataset: { design: 'plaza' } };
+    const recent = elements.plazaRecentEvents = makeElement({ children: [] });
+    const makeRow = () => {
+        const row = makeElement({ textContent: '空のターン', focus() { context.document.activeElement = row; } });
+        row.setAttribute('data-log-message', game.log[0].message);
+        return row;
+    };
+    let markup = '';
+    Object.defineProperty(recent, 'innerHTML', {
+        get() { return markup; },
+        set(value) {
+            if (recent.contains(context.document.activeElement)) context.document.activeElement = null;
+            markup = value;
+            recent.children = [makeElement(), makeRow()];
+        },
+    });
+    recent.contains = target => recent.children.includes(target);
+    context.renderLog();
+    const first = recent.children[1];
+    first.focus();
+    context.renderLog();
+    assert.strictEqual(context.document.activeElement, first);
+    game.addLog(LOG_TYPES.DICE, '🎲 3 が出ました');
+    context.renderLog();
+    assert.notStrictEqual(recent.children[1], first);
+    assert.strictEqual(context.document.activeElement, recent.children[1]);
+});
+
+runTest('広場の手番収支は遊園地の追加手番で基準を更新し同名席を区別する', () => {
+    const { context } = loadUiRuntime();
+    const { GameManager, createCardByName } = loadGameRuntime();
+    const game = new GameManager(2);
+    const session = [];
+    const balance = () => context.captureTurnCoinBalance(game, session, false);
+    game.players.forEach(player => { player.name = '空'; });
+    Object.assign(game.currentPlayer().landmarks, { 駅: true, 遊園地: true });
+    const start = balance();
+    game.rollDice();
+    game.selectDiceCount(true, 3, 3);
+    game.buildCard(createCardByName('カフェ'));
+    assert.strictEqual(balance().net, -2);
+    game.nextTurn();
+    assert.strictEqual(game.currentPlayerIndex, 0);
+    assert.strictEqual(balance().net, 0);
+    assert.strictEqual(start.actor, '席1 · 空');
+    game.rollDice();
+    game.selectDiceCount(false, 2);
+    assert.strictEqual(balance().net, 1);
+});

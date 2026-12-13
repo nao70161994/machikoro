@@ -327,6 +327,7 @@ function markClientFlowCheckpoint(event, details = {}) {
 }
 
 const clientErrorOutbox = ClientReportingTransport.createOutbox({
+    sanitizeReport: ClientReporting.sanitizeReportUrls,
     read: () => safeAppShellStorageGet('machikoroClientErrorOutbox', '[]'),
     write: value => safeAppShellStorageSet('machikoroClientErrorOutbox', value),
     now: () => Date.now(),

@@ -10,7 +10,11 @@ const { runTest } = require('./helpers/test-utils');
 runTest('room validation は表示名の既存sanitize契約を維持する', () => {
     assert.strictEqual(sanitizeName('  Alice<script>  '), 'Alicescript');
     assert.strictEqual(sanitizeName('12345678901234567890Z'), '12345678901234567890');
-    assert.strictEqual(sanitizeName(null), '');
+    assert.strictEqual(sanitizeName('< 空 >'), '空');
+    assert.strictEqual(sanitizeName('1234567890123456789 Z'), '1234567890123456789');
+    for (const value of [null, 42, ['Alice'], {}, true, '< >']) {
+        assert.strictEqual(sanitizeName(value), '');
+    }
 });
 
 runTest('room validation は安全なroom IDだけを許可する', () => {

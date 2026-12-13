@@ -59,7 +59,8 @@ def _strong_card_value(env, me, opp, name: str, level: str) -> float:
             return 0.8
         return 3.0
     if cd.effect == BUSINESS:
-        return max(1.5, float(len([card for card in opp.cards if card != "役所"])) * 0.6)
+        tradable = sum(opp.cards[name] for name in CARD_NAMES if CARD_DEF[name].color != "purple")
+        return max(1.5, tradable * 0.6)
     if cd.effect == CLEANING:
         return max(1.0, float(sum(opp.cards.values())) * 0.2)
     if cd.effect == MOVER:

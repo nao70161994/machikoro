@@ -840,6 +840,14 @@ test('2指ピンチは卓を拡大しゲーム状態を変えない', async ({ p
     const bounds = await camera.boundingBox();
     const x = bounds.x + bounds.width / 2;
     const y = bounds.y + bounds.height / 2;
+    const checkKeyboardDetail = async () => {
+        const card = page.locator('#cardboardSeats .cardboard-card').first();
+        await card.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#cardDetailModal')).toBeVisible();
+        await expect(page.locator('#cardDetailModal')).toContainText(await card.getAttribute('data-card-name'));
+        expect(await snapshot(page)).toEqual(before);
+    };
     if (browserName !== 'chromium') {
         // Playwright exposes native multi-touch through CDP only. This branch
         // checks WebKit's DOM handlers, not native iOS gesture arbitration.
@@ -864,6 +872,7 @@ test('2指ピンチは卓を拡大しゲーム状態を変えない', async ({ p
         await expect(camera).toHaveAttribute('data-table-mode', 'free');
         expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
         expect(await snapshot(page)).toEqual(before);
+        await checkKeyboardDetail();
         return;
     }
     const client = await page.context().newCDPSession(page);
@@ -885,6 +894,7 @@ test('2指ピンチは卓を拡大しゲーム状態を変えない', async ({ p
         await expect(camera).toHaveAttribute('data-table-mode', 'free');
         expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
         expect(await snapshot(page)).toEqual(before);
+        await checkKeyboardDetail();
     } finally {
         if (touching) await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
         await client.detach();

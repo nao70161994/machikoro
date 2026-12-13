@@ -43,6 +43,7 @@ function requestUrl(url, timeoutMs = DEFAULT_TIMEOUT_MS) {
     return new Promise((resolve, reject) => {
         const req = client.request(target, { method: 'GET', timeout: timeoutMs }, (res) => {
             const chunks = [];
+            res.once('error', reject);
             res.on('data', chunk => chunks.push(chunk));
             res.on('end', () => {
                 resolve({

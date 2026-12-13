@@ -632,7 +632,8 @@ const CardTableCamera = (() => {
             if (event.touches.length !== 2) pinch = null;
         }
         function click(event) {
-            if (suppressClick) {
+            // Keyboard and assistive clicks are independent of a preceding pinch or drag.
+            if (suppressClick && event.detail !== 0) {
                 suppressClick = false;
                 event.preventDefault();
                 event.stopPropagation();

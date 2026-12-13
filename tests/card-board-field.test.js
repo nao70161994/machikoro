@@ -743,3 +743,34 @@ runTest('所属名はlocal layout gridで確定してから同じ描画座標を
     assert.strictEqual(nearest(snapped), false, 'reject a position whose actual DOM rectangle changes ownership');
     assert.strictEqual(JSON.stringify({ origin, input }), before);
 });
+
+runTest('ピンチで残った誤タップ防止がキーボード操作を消費しない', () => {
+    const { makeElement } = require('./helpers/test-utils');
+    const handlers = {};
+    const viewport = makeElement({
+        dataset: {}, scrollLeft: 0, scrollTop: 0, clientLeft: 0, clientTop: 0,
+        clientWidth: 390, clientHeight: 400, scrollTo() {},
+        getBoundingClientRect() { return { left: 0, top: 0 }; },
+        addEventListener(type, handler) { handlers[type] = handler; },
+        removeEventListener() {},
+    });
+    const world = makeElement({ dataset: {}, offsetWidth: 800, offsetHeight: 800 });
+    const camera = require('../js/cardTableCamera').create({ viewport, world, canvas: makeElement() });
+    const pinch = () => {
+        const event = x => ({ touches: [{ clientX: 100, clientY: 100 }, { clientX: x, clientY: 100 }] });
+        handlers.touchstart(event(140));
+        handlers.touchmove(event(170));
+        handlers.touchend({ touches: [] });
+    };
+    const click = detail => {
+        let prevented = false;
+        handlers.click({ detail, target: viewport, preventDefault() { prevented = true; }, stopPropagation() {} });
+        return prevented;
+    };
+    pinch();
+    assert.strictEqual(click(0), false);
+    pinch();
+    assert.strictEqual(click(1), true);
+    assert.strictEqual(click(1), false);
+    camera.destroy();
+});

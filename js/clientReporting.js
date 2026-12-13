@@ -139,11 +139,32 @@ const ClientReporting = Object.freeze({
         return ClientReporting.truncateField(compacted, limit);
     },
 
+    sanitizeReportUrls(report) {
+        // Chrome and WebKit append :line:column after the query or fragment.
+        function stripUrl(raw) {
+            const start = raw.search(/[?#]/);
+            if (start < 0) return raw;
+            const suffix = raw.slice(start).match(/(?::\d+){1,2}[),.;\]]*$|[),.;\]]+$/);
+            return raw.slice(0, start) + (suffix ? suffix[0] : '');
+        }
+        const cleaned = { ...report };
+        for (const key of ['filename', 'url']) {
+            if (typeof report[key] === 'string') cleaned[key] = report[key].split(/[?#]/, 1)[0];
+        }
+        for (const key of ['message', 'stack']) {
+            if (typeof report[key] === 'string') {
+                // Keep JSON delimiters and escaped quotes in freeze summaries intact.
+                cleaned[key] = report[key].replace(/(?:https?|file):\/\/[^\s"'<>\\]+/gi, stripUrl);
+            }
+        }
+        return cleaned;
+    },
+
     buildReport(input, context, options = {}) {
         const source = input?.source || 'unknown';
         const error = input?.error;
         const message = input?.message || ClientReporting.errorMessage(error);
-        return Object.assign({}, context || {}, {
+        return ClientReporting.sanitizeReportUrls(Object.assign({}, context || {}, {
             source,
             message: ClientReporting.truncateField(message, options.messageLimit),
             stack: options.stack,
@@ -151,7 +172,7 @@ const ClientReporting = Object.freeze({
             line: Number.isFinite(input?.line) ? input.line : null,
             column: Number.isFinite(input?.column) ? input.column : null,
             timestamp: typeof options.timestamp === 'string' ? options.timestamp : new Date().toISOString(),
-        });
+        }));
     },
 
     reportKey(report) {

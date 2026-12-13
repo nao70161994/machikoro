@@ -46,6 +46,10 @@ function isShortString(value, maxLength = RESTORE_AUDIT_MAX_STRING_LENGTH) {
     return typeof value === 'string' && value.length > 0 && value.length <= maxLength;
 }
 
+function isRestoreAuditHash(value) {
+    return typeof value === 'string' && RESTORE_AUDIT_HASH_PATTERN.test(value);
+}
+
 function validateRestoreAuditRecord(record, context = {}) {
     if (record == null) return { ok: true, record: null };
     if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, reason: 'not-object' };
@@ -64,8 +68,8 @@ function validateRestoreAuditRecord(record, context = {}) {
     if (signed && !isShortString(record.signature)) return { ok: false, reason: 'signature' };
     if (record.signature != null && !isShortString(record.signature)) return { ok: false, reason: 'signature' };
     if (record.keyId != null && !isShortString(record.keyId, 96)) return { ok: false, reason: 'key-id' };
-    if (record.canonicalHash != null && !RESTORE_AUDIT_HASH_PATTERN.test(record.canonicalHash)) return { ok: false, reason: 'canonical-hash' };
-    if (record.payloadHash != null && !RESTORE_AUDIT_HASH_PATTERN.test(record.payloadHash)) return { ok: false, reason: 'payload-hash' };
+    if (record.canonicalHash != null && !isRestoreAuditHash(record.canonicalHash)) return { ok: false, reason: 'canonical-hash' };
+    if (record.payloadHash != null && !isRestoreAuditHash(record.payloadHash)) return { ok: false, reason: 'payload-hash' };
     if (record.createdAt != null && (!Number.isInteger(record.createdAt) || record.createdAt < 0)) return { ok: false, reason: 'created-at' };
     if (record.source != null && !isShortString(record.source, 64)) return { ok: false, reason: 'source' };
 

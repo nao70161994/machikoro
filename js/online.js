@@ -3149,6 +3149,7 @@ function getOnlineLobbyRequestRuntime() {
         ensureSocketReady: () => ensureOnlineSocketReady(),
         inputValue: id => onlineDomEffects.inputValue(id),
         joinRoom: payload => onlineSocketEffects.joinRoom(payload),
+        normalizePlayerName: OnlinePayload.normalizePlayerName,
         playerSettings: OnlinePlayerSettings,
         requestTimeoutMs: ONLINE_LOBBY_REQUEST_TIMEOUT_MS,
         schedulePwaRefresh: () => scheduleOnlineLobbyPwaRefresh(),

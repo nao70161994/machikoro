@@ -63,7 +63,11 @@ runTest('RL model portfolio: browser preloadは配布artifactのSHA-256を検証
         window: {},
         crypto: webcrypto,
         TextEncoder,
-        fetch() {
+        btoa,
+        fetch(url, options) {
+            assert.strictEqual(url, model.path);
+            assert.strictEqual(options.cache, 'no-cache');
+            assert.strictEqual(options.integrity, 'sha256-' + Buffer.from(model.sha256, 'hex').toString('base64'));
             return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(modelBody) });
         },
     });

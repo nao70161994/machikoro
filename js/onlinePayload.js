@@ -67,10 +67,15 @@ function hostlessIdentityFields(bundle, identity) {
     };
 }
 
+function normalizeOnlinePlayerName(name) {
+    if (typeof name !== 'string') return '';
+    return name.trim().slice(0, 20).replace(/[<>&"'`]/g, '').trim();
+}
+
 function normalizeOnlineSession(session) {
     if (!session || typeof session !== 'object') return null;
     const roomId = typeof session.roomId === 'string' ? session.roomId.trim().toUpperCase() : '';
-    const playerName = typeof session.playerName === 'string' ? session.playerName.trim() : '';
+    const playerName = normalizeOnlinePlayerName(session.playerName);
     const reconnectToken = typeof session.reconnectToken === 'string' ? session.reconnectToken.trim() : '';
     if (
         roomId === '' ||
@@ -487,6 +492,7 @@ function shouldClearPendingForAcceptedAction(accepted, pending) {
 }
 
 const OnlinePayload = Object.freeze({
+    normalizePlayerName: normalizeOnlinePlayerName,
     normalizeSession: normalizeOnlineSession,
     normalizeActionLog: normalizeOnlineActionLog,
     buildPendingOutboundAction,
