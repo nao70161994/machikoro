@@ -1812,9 +1812,7 @@ runTest('cancelled saved reconnect ignores late transport completion', async () 
 });
 
 runTest('saved rejoin and create/join transport waits are mutually cancelled by the last valid entry', async () => {
-    const LobbyRuntime = require('../js/onlineLobbyRequestRuntime');
-    const LobbyState = require('../js/onlineLobbyRequestState');
-    const PlayerSettings = require('../js/onlinePlayerSettings');
+    const { createLobbyHarness } = require('./helpers/online-lobby-runtime');
     for (const action of ['showCreate', 'join']) for (const last of ['lobby', 'rejoin']) {
         const rt = loadStorageRuntime();
         rt.localStorage.setItem('onlineSession', JSON.stringify({ roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' }));
@@ -1829,25 +1827,15 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
             return setReconnect(value);
         };
         const sent = [];
-        const settings = [{ type: 'human' }, { type: 'human' }];
-        const ids = { playerName: 'name', roomId: 'room', cpuSpeed: 'speed', createButton: 'create', joinButton: 'join', rlStatus: 'rl' };
-        const setup = { selectedCount: 2, playerSettings: settings, cpuSpeed: 1500 };
-        const lobby = LobbyRuntime.createRuntime({
-            normalizePlayerName: rt.OnlinePayloadApi.normalizePlayerName,
-            getSession: () => ({}), confirmLeave() {}, leaveWaitingRoom() {}, completeLeave() {},
-            controller: LobbyState.createController(), ids, playerSettings: PlayerSettings,
-            setupRuntime: { snapshot: () => setup, setCpuSpeed: () => setup, replaceSettings() {} },
+        const { runtime: lobby } = createLobbyHarness({
+            playerName: 'Guest',
+            roomId: 'ABC123',
             ensureSocketReady: ensureReady,
+        }, {
             cancelPendingReconnect: () => rt.cancelPendingOnlineReconnectTransport(),
             initSocket: () => ready,
-            inputValue: id => ({ name: 'Guest', room: 'ABC123', speed: '1500' }[id] || ''),
-            createRoom: () => sent.push('create'), joinRoom: () => sent.push('join'),
-            freezeSettings: values => values.map(value => ({ ...value })),
-            getCapabilities: () => ({}), getClientVersion: () => 'test', getModelPortfolio: () => null,
-            getSelection: () => ({ enabledCards: new Set(['麦畑']), enabledLandmarks: new Set(['駅']), marketRule: 'normal' }),
-            withCapabilities: payload => payload, requestTimeoutMs: 15000,
-            setTimer: () => 1, clearTimer() {}, applyButtonView() {}, schedulePwaRefresh() {},
-            setHost() {}, setPlayerName() {}, setStatusText() {}, setText() {}, showNotice() {}, warn() {},
+            createRoom: () => sent.push('create'),
+            joinRoom: () => sent.push('join'),
         });
         rt.finishOnlineLobbyRequest = () => lobby.finish();
         if (last === 'lobby') {

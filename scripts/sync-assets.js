@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { browserMaintenanceFiles, serverMaintenanceFiles } = require('./module-files');
+const { browserScriptOrder, browserMaintenanceFiles, serverMaintenanceFiles } = require('./module-files');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const write = process.argv.includes('--write');
@@ -18,8 +18,7 @@ function sync(file, expected) {
 }
 
 // index.html owns execution order. Only the JS entries in the SW are generated.
-const scripts = Array.from(read('index.html').matchAll(/<script\b[^>]*\bsrc=["']\/?(js\/[^"'?]+\.js)["']/g),
-    match => match[1]);
+const scripts = browserScriptOrder(read('index.html'));
 if (scripts.slice().sort().join('\n') !== browserMaintenanceFiles.join('\n')) {
     throw new Error('index.html must reference every js/ module exactly once');
 }

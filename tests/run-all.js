@@ -636,6 +636,7 @@ const TEST_GROUPS = {
         'pwa-shell.test.js',
         'app-shell-startup-runtime.test.js',
         'action-ui-registry.test.js',
+        'runtime-dependencies.test.js',
         'main.test.js',
         'ui-color-contrast.test.js',
         'design-theme.test.js',
