@@ -220,11 +220,6 @@ function renderLog() {
     if (countLabel) countLabel.textContent = `ログ (${history.entryCount})`;
     else titleEl.textContent = `📋 ログ (${history.entryCount})`;
 
-    const active = document.activeElement;
-    const focusedLog = active && logEl.contains?.(active) ? active.getAttribute('data-log-message') : null;
-    let scrollTop = logEl.scrollTop;
-    const readingHistory = logEl.clientHeight > 0 &&
-        (focusedLog || scrollTop + logEl.clientHeight < logEl.scrollHeight - 1);
     const logHtml = UiLogDisplay.buildLogEntriesHtml(
         UiLogDisplay.groupCoinEvents(UiLogDisplay.projectHistoryActors(history.entries,
             LOG_TYPE_DISPLAY, logDisplayOptions), LOG_TYPE_DISPLAY,
@@ -233,26 +228,7 @@ function renderLog() {
         escapeHtml,
         logDisplayOptions
     );
-    if (logEl.innerHTML !== logHtml) {
-        const anchor = focusedLog ? active : readingHistory
-            ? Array.from(logEl.children).find(child => child.getBoundingClientRect().bottom > logEl.getBoundingClientRect().top)
-            : null;
-        const oldTop = anchor?.getBoundingClientRect().top;
-        const anchorIndex = anchor ? Array.from(logEl.children).indexOf(anchor) : -1;
-        logEl.innerHTML = logHtml;
-        if (anchor && oldTop !== undefined) {
-            const matches = child => child?.textContent === anchor.textContent &&
-                child.getAttribute('data-log-message') === anchor.getAttribute('data-log-message');
-            // Once the history limit is reached, the same entry shifts toward the start.
-            const rows = Array.from(logEl.children);
-            const target = /** @type {HTMLElement | undefined} */ (matches(rows[anchorIndex])
-                ? rows[anchorIndex] : rows.find(matches));
-            if (target) {
-                scrollTop = logEl.scrollTop + target.getBoundingClientRect().top - oldTop;
-                if (focusedLog) target.focus({ preventScroll: true });
-            }
-        }
-    }
+    updateLogRows(logEl, logHtml, true);
     summaryEl.innerHTML = UiLogDisplay.buildLogSummaryHtml(cur, LOG_TYPE_DISPLAY, escapeHtml, logDisplayOptions);
     const receipt = document.getElementById('plazaDiceReceipt');
     if (receipt && typeof UiTurnEvents !== 'undefined') {
@@ -278,11 +254,39 @@ function renderLog() {
         }
     }
     const recent = document.getElementById('plazaRecentEvents');
-    if (recent) recent.innerHTML = UiLogDisplay.buildRecentEventsHtml(
+    if (recent) updateLogRows(recent, UiLogDisplay.buildRecentEventsHtml(
         history.entries, cur,
         LOG_TYPE_DISPLAY, escapeHtml, logDisplayOptions
-    );
-    logEl.scrollTop = readingHistory ? scrollTop : logEl.scrollHeight;
+    ));
+}
+
+function updateLogRows(logEl, logHtml, scrollToLatest = false) {
+    const active = document.activeElement;
+    const focusedLog = active && logEl.contains?.(active) ? active.getAttribute('data-log-message') : null;
+    let scrollTop = logEl.scrollTop;
+    const readingHistory = scrollToLatest && logEl.clientHeight > 0 &&
+        (focusedLog || scrollTop + logEl.clientHeight < logEl.scrollHeight - 1);
+    if (logEl.innerHTML !== logHtml) {
+        const anchor = focusedLog ? active : readingHistory
+            ? Array.from(logEl.children).find(child => child.getBoundingClientRect().bottom > logEl.getBoundingClientRect().top)
+            : null;
+        const oldTop = scrollToLatest ? anchor?.getBoundingClientRect().top : undefined;
+        const anchorIndex = anchor ? Array.from(logEl.children).indexOf(anchor) : -1;
+        logEl.innerHTML = logHtml;
+        if (anchor) {
+            const matches = child => child?.textContent === anchor.textContent &&
+                child.getAttribute('data-log-message') === anchor.getAttribute('data-log-message');
+            // Once the history limit is reached, the same entry shifts toward the start.
+            const rows = Array.from(logEl.children);
+            const target = /** @type {HTMLElement | undefined} */ (matches(rows[anchorIndex])
+                ? rows[anchorIndex] : rows.find(matches));
+            if (target) {
+                if (oldTop !== undefined) scrollTop = logEl.scrollTop + target.getBoundingClientRect().top - oldTop;
+                if (focusedLog) target.focus({ preventScroll: true });
+            }
+        }
+    }
+    if (scrollToLatest) logEl.scrollTop = readingHistory ? scrollTop : logEl.scrollHeight;
 }
 
 function captureTurnCoinBalance(currentGame, session, replaying) {
@@ -291,14 +295,17 @@ function captureTurnCoinBalance(currentGame, session, replaying) {
     const previous = turnCoinBalanceCache.get(session);
     const newTurn = !previous || previous.turnCount !== currentGame.turnCount ||
         previous.playerIndex !== currentGame.currentPlayerIndex || previous.replaying;
-    const baseline = replaying ? null : newTurn
-        ? currentGame.phase === GAME_PHASES.ROLL ? player.coins : null
-        : previous.baseline;
+    // Amusement Park repeats the same seat and turn number.
+    const baseline = replaying ? null : currentGame.phase === GAME_PHASES.ROLL
+        ? player.coins : newTurn ? null : previous.baseline;
     turnCoinBalanceCache.set(session, {
         turnCount: currentGame.turnCount, playerIndex: currentGame.currentPlayerIndex,
         baseline, replaying,
     });
-    return baseline === null ? null : { actor: player.name, net: player.coins - baseline };
+    return baseline === null ? null : {
+        actor: UiPlayerDisplay.seatDisplayName(currentGame.players, currentGame.currentPlayerIndex),
+        net: player.coins - baseline,
+    };
 }
 
 function highlightLogEntry(playerName = '', targetName = '', cardName = '', logMessage = '') {
@@ -1974,7 +1981,7 @@ function updateGameSelectionSummary() {
     }
     return text;
 }
-const logHistoryController = UiLogDisplay.createHistoryController();
+const logHistoryController = UiLogDisplay.createHistoryController({ buildType: LOG_TYPES.BUILD });
 const activeGameTurnStateController = UiGameStatusEffects.createTurnStateController();
 const hotseatHandoffController = UiTurnPrivacy.createHandoffController();
 const turnAnnouncerTimerController = UiTurnAnnouncer.createTimerController();

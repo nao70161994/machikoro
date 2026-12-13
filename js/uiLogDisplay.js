@@ -403,13 +403,34 @@ const UiLogDisplay = (() => {
         return parts.join('');
     }
 
-    function updateLogHistory(previousEntries, previousLength, currentEntries, maxEntries = MAX_FULL_LOG) {
+    function sameHistoryEntry(left, right) {
+        return left === right || (left?.type === right?.type && left?.message === right?.message &&
+            JSON.stringify(left?.diceResolution) === JSON.stringify(right?.diceResolution) &&
+            JSON.stringify(left?.coinResolution) === JSON.stringify(right?.coinResolution));
+    }
+
+    function updateLogHistory(previousEntries, previousLength, currentEntries, maxEntries = MAX_FULL_LOG, buildType = null) {
         const fullLog = Array.isArray(previousEntries) ? previousEntries.slice() : [];
         const currentLog = Array.isArray(currentEntries) ? currentEntries : [];
         const priorLength = Number.isInteger(previousLength) && previousLength >= 0
             ? previousLength
             : 0;
-        if (currentLog.length < priorLength) {
+        // A reroll replaces the entire turn log and can add as many entries as
+        // it removed. Only skip a prefix if its retained rows actually match.
+        const start = fullLog.length - priorLength;
+        const extendsPrevious = currentLog.length >= priorLength &&
+            fullLog.slice(Math.max(0, start)).every((entry, index) =>
+                sameHistoryEntry(entry, currentLog[index + Math.max(0, -start)]));
+        // An Undo snapshot can contain just the last 30 pre-build entries.
+        // Keep older history and remove the purchase and its market refill.
+        const undoIndex = buildType && currentLog.length < priorLength && currentLog.length > 0
+            ? fullLog.findIndex((entry, index) => entry.type === buildType &&
+                index - currentLog.length >= Math.max(0, start) && currentLog.every((row, offset) =>
+                    sameHistoryEntry(row, fullLog[index - currentLog.length + offset])))
+            : -1;
+        if (undoIndex >= 0) {
+            fullLog.length = undoIndex;
+        } else if (!extendsPrevious) {
             const isReroll = currentLog.some(entry => entry &&
                 typeof entry.message === 'string' &&
                 entry.message.startsWith('📡'));
@@ -454,7 +475,8 @@ const UiLogDisplay = (() => {
                 entries,
                 currentLength,
                 currentEntries,
-                maxEntries
+                maxEntries,
+                options.buildType
             );
             entries = Array.from(history.entries);
             currentLength = history.currentLength;
