@@ -222,3 +222,15 @@ runTest('local game engine runtimeは権威OFFと採用失敗時にもCPUのカ�
         assert.strictEqual(shopStock.森林, 1);
     }
 });
+
+runTest('CPU手番の終了は施設購入用の依存を要求しない', () => {
+    const h = createHarness({
+        get adapterOptions() { assert.fail('nextTurn should not initialize the card adapter'); },
+        applyMutableAction(context) {
+            assert.strictEqual(context.action, 'nextTurn');
+            assert.ok(!Object.hasOwn(context, 'shopStock'));
+            return true;
+        },
+    });
+    assert.strictEqual(h.runtime.runCpu('nextTurn', {}, () => assert.fail('unexpected fallback')), true);
+});

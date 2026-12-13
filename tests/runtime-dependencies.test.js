@@ -114,6 +114,7 @@ const prerequisites = {
     'js/lifecycleRuntime.js': ['js/lifecycleNotify.js'],
     'js/localGameInitializer.js': ['js/localGameStartRuntime.js'],
     'js/localGameRestartRuntime.js': ['js/localGameInitializer.js'],
+    'js/localGameEngineRuntime.js': ['js/actionContract.js'],
     'js/localGameStartRuntime.js': ['js/localGameStart.js'],
     'js/localResumePreloadRuntime.js': ['js/localResumeEffects.js'],
     'js/localResumeView.js': ['js/uiPlayerDisplay.js'],
