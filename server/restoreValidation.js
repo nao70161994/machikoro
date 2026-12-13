@@ -66,9 +66,10 @@ function makeRestoreValidation({
             (payload.playerSettings.length !== 0 && payload.playerSettings.length !== playerCount))) return false;
         if (payload.playerOrder != null) {
             if (!Array.isArray(payload.playerOrder) || payload.playerOrder.length !== playerCount) return false;
-            const sorted = [...payload.playerOrder].sort((a, b) => a - b);
-            for (let i = 0; i < playerCount; i++) {
-                if (sorted[i] !== i) return false;
+            const seen = new Set();
+            for (const index of payload.playerOrder) {
+                if (!Number.isInteger(index) || index < 0 || index >= playerCount || seen.has(index)) return false;
+                seen.add(index);
             }
         }
         if (!Number.isInteger(payload.hostPlayerIndex) ||
