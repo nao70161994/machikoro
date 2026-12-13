@@ -8,12 +8,12 @@ function createHarness(options = {}) {
     let online = options.online === true;
     let shadow = options.shadow === true;
     let authority = options.authority === true;
-    let game = { id: 'live' };
+    let game = options.game || { id: 'live' };
     let undoState = { id: 'undo' };
     const controller = { value: null, set(value) { this.value = value; }, get() { return this.value; } };
     const runtime = LocalGameEngineRuntime.createRuntime({
         actionProposal: { create: (action, data) => ({ action, data }) },
-        adapterOptions: () => ({}),
+        adapterOptions: () => options.adapterOptions || {},
         assignShopStock: (target, value) => { calls.push(['assignStock', value]); Object.assign(target, value); },
         checkpoint: (event, details) => calls.push(['checkpoint', event, details]),
         clientShadow: {
@@ -50,6 +50,7 @@ function createHarness(options = {}) {
                 },
             applyMutableAction: input => {
                 calls.push(['mutable', input.action]);
+                if (options.applyMutableAction) return options.applyMutableAction(input);
                 return options.mutableResult !== false;
             },
         }),
@@ -76,7 +77,7 @@ function createHarness(options = {}) {
                 ? options.sendResult
                 : 'sent';
         },
-        shopStock: {},
+        shopStock: options.shopStock || {},
         stationName: '駅',
         transitionLogLimit: options.transitionLogLimit,
         snapshot: {
@@ -196,4 +197,28 @@ runTest('local game engine runtimeはaction別log limitを遷移入力に適用�
 
 runTest('local game engine runtimeは必須依存欠落を初期化前に拒否する', () => {
     assert.throws(() => LocalGameEngineRuntime.createRuntime(), /dependency is required/);
+});
+
+runTest('local game engine runtimeは権威OFFと採用失敗時にもCPUのカード購入を在庫へ1回反映する', () => {
+    const { applyMutableAction } = require('../js/gameEngine');
+    for (const options of [{}, { shadow: true, authority: true, adoption: false }]) {
+        const shopStock = { 森林: 2 };
+        const purchases = [];
+        const game = { buildCard(card) { purchases.push(card.name); return true; } };
+        const h = createHarness({
+            ...options, game, shopStock, applyMutableAction,
+            adapterOptions: {
+                createCardByName: name => ({ name }),
+                decrementShopStock(stock, card, current) {
+                    assert.strictEqual(current, game);
+                    stock[card.name]--;
+                },
+            },
+        });
+        assert.strictEqual(h.runtime.runCpu('buildCard', { cardName: '森林' }, () => {
+            assert.fail('mutable action was already handled');
+        }), true);
+        assert.deepStrictEqual(purchases, ['森林']);
+        assert.strictEqual(shopStock.森林, 1);
+    }
 });

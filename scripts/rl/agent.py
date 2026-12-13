@@ -5,6 +5,7 @@ from .network import PolicyValueNet, softmax
 from .encode import encode_state, encode_state_v2, action_mask, STATE_DIM, STATE_DIM_4P
 from .game_env import NUM_ACTIONS, ACT_BC_BASE, ACT_BC_SIZE, ACT_PASS
 from .cards import NUM_CARDS
+from .target_selection import masked_probabilities
 
 
 class RLAgent:
@@ -300,9 +301,8 @@ class RLAgent:
                 if has_target:
                     target_update_steps += 1
                     bc_target_updates += 1
-                    target_probs, _, _ = self.net.forward_target_details(state, "bc")
-                    masked_target = target_probs * target_mask
-                    masked_target /= (masked_target.sum() + 1e-9)
+                    _, _, target_logits = self.net.forward_target_details(state, "bc")
+                    masked_target = masked_probabilities(target_logits, target_mask).astype(np.float32)
                     d_target = masked_target.copy()
                     d_target[int(target_slot)] -= 1.0
                     d_target *= adv
@@ -366,9 +366,8 @@ class RLAgent:
                         tv_target_updates += 1
                     elif target_kind == "mover":
                         mover_target_updates += 1
-                    target_probs, _, _ = self.net.forward_target_details(state, target_kind)
-                    masked_target = target_probs * target_mask
-                    masked_target /= (masked_target.sum() + 1e-9)
+                    _, _, target_logits = self.net.forward_target_details(state, target_kind)
+                    masked_target = masked_probabilities(target_logits, target_mask).astype(np.float32)
                     d_target = masked_target.copy()
                     d_target[int(target_slot)] -= 1.0
                     d_target *= adv

@@ -2,6 +2,8 @@
 
 作成日: 2026-05-19
 
+更新日: 2026-12-13
+
 ## 方針
 
 実ゲームの正本は JavaScript の `GameManager` です。Python RL 環境は学習速度と状態表現のために一部を集約近似しているため、採用判断では次を分けて扱います。
@@ -18,7 +20,15 @@ python3 -m scripts.rl.parity_report
 python3 -m scripts.rl.parity_report --format text
 ```
 
-現在は、ワイナリーの集約近似を明示します。Browser `GameManager` はカード実体単位で休業復帰と発動を処理しますが、Python RL 環境はカード枚数を集約しているため、休業ワイナリーが混じる局面では gain / dormant count がずれることがあります。
+診断には Python と Node.js が必要です。ワイナリーの総数、休業数、ブドウ園の枚数を変えた同じ4局面を、出目9で `GameManager.processIncome()` と `MachikoroEnv._process_income()` に渡します。`gainDiff` と `dormantDiff` はそれぞれ収入と処理後の休業枚数について、Python の値から JS の値を引いた差です。既存のレポート形式を保つため `knownApproximations` は一致した局面も含み、`knownApproximationCount` は差があった局面数だけを示します。実行に失敗した場合はエラーになります。
+
+## 多人数の対象選択
+
+`scripts/rl/target_selection.py` が対象の候補、選択、学習用記録、模倣学習を担当します。両言語で状態ベクトルと対象選択の相手順を共有し、同点なら席順を維持します。決定的な選択は候補のスコアだけを比較し、抽選と勾配の計算は候補だけで確率を正規化します。候補がない場合は既存の対象選択規則に戻ります。
+
+## 建設の実行
+
+通常 CPU と RL CPU は `chooseBuildAction` で建設を提案し、ローカルでは共通のエンジン、オンラインでは `CPUBuildExecution` の送信条件を通ります。自己対戦用の `build` も共通の実行器に委譲します。在庫表を与えた場合、キーのない施設は購入できません。在庫表なしの推論用 `actionMask` は初期在庫を使います。
 
 ## 運用
 

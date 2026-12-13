@@ -35,7 +35,7 @@ from .game_env import (
 )
 from .heuristic import heuristic_action
 from .js_eval_metrics import validate_rl_lineup
-from .train import _apply_pending_target_choice
+from .target_selection import _apply_pending_target_choice
 from .train import _greedy_action
 
 

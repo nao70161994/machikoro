@@ -170,8 +170,12 @@ const LocalGameEngineRuntime = (() => {
             if (!authoritative) {
                 const engine = dependencies.getEngine();
                 if (engine && typeof engine.applyMutableAction === 'function') {
+                    const { createCardByName, decrementShopStock } = dependencies.adapterOptions();
                     result = engine.applyMutableAction({
                         game,
+                        shopStock: dependencies.shopStock,
+                        createCardByName,
+                        decrementShopStock,
                         action: proposal.action,
                         data: proposal.data,
                     });
