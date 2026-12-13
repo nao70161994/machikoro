@@ -750,27 +750,8 @@ function saveSettings() {
             soundWinEnabled: document.getElementById('soundWinEnabled')?.checked,
             musicEnabled: document.getElementById('musicEnabled')?.checked,
         });
-        storage.setItem('selectedCount', values.selectedCount);
-        storage.setItem('playerSettings', values.playerSettings);
-        storage.setItem('tutorialEnabled', values.tutorialEnabled);
-        storage.setItem('tutorialLevel', values.tutorialLevel);
-        storage.setItem('accessibilityFontScale', values.accessibilityFontScale);
-        storage.setItem('accessibilityReducedMotion', values.accessibilityReducedMotion);
-        storage.setItem('accessibilityHighContrast', values.accessibilityHighContrast);
-        storage.setItem('accessibilityHaptics', values.accessibilityHaptics);
-        storage.setItem('hapticTurnEnabled', values.hapticTurnEnabled);
-        storage.setItem('hapticDiceEnabled', values.hapticDiceEnabled);
-        storage.setItem('hapticBuildEnabled', values.hapticBuildEnabled);
-        storage.setItem('hapticWinEnabled', values.hapticWinEnabled);
-        storage.setItem('soundVolume', values.soundVolume);
-        storage.setItem('soundDiceEnabled', values.soundDiceEnabled);
-        storage.setItem('soundCoinEnabled', values.soundCoinEnabled);
-        storage.setItem('soundBuildEnabled', values.soundBuildEnabled);
-        storage.setItem('soundWinEnabled', values.soundWinEnabled);
-        storage.setItem('musicEnabled', values.musicEnabled);
-        if (Object.prototype.hasOwnProperty.call(values, 'cpuSpeed')) {
-            storage.setItem('cpuSpeed', values.cpuSpeed);
-        }
+        // Missing controls (for example CPU speed) leave existing preferences intact.
+        for (const [key, value] of Object.entries(values)) storage.setItem(key, String(value));
     });
 }
 
@@ -849,27 +830,8 @@ function loadSettings() {
         const normalizeName = typeof normalizeLocalPlayerName === 'function'
             ? normalizeLocalPlayerName
             : ((name, index) => String(name || '').trim() || `プレイヤー${index + 1}`);
-        const values = StorageSettings.normalizeStoredSettings({
-            selectedCount: storage.getItem('selectedCount'),
-            playerSettings: storage.getItem('playerSettings'),
-            cpuSpeed: storage.getItem('cpuSpeed'),
-            tutorialEnabled: storage.getItem('tutorialEnabled'),
-            tutorialLevel: storage.getItem('tutorialLevel'),
-            accessibilityFontScale: storage.getItem('accessibilityFontScale'),
-            accessibilityReducedMotion: storage.getItem('accessibilityReducedMotion'),
-            accessibilityHighContrast: storage.getItem('accessibilityHighContrast'),
-            accessibilityHaptics: storage.getItem('accessibilityHaptics'),
-            hapticTurnEnabled: storage.getItem('hapticTurnEnabled'),
-            hapticDiceEnabled: storage.getItem('hapticDiceEnabled'),
-            hapticBuildEnabled: storage.getItem('hapticBuildEnabled'),
-            hapticWinEnabled: storage.getItem('hapticWinEnabled'),
-            soundVolume: storage.getItem('soundVolume'),
-            soundDiceEnabled: storage.getItem('soundDiceEnabled'),
-            soundCoinEnabled: storage.getItem('soundCoinEnabled'),
-            soundBuildEnabled: storage.getItem('soundBuildEnabled'),
-            soundWinEnabled: storage.getItem('soundWinEnabled'),
-            musicEnabled: storage.getItem('musicEnabled'),
-        }, normalizeName);
+        const preferences = Object.fromEntries(StorageSettings.preferenceKeys.map(key => [key, storage.getItem(key)]));
+        const values = StorageSettings.normalizeStoredSettings(preferences, normalizeName);
         GameSetupState.runtime.setSelectedCount(values.selectedCount);
         UiPlayerCount.applyView(
             document.getElementById('playerCount'),

@@ -9,7 +9,7 @@ const AppBackup = (() => {
     const ALLOWED_KEYS = Object.freeze([
         'savedGame', 'savedGameV1', 'savedGameHistoryV1',
         'gameStats', 'cpuTournamentHistoryV1',
-        ...settings.backupKeys,
+        ...settings.preferenceKeys,
         'machikoroSetupPresetsV1',
     ]);
     const JSON_KEYS = new Set([

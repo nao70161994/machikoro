@@ -54,7 +54,7 @@ runTest('設定の全保存キーは音楽のオン・オフを含めてbackup�
         const settings = StorageSettings.serializeSettings({
             selectedCount: 2, playerSettings: [], cpuSpeed: 500, tutorialLevel: 'advanced', musicEnabled,
         });
-        assert.deepStrictEqual([...StorageSettings.backupKeys].sort(), Object.keys(settings).sort());
+        assert.deepStrictEqual([...StorageSettings.preferenceKeys].sort(), Object.keys(settings).sort());
         const expected = Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, String(value)]));
         const data = AppBackup.collect(key => expected[key]);
         const envelope = AppBackup.parseEnvelope(AppBackup.serializeEnvelope({ data }));

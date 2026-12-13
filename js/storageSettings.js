@@ -122,7 +122,7 @@ function normalizeStoredSettings(values, normalizeName) {
 
 // Only local preferences belong in a portable backup. Keep the list explicit
 // so adding a storage field never implicitly exports credentials or room data.
-const backupKeys = Object.freeze([
+const preferenceKeys = Object.freeze([
     'selectedCount', 'playerSettings', 'cpuSpeed',
     'tutorialEnabled', 'tutorialLevel',
     'accessibilityFontScale', 'accessibilityReducedMotion',
@@ -132,7 +132,7 @@ const backupKeys = Object.freeze([
 ]);
 
 const StorageSettings = Object.freeze({
-    backupKeys,
+    preferenceKeys,
     normalizePlayerCount,
     normalizePlayerSettings,
     normalizeTutorialEnabled,
