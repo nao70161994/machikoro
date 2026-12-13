@@ -1,5 +1,6 @@
 // The online composition root is a classic script with explicit module adapters.
 // Keep its runtime globals bound to the exported types of those adapters.
+declare var ClientReporting: typeof import("../js/clientReporting").ClientReporting;
 declare var ClientStorage: typeof import("../js/clientStorage");
 declare var GameEngine: typeof import("../js/gameEngine");
 declare var GameEngineClientShadow: typeof import("../js/gameEngineClientShadow");
