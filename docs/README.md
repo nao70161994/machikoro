@@ -14,9 +14,15 @@
 ## モジュールと画面を変更する
 
 1. クライアントのスクリプトは `js/` に置き、依存先より後に [index.html](../index.html) で一度だけ読み込みます。`server/` のモジュールはサーバー専用です。[ファイル一覧の取得](../scripts/module-files.js) が両ディレクトリ直下の JS を検出します。
-2. CSS は [styles/](../styles/) の該当ファイルを編集します。番号順で 01～06 がタイトル・対局・復帰などの共通部分、07～09 が夕暮れ・街並み・広場、10～14 がカード卓と演出です。後続の上書きやメディアクエリの順序を保ちます。
+2. CSS は [styles/](../styles/) の該当ファイルを編集します。番号順で 01～06 がタイトル・対局・復帰などの共通部分、07～09 が夕暮れ・街並み・広場、10～14 がカード卓と演出、15～20 が開始導線、操作、コントラスト、住民と卓上の反応です。後続の上書きやメディアクエリの順序を保ちます。
 3. `npm run sync:assets` で SW のスクリプト一覧、型検査対象、配信用の単一ファイル `style.css` を更新し、生成差分を一緒に管理します。ESLint はディレクトリから対象を取得します。型検査で別々に扱う main・storage・online・ui の追加ルートは [専用ランナー](../scripts/checkjs-root-runner.js) で管理します。
 4. `npm run test:static` で再生成漏れ、構文、lint、型を検査します。読み込み順を変更した場合は `node tests/runtime-dependencies.test.js` とブラウザ起動を確認します。静的配信では SW のキャッシュ名を更新し、更新前後の動作も確認します。
+
+## 依存関係を変更する
+
+- [依存順テスト](../tests/runtime-dependencies.test.js) の `prerequisites` は利用側のファイルをキーに、先に読み込む必要があるファイルを列挙します。実際の順序は HTML から取得し、期待する順序は独立して管理します。テスト用ランタイムの読み込み順は同じテストの別の表で確認します。
+- 画面固有のグローバル変数は `types/checkjs-*-globals.d.ts` の該当する宣言に追加します。[ESLint 設定](../eslint.config.js) はトップレベルの値宣言を読み取ります。DOM API や型検査対象の通常スクリプトが直接定義する名前だけは、必要な範囲に応じて設定側で管理します。`Window` のプロパティは単独の変数としては登録されません。
+- ロビーの要求を模擬するテストは [createLobbyHarness](../tests/helpers/online-lobby-runtime.js) で入力と差し替える処理を指定します。復元テストの実行環境は [クライアント](../tests/helpers/online-runtime.js) と [サーバー](../tests/helpers/server-runtime.js) に分けています。
 
 ## 検証範囲を選ぶ
 
@@ -27,3 +33,5 @@
 ## 履歴を調べる
 
 過去の判断や証跡は既存のパスを維持しています。[技術負債の記録](TECH_DEBT.md)、[ディレクトリ監査](DIRECTORY_REVIEW_GOAL_AUDIT.md)、[RL監査](RL_CPU_GOAL_AUDIT.md)、[カード卓の設計記録](CARD_TABLE_REDESIGN_2026-10-08.md) は各記録時点の資料です。現在の検討項目は[保守バックログ](MAINTENANCE_BACKLOG.md)から確認します。
+
+[2026年12月13日の保守性レビュー対応記録](reviews/maintenance-2026-12-13.md) に、12件の成立条件、修正箇所と回帰テストをまとめています。
