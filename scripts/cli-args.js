@@ -35,20 +35,23 @@ function parseRlOpponents(value) {
     return opponents;
 }
 
+function parseRlLineup(value, option = '--lineup') {
+    const lineup = String(value || '').split(',').map(item => item.trim());
+    if (!lineup.includes('rl') || lineup.length < 2 || lineup.length > 10 ||
+            lineup.some(player => !rlPlayers.has(player))) {
+        throw new Error('Invalid ' + option + ': ' + value);
+    }
+    return lineup;
+}
+
 function parseLineups(value) {
-    return String(value || '').split(';').map(part => {
-        const lineup = part.split(',').map(item => item.trim());
-        if (!lineup.includes('rl') || lineup.length < 2 || lineup.length > 10 ||
-                lineup.some(player => !rlPlayers.has(player))) {
-            throw new Error('Invalid --lineups entry: ' + part);
-        }
-        return lineup;
-    });
+    return String(value || '').split(';').map(part => parseRlLineup(part, '--lineups entry'));
 }
 
 module.exports = {
     jsCpuLevels,
     parseRlOpponents,
+    parseRlLineup,
     integerOrDefault,
     parseFloatOrDefault,
     parseIntegerOrDefault,

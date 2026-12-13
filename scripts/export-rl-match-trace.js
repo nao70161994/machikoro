@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { integerOrDefault, parseIntegerOrDefault } = require(path.join(__dirname, 'cli-args.js'));
+const { integerOrDefault, parseIntegerOrDefault, parseRlLineup } = require(path.join(__dirname, 'cli-args.js'));
 const {
     simulateGame,
 } = require(path.join(__dirname, 'selfplay.js'));
@@ -19,7 +19,7 @@ function parseArgs(argv) {
         const arg = argv[i];
         if (arg === '--model') modelPath = argv[++i] || modelPath;
         else if (arg === '--opponent') opponent = argv[++i] || opponent;
-        else if (arg === '--lineup') lineup = (argv[++i] || '').split(',').map(item => item.trim()).filter(Boolean);
+        else if (arg === '--lineup') lineup = parseRlLineup(argv[++i]);
         else if (arg === '--seed') seed = parseIntegerOrDefault(argv[++i], 1);
         else if (arg === '--max-steps') maxSteps = parseIntegerOrDefault(argv[++i], 5000);
         else if (arg === '--rl-seat') rlSeat = argv[++i] || rlSeat;
@@ -38,8 +38,8 @@ function buildPlayers(opponent, rlSeat) {
 }
 
 function resolvePlayers(options = {}) {
-    if (Array.isArray(options.lineup) && options.lineup.includes('rl') && options.lineup.length >= 2) {
-        return options.lineup.slice();
+    if (Array.isArray(options.lineup) && options.lineup.length > 0) {
+        return parseRlLineup(options.lineup.join(','));
     }
     return buildPlayers(options.opponent || 'strong', options.rlSeat || 'first');
 }

@@ -1,7 +1,7 @@
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { parseIntegerOrDefault } = require(path.join(__dirname, 'cli-args.js'));
+const { parseIntegerOrDefault, parseRlLineup } = require(path.join(__dirname, 'cli-args.js'));
 const {
     exportJsMatchTrace,
 } = require(path.join(__dirname, 'export-rl-match-trace.js'));
@@ -22,7 +22,7 @@ function parseArgs(argv) {
         if (arg === '--python-model') pythonModel = argv[++i] || pythonModel;
         else if (arg === '--js-model') jsModel = argv[++i] || jsModel;
         else if (arg === '--opponent') opponent = argv[++i] || opponent;
-        else if (arg === '--lineup') lineup = (argv[++i] || '').split(',').map(item => item.trim()).filter(Boolean);
+        else if (arg === '--lineup') lineup = parseRlLineup(argv[++i]);
         else if (arg === '--seed') seed = parseIntegerOrDefault(argv[++i], 1);
         else if (arg === '--max-steps') maxSteps = parseIntegerOrDefault(argv[++i], 200);
         else if (arg === '--rl-seat') rlSeat = argv[++i] || rlSeat;
@@ -169,6 +169,13 @@ function compareTraceEntries(pythonTrace, jsTrace) {
                 js: normalizedJs,
             };
         }
+    }
+    const outcome = ({ winnerIndex, winnerDifficulty, turns, exhausted }) =>
+        ({ winnerIndex, winnerDifficulty, turns, exhausted });
+    const python = outcome(pythonTrace);
+    const js = outcome(jsTrace);
+    if (JSON.stringify(python) !== JSON.stringify(js)) {
+        return { index: length, reason: 'match outcome mismatch', python, js };
     }
     return null;
 }

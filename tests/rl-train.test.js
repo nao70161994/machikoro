@@ -959,6 +959,21 @@ assert train._is_training_win({"winner": 0, "agent_player": 0})
 `);
 });
 
+runTest('rl train: 対戦記録の不正な編成を拒否し、全席RLの比較は許可する', () => {
+    runPython(`
+from scripts.rl import export_match_trace as trace
+assert trace._build_lineup("strong", "second") == ["strong", "rl"]
+assert trace._build_lineup("strong", "second", ["rl", "rl"]) == ["rl", "rl"]
+for value in ("", "rl", "weak,normal,strong", "rl,,weak", "rl,other", "rl,weak;rl,strong", "rl" + ",weak" * 10):
+    try:
+        trace.main(["--model", "unused", "--lineup", value])
+    except ValueError as error:
+        assert "Invalid JS lineup" in str(error)
+    else:
+        raise AssertionError(value)
+`);
+});
+
 runTest('rl train: 対戦記録でターン上限と手数上限の両方を未決着として記録する', () => {
     runPython(`
 from unittest.mock import patch

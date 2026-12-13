@@ -46,6 +46,13 @@ runTest('compare rl match trace: parseArgs は seed/maxSteps の 0 指定を保�
     assert.strictEqual(args.maxSteps, 0);
 });
 
+runTest('compare rl match trace: 指定した編成を短縮したり2人戦に置き換えたりしない', () => {
+    for (const value of ['', 'rl', 'weak,normal,strong', 'rl,,weak', 'rl,other', 'rl,weak;rl,strong', 'rl' + ',weak'.repeat(10)]) {
+        assert.throws(() => parseArgs(['--lineup', value]), /Invalid --lineup/);
+    }
+    assert.deepStrictEqual(parseArgs(['--lineup', 'rl, rl']).lineup, ['rl', 'rl']);
+});
+
 runTest('compare rl match trace: buildDeterministicRolls は seed/maxSteps から固定ロール列を作る', () => {
     const first = buildDeterministicRolls(3, 10);
     const second = buildDeterministicRolls(3, 10);
@@ -159,6 +166,16 @@ runTest('compare rl match trace: compareTraceEntries は最初の差分を返す
     );
     assert.strictEqual(result.index, 0);
     assert.strictEqual(result.reason, 'trace entry mismatch');
+});
+
+runTest('compare rl match trace: 手順が同じでも勝者、ターン数、未決着の違いを検出する', () => {
+    const result = { trace: [], winnerIndex: -1, winnerDifficulty: null, turns: 400, exhausted: true };
+    assert.strictEqual(compareTraceEntries(result, { ...result }), null);
+    for (const change of [{ winnerIndex: 0 }, { winnerDifficulty: 'rl' }, { turns: 399 }, { exhausted: false }]) {
+        const mismatch = compareTraceEntries(result, { ...result, ...change });
+        assert.strictEqual(mismatch.reason, 'match outcome mismatch');
+        assert.strictEqual(mismatch.index, result.trace.length);
+    }
 });
 
 runTest('compare rl match trace: CLI comparison は mismatch で失敗exit用コードを返す', () => {

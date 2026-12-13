@@ -560,7 +560,7 @@ npm run compare-rl-match-trace -- \
   --js-cpu-oracle
 ```
 
-`trace matched: steps=30` なら、その範囲では状態・合法手・選択手・ロール消費が一致している。`--lineup` は `rl,weak,normal,strong` などに差し替えられる。
+`trace matched: steps=30` なら、その範囲では状態・合法手・選択手・ロール消費に加え、記録終了時の勝者・ターン数・未決着の判定が一致している。`--lineup` は `rl,weak,normal,strong` などに差し替えられる。指定する場合は2〜10席のうち1席以上を `rl` とし、空席や未知のCPU名は指定できない。
 
 ### JS CPU との比較評価
 

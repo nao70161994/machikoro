@@ -34,6 +34,7 @@ from .game_env import (
     MachikoroEnv,
 )
 from .heuristic import heuristic_action
+from .js_eval_metrics import validate_rl_lineup
 from .train import _apply_pending_target_choice
 from .train import _greedy_action
 
@@ -133,7 +134,8 @@ def _trace_entry(env, actor_difficulty, action, include_state, roll_cursor=0, ag
 
 
 def _build_lineup(opponent, rl_seat, lineup=None):
-    if lineup and len(lineup) >= 2 and "rl" in lineup:
+    if lineup:
+        validate_rl_lineup(lineup)
         return list(lineup)
     return [opponent, "rl"] if rl_seat == "second" else ["rl", opponent]
 
@@ -142,12 +144,12 @@ def export_match_trace(model_path, opponent="strong", seed=1, max_steps=5000, rl
     random.seed(seed)
     np.random.seed(seed)
 
+    players = _build_lineup(opponent, rl_seat, lineup=lineup)
     hidden_size = _infer_hidden_size(model_path)
     state_dim = _infer_state_dim(model_path)
     agent = RLAgent(hidden=hidden_size, lr=0.001, state_dim=state_dim)
     agent.load(_normalize_model_path(model_path))
 
-    players = _build_lineup(opponent, rl_seat, lineup=lineup)
     env = MachikoroEnv(player_count=len(players))
     roll_queue = list(rolls or [])
     if roll_queue:
@@ -202,7 +204,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Export one Python-side RL match trace as JSON.")
     parser.add_argument("--model", required=True, help="checkpoint path with or without .npz")
     parser.add_argument("--opponent", default="strong", choices=("weak", "normal", "strong", "expert"))
-    parser.add_argument("--lineup", default="", help="comma-separated lineup including rl, e.g. rl,weak,normal,strong")
+    parser.add_argument("--lineup", help="comma-separated lineup including rl, e.g. rl,weak,normal,strong")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--max-steps", type=int, default=5000)
     parser.add_argument("--rl-seat", default="first", choices=("first", "second"))
@@ -220,7 +222,7 @@ def main(argv=None):
             max_steps=args.max_steps,
             rl_seat=args.rl_seat,
             rolls=[int(value) for value in args.rolls.split(",") if value],
-            lineup=[value.strip() for value in args.lineup.split(",") if value.strip()],
+            lineup=[value.strip() for value in args.lineup.split(",")] if args.lineup is not None else None,
         ),
         ensure_ascii=False,
     ))
