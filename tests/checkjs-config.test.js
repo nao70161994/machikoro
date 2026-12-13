@@ -16,7 +16,10 @@ runTest('checkJs configは変換なしの限定JavaScript検査だけを有効�
         allowJs: true,
         checkJs: true,
         noEmit: true,
-        skipLibCheck: true,
+        skipLibCheck: false,
+        skipDefaultLibCheck: true,
+        allowSyntheticDefaultImports: true,
+        types: [],
         target: 'ES2022',
         module: 'CommonJS',
         lib: ['ES2022', 'DOM'],
@@ -257,6 +260,27 @@ runTest('main composition root専用checkJsはappShell globalsとの宣言衝突
         'getOnlineActionFlightState: (() => { inFlight?: boolean']) {
         assert.ok(declarations.includes(boundary), boundary);
     }
+});
+
+runTest('checkJs各ルートが個別の型宣言を検査し、他画面の宣言を取り込まない', () => {
+    const roots = ['main', 'storage', 'online', 'ui'];
+    const base = checkJsRootRunner.readConfig(path.resolve(__dirname, '..', 'tsconfig.checkjs.json'));
+    for (const name of roots) {
+        const root = checkJsRootRunner.rootConfig(name, base);
+        assert.deepStrictEqual(root.errors, []);
+        assert.strictEqual(root.options.skipLibCheck, false);
+        const files = new Set(root.fileNames.map(file => path.relative(path.resolve(__dirname, '..'), file).split(path.sep).join('/')));
+        assert.strictEqual(files.size, root.fileNames.length);
+        for (const other of roots) {
+            assert.strictEqual(files.has(`js/${other}.js`), name === other);
+            assert.strictEqual(files.has(`types/checkjs-${other}-globals.d.ts`), name === other);
+        }
+        assert.ok(files.has('types/checkjs-browser-globals.d.ts'));
+        assert.ok(files.has('types/checkjs-globals.d.ts'));
+        assert.ok(!files.has('js/appShell.js'));
+        assert.ok(!files.has('types/checkjs-app-shell-globals.d.ts'));
+    }
+    assert.throws(() => checkJsRootRunner.rootConfig('missing', base), /Unknown checkJs root/);
 });
 
 runTest('storage composition rootは保存・復帰依存を明示してcheckJs検査する', () => {

@@ -28,7 +28,7 @@ declare var ONLINE_STORAGE_KEYS: Readonly<Record<string, string>> | undefined;
 declare var ONLINE_RESTORE_ROOM_INDEX_KEY: string | undefined;
 declare var SHOP_STOCK: Record<string, number>;
 declare var onlineDomEffects: Pick<ReturnType<typeof import("../js/onlineDomEffects").createRuntime>,
-    'showNotice' | 'setStatusText'> | undefined;
+    'setStatusText'> | undefined;
 declare var myPlayerName: string;
 declare var myRoomId: string | null;
 declare var myOriginalPlayerIndex: number;

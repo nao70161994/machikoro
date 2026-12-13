@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { browserScriptOrder, browserMaintenanceFiles, serverMaintenanceFiles } = require('./module-files');
+const { separateBrowserRoots, browserScriptOrder, browserMaintenanceFiles, serverMaintenanceFiles } = require('./module-files');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const write = process.argv.includes('--write');
@@ -33,8 +33,8 @@ if (start < 0 || stop <= start || start !== sw.lastIndexOf(begin) || stop !== sw
 const assets = scripts.map(file => "  '/" + file + "',\n").join('');
 sync('sw.js', sw.slice(0, start + begin.length) + assets + sw.slice(stop));
 
-// The four composition roots use separate checkJs contexts.
-const separate = new Set(['js/main.js', 'js/storage.js', 'js/ui.js', 'js/online.js',
+// Additional composition roots use separate checkJs contexts.
+const separate = new Set([...separateBrowserRoots.map(name => `js/${name}.js`),
     'scripts/report-action-contract.js', 'scripts/checkjs-root-runner.js']);
 const config = JSON.parse(read('tsconfig.checkjs.json'));
 config.files = [

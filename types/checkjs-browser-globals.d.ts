@@ -26,7 +26,7 @@ declare var PlazaTownLayout: typeof import("../js/plazaTownLayout");
 declare var PlazaField: typeof import("../js/plazaField");
 declare var DesignTheme: typeof import("../js/designTheme");
 declare var GameSnapshot: typeof import("../js/gameSnapshot");
-declare var MarketSupply: typeof import("../js/marketSupply").MarketSupply;
+declare var MarketSupply: typeof import("../js/marketSupply");
 declare var decrementMarketShopStock: (game: unknown, shopStock: Record<string, number>, cardRef: unknown) => boolean;
 declare var PendingActionQueue: typeof import("../js/pendingActionQueue").PendingActionQueue;
 declare var GameTurnPolicy: typeof import("../js/gameTurnPolicy");

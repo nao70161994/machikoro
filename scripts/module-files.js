@@ -14,6 +14,7 @@ function modulesIn(directory) {
         .sort().map(file => directory + '/' + file);
 }
 
+const separateBrowserRoots = Object.freeze(['main', 'ui', 'storage', 'online']);
 const browserMaintenanceFiles = Object.freeze(modulesIn('js'));
 const serverMaintenanceFiles = Object.freeze([
     'server.js',
@@ -23,4 +24,4 @@ const serverMaintenanceFiles = Object.freeze([
     ...modulesIn('server'),
 ]);
 
-module.exports = { browserScriptOrder, browserMaintenanceFiles, serverMaintenanceFiles };
+module.exports = { separateBrowserRoots, browserScriptOrder, browserMaintenanceFiles, serverMaintenanceFiles };
