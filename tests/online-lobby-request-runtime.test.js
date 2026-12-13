@@ -5,6 +5,7 @@ const path = require('path');
 const OnlineLobbyRequestRuntime = require('../js/onlineLobbyRequestRuntime');
 const OnlineLobbyRequestState = require('../js/onlineLobbyRequestState');
 const OnlinePlayerSettings = require('../js/onlinePlayerSettings');
+const { OnlinePayload } = require('../js/onlinePayload');
 const { runTest } = require('./helpers/test-utils');
 
 function createHarness(options = {}) {
@@ -54,6 +55,7 @@ function createHarness(options = {}) {
         ensureSocketReady: options.ensureSocketReady,
         inputValue: id => values[id],
         joinRoom: payload => calls.push(['joinRoom', payload]),
+        normalizePlayerName: OnlinePayload.normalizePlayerName,
         playerSettings: OnlinePlayerSettings,
         requestTimeoutMs: 15000,
         schedulePwaRefresh: () => calls.push(['schedulePwaRefresh']),
@@ -146,6 +148,30 @@ runTest('online lobby request runtimeは参加入力を正規化してhost解除
     const names = calls.map(call => call[0]);
     assert.ok(names.indexOf('setPlayerName') < names.indexOf('setHost'));
     assert.ok(names.indexOf('setHost') < names.indexOf('joinRoom'));
+});
+
+runTest('作成と参加は再接続時にもサーバーに登録された名前と一致する', () => {
+    const { sanitizeName } = require('../server/roomValidation');
+    const identity = require('../server/reconnectIdentity')({ crypto: require('crypto') });
+    for (const [method, event] of [['showCreate', 'createRoom'], ['join', 'joinRoom']]) {
+        for (const playerName of ["O'Neil", 'A&B', '< 空 >']) {
+            const { runtime, calls } = createHarness({ playerName });
+            assert.strictEqual(runtime[method](), true);
+            const payload = calls.find(call => call[0] === event)[1];
+            const name = sanitizeName(payload.playerName);
+            const saved = calls.find(call => call[0] === 'setPlayerName')[1];
+            const room = { players: [{ index: 0, name, reconnectToken: 'token' }] };
+            assert.strictEqual(saved, name);
+            assert.ok(identity.resolveRejoinPlayer(room, 0, saved, 'token', 'new-socket'));
+            const legacy = OnlinePayload.normalizeSession({
+                roomId: 'ROOM01', playerIndex: 0, playerName, reconnectToken: 'token',
+            });
+            assert.strictEqual(legacy.playerName, name);
+        }
+        const empty = createHarness({ playerName: '< >' });
+        assert.strictEqual(empty.runtime[method](), false);
+        assert.ok(!empty.calls.some(call => call[0] === event));
+    }
 });
 
 runTest('online lobby request runtimeは公式オプション市場を能力情報つきで送る', () => {
