@@ -1,3 +1,4 @@
+declare var CardBoardOwnerLabels: typeof import("../js/cardBoardOwnerLabels");
 declare var CardTableLayout: typeof import("../js/cardTableLayout");
 declare var CardBoardActivationTags: typeof import("../js/cardBoardActivationTags");
 declare var UiDiceDisplay: typeof import("../js/uiDiceDisplay");

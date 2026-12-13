@@ -382,11 +382,13 @@ runTest('市場の位置保持解除はlive anchorだけに適用し保存済み
     assert.strictEqual(context.inspectionAnchor, null);
 });
 
+function loadOwnerLabels(context) {
+    const source = require('fs').readFileSync(require.resolve('../js/cardBoardOwnerLabels'), 'utf8');
+    require('vm').runInNewContext(source, { ...context, CardTableLayout });
+    return context.window.CardBoardOwnerLabels;
+}
+
 runTest('横へ回り込んだ所属札の接続線は自カードだけを結び障害物を避ける', () => {
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../js/cardBoardField.js'), 'utf8');
-    const start = source.indexOf('            const ownRects = cardGroups.find');
-    const end = source.indexOf('            layer.appendChild(label);', start);
-    assert.ok(start >= 0 && end > start);
     function renderLink(left, top, width, extraObstacles = []) {
         const panel = {};
         const target = { left: 10, right: 50, top: 10, bottom: 50 };
@@ -394,14 +396,13 @@ runTest('横へ回り込んだ所属札の接続線は自カードだけを結�
         const element = () => ({ classList: { add() {} }, dataset: {}, attributes: {}, children: [],
             setAttribute(key, value) { this.attributes[key] = value; },
             style: { setProperty() {} }, appendChild(child) { this.children.push(child); } });
-        const context = { panel, left, top, width, height: 22, index: 0, bracketCandidates: [],
-            cardGroups: [{ panel, rects: [target] }], obstacles: [{ ...target }, ...extraObstacles], placed: [],
-            innerLeft: 0, innerTop: 0, viewport: { clientWidth: 300, clientHeight: 200 },
+        const labels = loadOwnerLabels({
             document: { createElementNS: element },
             window: { getComputedStyle: () => ({ getPropertyValue: () => '#1766bd' }) },
-            layer: { appendChild: svg => appended.push(svg) },
-        };
-        require('vm').runInNewContext(source.slice(start, end), context);
+        });
+        labels.renderLink({ panel, index: 0, ownRects: [target], obstacles: [{ ...target }, ...extraObstacles],
+            labelRect: { left, top, right: left + width, bottom: top + 22 }, placed: [],
+            innerLeft: 0, innerTop: 0, layer: { appendChild: svg => appended.push(svg) } });
         return appended;
     }
     const links = renderLink(60, 10, 96);
@@ -546,11 +547,6 @@ runTest('明示再生の共通guardは不変再描画を保持しphase・reroll�
 });
 
 runTest('所有者札は同じ配置の再通知でDOMを再生成せず名前・移動・再マウント時に再計算する', () => {
-    const fs = require('fs');
-    const vm = require('vm');
-    const source = fs.readFileSync(require.resolve('../js/cardBoardField'), 'utf8');
-    const start = source.indexOf('    function updateOwnerLabels()');
-    const end = source.indexOf('    function ensureTable()', start);
     let writes = 0;
     const stop = new Error('placement starts');
     const bounds = { left: 0, top: 0, right: 800, bottom: 300, width: 800, height: 300 };
@@ -567,13 +563,11 @@ runTest('所有者札は同じ配置の再通知でDOMを再生成せず名前�
     layer.style = dimensions;
     const nodes = { cardboardTableViewport: viewport, cardboardOwnerLabels: layer,
         cardboardSeats: { querySelectorAll: () => panels } };
-    const context = { node: id => nodes[id], enabled: () => true, mounted: true, ownerLabelsInspecting: false,
-        ownerLabelsGeometry: null, ownerLabelsPanels: [], ownerLabelsLayer: null,
+    const players = [{ name: '街1' }];
+    const labels = loadOwnerLabels({
         window: { innerWidth: 844, innerHeight: 390, getComputedStyle: () => ({ fontFamily: 'sans-serif', getPropertyValue: () => '#abc' }) },
-        facts: { game: { players: [{ name: '街1' }] } } };
-    vm.createContext(context);
-    vm.runInContext(source.slice(start, end), context);
-    const plan = () => context.updateOwnerLabels();
+    }).create(id => nodes[id]);
+    const plan = () => labels.update(players, true);
     assert.throws(plan, error => error === stop);
     assert.strictEqual(writes, 1);
     layer.style = style;
@@ -581,7 +575,7 @@ runTest('所有者札は同じ配置の再通知でDOMを再生成せず名前�
     assert.strictEqual(writes, 1, '同一geometryでは削除もstyle再代入も行わない');
     layer.style = dimensions;
     for (const change of [() => { viewport.scrollLeft++; }, () => { bounds.left++; },
-        () => { context.facts.game.players[0].name = '名前変更'; },
+        () => { players[0].name = '名前変更'; },
         () => { panels = [{ ...panel }]; }, () => { layer.childNodes = []; }]) {
         change();
         const before = writes;

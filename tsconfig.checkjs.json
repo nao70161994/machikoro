@@ -166,6 +166,7 @@
     "js/cardTableLayout.js",
     "js/cardTableCamera.js",
     "js/uiDiceDisplay.js",
+    "js/cardBoardOwnerLabels.js",
     "js/cardBoardField.js",
     "js/uiPendingMenu.js",
     "js/uiPendingEffects.js",

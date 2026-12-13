@@ -70,7 +70,9 @@ const prerequisites = {
     'js/appShellObservationRuntime.js': ['js/uiWatchdogRecoveryRuntime.js'],
     'js/appShellStorage.js': ['js/clientStorage.js'],
     'js/cardBoardFeedback.js': ['js/actionContract.js', 'js/dicePresentation.js', 'js/uiCardBoard.js'],
+    'js/cardBoardOwnerLabels.js': ['js/cardTableLayout.js', 'js/uiPlayerDisplay.js'],
     'js/cardBoardField.js': [
+        'js/cardBoardOwnerLabels.js',
         'js/cardBoardFeedback.js',
         'js/cardBoardTransfers.js',
         'js/cardTableCamera.js',
