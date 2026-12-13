@@ -293,51 +293,25 @@ class RLCPU {
         const hidden = this._sharedForward(state);
         const giveLogits = this._matVec(this.model.layers.businessGiveHead, hidden);
         const takeLogits = this._matVec(this.model.layers.businessTakeHead, hidden);
-        const give = this._softmax(giveLogits);
-        const take = this._softmax(takeLogits);
-        const valueRaw = this._matVec(this.model.layers.valueHead, hidden);
-        const value = this._tanh(valueRaw[0]);
-        const jointMask = mask.slice(actionConstants.BC_BASE, actionConstants.BC_BASE + actionConstants.BC_SIZE);
-        const giveMask = new Array(this.numCards).fill(0);
-        const takeMask = new Array(this.numCards).fill(0);
-        for (let giveIndex = 0; giveIndex < this.numCards; giveIndex++) {
-            for (let takeIndex = 0; takeIndex < this.numCards; takeIndex++) {
-                const jointIndex = giveIndex * this.numCards + takeIndex;
-                if (jointMask[jointIndex] > 0) {
-                    giveMask[giveIndex] = 1;
-                    takeMask[takeIndex] = 1;
-                }
-            }
-        }
-        const maskedGive = this.maskPolicy(give, giveMask);
-        const maskedTake = this.maskPolicy(take, takeMask);
-        const giveTotal = maskedGive.reduce((sum, score) => sum + score, 0);
-        const takeTotal = maskedTake.reduce((sum, score) => sum + score, 0);
-        if (giveTotal <= 0 || takeTotal <= 0) {
-            const fallbackLogits = new Array(this.numActions).fill(-Infinity);
-            for (let action = actionConstants.BC_BASE;
-                    action < actionConstants.BC_BASE + actionConstants.BC_SIZE; action++) {
-                if (!mask[action]) continue;
-                const combo = action - actionConstants.BC_BASE;
-                fallbackLogits[action] = giveLogits[Math.floor(combo / this.numCards)] +
-                    takeLogits[combo % this.numCards];
-            }
-            const fallbackAction = this._argmaxMaskedLogits(fallbackLogits, mask);
-            return this._validatedDecision(fallbackAction, fallbackAction >= 0 ? 1 : 0, value, mask);
-        }
+        const value = this._tanh(this._matVec(this.model.layers.valueHead, hidden)[0]);
+        // Score only legal pairs. A large masked logit must not suppress the skip gate.
+        const scores = [];
         let bestAction = -1;
-        let bestScore = -1;
-        for (let giveIndex = 0; giveIndex < this.numCards; giveIndex++) {
-            for (let takeIndex = 0; takeIndex < this.numCards; takeIndex++) {
-                const action = actionConstants.BC_BASE + giveIndex * this.numCards + takeIndex;
-                if (!mask[action]) continue;
-                const score = maskedGive[giveIndex] * maskedTake[takeIndex];
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestAction = action;
-                }
+        let bestLogit = -Infinity;
+        for (let combo = 0; combo < actionConstants.BC_SIZE; combo++) {
+            const action = actionConstants.BC_BASE + combo;
+            if (!mask[action]) continue;
+            const score = giveLogits[Math.floor(combo / this.numCards)] + takeLogits[combo % this.numCards];
+            scores.push(score);
+            if (score > bestLogit) {
+                bestLogit = score;
+                bestAction = action;
             }
         }
+        if (bestAction < 0) {
+            return this._validatedDecision(actionConstants.PASS, 1, value, mask);
+        }
+        let bestScore = 1 / scores.reduce((sum, score) => sum + Math.exp(score - bestLogit), 0);
         if (this.businessSkipGateVersion > 0 && mask[actionConstants.PASS] > 0) {
             const policyHead = this.model.layers.policyHead;
             const gate = this._softmax([

@@ -79,6 +79,8 @@ function normalizePlayer(player) {
         coins: player.coins,
         itVentureCoins: player.itVentureCoins || 0,
         landmarks: Object.fromEntries(Object.entries(player.landmarks || {}).sort(([a], [b]) => a.localeCompare(b, 'ja'))),
+        cardOrder: player.cardOrder ?? null,
+        cardDormantOrder: player.cardDormantOrder ?? null,
         cards: Object.fromEntries(Object.entries(player.cards || {}).sort(([a], [b]) => a.localeCompare(b, 'ja'))),
         dormant: Object.fromEntries(Object.entries(player.dormant || player.dormantCards || {}).sort(([a], [b]) => a.localeCompare(b, 'ja'))),
     };
@@ -122,6 +124,9 @@ function normalizeState(state) {
         pendingActions: normalizePendingActions(state),
         pendingIT: !!state.pendingIT,
         usedReroll: !!state.usedReroll,
+        builtThisTurn: state.builtThisTurn ?? null,
+        hadAmusementParkAtRoll: state.hadAmusementParkAtRoll ?? null,
+        enabledLandmarks: state.enabledLandmarks ? [...state.enabledLandmarks].sort() : null,
         shopStock: Object.fromEntries(Object.entries(shopStock).sort(([a], [b]) => a.localeCompare(b, 'ja'))),
         players: (state.players || []).map(normalizePlayer),
     };
@@ -176,6 +181,12 @@ function compareTraceEntries(pythonTrace, jsTrace) {
     const js = outcome(jsTrace);
     if (JSON.stringify(python) !== JSON.stringify(js)) {
         return { index: length, reason: 'match outcome mismatch', python, js };
+    }
+    // JS finalState is a legacy player summary. The full snapshot also covers zero-step traces.
+    const pythonFinal = pythonTrace.finalState ? normalizeState(pythonTrace.finalState) : null;
+    const jsFinal = jsTrace.finalTraceState ? normalizeState(jsTrace.finalTraceState) : null;
+    if (JSON.stringify(pythonFinal) !== JSON.stringify(jsFinal)) {
+        return { index: length, reason: 'final state mismatch', python: pythonFinal, js: jsFinal };
     }
     return null;
 }

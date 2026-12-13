@@ -266,10 +266,10 @@ runTest('rl train: CLI help は2〜10人ランダム化の人数範囲オプシ�
 runTest('rl train: masked probs は有効手だけで合計1に正規化される', () => {
     const output = runPython(`
 import numpy as np
-from scripts.rl.train import _normalize_masked_probs
-probs = np.array([0.1, 0.2, 0.7], dtype=np.float32)
+from scripts.rl.target_selection import masked_probabilities
+logits = np.log(np.array([0.1, 0.2, 0.7], dtype=np.float32))
 mask = np.array([1, 0, 1], dtype=np.float32)
-result = _normalize_masked_probs(probs, mask)
+result = masked_probabilities(logits, mask)
 print(result.tolist())
 print(float(result.sum()))
 `);
@@ -455,17 +455,18 @@ from scripts.rl.train import _replay_losing_episode
 def agent():
     return SimpleNamespace(
         states=[], actions=[], masks=[], values=[], rewards=[], next_values=[], dones=[],
-        target_kinds=[], target_slots=[], target_masks=[], net=SimpleNamespace(target_slots=0),
+        target_kinds=[], target_slots=[], target_masks=[], exchanges=[], log_probs=[], net=SimpleNamespace(target_slots=0),
     )
 
 episode = {
     "states": ["s0", "s1"], "actions": [1, 2], "masks": [[1], [1]],
     "values": [0.2, 0.1], "rewards": [0.0, -1.0],
     "target_kinds": [None, None], "target_slots": [None, None],
-    "target_masks": [[], []],
+    "target_masks": [[], []], "exchanges": [None, 9], "log_probs": [-0.5, -1.0],
 }
 loser = agent()
 replayed = _replay_losing_episode(loser, [(0, episode)], winner=1, probability=0.25, random_value=0.1)
+assert loser.exchanges == [None, 9] and loser.log_probs == [-0.5, -1.0]
 winner = agent()
 winner_result = _replay_losing_episode(winner, [(1, episode)], winner=1, probability=1.0, random_value=0.0)
 draw = agent()
@@ -2519,13 +2520,13 @@ print(json.dumps({
     assert.deepStrictEqual(result.rates, [0.000001, 0.000001, 0.000001]);
 });
 
-runTest('rl train: masked probs はゼロ和でも有効手に一様分布を返す', () => {
+runTest('rl train: masked probs は非合法手が高得点でも同点の有効手に一様分布を返す', () => {
     const output = runPython(`
 import numpy as np
-from scripts.rl.train import _normalize_masked_probs
-probs = np.array([0.0, 0.0, 0.0, 0.0], dtype=np.float32)
+from scripts.rl.target_selection import masked_probabilities
+logits = np.array([1000.0, 0.0, 1000.0, 0.0], dtype=np.float32)
 mask = np.array([0, 1, 0, 1], dtype=np.float32)
-result = _normalize_masked_probs(probs, mask)
+result = masked_probabilities(logits, mask)
 print(result.tolist())
 print(float(result.sum()))
 `);

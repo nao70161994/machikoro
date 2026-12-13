@@ -129,6 +129,7 @@ runTest('rl match trace: exportJsMatchTrace は seed/maxSteps の 0 指定を既
     assert.strictEqual(result.seed, 0);
     assert.strictEqual(result.maxSteps, 0);
     assert.deepStrictEqual(result.trace, []);
+    assert.deepStrictEqual(Array.from(result.finalTraceState.players[0].cardOrder), ['麦畑', 'パン屋']);
     assert.strictEqual(result.exhausted, true);
 });
 

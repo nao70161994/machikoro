@@ -1,6 +1,7 @@
 const assert = require('assert');
 const path = require('path');
 const { runTest } = require('./helpers/test-utils');
+const { runPython } = require('./helpers/rl-python');
 
 const {
     parseArgs,
@@ -13,6 +14,7 @@ const {
 } = require(path.join(__dirname, '..', 'scripts', 'compare-rl-match-trace.js'));
 const {
     createShopStock,
+    summarizeTraceState,
     loadRuntime,
 } = require(path.join(__dirname, '..', 'scripts', 'selfplay.js'));
 
@@ -195,4 +197,48 @@ runTest('compare rl match trace: CLI comparison は mismatch で失敗exit用コ
         console.log = originalLog;
     }
     assert.ok(lines.some(line => line.includes('trace mismatch at step 0')));
+});
+
+runTest('compare rl match trace: 枚数が一致しても取得順、同名の休業位置、手番フラグの差を検出する', () => {
+    const python = JSON.parse(runPython(`
+import json
+from scripts.rl.game_env import MachikoroEnv
+from scripts.rl.export_match_trace import _serialize_env_setup
+
+env = MachikoroEnv()
+env._add_one_card(env.players[0], "麦畑", dormant=True)
+env.built_this_turn = True
+env.had_ap_at_roll = True
+print(json.dumps(_serialize_env_setup(env)))
+`));
+    const runtime = loadRuntime();
+    const game = new runtime.GameManager(2);
+    const player = game.players[0];
+    const duplicate = { ...player.cards[0] };
+    player.addCard(duplicate);
+    player.dormantCards.push(duplicate);
+    game.builtThisTurn = true;
+    game.hadAmusementParkAtRoll = true;
+    const stock = createShopStock(runtime.CARDS, 2, runtime);
+    const js = JSON.parse(JSON.stringify(summarizeTraceState(runtime, game, stock)));
+    const compare = after => compareTraceEntries(
+        { trace: [{ before: python, after: python }] },
+        { trace: [{ before: js, after }] },
+    );
+    assert.strictEqual(compare(js), null);
+    assert.deepStrictEqual(js.players[0].cardDormantOrder, [false, false, true]);
+    const differentPlayer = changes => [{ ...js.players[0], ...changes }, js.players[1]];
+    for (const changes of [
+        { players: differentPlayer({ cardOrder: ['パン屋', '麦畑', '麦畑'] }) },
+        { players: differentPlayer({ cardDormantOrder: [true, false, false] }) },
+        { builtThisTurn: false },
+        { hadAmusementParkAtRoll: false },
+        { enabledLandmarks: js.enabledLandmarks.slice(1) },
+    ]) {
+        assert.strictEqual(compare({ ...js, ...changes }).reason, 'trace entry mismatch');
+    }
+    const pyResult = { trace: [], finalState: python };
+    assert.strictEqual(compareTraceEntries(pyResult, { trace: [], finalTraceState: js }), null);
+    const finalTraceState = { ...js, builtThisTurn: false };
+    assert.strictEqual(compareTraceEntries(pyResult, { trace: [], finalTraceState }).reason, 'final state mismatch');
 });

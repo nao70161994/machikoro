@@ -1488,3 +1488,54 @@ runTest('RLCPU: 建設の提案は盤面を変えず、通常CPUと同じ経路�
     assert.deepStrictEqual(stock, { 森林: 0, 牧場: 1 });
     assert.strictEqual(game.marketSupply.refillSequence, 1);
 });
+
+runTest('RLCPU: 合法な交換の順位と見送りを JS/Python で揃え、非合法な高得点に影響されない', () => {
+    const context = loadRLRuntime();
+    const { BC_BASE, PASS } = context.RLCPU.ACTIONS;
+    const results = [];
+    for (const gap of [0, 40, 1000]) {
+        for (const gate of [0, 1]) {
+            for (const skip of [-4, 0, 4]) {
+                const model = buildParityModel(context);
+                model.businessSkipGateVersion = gate;
+                model.layers.businessGiveHead.bias[1] = 2;
+                model.layers.businessGiveHead.bias[2] = gap;
+                model.layers.businessTakeHead.bias[2] = gap;
+                model.layers.policyHead.bias[PASS] = skip;
+                const cpu = new context.RLCPU(model);
+                const mask = new Array(model.numActions).fill(0);
+                const preferred = BC_BASE + model.numCards;
+                mask[BC_BASE] = mask[preferred] = mask[PASS] = 1;
+                const decision = cpu.chooseBusinessAction(new Array(model.stateDim).fill(0), mask);
+                assert.strictEqual(decision.action, gate && skip >= 0 ? PASS : preferred);
+                const margin = gate ? Math.abs(skip) : 2;
+                assert.ok(Math.abs(decision.confidence - 1 / (1 + Math.exp(-margin))) < 1e-6);
+                results.push(decision.action);
+            }
+        }
+    }
+    const output = runPython(`
+import json
+import numpy as np
+from scripts.rl.agent import RLAgent
+from scripts.rl.cards import NUM_CARDS
+from scripts.rl.game_env import ACT_BC_BASE, ACT_PASS, NUM_ACTIONS
+from scripts.rl.train import _greedy_action
+
+net = RLAgent(hidden=4).net
+state = np.zeros(145, dtype=np.float32)
+mask = np.zeros(NUM_ACTIONS)
+mask[[ACT_BC_BASE, ACT_BC_BASE + NUM_CARDS, ACT_PASS]] = 1
+results = []
+for gap in (0, 40, 1000):
+    for gate in (0, 1):
+        for skip in (-4, 0, 4):
+            net.bc_skip_gate_version = gate
+            net.bc_give_head.b[1:3] = [2, gap]
+            net.bc_take_head.b[2] = gap
+            net.policy_head.b[ACT_PASS] = skip
+            results.append(_greedy_action(net, state, mask))
+print(json.dumps(results))
+`);
+    assert.deepStrictEqual(JSON.parse(output), results);
+});

@@ -333,3 +333,104 @@ assert result["trained"] and result["correct"]
 assert np.allclose(gradients[0], p - [0, 0, 1])
 `);
 });
+
+runTest('RLAgent: 公開 API と学習ループで対象選択、行動マスク、記録、更新を揃える', () => {
+    const output = runPython(`
+import copy
+import numpy as np
+from scripts.rl.action_selection import select_training_action
+from scripts.rl.cards import CARD_INDEX, NUM_CARDS
+from scripts.rl.game_env import ACT_BC_BASE
+from scripts.rl.agent import RLAgent
+from scripts.rl.encode import STATE_DIM_4P
+from scripts.rl.game_env import PHASE_PENDING, MachikoroEnv
+
+for kind, field in (("tv", "pending_tv"), ("bc", "pending_biz"), ("mover", "pending_mover")):
+    agent = RLAgent(hidden=4, state_dim=STATE_DIM_4P, target_slots=3)
+    agent.net.bc_skip_gate_version = 0
+    head = getattr(agent.net, kind + "_target_head")
+    head.W.fill(0)
+    head.b[:] = [-1000, 1000, -1000]
+    env = MachikoroEnv(player_count=4)
+    env.phase = PHASE_PENDING
+    setattr(env, field, 1)
+    env.players[1].coins = 20
+    if kind == "bc":
+        # Only the chosen opponent owns this card.
+        env._add_one_card(env.players[2], "牧場")
+        agent.net.bc_take_head.W.fill(0)
+        agent.net.bc_take_head.b[CARD_INDEX["牧場"]] = 1000
+    other = copy.deepcopy(env)
+    np.random.seed(11)
+    action = agent.select_action(env)
+    np.random.seed(11)
+    reference = select_training_action(other, agent.net, agent._encode_env(other), 0)
+    assert action == reference.action and action in env.valid_actions()
+    if kind == "bc":
+        assert (action - ACT_BC_BASE) % NUM_CARDS == CARD_INDEX["牧場"]
+    assert env.pending_target_index == other.pending_target_index == 2
+    assert agent.target_kinds == [kind] and agent.target_slots == [1]
+    np.testing.assert_array_equal(agent.target_masks[0], [1, 1, 1])
+    np.testing.assert_array_equal(agent.masks[0], reference.mask)
+    assert np.isfinite(agent.log_probs[0])
+    env.step(action)
+    agent.store_transition(1, env, True)
+    assert agent.train()[kind + "_target_rate"] == 1
+print("ok")
+`);
+    assert.strictEqual(output, 'ok');
+});
+
+runTest('RLAgent: 合法な交換ペアだけで抽選し模倣と方策勾配を計算する', () => {
+    const output = runPython(`
+import numpy as np
+from scripts.rl.agent import RLAgent
+from scripts.rl.cards import NUM_CARDS
+from scripts.rl.game_env import ACT_BC_BASE, ACT_PASS, NUM_ACTIONS
+from scripts.rl.train import _select_action, _train_imitation_step, _append_episode_to_agent
+
+first = ACT_BC_BASE
+second = ACT_BC_BASE + NUM_CARDS + 1
+mask = np.zeros(NUM_ACTIONS, dtype=np.float32)
+mask[[first, second, ACT_PASS]] = 1
+state = np.zeros(145, dtype=np.float32)
+for gap in (0, 40, 1000):
+    agent = RLAgent(hidden=4, entropy_coef=0)
+    net = agent.net
+    net.bc_skip_gate_version = 0
+    net.bc_give_head.b[1:3] = [3, gap]
+    net.bc_take_head.b[1:3] = [-1, gap]
+    np.random.seed(21)
+    draws = [_select_action(net, state, mask, 0)[0] for _ in range(120)]
+    assert set(draws) == {first, second}
+    assert 95 <= draws.count(second) <= 115
+
+    captured = []
+    net.backward_bc = lambda give, take, value: captured.append((give, take))
+    stats = _train_imitation_step(agent, state, mask, first)
+    expected = 1 / (1 + np.exp(-2))
+    np.testing.assert_allclose(stats["loss"], -np.log(1 - expected), atol=1e-6)
+    episode = dict(states=[state, state], actions=[first, second], masks=[mask, mask],
+                   values=[0., 0.], rewards=[1., -1.])
+    _append_episode_to_agent(agent, episode)
+    assert np.isfinite(agent.train()["policy_loss"])
+    assert len(captured) == 3
+    for give, take in captured[:2]:
+        for grad in (give, take):
+            np.testing.assert_allclose(grad[:2], [-expected, expected], atol=1e-6)
+            assert not grad[2:].any()
+
+    # When the gate skips, its gradient must refer to the sampled pair, even if not greedy.
+    net.bc_skip_gate_version = 1
+    gates = []
+    net.backward_bc_gate = lambda policy, give, take, value: gates.append((policy, give, take))
+    episode.update(actions=[ACT_PASS, ACT_PASS], exchanges=[first, second])
+    _append_episode_to_agent(agent, episode)
+    agent.train()
+    policy, give, take = gates[0]
+    assert policy[first] > 0 and policy[second] == 0 and policy[ACT_PASS] < 0
+    assert not give.any() and not take.any()
+print("ok")
+`);
+    assert.strictEqual(output, 'ok');
+});
