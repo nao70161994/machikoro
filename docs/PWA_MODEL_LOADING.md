@@ -25,7 +25,8 @@ RL CPU の browser model JSON は数十 MB 規模になるため、install 時�
   - `/models/rl_model/portfolio/*.browser.json` は fetch 時に network-first / cached fallback で扱う。
 - `js/RLModelPortfolio.js`
   - model JSON の取得タイミングは CPU 作成時のまま維持する。
-  - Service Worker が無い環境でも通常の network request として動く。
+  - HTTP キャッシュを再検証し、台帳の SHA-256 を fetch の integrity に指定する。HTTP 200 で内容が変わった場合も、同じ版で取得済みの正常なモデルを上書きせず cached fallback を利用する。
+  - 取得後もサイズ・SHA-256 とモデル構造を検査する。Service Worker が無い場合は通信失敗時と同じ扱いで再試行する。
 
 ## 確認
 

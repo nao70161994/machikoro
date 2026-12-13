@@ -330,7 +330,13 @@ const RLModelPortfolio = (() => {
         const timeoutMs = Number.isFinite(options.timeoutMs) ? Math.max(0, options.timeoutMs) : 15000;
         const controller = typeof AbortController === "function" ? new AbortController() : null;
         /** @type {RequestInit} */
-        const fetchOptions = { cache: "force-cache" };
+        const fetchOptions = { cache: "no-cache" };
+        // Verify before the service worker can replace a known-good offline copy.
+        // The browser-side decoder still checks the expected size and SHA-256.
+        if (shouldVerifyArtifactIntegrity(model) && typeof globalThis.btoa === "function") {
+            const bytes = model.sha256.match(/../g).map(pair => parseInt(pair, 16));
+            fetchOptions.integrity = "sha256-" + globalThis.btoa(String.fromCharCode(...bytes));
+        }
         if (controller) fetchOptions.signal = controller.signal;
         const fetchPromise = fetch(model.path, fetchOptions)
             .then(response => {
