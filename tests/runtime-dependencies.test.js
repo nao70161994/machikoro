@@ -31,7 +31,12 @@ const prerequisites = {
         'js/cpuStateEvaluationRuntime.js',
         'js/cpuTuning.js',
     ],
-    'js/GameManager.js': ['js/Card.js', 'js/Player.js', 'js/gamePendingResolutionPolicy.js'],
+    'js/GameManager.js': [
+        'js/Card.js',
+        'js/Player.js',
+        'js/gamePendingResolutionPolicy.js',
+        'js/pendingActionQueue.js',
+    ],
     'js/Player.js': ['js/Card.js'],
     'js/RLCPU.js': ['js/CPU.js', 'js/cpuBuildExecution.js', 'js/cpuLegalMoves.js', 'js/cpuSimulation.js'],
     'js/RLModelPortfolio.js': ['js/rlModelCatalog.js'],
@@ -52,6 +57,7 @@ const prerequisites = {
         'js/crashScreen.js',
         'js/crashScreenEffects.js',
         'js/lifecycleRuntime.js',
+        'js/lifecycleTransport.js',
         'js/onlineRuntimeState.js',
         'js/pwaShell.js',
         'js/retryTimer.js',
@@ -125,13 +131,19 @@ const prerequisites = {
         'js/appShell.js',
         'js/autoSkipPolicy.js',
         'js/citySkyline.js',
+        'js/clientStorage.js',
         'js/cpuPhaseHandlers.js',
+        'js/cpuTournament.js',
         'js/cpuTurnSchedulerRuntime.js',
         'js/gameEngineDeterminism.js',
         'js/gameSetupPresets.js',
         'js/gameSetupState.js',
+        'js/localGameEngineRuntime.js',
+        'js/localGameInitializer.js',
         'js/localGameRestartRuntime.js',
+        'js/localGameStartRuntime.js',
         'js/localPlayerSettings.js',
+        'js/mainAutoSkipRuntime.js',
         'js/mainHumanActionRuntime.js',
         'js/mainUiEventRuntime.js',
         'js/onlineRuntimeState.js',
@@ -139,7 +151,10 @@ const prerequisites = {
         'js/pageActivationRuntime.js',
         'js/stats.js',
         'js/uiDiceDisplay.js',
+        'js/uiGameStatusView.js',
         'js/uiPlayerCount.js',
+        'js/uiTutorialSettings.js',
+        'js/uiWinner.js',
     ],
     'js/mainHumanActionRuntime.js': ['js/localActionPolicy.js'],
     'js/mainUiEventRuntime.js': ['js/uiEventDelegation.js', 'js/uiRangeControl.js'],
@@ -158,6 +173,7 @@ const prerequisites = {
         'js/onlineActionGap.js',
         'js/onlineActionLog.js',
         'js/onlineActionNoGame.js',
+        'js/onlineActionSequence.js',
         'js/onlineActionTimeout.js',
         'js/onlineAppErrorRuntime.js',
         'js/onlineComposition.js',
@@ -166,12 +182,15 @@ const prerequisites = {
         'js/onlineEffectAuthority.js',
         'js/onlineGameEngineRuntime.js',
         'js/onlineHostlessRestoreState.js',
+        'js/onlineInboundActionRuntime.js',
         'js/onlineLobbyRequestState.js',
         'js/onlineLobbySelectionRuntime.js',
         'js/onlineLobbyStartRuntime.js',
         'js/onlinePayload.js',
+        'js/onlinePendingOutboundState.js',
         'js/onlinePendingResend.js',
         'js/onlinePlayerSettings.js',
+        'js/onlineReadiness.js',
         'js/onlineReconnectCleanup.js',
         'js/onlineReconnectRequest.js',
         'js/onlineReconnectRuntime.js',
@@ -188,10 +207,12 @@ const prerequisites = {
         'js/onlineRetryPolicy.js',
         'js/onlineRoomShare.js',
         'js/onlineRuntimeFlags.js',
+        'js/onlineSchemaTransport.js',
         'js/onlineSessionLifecycle.js',
         'js/onlineSetupState.js',
         'js/onlineSocketDisconnect.js',
         'js/onlineSocketEffects.js',
+        'js/onlineSocketRegistry.js',
         'js/onlineStorage.js',
         'js/roomQrCode.js',
         'js/uiPlayerCount.js',
@@ -266,12 +287,15 @@ const prerequisites = {
         'js/uiCardSelect.js',
         'js/uiCardSelectEffects.js',
         'js/uiDiceChoice.js',
+        'js/uiDiceDisplay.js',
         'js/uiGameStatusEffects.js',
+        'js/uiIncomePreview.js',
         'js/uiIncomePreviewPanel.js',
         'js/uiInputPolicy.js',
         'js/uiLogDisplay.js',
         'js/uiLogHighlightEffects.js',
         'js/uiMarketTarget.js',
+        'js/uiModalDomEffects.js',
         'js/uiModalOpen.js',
         'js/uiModalPolicy.js',
         'js/uiModalRuntime.js',
@@ -321,6 +345,58 @@ runTest('index.html は全モジュールを一度だけ依存順に読み込む
                 `${dependency} must load before ${consumer}`);
         }
     }
+});
+
+// Examine calls made while each script initializes. Calls inside callbacks or
+// method bodies can legally use globals published later by another script.
+function startupCalls(file) {
+    const ts = require('typescript');
+    const source = ts.createSourceFile(file, fs.readFileSync(path.join(__dirname, '..', file), 'utf8'),
+        ts.ScriptTarget.Latest);
+    const definitions = new Set();
+    const calls = new Set();
+    function visit(node) {
+        if (ts.isFunctionLike(node)) return;
+        if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+            let receiver = node.expression;
+            while (ts.isPropertyAccessExpression(receiver)) receiver = receiver.expression;
+            if (ts.isIdentifier(receiver)) calls.add(receiver.text);
+        }
+        ts.forEachChild(node, visit);
+    }
+    for (const statement of source.statements) {
+        if (ts.isVariableStatement(statement)) {
+            for (const declaration of statement.declarationList.declarations) {
+                if (ts.isIdentifier(declaration.name)) definitions.add(declaration.name.text);
+                if (declaration.initializer) visit(declaration.initializer);
+            }
+        } else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
+            if (statement.name) definitions.add(statement.name.text);
+        } else if (ts.isExpressionStatement(statement)) {
+            visit(statement);
+        }
+    }
+    return { definitions, calls };
+}
+
+runTest('起動時に直接呼び出す別スクリプトの関数とモジュールを依存表に登録する', () => {
+    const providers = new Map();
+    const consumers = new Map();
+    for (const file of browserMaintenanceFiles) {
+        const { definitions, calls } = startupCalls(file);
+        for (const name of definitions) providers.set(name, file);
+        consumers.set(file, calls);
+    }
+    const missing = [];
+    for (const [consumer, calls] of consumers) {
+        for (const name of calls) {
+            const dependency = providers.get(name);
+            if (dependency && dependency !== consumer && !prerequisites[consumer]?.includes(dependency)) {
+                missing.push(`${consumer} needs ${dependency} (${name})`);
+            }
+        }
+    }
+    assert.deepStrictEqual(missing, []);
 });
 
 function assertDependencyOrder(file, dependencies) {
