@@ -21,6 +21,11 @@ for (const width of [320, 390]) {
         const disclosure = guide.locator('.plaza-guide-disclosure');
         await disclosure.locator('summary').click();
         await expect(guide.locator('.tutorial-body')).toBeVisible();
+        await disclosure.locator('summary').focus();
+        await page.evaluate(() => onChangeTutorialLevel('advanced'));
+        await expect(disclosure.locator('summary')).toContainText('上級者向け');
+        await expect(disclosure.locator('summary')).toBeFocused();
+        await expect(disclosure).toHaveAttribute('open', '');
         await page.locator('[data-field-panel="log"]').click();
         await expect(page.locator('#gameLogContainer')).toBeVisible();
         await expect(guide).toBeHidden();

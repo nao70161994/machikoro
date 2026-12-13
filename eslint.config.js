@@ -81,6 +81,7 @@ const mainEnvironmentGlobals = Object.freeze(Object.fromEntries([
     'resolveLiveCpuOptions',
 ].map(name => [name, 'readonly'])));
 const onlineEnvironmentGlobals = Object.freeze(Object.fromEntries([
+    'ClientReporting',
     'OnlineSetupState',
     'OnlineLobbyRequestState',
     'OnlineSocketRegistry',

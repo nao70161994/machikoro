@@ -372,7 +372,12 @@ function renderTutorial() {
         level: tutorial.tutorialLevel, turnCount: currentGame.turnCount,
     });
     if (Array.isArray(session)) tutorialDisclosureState.set(session, { box });
-    box.innerHTML = UiTutorial.buildHtml(message, escapeHtml, { compact, expanded });
+    const html = UiTutorial.buildHtml(message, escapeHtml, { compact, expanded });
+    if (box.innerHTML === html) return;
+    const keepFocus = compact && previous?.box === box &&
+        disclosure?.querySelector('summary') === document.activeElement;
+    box.innerHTML = html;
+    if (keepFocus) box.querySelector('summary')?.focus({ preventScroll: true });
 }
 
 function applyTutorialSettingChange(plan) {

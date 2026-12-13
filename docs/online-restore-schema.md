@@ -42,6 +42,8 @@ Scoped reads are already the preferred path for restore bundles when a current r
 
 現在の schema は `schemaVersion: 2` です。`js/online.js` の `ONLINE_RESTORE_SCHEMA_VERSION` を更新する場合、古い保存データの破棄または migration 方針を同時に決めてください。
 
+保存用の `schemaVersion` は履歴だけで復元する場合も送信前に開始データから除きます。通信形式の版と対戦ルールの版は保持します。新しい初戦は `gameGeneration: 0` を明記し、再戦ごとに増加します。過去の保存で署名時と表現が異なる場合は、初戦の世代省略または旧保存用の版2を再構成し、元の署名と一致した場合だけ復元します。ホスト不在時は検証後に初戦の世代を0に統一して比較します。
+
 | field | 必須 | 互換性メモ |
 | --- | --- | --- |
 | `schemaVersion` | yes | 現行値と一致しない場合、クライアントは復元送信せず破棄する。 |

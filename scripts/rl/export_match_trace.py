@@ -192,7 +192,7 @@ def export_match_trace(model_path, opponent="strong", seed=1, max_steps=5000, rl
         "winnerIndex": env.winner if env.winner is not None else -1,
         "winnerDifficulty": players[env.winner] if env.winner is not None else None,
         "turns": env.turn_count,
-        "exhausted": not env.done,
+        "exhausted": env.winner is None,
         "trace": trace,
         "finalState": _serialize_env_setup(env),
     }

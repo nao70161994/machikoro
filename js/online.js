@@ -2600,10 +2600,13 @@ function initSocket() {
         onlineClientEffects.showNotice(message, { announce: false });
         onlineDomEffects.setStatusText(`❌ ${message}`);
         if (onlineSocketUnavailableReportController.claim()) {
+            const origin = typeof location !== 'undefined' ? location.origin : '';
+            const href = typeof ClientReporting !== 'undefined' && typeof location !== 'undefined'
+                ? ClientReporting.clientUrl(location) : origin;
             if (typeof markClientFlowCheckpoint === 'function') {
                 markClientFlowCheckpoint('socket-io-unavailable', {
-                    href: typeof location !== 'undefined' && location.href ? location.href : '',
-                    origin: typeof location !== 'undefined' && location.origin ? location.origin : '',
+                    href,
+                    origin,
                     hasServiceWorkerController: !!(typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller),
                 });
             }
@@ -2611,7 +2614,7 @@ function initSocket() {
                 reportClientError({
                     source: 'socket-io-unavailable',
                     message: 'Socket.IO client script is unavailable',
-                    stack: 'href=' + ((typeof location !== 'undefined' && location.href) || '') + '\norigin=' + ((typeof location !== 'undefined' && location.origin) || ''),
+                    stack: 'href=' + href + '\norigin=' + origin,
                 });
             }
         }

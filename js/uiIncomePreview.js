@@ -42,17 +42,28 @@ const UiIncomePreview = (() => {
             }
             const hasHarbor = !!players[rollerIndex].landmarks[d.harborName];
             if (harborBonus && (diceCount !== 2 || !hasHarbor)) return unavailable('harbor-unavailable');
-            const hasTuna = players.some(player => !!player.landmarks[d.harborName] &&
-                player.cards.some(card => card.effect === d.tunaEffect));
-            const samples = hasTuna ? d.simulation.diceOutcomeWeights(true)
-                : [{ dice1: 1, dice2: 1, weight: 1 }];
-            const sampleWeight = samples.reduce((sum, sample) => sum + sample.weight, 0);
+            // All active tuna boats share one extra roll. A dormant copy only
+            // reopens on its matching number, so it needs no extra samples.
+            const tunaDice = new Set();
+            for (const player of players) {
+                if (!player.landmarks[d.harborName]) continue;
+                for (const card of player.cards) {
+                    if (card.effect !== d.tunaEffect || player.dormantCards.includes(card)) continue;
+                    for (const value of card.diceNums) tunaDice.add(value);
+                }
+            }
+            const singleSample = [{ dice1: 1, dice2: 1, weight: 1 }];
+            const tunaSamples = tunaDice.size ? d.simulation.diceOutcomeWeights(true) : [];
+            const tunaWeight = tunaSamples.reduce((sum, sample) => sum + sample.weight, 0);
             const outcomes = d.simulation.diceOutcomeWeights(diceCount === 2);
             const diceWeight = outcomes.reduce((sum, outcome) => sum + outcome.weight, 0);
             let simulationCount = 0;
             const rows = outcomes.map(outcome => {
                 const useHarbor = harborBonus && outcome.total >= 10;
                 const effectiveDice = outcome.total + (useHarbor ? 2 : 0);
+                const rollTuna = tunaDice.has(effectiveDice);
+                const samples = rollTuna ? tunaSamples : singleSample;
+                const sampleWeight = rollTuna ? tunaWeight : 1;
                 const values = players.map(() => ({ mean: 0, min: Infinity, max: -Infinity }));
                 const pendingFields = new Set();
                 for (const sample of samples) {
@@ -107,7 +118,9 @@ const UiIncomePreview = (() => {
                 }
                 return true;
             }
-            const income = (item, owner, state) => state.constructor.calcCardIncome(item, owner, state);
+            const needsHarbor = item => game.constructor.cardActivationProfile(item).requires === 'harbor';
+            const income = (item, owner, state) => needsHarbor(item) && !owner.landmarks[d.harborName]
+                ? 0 : state.constructor.calcCardIncome(item, owner, state);
             for (const item of new Set(before.cards.map(item => item.name))) {
                 const existing = before.cards.find(candidate => candidate.name === item);
                 if (describePayment(existing)) continue;
@@ -115,7 +128,9 @@ const UiIncomePreview = (() => {
                 const next = income(existing, after, clone);
                 if (previous !== next) combos.push({ name: item, previous, next });
             }
-            if (!landmark && !describePayment(card)) {
+            if (!landmark && needsHarbor(card) && !after.landmarks[d.harborName]) {
+                combos.push({ name, condition: '港がないため発動しません' });
+            } else if (!landmark && !describePayment(card)) {
                 const next = income(card, after, clone);
                 if (next !== card.income) combos.push({ name, previous: card.income, next });
             }

@@ -161,6 +161,8 @@ function actionForPending(cpu, game) {
                 runtime.CARDS.findIndex(card => card.name === give.name) * runtime.CARDS.length +
                 runtime.CARDS.findIndex(card => card.name === take.name),
             targetIndex: move.targetIndex,
+            giveCardIndex: move.myCard,
+            takeCardIndex: move.theirCard,
         };
     }
     if (pendingField === 'pendingCleaning' && game.pendingCleaning > 0) {
@@ -176,6 +178,7 @@ function actionForPending(cpu, game) {
         return {
             action: actions.MOVER_BASE + runtime.CARDS.findIndex(entry => entry.name === card.name),
             targetIndex: move.targetIndex,
+            giveCardIndex: move.cardIndex,
         };
     }
     if (pendingField === 'pendingRenovation' && game.pendingRenovation > 0) {
@@ -196,21 +199,17 @@ function chooseAction(input) {
     const shopStock = createShopStock(state);
     const cpu = new runtime.CPU(difficulty, input.cpuOptions || {});
     let action;
-    let targetIndex = null;
     if (game.phase === runtime.GAME_PHASES.ROLL) action = actions.ROLL1;
     else if (game.phase === runtime.GAME_PHASES.SELECT_DICE) action = cpu.chooseDiceCount(game) ? actions.ROLL2 : actions.ROLL1;
     else if (game.phase === runtime.GAME_PHASES.REROLL_CONFIRM) action = cpu.chooseReroll(game) ? actions.REROLL : actions.KEEP;
     else if (game.phase === runtime.GAME_PHASES.HARBOR_CHOICE) action = cpu.chooseHarbor(game) ? actions.HARBOR_YES : actions.HARBOR_NO;
     else if (game.phase === runtime.GAME_PHASES.PENDING) {
         const pendingChoice = actionForPending(cpu, game);
-        action = pendingChoice.action;
-        if (Number.isInteger(pendingChoice.targetIndex)) targetIndex = pendingChoice.targetIndex;
+        return { ...pendingChoice, label: actionToLabel(runtime, pendingChoice.action) };
     }
     else if (game.phase === runtime.GAME_PHASES.BUILD) action = actionForBuild(cpu, game, shopStock);
     else action = actions.PASS;
-    const result = { action, label: actionToLabel(runtime, action) };
-    if (Number.isInteger(targetIndex)) result.targetIndex = targetIndex;
-    return result;
+    return { action, label: actionToLabel(runtime, action) };
 }
 
 if (require.main === module) {

@@ -375,6 +375,40 @@ runTest('tutorial control wrapperはpure viewをcheckbox・button・levelへ反�
     assert.strictEqual(elements.btnTutorialLevel.getAttribute('aria-label'), 'チュートリアルの詳しさ、現在 初心者向け');
 });
 
+runTest('ガイドの再描画は開閉ボタンのフォーカスを維持し、他の操作中には奪わない', () => {
+    const { context, elements } = loadUiRuntime();
+    context.document.documentElement = { dataset: { design: 'cardboard' } };
+    context.game = {
+        phase: 'roll', currentPlayerIndex: 0, players: [{ name: '街1', coins: 3 }, { name: '街2' }],
+        currentPlayer() { return this.players[0]; },
+        checkWinner() { return null; },
+    };
+    const box = elements.tutorialBox;
+    let disclosure;
+    let html;
+    box.querySelector = selector => selector === 'summary' ? disclosure?.querySelector(selector) : disclosure;
+    Object.defineProperty(box, 'innerHTML', {
+        get() { return html; },
+        set(value) {
+            html = value;
+            if (context.document.activeElement === disclosure?.querySelector('summary')) context.document.activeElement = null;
+            const summary = makeElement({ focus() { context.document.activeElement = summary; } });
+            disclosure = makeElement({ open: value.includes(' open>'), querySelector: () => summary });
+        },
+    });
+    context.setTutorialEnabled(true);
+    disclosure.open = true;
+    disclosure.querySelector('summary').focus();
+    context.game.players[0].coins++;
+    context.renderTutorial();
+    assert.strictEqual(disclosure.open, true);
+    assert.strictEqual(context.document.activeElement, disclosure.querySelector('summary'));
+    context.document.activeElement = elements.btnRoll;
+    context.game.players[0].coins++;
+    context.renderTutorial();
+    assert.strictEqual(context.document.activeElement, elements.btnRoll);
+});
+
 runTest('cardboard手番通知は市場を覆わずHUDを強調し1300msと明示取消で解除する', () => {
     const { context, elements } = loadUiRuntime();
     context.document.documentElement = { dataset: { design: 'cardboard' } };

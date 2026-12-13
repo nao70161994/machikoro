@@ -532,6 +532,11 @@ def _oversample_rare_pending_transitions(agent: RLAgent, target_ratio: float, ma
     return desired_extra
 
 
+def _is_training_win(info: dict) -> bool:
+    winner = info.get("winner")
+    return winner is not None and winner == info.get("agent_player")
+
+
 def play_training_game(agent: RLAgent, epsilon: float = 0.1, opponent=None, max_steps: int = 3000,
                        reward_config=None, terminal_config=None, self_learn_both_sides: bool = False,
                        player_count: int = 2, debug_game_label: str = "",
@@ -2213,7 +2218,7 @@ def main():
         loss_replay_steps += info.get("loss_replay_steps", 0)
         curriculum_config["lossEpisodeReplayEpisodes"] = loss_replay_episodes
         curriculum_config["lossEpisodeReplaySteps"] = loss_replay_steps
-        if info.get("winner") == info.get("agent_player"):
+        if _is_training_win(info):
             agent_wins += 1
 
         if game_i % batch_size == 0:
