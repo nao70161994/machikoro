@@ -22,6 +22,7 @@ declare var ClientStorage: typeof import("../js/clientStorage");
 declare var GameRuntimeState: typeof import("../js/gameRuntimeState");
 declare var GameSelectionState: typeof import("../js/gameSelectionState");
 declare var GameSetupState: typeof import("../js/gameSetupState");
+declare var UiBuildMenuRuntime: typeof import("../js/uiBuildMenuRuntime");
 declare var UiBuildMenu: typeof import("../js/uiBuildMenu");
 declare var UiCardDetail: typeof import("../js/uiCardDetail");
 declare var UiCardOrder: typeof import("../js/uiCardOrder");

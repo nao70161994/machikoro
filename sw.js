@@ -2,7 +2,7 @@
  * Service Worker - オフラインキャッシュ
  * バージョンを上げるとキャッシュが更新される
  */
-const CACHE_NAME = 'machikoro-v396';
+const CACHE_NAME = 'machikoro-v397';
 
 const STATIC_ASSETS = [
   '/',
@@ -217,6 +217,7 @@ const STATIC_ASSETS = [
   '/js/plazaField.js',
   '/js/uiInputPolicy.js',
   '/js/uiBuildMenu.js',
+  '/js/uiBuildMenuRuntime.js',
   '/js/uiCompactMarket.js',
   '/js/uiCardBoard.js',
   '/js/cardBoardTransfers.js',

@@ -6,7 +6,6 @@ const pendingModalUpdateController = UiPendingEffects.createUpdateController();
 const pendingModalFocusController = UiPendingEffects.createFocusController();
 const diceChoiceFocusController = UiDiceChoice.createFocusController();
 const diceResultAnnouncementController = UiDiceDisplay.createAnnouncementController();
-const buildActionFocusController = UiBuildMenu.createActionFocusController();
 let cardDetailFocusOrigin = null;
 let cardDetailReturnsToMarket = false;
 const turnCoinBalanceCache = new WeakMap();
@@ -1583,16 +1582,10 @@ function hasPendingBuildChoice(currentGame) {
     });
 }
 
-function renderBuildShortcut(forceHidden = false) {
-    const button = document.getElementById('btnBuildShortcut');
-    if (button) {
-        const compact = document.documentElement?.dataset?.design === 'cardboard';
-        button.setAttribute('aria-controls', compact ? 'cardboardMarketDialog' : 'buildMenu');
-        button.setAttribute('aria-haspopup', compact ? 'dialog' : 'false');
-    }
+function currentBuildShortcutView(forceHidden) {
     const currentGame = uiGameRuntimeSnapshot().game;
     const onlineState = uiOnlineRuntimeSnapshot();
-    const view = !forceHidden && currentGame
+    return !forceHidden && currentGame
         ? UiBuildMenu.buildShortcutView({
             phase: currentGame.phase,
             buildPhase: GAME_PHASES.BUILD,
@@ -1604,122 +1597,18 @@ function renderBuildShortcut(forceHidden = false) {
             allowedActions: currentUiAllowedActions(),
         })
         : UiBuildMenu.buildShortcutView({});
-    return UiBuildMenu.applyBuildShortcutView(button, view);
+}
+
+function renderBuildShortcut(forceHidden = false) {
+    return buildMenuRuntime.renderBuildShortcut(forceHidden);
 }
 
 function focusBuildMenu() {
-    if (document.documentElement?.dataset?.design === 'cardboard' &&
-            typeof CardBoardField !== 'undefined' && CardBoardField.openMarket()) return true;
-    return UiBuildMenu.focusAndScrollToBuildMenu(document.getElementById(
-        document.documentElement?.dataset?.design === 'cardboard' ? 'cardboardMarket' : 'buildMenu'));
+    return buildMenuRuntime.focusBuildMenu();
 }
 
 function renderBuildMenu() {
-    const compact = document.documentElement?.dataset?.design === 'cardboard';
-    const buildMenu = document.getElementById(compact ? 'cardboardMarket' : 'buildMenu');
-    const currentGame = uiGameRuntimeSnapshot().game;
-    renderBuildShortcut();
-    if (!buildMenu || !currentGame) return;
-    UiBuildMenu.bindBuildMenuPointerCapture(buildMenu);
-    const activeElement = document.activeElement;
-    let activeWithinBuildMenu = false;
-    let ancestor = activeElement;
-    while (ancestor) {
-        if (ancestor === buildMenu) {
-            activeWithinBuildMenu = true;
-            break;
-        }
-        ancestor = ancestor.parentElement;
-    }
-    const actionElement = activeWithinBuildMenu && typeof activeElement?.closest === 'function'
-        ? /** @type {HTMLElement | null} */ (activeElement.closest('[data-action]'))
-        : /** @type {HTMLElement | null} */ (activeElement);
-    const focusPlan = buildActionFocusController.plan(activeWithinBuildMenu ? {
-        action: actionElement?.dataset?.action,
-        cardName: actionElement?.dataset?.cardName,
-        landmarkName: actionElement?.dataset?.landmarkName,
-    } : {}, uiOnlineRuntimeSnapshot().isReplaying !== true && isCurrentHumanUiTurn());
-    const current = currentGame.currentPlayer();
-    const compactMarketViewport = document.documentElement?.dataset?.design === 'plaza' ||
-        typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
-        window.matchMedia('(max-width: 480px)').matches;
-    const actionState = buildMarketController.prepareActions(currentGame, compactMarketViewport);
-    const marketHtml = buildBuildMenuHtml(current, actionState.canBuildCardAction, actionState.canBuildLandmarkAction, compact);
-    if (compact && typeof CardBoardField !== 'undefined') CardBoardField.updateMarket(marketHtml);
-    else UiBuildMenu.updateBuildMenuHtml(buildMenu, marketHtml);
-    UiBuildMenu.applyBuildActionFocusPlan(focusPlan, {
-        findIdentity(identity) {
-            if (!identity || typeof buildMenu.querySelectorAll !== 'function') return null;
-            const market = document.getElementById('cardboardMarket');
-            const elements = Array.from(new Set([buildMenu, market].filter(Boolean))).flatMap(container => Array.from(
-                /** @type {NodeListOf<HTMLElement>} */ (container.querySelectorAll(`[data-action="${identity.action}"]`))
-            ));
-            return Array.from(elements)
-                .find(element => identity.action === 'buildCard'
-                    ? element.dataset?.cardName === identity.name
-                    : element.dataset?.landmarkName === identity.name) || null;
-        },
-        focusIdentity: focusBuildActionElement,
-        focusFallback() {
-            const marketDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('cardboardMarketDialog'));
-            if (marketDialog?.open) {
-                const marketAction = /** @type {HTMLElement | null} */ (
-                    document.querySelector('#cardboardMarket .compact-market-buy:not(:disabled), #cardboardMarket .compact-market-detail') ||
-                    document.getElementById('cardboardMarketClose')
-                );
-                if (focusBuildActionElement(marketAction)) return true;
-            }
-            const btnSkip = /** @type {HTMLButtonElement} */ (document.getElementById('btnSkip'));
-            return focusBuildActionElement(btnSkip) || UiScreenFocus.focusGame(document);
-        },
-    });
-}
-
-/** @param {HTMLElement | null} element */
-function focusBuildActionElement(element) {
-    for (let parent = element?.parentElement; parent; parent = parent.parentElement) {
-        if (parent.tagName === 'DETAILS') (/** @type {HTMLDetailsElement} */ (parent)).open = true;
-    }
-    if (!element || typeof element.focus !== 'function' ||
-            !UiBuildMenu.canRestoreCardFilterFocus(cardFilterFocusFacts(element))) return false;
-    try {
-        element.focus({ preventScroll: true });
-    } catch (_) {
-        try {
-            element.focus();
-        } catch (_) {
-            return false;
-        }
-    }
-    element.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
-    return true;
-}
-
-/** @param {HTMLElement} element */
-function cardFilterFocusFacts(element) {
-    let ancestor = element;
-    let ancestorHidden = false;
-    while (ancestor) {
-        const style = /** @type {CSSStyleDeclaration} */ (ancestor.style);
-        /** @type {Window | null} */
-        const view = document.defaultView;
-        const computed = view && typeof view.getComputedStyle === 'function'
-            ? view.getComputedStyle(ancestor)
-            : null;
-        if (ancestor.hidden || ancestor.inert || ancestor.getAttribute?.('aria-hidden') === 'true' ||
-            style.display === 'none' || style.visibility === 'hidden' ||
-            computed?.display === 'none' || computed?.visibility === 'hidden') {
-            ancestorHidden = true;
-            break;
-        }
-        ancestor = ancestor.parentElement;
-    }
-    return {
-        connected: element?.isConnected !== false,
-        hidden: !!element?.hidden,
-        disabled: uiDisabledState(element),
-        ancestorHidden,
-    };
+    return buildMenuRuntime.renderBuildMenu();
 }
 
 /**
@@ -1737,37 +1626,8 @@ function uiDisabledState(element) {
     return !!/** @type {HTMLElement & { disabled?: boolean }} */ (element).disabled;
 }
 
-function restoreCardFilterFocus(plan) {
-    if (!plan.restore) return false;
-    const buildMenu = document.getElementById(document.documentElement?.dataset?.design === 'cardboard' ? 'cardboardMarket' : 'buildMenu');
-    if (!buildMenu || typeof buildMenu.querySelectorAll !== 'function') return false;
-    const targets = /** @type {NodeListOf<HTMLElement>} */ (
-        buildMenu.querySelectorAll('[data-action="setCardFilter"]')
-    );
-    const target = Array.from(targets)
-        .find(button => button.dataset?.cardFilter === plan.cardFilter);
-    if (!target || typeof target.focus !== 'function') return false;
-    if (!UiBuildMenu.canRestoreCardFilterFocus(cardFilterFocusFacts(target))) return false;
-    try {
-        target.focus({ preventScroll: true });
-    } catch (_) {
-        try {
-            target.focus();
-        } catch (_) {
-            return false;
-        }
-    }
-    return true;
-}
-
 function setCardFilter(color, sourceElement = null) {
-    const focusPlan = UiBuildMenu.cardFilterFocusPlan(color, {
-        action: sourceElement?.dataset?.action,
-        cardFilter: sourceElement?.dataset?.cardFilter,
-    });
-    const transition = buildMenuFilterController.set(color);
-    if (transition.shouldRender) renderBuildMenu();
-    restoreCardFilterFocus(focusPlan);
+    return buildMenuRuntime.setCardFilter(color, sourceElement);
 }
 
 function bcSelectCard(btn, inputId) {
@@ -1953,6 +1813,20 @@ const buildMarketController = UiBuildMenu.createMarketController({
     isHumanTurn: isCurrentHumanUiTurn,
     allowedActions: currentUiAllowedActions,
 });
+const buildMenuRuntime = UiBuildMenuRuntime.create({
+    document,
+    market: buildMarketController,
+    filter: buildMenuFilterController,
+    getGame: () => uiGameRuntimeSnapshot().game,
+    getCardBoard: () => typeof CardBoardField !== 'undefined' ? CardBoardField : null,
+    isSmallScreen: () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+        window.matchMedia('(max-width: 480px)').matches,
+    getShortcutView: currentBuildShortcutView,
+    canRestoreActionFocus: () => uiOnlineRuntimeSnapshot().isReplaying !== true && isCurrentHumanUiTurn(),
+    buildHtml: buildBuildMenuHtml,
+    isDisabled: uiDisabledState,
+    focusGame: () => UiScreenFocus.focusGame(document),
+});
 const modalRuntimeController = UiModalPolicy.createRuntimeController();
 
 const MODAL_INERT_ROOT_IDS = UiModalPolicy.inertRootIds;
@@ -2117,7 +1991,7 @@ function setAppInertForModal(enabled) {
 }
 
 function resetAccessibleModalRuntimeState() {
-    buildActionFocusController.reset();
+    buildMenuRuntime.resetFocus();
     diceChoiceFocusController.reset();
     diceResultAnnouncementController.reset();
     pendingModalFocusController.reset();

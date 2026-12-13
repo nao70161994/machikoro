@@ -120,7 +120,19 @@ function normalizeStoredSettings(values, normalizeName) {
     });
 }
 
+// Only local preferences belong in a portable backup. Keep the list explicit
+// so adding a storage field never implicitly exports credentials or room data.
+const backupKeys = Object.freeze([
+    'selectedCount', 'playerSettings', 'cpuSpeed',
+    'tutorialEnabled', 'tutorialLevel',
+    'accessibilityFontScale', 'accessibilityReducedMotion',
+    'accessibilityHighContrast', 'accessibilityHaptics', 'soundVolume',
+    'hapticTurnEnabled', 'hapticDiceEnabled', 'hapticBuildEnabled', 'hapticWinEnabled',
+    'soundDiceEnabled', 'soundCoinEnabled', 'soundBuildEnabled', 'soundWinEnabled', 'musicEnabled',
+]);
+
 const StorageSettings = Object.freeze({
+    backupKeys,
     normalizePlayerCount,
     normalizePlayerSettings,
     normalizeTutorialEnabled,

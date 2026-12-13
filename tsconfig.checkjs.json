@@ -161,6 +161,7 @@
     "js/plazaField.js",
     "js/uiInputPolicy.js",
     "js/uiBuildMenu.js",
+    "js/uiBuildMenuRuntime.js",
     "js/uiCompactMarket.js",
     "js/uiCardBoard.js",
     "js/cardBoardTransfers.js",

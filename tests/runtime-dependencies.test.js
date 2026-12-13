@@ -40,6 +40,7 @@ const prerequisites = {
     'js/Player.js': ['js/Card.js'],
     'js/RLCPU.js': ['js/CPU.js', 'js/cpuBuildExecution.js', 'js/cpuLegalMoves.js', 'js/cpuSimulation.js'],
     'js/RLModelPortfolio.js': ['js/rlModelCatalog.js'],
+    'js/appBackup.js': ['js/storageSettings.js'],
     'js/appShell.js': [
         'js/actionUiRegistry.js',
         'js/appShellClientReportingRuntime.js',
@@ -282,6 +283,7 @@ const prerequisites = {
         'js/onlineRuntimeState.js',
         'js/plazaField.js',
         'js/uiBuildMenu.js',
+        'js/uiBuildMenuRuntime.js',
         'js/uiCardDetail.js',
         'js/uiCardOrder.js',
         'js/uiCardSelect.js',
@@ -315,6 +317,7 @@ const prerequisites = {
         'js/uiWinnerEffects.js',
     ],
     'js/uiCardBoard.js': ['js/uiCompactMarket.js'],
+    'js/uiBuildMenuRuntime.js': ['js/uiBuildMenu.js', 'js/uiMarketTarget.js'],
     'js/uiCompactMarket.js': ['js/uiBuildMenu.js'],
     'js/uiDiceDisplay.js': ['js/cardBoardActivationTags.js'],
     'js/uiGameStatusEffects.js': ['js/uiGameStatusView.js'],
@@ -555,7 +558,7 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/clientStorage.js', 'js/stats.js'],
             ['js/uiStatsView.js', 'js/stats.js'],
             ['js/appDiagnostics.js', 'js/main.js'],
-            ['js/appBackup.js', 'js/main.js'],
+            ['js/storageSettings.js', 'js/appBackup.js', 'js/main.js'],
             ['js/gameSetupPresets.js', 'js/main.js'],
             ['js/roomQrCode.js', 'js/online.js'],
             ['js/undoPreview.js', 'js/storage.js'],
@@ -565,7 +568,8 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/uiCardOrder.js', 'js/ui.js'],
             ['js/uiPlayerDisplay.js', 'js/ui.js'],
             ['js/uiInputPolicy.js', 'js/ui.js'],
-            ['js/uiBuildMenu.js', 'js/ui.js'],
+            ['js/uiBuildMenu.js', 'js/uiBuildMenuRuntime.js', 'js/ui.js'],
+            ['js/uiMarketTarget.js', 'js/uiBuildMenuRuntime.js'],
             ['js/uiPendingMenu.js', 'js/ui.js'],
             ['js/uiPendingEffects.js', 'js/ui.js'],
             ['js/uiCardDetail.js', 'js/ui.js'],
@@ -648,14 +652,15 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/clientStorage.js', 'js/stats.js'],
             ['js/uiStatsView.js', 'js/stats.js'],
         ]],
-        ['tests/ui.test.js', [
+        ['tests/helpers/ui-runtime.js', [
             ['js/Card.js', 'js/Player.js', 'js/gameSelectionState.js', 'js/ui.js'],
             ['js/clientStorage.js', 'js/ui.js'],
             ['js/uiLogDisplay.js', 'js/uiLogHighlightEffects.js', 'js/ui.js'],
             ['js/uiCardOrder.js', 'js/ui.js'],
             ['js/uiPlayerDisplay.js', 'js/ui.js'],
             ['js/uiInputPolicy.js', 'js/ui.js'],
-            ['js/uiBuildMenu.js', 'js/ui.js'],
+            ['js/uiBuildMenu.js', 'js/uiBuildMenuRuntime.js', 'js/ui.js'],
+            ['js/uiMarketTarget.js', 'js/uiBuildMenuRuntime.js'],
             ['js/uiPendingMenu.js', 'js/ui.js'],
             ['js/uiPendingEffects.js', 'js/ui.js'],
             ['js/uiCardDetail.js', 'js/ui.js'],
@@ -730,6 +735,7 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/onlineRetryPolicy.js', 'js/online.js'],
         ]],
         ['tests/release-e2e.test.js', [
+            ['js/uiMarketTarget.js', 'js/uiBuildMenu.js', 'js/uiBuildMenuRuntime.js', 'js/ui.js'],
             ['js/Card.js', 'js/Player.js', 'js/gameSelectionState.js', 'js/ui.js'],
             ['js/actionContract.js', 'js/actionUiRegistry.js'],
             ['js/clientStorage.js', 'js/ui.js'],
@@ -777,7 +783,13 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/uiRuntimeSnapshot.js', 'js/ui.js'],
             ['js/uiRenderRuntime.js', 'js/ui.js'],
         ]],
-        ['tests/main.test.js', [
+        ['tests/storage.test.js', [
+            ['js/uiRangeControl.js', 'js/storage.js'],
+            ['js/uiPlayerCount.js', 'js/storage.js'],
+            ['js/storageSettings.js', 'js/storage.js'],
+        ]],
+        ['tests/helpers/main-runtime.js', [
+            ['js/storageSettings.js', 'js/appBackup.js', 'js/main.js'],
             ['js/actionContract.js', 'js/actionUiRegistry.js'],
             ['js/gameEngineAuthority.js', 'js/gameEngineClientShadow.js', 'js/localGameEngineRuntime.js', 'js/main.js'],
             ['js/clientStorage.js', 'js/appShellStorage.js'],
@@ -817,7 +829,6 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/localActionPolicy.js', 'js/mainHumanActionRuntime.js', 'js/main.js'],
             ['js/uiEventDelegation.js', 'js/mainUiEventRuntime.js', 'js/main.js'],
             ['js/uiRangeControl.js', 'js/mainUiEventRuntime.js', 'js/main.js'],
-            ['js/uiRangeControl.js', 'js/storage.js'],
             ['js/citySkyline.js', 'js/main.js'],
         ]]
     ];
