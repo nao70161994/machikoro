@@ -20,7 +20,7 @@ async function compareWithServer(server, room, pages) {
         await expect.poll(() => page.evaluate(() => {
             const { log, reviewSummary, ...state } = GameSnapshot.serializeGameState(
                 GameRuntimeState.runtime.snapshot().game, SHOP_STOCK);
-            return { state, seq: _lastAppliedOnlineActionSeq() };
+            return { state, seq: _onlineActionSequenceController.snapshot() };
         })).toEqual(canonical);
     }
     return canonical;
@@ -76,6 +76,9 @@ for (const count of [2, 4]) {
             for (const page of pages) {
                 await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
             }
+            const assignedSeats = () => Promise.all(pages.map(page => page.evaluate(() => onlineSessionSnapshot().myPlayerIndex)));
+            const originalSeats = await assignedSeats();
+            expect(new Set(originalSeats).size).toBe(count);
             const rolled = await compareWithServer(server, room, pages);
             expect(rolled.seq).toBe(1);
             if (count === 2) {
@@ -96,6 +99,10 @@ for (const count of [2, 4]) {
                 expect(await host.evaluate(() => onlineSessionSnapshot().isRoomHost)).toBe(false);
             }
             expect(await compareWithServer(server, room, pages)).toEqual(rolled);
+            expect(await assignedSeats()).toEqual(originalSeats);
+            const market = active.locator('#cardboardMarketDialog');
+            if (!await market.isVisible()) await active.locator('#cardboardPurchaseMarket').click();
+            await expect(market).toBeVisible();
             await active.locator('#cardboardMarketLandmarksTab').click();
             await active.locator('#cardboardMarketDialog [data-action="buildLandmark"][data-landmark-name="駅"]').click();
             if (await active.locator('#confirmModal').isVisible()) await active.locator('#confirmOkBtn').click();
