@@ -102,6 +102,27 @@ runTest('tutorial messageは全選択phaseの既存案内を維持する', () =>
     }
 });
 
+runTest('駅のガイドは1個でも相手のカフェに支払う出目があることを考慮する', () => {
+    const runtime = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new runtime.GameManager(2);
+    game.currentPlayerIndex = 0;
+    game.players.forEach((player, index) => {
+        player.cards = [runtime.createCardByName(index ? 'カフェ' : '麦畑')];
+        player.coins = 3;
+    });
+    game.currentPlayer().landmarks['駅'] = true;
+    game.rollDice();
+    assert.strictEqual(game.phase, PHASES.SELECT_DICE);
+    for (const tutorialLevel of ['beginner', 'advanced']) {
+        const { body } = UiTutorial.getMessage({ ...makeOptions({ tutorialLevel }), game });
+        assert.match(body, /1個.*1〜6.*2個.*2〜12/);
+        assert.match(body, /相手の赤い施設/);
+        assert.doesNotMatch(body, /安全|赤カード帯にも入りやすく/);
+    }
+    game.selectDiceCount(false, 3);
+    assert.deepStrictEqual(Array.from(game.players, player => player.coins), [2, 4]);
+});
+
 runTest('tutorial messageはCPUと各pending種別を既存優先順で案内する', () => {
     const cpu = UiTutorial.getMessage(makeOptions({ currentCpuPlayerAt() { return {}; } }));
     assert.deepStrictEqual(cpu.tags, ['CPUターン']);

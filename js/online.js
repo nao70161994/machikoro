@@ -1428,6 +1428,9 @@ function _runOnlineSocketConnectEffects() {
 }
 
 function _runOnlineSocketDisconnectEffects() {
+    if (onlineDomEffects.canDeclineRematch()) {
+        onlineDomEffects.setRematchStatusText('接続が切れたため再戦の提案は終了しました。', false);
+    }
     return onlineConnectionLifecycle.disconnect();
 }
 
@@ -2447,7 +2450,7 @@ function _createOnlineSessionNotices(socket) {
         render: () => onlineClientEffects.render(),
         systemLog: message => onlineGameRuntimeSnapshot().game?.addLog(LOG_TYPES.SYSTEM, message),
         receiveReaction: (kind, seat, name) => onlineDomEffects.receiveTableReaction(kind, seat, name),
-        setRematchStatus: message => onlineDomEffects.setRematchStatusText(message),
+        setRematchStatus: onlineDomEffects.setRematchStatusText,
     });
 }
 
@@ -2604,7 +2607,7 @@ const onlineRematchErrors = Object.freeze({
 
 function handleAppError(msg) {
     if (typeof msg === 'string' && Object.prototype.hasOwnProperty.call(onlineRematchErrors, msg)) {
-        onlineDomEffects.setRematchStatusText(onlineRematchErrors[msg]);
+        onlineDomEffects.setRematchStatusText(onlineRematchErrors[msg], false);
         return;
     }
     return getOnlineAppErrorRuntime().handleAppError(msg);
@@ -2925,12 +2928,13 @@ function sendOnlineRematchVote(approved) {
     const session = onlineSessionSnapshot();
     if (!UiWinner.gameOriginRuntime.wasOnline()) return false;
     if (!session.socket || session.socket.connected === false) {
-        onlineDomEffects.setRematchStatusText('接続が切れているため再戦の回答を送信できません。');
+        onlineDomEffects.setRematchStatusText('接続が切れているため再戦の回答を送信できません。', false);
         return false;
     }
+    if (!approved && !onlineDomEffects.canDeclineRematch()) return false;
     onlineDomEffects.setRematchStatusText(approved
         ? '再戦の同意を送信しました。全員の同意を待っています。'
-        : 'オンライン再戦を辞退しました。');
+        : '再戦を断る回答を送信中です。');
     onlineSocketEffects.requestOnlineRematch({ approved }, session.socket);
     return true;
 }

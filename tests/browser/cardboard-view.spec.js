@@ -2717,3 +2717,24 @@ test('カード卓はブラウザーの拡大・履歴移動キーを奪わずSh
     expect(result.after).toEqual(result.before);
     expect(result.shifted).toBe(false);
 });
+
+test('駅のガイドで出目と相手の赤い施設を確認して選択に戻れる', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await prepare(page, { width: 320, height: 844 });
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.currentPlayer().landmarks[LANDMARK_NAMES.STATION] = true;
+        setTutorialEnabled(true);
+        game.rollDice();
+        render();
+    });
+    const guide = page.locator('#tutorialBox .plaza-guide-disclosure');
+    for (const level of ['beginner', 'advanced']) {
+        await page.evaluate(value => onChangeTutorialLevel(value), level);
+        if (!await guide.evaluate(element => element.open)) await guide.locator('summary').click();
+        await expect(guide).toContainText('相手の赤い施設');
+        await expect(guide).toContainText('2〜12');
+        await page.screenshot({ path: testInfo.outputPath(`station-${level}.png`) });
+        await guide.locator('summary').click();
+        await expect(page.locator('#diceChoose button:enabled').first()).toBeInViewport();
+    }
+});

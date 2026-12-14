@@ -59,12 +59,19 @@ const UiWinnerEffects = (() => {
                 previousHtml = html;
                 return;
             }
+            const focused = firstPresentation ? '' : document.activeElement?.id;
             const vote = firstPresentation ? '' : document.getElementById('winnerRematchStatus')?.textContent;
+            const voting = !firstPresentation && document.getElementById('winnerDeclineButton')?.hidden === false;
             status.innerHTML = html;
             previousHtml = html;
             previousScreen = status.firstElementChild;
             const rematch = document.getElementById('winnerRematchStatus');
             if (rematch) rematch.textContent = vote || '';
+            const decline = document.getElementById('winnerDeclineButton');
+            if (decline) decline.hidden = !voting;
+            if (focused === 'winnerRematchButton' || (voting && focused === 'winnerDeclineButton')) {
+                document.getElementById(focused)?.focus({ preventScroll: true });
+            }
         }
 
         function announceWinner(text) {

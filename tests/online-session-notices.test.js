@@ -96,3 +96,24 @@ runTest('別世代の署名通知と交換済みsocketの遅延通知を反映�
     for (const handler of Object.values(notices)) handler(payload);
     assert.deepStrictEqual(calls, []);
 });
+
+runTest('再戦投票の期限と終了理由を表示し、旧接続からの通知を無視する', () => {
+    const { ONLINE_REMATCH_TIMEOUT_MS } = require('../server/onlineRematchRuntime');
+    const { session, notices, calls } = createHarness();
+    notices.rematchStatus({ state: 'voting', votes: 1, required: 4 });
+    const [, text, voting] = calls.pop();
+    assert.ok(text.includes('1/4') && text.includes(`提案から${ONLINE_REMATCH_TIMEOUT_MS / 1000}秒`));
+    assert.strictEqual(voting, true);
+    for (const [reason, pattern] of [
+        ['timeout', /時間切れ/], ['player-disconnected', /接続/],
+        ['rejected', /見送り/], ['start-failed', /開始できません/], ['other', /成立しません/],
+    ]) {
+        notices.rematchStatus({ state: 'cancelled', reason });
+        const [, message, active] = calls.pop();
+        assert.match(message, pattern);
+        assert.strictEqual(active, false);
+    }
+    session.socket = {};
+    notices.rematchStatus({ state: 'voting', votes: 2, required: 4 });
+    assert.deepStrictEqual(calls, []);
+});

@@ -41,7 +41,7 @@ const UiTutorial = (() => {
         }
         if (isCPUTurn) return { title: `${levelText}ガイド`, body: `${currentName}はCPUです。処理が終わるまで待ちます。ログで収入差を確認してください。`, tags: ['CPUターン'] };
         if (game.phase === phases.ROLL) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "サイコロ前です。自分の発動帯と相手の赤カード帯を見て、今回は安全重視か上振れ狙いかを決めます。" : "サイコロを振って収入処理を開始します。赤・青・緑・紫の順に効果が解決されます。", tags: ['サイコロ前', `所持 ${current.coins}コイン`] };
-        if (game.phase === phases.SELECT_DICE) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "駅の選択です。2個は高コスト緑や港・遊園地と相性が良い一方、赤カード帯にも入りやすくなります。" : "駅の効果です。1個なら安全、2個なら高い出目や港・遊園地を狙えます。", tags: ['駅', '1個/2個選択'] };
+        if (game.phase === phases.SELECT_DICE) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "駅の選択です。1個は1〜6が等確率、2個は合計2〜12で7が最多です。自分の施設と相手の赤い施設の出目を比べましょう。" : "駅の効果です。1個なら1〜6、2個なら合計2〜12です。相手の赤い施設が発動する出目にも注意しましょう。", tags: ['駅', '1個/2個選択'] };
         if (game.phase === phases.REROLL_CONFIRM) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? `電波塔です。現在 ${game.lastDiceResult}。自分の緑紫発動と相手の赤発動の損得差で判断します。` : `電波塔の効果です。現在の出目 ${game.lastDiceResult} を使うか、振り直すか決めてください。`, tags: ['電波塔', `現在 ${game.lastDiceResult}`] };
         if (game.phase === phases.HARBOR_CHOICE) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? `港の選択です。合計 ${game.lastDiceResult} を ${game.lastDiceResult + 2} に寄せることで、発動する青緑赤の帯がどう変わるか確認します。` : `港の効果です。合計 ${game.lastDiceResult} に +2 して有利な発動帯へ寄せられるか確認してください。`, tags: ['港', `候補 ${game.lastDiceResult}/${game.lastDiceResult + 2}`] };
         const next = typeof game.pendingActions === 'function' ? game.pendingActions()[0] : null;

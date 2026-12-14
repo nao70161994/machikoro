@@ -19,6 +19,7 @@ const OnlineDomEffects = (() => {
         rlStatus: 'onlineRlModelStatus',
         setupCountSummary: 'onlineSetupCountSummary',
         rematchStatus: 'winnerRematchStatus',
+        rematchDecline: 'winnerDeclineButton',
         roomId: 'roomIdInput',
         status: 'onlineStatus',
         titleScreen: 'titleScreen',
@@ -322,7 +323,15 @@ const OnlineDomEffects = (() => {
             setGameStatusText,
             setStatusHtml: value => setHtml(ids.status, value),
             setLobbyStatusText,
-            setRematchStatusText: message => setText(ids.rematchStatus, message) || setStatusText(message),
+            canDeclineRematch: () => element(ids.rematchDecline)?.hidden === false,
+            setRematchStatusText(message, voting) {
+                const decline = element(ids.rematchDecline);
+                if (decline && typeof voting === 'boolean') {
+                    if (!voting && getDocument()?.activeElement === decline) focus('winnerRematchButton');
+                    decline.hidden = !voting;
+                }
+                return setText(ids.rematchStatus, message) || setStatusText(message);
+            },
             setStatusText,
             setText,
             showGame,

@@ -69,3 +69,26 @@ runTest('winner effectsは不完全なeffect配線をDOM変更前に拒否する
     assert.ok(Object.isFrozen(UiWinnerEffects));
     assert.ok(Object.isFrozen(UiWinnerEffects.REQUIRED_EFFECTS));
 });
+
+runTest('勝利画面の差し替えで再戦の提案を保ち、次の対戦へ引き継がない', () => {
+    const doc = { getElementById: id => elements[id] };
+    const elements = { status: { classList: { add() {} }, set innerHTML(value) {
+        doc.activeElement = null;
+        elements.winnerRematchStatus = { textContent: '' };
+        elements.winnerDeclineButton = {
+            id: 'winnerDeclineButton', hidden: true, focus() { doc.activeElement = this; },
+        };
+    } } };
+    const dom = UiWinnerEffects.createDomEffects(doc, () => false);
+    dom.setStatusHtml('first', true);
+    elements.winnerRematchStatus.textContent = '1/2';
+    elements.winnerDeclineButton.hidden = false;
+    elements.winnerDeclineButton.focus();
+    dom.setStatusHtml('theme change');
+    assert.strictEqual(doc.activeElement, elements.winnerDeclineButton);
+    assert.strictEqual(elements.winnerRematchStatus.textContent, '1/2');
+    assert.strictEqual(elements.winnerDeclineButton.hidden, false);
+    dom.setStatusHtml('next', true);
+    assert.strictEqual(elements.winnerRematchStatus.textContent, '');
+    assert.strictEqual(elements.winnerDeclineButton.hidden, true);
+});

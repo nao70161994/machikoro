@@ -185,8 +185,16 @@ runTest('再戦の拒否と切断は結果画面の同意待ちを置き換え�
     const rt = loadOnlineRuntime();
     rt.UiWinner = { gameOriginRuntime: { wasOnline: () => true } };
     const status = rt.document.getElementById('winnerRematchStatus');
-    const socket = { connected: true, emit() {} };
+    const votes = [];
+    const socket = { connected: true, emit: (event, payload) => votes.push([event, payload.approved]) };
     rt.setOnlineState({ socket, isOnlineGame: true });
+    const decline = rt.document.getElementById('winnerDeclineButton');
+    decline.hidden = true;
+    assert.strictEqual(rt.declineOnlineRematch(), false);
+    assert.deepStrictEqual(votes, []);
+    decline.hidden = false;
+    assert.strictEqual(rt.declineOnlineRematch(), true);
+    assert.deepStrictEqual(votes, [['requestOnlineRematch', false]]);
     for (const [code, reason] of [
         ['REMATCH_PLAYERS_MISSING', /接続していない参加者/],
         ['REMATCH_UNAVAILABLE', /再戦できません/],
