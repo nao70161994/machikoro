@@ -59,3 +59,61 @@ test('生成した施設画像はSW保存後にオフライン再起動でも全
         await context.close();
     }
 });
+
+test('対局中のSW更新をキーで適用してオフライン再読込後に手番と在庫を復元する', async ({ browser }, testInfo) => {
+    test.setTimeout(180000);
+    const context = await browser.newContext({
+        serviceWorkers: 'allow', viewport: { width: 390, height: 844 }, reducedMotion: 'reduce',
+    });
+    try {
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.addInitScript(() => {
+            localStorage.setItem('machikoroDesignTheme', 'cardboard');
+            sessionStorage.setItem('testBoots', String(Number(sessionStorage.getItem('testBoots')) + 1));
+        });
+        await page.goto('/');
+        await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        const snapshot = () => page.evaluate(() => {
+            const game = GameRuntimeState.runtime.snapshot().game;
+            const { players, currentPlayerIndex, phase, turnCount, shopStock } = GameSnapshot.serializeGameState(game, SHOP_STOCK);
+            return { players, currentPlayerIndex, phase, turnCount, shopStock };
+        });
+        await page.evaluate(() => {
+            startGameNow(2, [{ type: 'human', name: '更新前' }, { type: 'human', name: '再開後' }]);
+            acceptHotseatHandoff();
+            const game = GameRuntimeState.runtime.snapshot().game;
+            game.currentPlayer().coins = 17;
+            render();
+            saveGameState();
+        });
+        const before = await snapshot();
+        await page.evaluate(async () => {
+            // A different URL triggers a real second installation without deploying another build.
+            await caches.open('machikoro-test-obsolete');
+            await navigator.serviceWorker.register('/sw.js?upgrade-test=1');
+        });
+        const update = page.locator('#pwaUpdateBtn');
+        await expect(update).toBeVisible({ timeout: 60000 });
+        await expect(update).toHaveAccessibleName('今すぐ更新');
+        await expect(page.locator('#gameScreen')).toBeVisible();
+        await update.focus();
+        await expect(update).toBeFocused();
+        await page.screenshot({ path: testInfo.outputPath('waiting-update.png'), scale: 'css' });
+        expect(await snapshot()).toEqual(before);
+        await context.setOffline(true);
+        await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
+        await expect(page.locator('#btnResume')).toBeVisible();
+        expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toContain('upgrade-test=1');
+        expect(await page.evaluate(() => caches.keys())).not.toContain('machikoro-test-obsolete');
+        await page.locator('#btnResume').press('Enter');
+        await expect(page.locator('#gameScreen')).toBeVisible();
+        expect(await snapshot()).toEqual(before);
+        expect(await page.evaluate(() => sessionStorage.getItem('testBoots'))).toBe('2');
+        expect(errors).toEqual([]);
+    } finally {
+        await context.close();
+    }
+});
