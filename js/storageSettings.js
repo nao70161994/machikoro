@@ -13,6 +13,15 @@ function isPlayerSettingsList(value) {
             setting[key] == null || typeof setting[key] === 'string'));
 }
 
+// Persist the selected strategy, never an automatic assignment from a previous game.
+function manualModelSelection(setting) {
+    if (setting?.type !== 'cpu' || setting.difficulty !== 'rl' ||
+            setting.rlModelSelection !== 'manual') return {};
+    const id = setting.rlModelId || setting.modelId;
+    return typeof id === 'string' && id.trim()
+        ? { rlModelId: id.trim(), rlModelSelection: 'manual' } : {};
+}
+
 function normalizePlayerSettings(value, selectedCount, normalizeName) {
     if (!value) return null;
     // Ignore only the damaged preference when reading legacy local data.
@@ -26,6 +35,7 @@ function normalizePlayerSettings(value, selectedCount, normalizeName) {
         type: setting.type === 'cpu' ? 'cpu' : 'human',
         difficulty: setting.difficulty || 'normal',
         name: nameNormalizer(setting.name, index),
+        ...manualModelSelection(setting),
     }));
 }
 
@@ -144,6 +154,7 @@ const preferenceKeys = Object.freeze([
 
 const StorageSettings = Object.freeze({
     preferenceKeys,
+    manualModelSelection,
     normalizePlayerCount,
     isPlayerSettingsList,
     normalizePlayerSettings,

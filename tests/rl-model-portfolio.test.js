@@ -1,27 +1,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const { loadPortfolio } = require('./helpers/rl-model-portfolio');
 const { webcrypto } = require('crypto');
-const { loadScript, runTest } = require('./helpers/test-utils');
-
-function loadPortfolio(overrides = {}) {
-    const context = Object.assign({ console, Math: Object.create(Math) }, overrides);
-    if (!context.RLCPU) {
-        context.RLCPU = class FakeRLCPU {
-            constructor(modelData) { this.modelData = modelData; }
-            static validateModelData(modelData) { return modelData; }
-        };
-    }
-    vm.createContext(context);
-    loadScript(context, 'js/rlModelCatalog.js');
-    loadScript(context, 'js/RLModelPortfolio.js');
-    vm.runInContext(
-        'this.RLModelCatalog = RLModelCatalog; this.RLModelPortfolio = RLModelPortfolio; this.RL_MODEL_PORTFOLIO = RL_MODEL_PORTFOLIO;',
-        context
-    );
-    return context;
-}
+const { runTest } = require('./helpers/test-utils');
 
 function repoPath(relativePath) {
     return path.join(__dirname, '..', relativePath);

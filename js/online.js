@@ -308,6 +308,8 @@ function renderOnlinePlayerSettings() {
         replaceSettings: settings => onlineSetupStateController.replaceSettings(settings),
         setHtml: html => onlineDomEffects.setHtml(OnlineDomEffects.ids.playerSettings, html),
         getEligibleModels: count => onlineEligibleRlModels(count),
+        normalizeSetupModels: typeof RLModelPortfolio !== 'undefined'
+            ? RLModelPortfolio?.normalizeSetupModels : undefined,
         updateReadiness: () => updateOnlineRlModelReadinessUi(),
     });
 }

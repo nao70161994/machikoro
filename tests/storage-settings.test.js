@@ -143,3 +143,18 @@ runTest('破損した席設定はほかの保存設定の読み込みを中断�
         assert.strictEqual(result.selectedCount, 4);
     }
 });
+
+runTest('設定保存と読み込みはRLの手動指定だけを引き継ぎ自動選択を固定しない', () => {
+    const manual = { type: 'cpu', difficulty: 'rl', name: 'A', rlModelId: 'seed145', rlModelSelection: 'manual' };
+    const automatic = { ...manual, name: 'B', rlModelSelection: 'auto' };
+    const data = StorageSettings.serializeSettings({ selectedCount: 4, playerSettings: [manual, automatic] });
+    const saved = StorageSettings.normalizeStoredSettings(data);
+    assert.deepStrictEqual(saved.playerSettings[0], manual);
+    assert.deepStrictEqual(saved.playerSettings[1], { type: 'cpu', difficulty: 'rl', name: 'B' });
+    const legacy = StorageSettings.normalizePlayerSettings(JSON.stringify([
+        { ...manual, modelId: 'seed145', rlModelId: undefined },
+        { ...manual, rlModelId: {} },
+    ]), 2);
+    assert.deepStrictEqual(legacy[0], manual);
+    assert.deepStrictEqual(legacy[1], { type: 'cpu', difficulty: 'rl', name: 'A' });
+});

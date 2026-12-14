@@ -3815,3 +3815,38 @@ runTest('再戦直後の再接続は旧試合の履歴を提案せず新世代�
     assert.strictEqual(rt.getSocketEmits().at(-1).payload.gameGeneration, 1);
     assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineSession')).gameGeneration, 1);
 });
+
+runTest('オンラインの人数変更は適用不能なRLモデルを解除し、新しい人数で割り当てたIDだけを送る', async () => {
+    const { RLModelPortfolio: portfolio } = require('./helpers/rl-model-portfolio').loadPortfolio();
+    const runtime = loadOnlineRuntime();
+    runtime.RLModelPortfolio = {
+        ...portfolio,
+        preloadSelectedModels: () => Promise.resolve([]),
+        selectedLoadState: () => ({ status: 'ready', ready: 1, total: 1, errors: [] }),
+    };
+    runtime.document.getElementById('playerNameInput').value = 'Alice';
+    runtime.document.getElementById('onlineCpuSpeed').value = '1500';
+    runtime.setOnlineSelectedCount(2);
+    runtime.setOnlinePlayerSettings([{ type: 'human' }, { type: 'cpu', difficulty: 'rl' }]);
+    runtime.renderOnlinePlayerSettings();
+    const seat = () => vm.runInContext('onlineSetupStateController.snapshot().playerSettings[1]', runtime);
+    assert.ok(portfolio.modelById(seat().rlModelId, 2));
+    runtime.changeOnlineCount(1);
+    const common = portfolio.modelById('seed103', 3).id;
+    assert.ok(portfolio.modelById(seat().rlModelId, 3));
+    runtime.onChangeOnlineRlModel(1, common);
+    runtime.changeOnlineCount(1);
+    assert.strictEqual(seat().rlModelSelection, 'manual');
+    assert.strictEqual(seat().rlModelId, common);
+    const fourOnly = portfolio.modelById('seed145', 4).id;
+    runtime.onChangeOnlineRlModel(1, fourOnly);
+    assert.strictEqual(seat().rlModelId, fourOnly);
+    runtime.changeOnlineCount(-1);
+    assert.strictEqual(seat().rlModelSelection, 'auto');
+    assert.ok(portfolio.modelById(seat().rlModelId, 3));
+    runtime.showCreateRoom();
+    await Promise.resolve();
+    const emitted = runtime.getSocketEmits().filter(event => event.name === 'createRoom').pop();
+    assert.ok(emitted);
+    assert.strictEqual(emitted.payload.playerSettings[1].rlModelId, seat().rlModelId);
+});

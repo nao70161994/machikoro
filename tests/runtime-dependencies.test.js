@@ -41,6 +41,7 @@ const prerequisites = {
     'js/RLCPU.js': ['js/CPU.js', 'js/cpuBuildExecution.js', 'js/cpuLegalMoves.js', 'js/cpuSimulation.js'],
     'js/RLModelPortfolio.js': ['js/rlModelCatalog.js'],
     'js/appBackup.js': ['js/storageSettings.js'],
+    'js/gameSetupPresets.js': ['js/storageSettings.js'],
     'js/appShell.js': [
         'js/actionUiRegistry.js',
         'js/appShellClientReportingRuntime.js',
@@ -559,7 +560,7 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/uiStatsView.js', 'js/stats.js'],
             ['js/appDiagnostics.js', 'js/main.js'],
             ['js/storageSettings.js', 'js/appBackup.js', 'js/main.js'],
-            ['js/gameSetupPresets.js', 'js/main.js'],
+            ['js/storageSettings.js', 'js/gameSetupPresets.js', 'js/main.js'],
             ['js/roomQrCode.js', 'js/online.js'],
             ['js/undoPreview.js', 'js/storage.js'],
             ['js/uiTurnPrivacy.js', 'js/ui.js'],
@@ -789,6 +790,7 @@ runTest('主要runtimeは抽出moduleをconsumerより先に読み込む', () =>
             ['js/storageSettings.js', 'js/storage.js'],
         ]],
         ['tests/helpers/main-runtime.js', [
+            ['js/storageSettings.js', 'js/gameSetupPresets.js', 'js/main.js'],
             ['js/storageSettings.js', 'js/appBackup.js', 'js/main.js'],
             ['js/actionContract.js', 'js/actionUiRegistry.js'],
             ['js/gameEngineAuthority.js', 'js/gameEngineClientShadow.js', 'js/localGameEngineRuntime.js', 'js/main.js'],

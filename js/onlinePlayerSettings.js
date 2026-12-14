@@ -51,7 +51,8 @@ const OnlinePlayerSettings = (() => {
 
     function renderSettings(options = {}) {
         const state = options.getState();
-        const settings = normalizeSettings(state.playerSettings, state.selectedCount);
+        const players = normalizeSettings(state.playerSettings, state.selectedCount);
+        const settings = options.normalizeSetupModels?.(players, state.selectedCount) ?? players;
         options.replaceSettings(settings);
         options.setHtml(buildSettingsHtml(
             settings,
