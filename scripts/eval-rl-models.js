@@ -16,6 +16,7 @@ const {
     parseList,
     parseRlOpponents,
 } = require('./cli-args.js');
+const { assertSafeRunLabel, browserPathForRunLabel } = require('./resolve-rl-model-path.js');
 const { loadRegistry } = require('./validate-rl-registry.js');
 const { makeGameRuntimeLoader } = require('../server/gameRuntimeLoader.js');
 
@@ -120,26 +121,13 @@ function defaultRegistryModelIds(registry, args = {}) {
         .map(model => model.id);
 }
 
-function assertSafeRunLabel(runLabel) {
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(runLabel || '') || String(runLabel).includes('..')) {
-        throw new Error(`unsafe run-label: ${runLabel}`);
-    }
-    return runLabel;
-}
-
-function browserPathForRunLabel(runLabel, rank = 1) {
-    const safeRunLabel = assertSafeRunLabel(runLabel);
-    const fileName = rank === 1 ? 'best_model.browser.json' : `best_model.top${rank}.browser.json`;
-    return path.join('models', 'rl_model', 'runs', safeRunLabel, fileName);
-}
-
 function modelIdForPath(modelPath) {
     const parsed = path.parse(modelPath);
     const segments = path.normalize(modelPath).split(path.sep);
     const runsIndex = segments.lastIndexOf('runs');
     if (runsIndex >= 0 && runsIndex + 1 < segments.length) {
         const runLabel = segments[runsIndex + 1];
-        const rankMatch = parsed.name.match(/(?:best_)?model\.top([2-9][0-9]*)\.browser$/);
+        const rankMatch = parsed.name.match(/(?:best_)?model\.top([2-9]|[1-9][0-9]+)\.browser$/);
         return rankMatch ? `${runLabel}-top${rankMatch[1]}` : runLabel;
     }
     return parsed.name.replace(/\.browser$/, '') || modelPath;

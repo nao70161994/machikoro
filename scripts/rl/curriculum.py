@@ -9,7 +9,7 @@ from .action_selection import (
 )
 from .agent import RLAgent
 from .cards import CARD_INDEX, CARD_NAMES, NUM_CARDS
-from .encode import action_mask
+from .encode import action_mask, encode_for_agent as _encode_for_agent
 from .game_env import (
     ACT_BC_BASE, ACT_BC_SIZE, ACT_MOVER_BASE, ACT_PASS, ACT_TV_TARGET,
     MachikoroEnv, NUM_ACTIONS, PHASE_PENDING,
@@ -18,7 +18,6 @@ from .target_selection import (
     _apply_pending_target_choice, _pending_target_kind, _target_slot_mask,
     _train_target_imitation_step, masked_probabilities,
 )
-from .training import _encode_for_agent
 
 
 def _safe_ratio(value, total):

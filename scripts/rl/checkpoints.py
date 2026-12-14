@@ -7,38 +7,10 @@ import math
 import os
 import shutil
 import tempfile
-from contextlib import contextmanager
 
 from .export_model import export_checkpoint
 from .js_eval_metrics import _score_js_entries
-
-
-def _ensure_parent_dir(path):
-    directory = os.path.dirname(path)
-    if not directory or directory == os.path.sep:
-        return
-    cwd = os.path.abspath(os.getcwd())
-    abs_directory = os.path.abspath(directory)
-    try:
-        inside_cwd = os.path.commonpath([cwd, abs_directory]) == cwd
-    except ValueError:
-        inside_cwd = False
-    target_directory = os.path.relpath(abs_directory, cwd) if inside_cwd else directory
-    if target_directory and target_directory != "." and not os.path.isdir(target_directory):
-        os.makedirs(target_directory, exist_ok=True)
-
-
-@contextmanager
-def _atomic_output(destination):
-    """Replace one artifact only after its writer has closed the temporary file."""
-    _ensure_parent_dir(destination)
-    temporary_path = destination + ".tmp"
-    try:
-        yield temporary_path
-        os.replace(temporary_path, destination)
-    finally:
-        if os.path.exists(temporary_path):
-            os.remove(temporary_path)
+from .model_files import atomic_output as _atomic_output, ensure_parent_dir as _ensure_parent_dir
 
 
 def _fallback_checkpoint_score(wr_rnd, wr_normal, wr_strong, wr_expert):

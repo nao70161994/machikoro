@@ -56,6 +56,19 @@ def state_dim_for_player_count(player_count: int = 2) -> int:
     return STATE_DIM if int(player_count or 2) <= 2 else STATE_DIM_4P
 
 
+def encode_for_agent(env: MachikoroEnv, agent) -> np.ndarray:
+    """The checkpoint selects the encoder, including for 2-seat episodes of an MP run."""
+    player_count = len(env.players)
+    state_dim = getattr(agent, "state_dim", state_dim_for_player_count(player_count))
+    if state_dim == STATE_DIM_4P:
+        return encode_state_v2(env)
+    if state_dim == STATE_DIM:
+        if player_count > 2:
+            raise ValueError(f"2-player RLAgent state_dim={STATE_DIM} cannot encode {player_count} players")
+        return encode_state(env)
+    raise ValueError(f"unsupported RLAgent state_dim: {state_dim}")
+
+
 def state_schema_for_dim(state_dim: int) -> str:
     if int(state_dim) == STATE_DIM:
         return STATE_SCHEMA_2P_V1

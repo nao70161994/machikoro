@@ -8,19 +8,13 @@ import numpy as np
 
 from .action_selection import _greedy_action, select_training_action
 from .agent import RLAgent
-from .encode import STATE_DIM_4P, action_mask, encode_state, encode_state_v2, state_dim_for_player_count
+from .encode import action_mask, encode_for_agent as _encode_for_agent
 from .game_env import ACT_BC_BASE, ACT_BC_SIZE, MachikoroEnv
 from .rewards import (
     _accrue_interturn_rewards, _compute_shaped_reward, _compute_terminal_reward,
     _reward_shaping_defaults, _terminal_reward_defaults,
 )
 from .target_selection import _apply_pending_target_choice
-
-
-def _encode_for_agent(env: MachikoroEnv, agent: RLAgent) -> np.ndarray:
-    if getattr(agent, "state_dim", state_dim_for_player_count(len(env.players))) == STATE_DIM_4P:
-        return encode_state_v2(env)
-    return encode_state(env)
 
 
 def _new_episode():

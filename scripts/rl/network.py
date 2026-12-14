@@ -1,9 +1,8 @@
 # network.py - numpy のみで実装した方策＋価値ネットワーク（MLP）
 
-import os
-
 import numpy as np
 
+from .model_files import atomic_output
 from .cards import NUM_CARDS
 
 CHECKPOINT_SCHEMA_VERSION = 3
@@ -16,16 +15,6 @@ TARGET_HEADS = {
 
 class SchemaVersionError(ValueError):
     pass
-
-
-def _ensure_parent_dir(path: str):
-    directory = os.path.dirname(path)
-    if not directory or directory == os.path.sep:
-        return
-    abs_directory = os.path.abspath(directory)
-    if os.path.isdir(abs_directory):
-        return
-    os.makedirs(abs_directory, exist_ok=True)
 
 
 def relu(x):
@@ -331,7 +320,6 @@ class PolicyValueNet:
         return added
 
     def save(self, path: str):
-        _ensure_parent_dir(path)
         params = {
             "schema_version": np.array(CHECKPOINT_SCHEMA_VERSION, dtype=np.int64),
             "bc_skip_gate_version": np.array(self.bc_skip_gate_version, dtype=np.int64),
@@ -344,10 +332,10 @@ class PolicyValueNet:
             params[f"{prefix}_mb"] = layer.mb
             params[f"{prefix}_vb"] = layer.vb
             params[f"{prefix}_t"]  = np.array(layer.t, dtype=np.int64)
-        checkpoint_path = path + ".npz"
-        tmp_path = path + ".tmp.npz"
-        np.savez(tmp_path, **params)
-        os.replace(tmp_path, checkpoint_path)
+        with atomic_output(path + ".npz") as temporary_path:
+            # The open file prevents NumPy from adding another .npz suffix.
+            with open(temporary_path, "wb") as fh:
+                np.savez(fh, **params)
 
     def load(self, path: str):
         checkpoint_path = path + ".npz"

@@ -1,10 +1,9 @@
 const assert = require('assert');
-const { spawnSync } = require('child_process');
 const vm = require('vm');
 const { runTest, loadScripts } = require('./helpers/test-utils');
 
 const { loadCPURuntime } = require('./helpers/runtime-loaders');
-const { runPython } = require('./helpers/rl-python');
+const { runPython, loadPythonFixture } = require('./helpers/rl-python');
 
 function loadRLRuntime() {
     const context = loadCPURuntime();
@@ -144,72 +143,6 @@ function buildTargetHeadModel(context, stateDim, targetBiases = {}) {
         bias: targetBiases.mover || [0, 0, 0],
     };
     return model;
-}
-
-function loadPythonFixture(scenario) {
-    const result = spawnSync('python3', ['-m', 'scripts.rl.export_debug_fixture', '--scenario', scenario], {
-        cwd: process.cwd(),
-        encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-        throw new Error(`python fixture export failed: ${result.stderr || result.stdout}`);
-    }
-    return JSON.parse(result.stdout);
-}
-
-function loadPythonInferenceFixture(scenario) {
-    const result = spawnSync('python3', ['-m', 'scripts.rl.export_inference_fixture', '--scenario', scenario], {
-        cwd: process.cwd(),
-        encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-        throw new Error(`python inference fixture export failed: ${result.stderr || result.stdout}`);
-    }
-    return JSON.parse(result.stdout);
-}
-
-function loadPythonTransitionFixture(scenario) {
-    const result = spawnSync('python3', ['-m', 'scripts.rl.export_transition_fixture', '--scenario', scenario], {
-        cwd: process.cwd(),
-        encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-        throw new Error(`python transition fixture export failed: ${result.stderr || result.stdout}`);
-    }
-    return JSON.parse(result.stdout);
-}
-
-function loadPythonRollTransitionFixture(scenario) {
-    const result = spawnSync('python3', ['-m', 'scripts.rl.export_roll_transition_fixture', '--scenario', scenario], {
-        cwd: process.cwd(),
-        encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-        throw new Error(`python roll transition fixture export failed: ${result.stderr || result.stdout}`);
-    }
-    return JSON.parse(result.stdout);
-}
-
-function loadPythonPhaseTransitionFixture(scenario) {
-    const result = spawnSync('python3', ['-m', 'scripts.rl.export_phase_transition_fixture', '--scenario', scenario], {
-        cwd: process.cwd(),
-        encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-        throw new Error(`python phase transition fixture export failed: ${result.stderr || result.stdout}`);
-    }
-    return JSON.parse(result.stdout);
-}
-
-function loadPythonTraceFixture(scenario) {
-    const result = spawnSync('python3', ['-m', 'scripts.rl.export_trace_fixture', '--scenario', scenario], {
-        cwd: process.cwd(),
-        encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-        throw new Error(`python trace fixture export failed: ${result.stderr || result.stdout}`);
-    }
-    return JSON.parse(result.stdout);
 }
 
 function buildGameFromFixtureSetup(context, setup) {
@@ -726,7 +659,7 @@ runTest('RLCPU: 初期局面の encodeGameState は Python 側 encode_state と�
     const context = loadRLRuntime();
     vm.runInContext('this.CARDS = CARDS;', context);
     const { RLCPU, GameManager } = context;
-    const fixture = loadPythonFixture('initial');
+    const fixture = loadPythonFixture('debug', 'initial');
     const cpu = new RLCPU(buildParityModel(context));
     const game = new GameManager(2);
     const state = cpu.encodeGameState(game);
@@ -743,7 +676,7 @@ runTest('RLCPU: 初期局面の encodeGameState は Python 側 encode_state と�
 runTest('RLCPU: 初期局面の actionMask は Python 側 action_mask と一致する', () => {
     const context = loadRLRuntime();
     const { RLCPU, GameManager } = context;
-    const fixture = loadPythonFixture('initial');
+    const fixture = loadPythonFixture('debug', 'initial');
     const cpu = new RLCPU(buildParityModel(context));
     const game = new GameManager(2);
     const mask = cpu.actionMask(game);
@@ -755,7 +688,7 @@ runTest('RLCPU: 初期局面の actionMask は Python 側 action_mask と一致�
 runTest('RLCPU: 駅あり selectDice 局面の actionMask は Python 側 action_mask と一致する', () => {
     const context = loadRLRuntime();
     const { RLCPU, GameManager, LANDMARK_NAMES, GAME_PHASES } = context;
-    const fixture = loadPythonFixture('station_select_dice');
+    const fixture = loadPythonFixture('debug', 'station_select_dice');
     const cpu = new RLCPU(buildParityModel(context));
     const game = new GameManager(2);
     game.currentPlayer().landmarks[LANDMARK_NAMES.STATION] = true;
@@ -769,7 +702,7 @@ runTest('RLCPU: 駅あり selectDice 局面の actionMask は Python 側 action_
 runTest('RLCPU: 初期 build 局面の actionMask は Python 側 action_mask と一致する', () => {
     const context = loadRLRuntime();
     const { RLCPU, GameManager, GAME_PHASES } = context;
-    const fixture = loadPythonFixture('build_initial');
+    const fixture = loadPythonFixture('debug', 'build_initial');
     const cpu = new RLCPU(buildParityModel(context));
     const game = new GameManager(2);
     game.phase = GAME_PHASES.BUILD;
@@ -782,7 +715,7 @@ runTest('RLCPU: 初期 build 局面の actionMask は Python 側 action_mask と
 runTest('RLCPU: pending IT 局面の actionMask は Python 側 action_mask と一致する', () => {
     const context = loadRLRuntime();
     const { RLCPU, GameManager, GAME_PHASES } = context;
-    const fixture = loadPythonFixture('pending_it');
+    const fixture = loadPythonFixture('debug', 'pending_it');
     const cpu = new RLCPU(buildParityModel(context));
     const game = new GameManager(2);
     game.phase = GAME_PHASES.PENDING;
@@ -797,7 +730,7 @@ for (const scenario of ['pending_business', 'pending_cleaning', 'pending_mover',
     runTest(`RLCPU: ${scenario} 局面の actionMask は Python 側 action_mask と一致する`, () => {
         const context = loadRLRuntime();
         const { RLCPU } = context;
-        const fixture = loadPythonFixture(scenario);
+        const fixture = loadPythonFixture('debug', scenario);
         const cpu = new RLCPU(buildParityModel(context));
         const game = buildGameFromFixtureSetup(context, fixture.setup);
         const mask = cpu.actionMask(game);
@@ -810,7 +743,7 @@ for (const scenario of ['pending_business', 'pending_cleaning', 'pending_mover',
 runTest('RLCPU: 初期局面の forward は Python 側 deterministic fixture と一致する', () => {
     const context = loadRLRuntime();
     const { RLCPU } = context;
-    const fixture = loadPythonInferenceFixture('initial');
+    const fixture = loadPythonFixture('inference', 'initial');
     const cpu = new RLCPU(fixture.model);
     const result = cpu.forward(fixture.state);
 
@@ -826,7 +759,7 @@ runTest('RLCPU: 初期局面の forward は Python 側 deterministic fixture と
 runTest('RLCPU: build 局面の chooseAction は Python 側 deterministic fixture と一致する', () => {
     const context = loadRLRuntime();
     const { RLCPU } = context;
-    const fixture = loadPythonInferenceFixture('build_initial');
+    const fixture = loadPythonFixture('inference', 'build_initial');
     const cpu = new RLCPU(fixture.model);
     const choice = cpu.chooseAction(fixture.state, fixture.mask);
     assert.strictEqual(choice.action, fixture.greedyAction);
@@ -846,7 +779,7 @@ for (const scenario of [
     runTest(`RLCPU: ${scenario} の遷移後状態は Python 側と一致する`, () => {
         const context = loadRLRuntime();
         vm.runInContext('this.CARDS = CARDS;', context);
-        const fixture = loadPythonTransitionFixture(scenario);
+        const fixture = loadPythonFixture('transition', scenario);
         const game = buildGameFromFixtureSetup(context, fixture.before);
         applyRlActionToGame(context, game, fixture.action);
         const actual = normalizeForAssert(serializeGameSetup(game, context));
@@ -858,7 +791,7 @@ for (const scenario of [
 for (const scenario of ['roll_wheat', 'roll_cafe', 'roll_tv', 'roll_cleaning']) {
     runTest(`RLCPU: ${scenario} のロール解決後状態は Python 側と一致する`, () => {
         const context = loadRLRuntime();
-        const fixture = loadPythonRollTransitionFixture(scenario);
+        const fixture = loadPythonFixture('roll_transition', scenario);
         const game = buildGameFromFixtureSetup(context, fixture.before);
         game.rollDice(fixture.forcedDice);
         const actual = normalizeForAssert(serializeGameSetup(game, context));
@@ -870,7 +803,7 @@ for (const scenario of ['roll_wheat', 'roll_cafe', 'roll_tv', 'roll_cleaning']) 
 for (const scenario of ['select_dice_one', 'select_dice_two', 'reroll_keep', 'reroll_roll', 'harbor_yes', 'harbor_no']) {
     runTest(`RLCPU: ${scenario} のフェーズ遷移後状態は Python 側と一致する`, () => {
         const context = loadRLRuntime();
-        const fixture = loadPythonPhaseTransitionFixture(scenario);
+        const fixture = loadPythonFixture('phase_transition', scenario);
         const game = buildGameFromFixtureSetup(context, fixture.before);
         if (scenario === 'select_dice_one') {
             game.selectDiceCount(false, 4);
@@ -896,7 +829,7 @@ for (const scenario of ['select_dice_one', 'select_dice_two', 'reroll_keep', 're
 for (const [scenario, forcedDice] of [['wheat_then_pass', 1], ['tv_then_pass', 6]]) {
     runTest(`RLCPU: ${scenario} の複数手 trace は Python 側と一致する`, () => {
         const context = loadRLRuntime();
-        const fixture = loadPythonTraceFixture(scenario);
+        const fixture = loadPythonFixture('trace', scenario);
         const game = buildGameFromFixtureSetup(context, fixture.trace[0]);
         const actualTrace = [normalizeForAssert(serializeGameSetup(game, context))];
         for (const action of fixture.actions) {
