@@ -1604,6 +1604,11 @@ test('振り直し確認後に確定した施設だけを新しく強調する',
     });
     await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase === GAME_PHASES.REROLL_CONFIRM)).toBe(true);
     await expect(page.locator('#cardboardSeats .cardboard-card-activated')).toHaveCount(0);
+    const summary = page.locator('#cardboardEventDetails > summary');
+    await expect(summary).toContainText('収支未確定');
+    await expect(summary).not.toHaveAccessibleName(/増減なし/u);
+    await expect(page.locator('#turnStatusAnnouncer')).toContainText('収支未確定');
+    await expect(page.locator('#turnStatusAnnouncer')).not.toContainText('施設発動なし');
     await page.evaluate(() => {
         window.lateActivationObserved = false;
         const observer = new MutationObserver(() => {
@@ -1617,6 +1622,8 @@ test('振り直し確認後に確定した施設だけを新しく強調する',
         render();
     });
     await expect.poll(() => page.evaluate(() => window.lateActivationObserved)).toBe(true);
+    await expect(summary).toHaveAccessibleName(/街1 [+]1コイン/u);
+    await expect(page.locator('#turnStatusAnnouncer')).toContainText('施設発動1回');
     await expect(page.locator('#cardboardSeats .cardboard-card-activated')).toHaveCount(1);
     await page.evaluate(() => render());
     await expect(page.locator('#cardboardSeats .cardboard-card-additional-activation')).toHaveCount(0);

@@ -205,13 +205,16 @@ function renderLog() {
 
     const currentGame = uiGameRuntimeSnapshot().game;
     const cur = currentGame.log || [];
+    const pendingIncome = typeof UiTurnReceipt !== 'undefined'
+        ? UiTurnReceipt.pendingIncomeLabel(currentGame.phase, GAME_PHASES) : '';
+    const turnBalance = captureTurnCoinBalance(currentGame, uiGameRuntimeSnapshot().cpuPlayers,
+        uiOnlineRuntimeSnapshot().isReplaying === true);
     const logDisplayOptions = {
         stripLeadingEmoji: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design),
         useSunsetIcons: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design),
         players: currentGame.players,
         turnPlayerName: currentGame.players[currentGame.currentPlayerIndex]?.name || '',
-        turnBalance: captureTurnCoinBalance(currentGame, uiGameRuntimeSnapshot().cpuPlayers,
-            uiOnlineRuntimeSnapshot().isReplaying === true),
+        turnBalance: pendingIncome ? null : turnBalance,
     };
 
     const history = logHistoryController.append(cur);
@@ -234,7 +237,7 @@ function renderLog() {
         // Typed logs retain every owned-card activation. Keep all player
         // routes in the scrollable details, including late zero payments.
         const projected = plazaTurnEventsFor(currentGame, 1000);
-        const html = UiTurnReceipt.buildHtml(projected, escapeHtml);
+        const html = UiTurnReceipt.buildHtml(projected, escapeHtml, { pendingIncome });
         const diceKey = JSON.stringify(projected.dice);
         const session = uiGameRuntimeSnapshot().cpuPlayers;
         const previous = plazaReceiptRenderCache.get(receipt);

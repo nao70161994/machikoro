@@ -3,6 +3,14 @@
 
 // Shared receipt renderer. Existing plaza classes remain the visual compatibility contract.
 const UiTurnReceipt = (() => {
+    // A roll can be logged before the player chooses the number used for income.
+    function pendingIncomeLabel(phase, phases) {
+        if (!phase) return '';
+        if (phase === phases.REROLL_CONFIRM) return '収支未確定（振り直し確認中）';
+        if (phase === phases.HARBOR_CHOICE) return '収支未確定（港の選択中）';
+        return '';
+    }
+
     function buildReceiptHtml(receipt, escapeHtml, options = {}) {
         if (!receipt || typeof escapeHtml !== 'function') return '';
         // Before the first result there is no receipt to read. An empty totals
@@ -34,10 +42,12 @@ const UiTurnReceipt = (() => {
             ? `<p class="plaza-receipt-incomplete">未集計の記録${escape(receipt.unparsedCount)}件。以下の収支は確認できた分のみです。</p>` : '';
         const omitted = receipt.omittedActivations ? `<li>ほか${escape(receipt.omittedActivations)}件（履歴で確認）</li>` : '';
         const fallback = receipt.unparsed.map(message => `<li class="plaza-receipt-fallback">${escape(message)}</li>`).join('');
-        const headline = typeof options.headlineHtml === 'string' && options.headlineHtml
-            ? options.headlineHtml
-            : receipt.important[0]
-                ? `<p class="plaza-important-event plaza-important-${receipt.important[0].kind}">${escape(receipt.important[0].message)}</p>` : '';
+        const headline = options.pendingIncome
+            ? `<p class="plaza-important-event">${escape(options.pendingIncome)}</p>`
+            : typeof options.headlineHtml === 'string' && options.headlineHtml
+                ? options.headlineHtml
+                : receipt.important[0]
+                    ? `<p class="plaza-important-event plaza-important-${receipt.important[0].kind}">${escape(receipt.important[0].message)}</p>` : '';
         const incomeBalance = options.emphasizeIncome === true && !headline && !receipt.incomplete &&
                 receipt.turnContextKnown !== false
             ? receipt.balances.find(balance => balance.index === receipt.actorIndex &&
@@ -121,7 +131,7 @@ const UiTurnReceipt = (() => {
             : receipt.unparsed.length || receipt.incomplete ? '今回の記録' : '今回の出来事';
         return `<section class="plaza-event-receipt" aria-label="今回の出目と確認できた収支">${headline}${dice}${incomeSpotlight}${featuredHtml}${totalsHtml}${hasDetails ? `<details class="plaza-receipt-details"><summary>${detailsLabel}${receipt.incomplete ? '（一部未集計）' : ''}</summary>${incomplete}<ul class="plaza-important-events">${important}</ul><ul class="plaza-receipt-balances">${balances}</ul><ul class="plaza-receipt-activations">${activations}${omitted}${fallback}</ul></details>` : ''}</section>`;
     }
-    return Object.freeze({ buildHtml: buildReceiptHtml });
+    return Object.freeze({ buildHtml: buildReceiptHtml, pendingIncomeLabel });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = UiTurnReceipt;
 if (typeof window !== 'undefined') window.UiTurnReceipt = UiTurnReceipt;

@@ -1493,7 +1493,7 @@ const CardBoardField = (() => {
         else begin();
     }
 
-    function updateCurrentResult(events, game, selfIndex) {
+    function updateCurrentResult(events, game, selfIndex, pendingIncome) {
         const result = node('cardboardCurrentResult');
         if (!result) return;
         const construction = events.important?.find(event => ['build', 'landmark'].includes(event.kind));
@@ -1518,7 +1518,8 @@ const CardBoardField = (() => {
         const parts = [];
         if (events.dice) parts.push(`出目 ${events.dice.harbor ? `${events.dice.base}→${events.dice.effective}（港+2）` : events.dice.effective ?? events.dice.base}${events.dice.rerolled ? '（振り直し）' : ''}`);
         if (count) parts.push(`施設${count}回：${names.slice(0, 3).join('・')}${names.length > 3 ? `ほか${names.length - 3}種類` : ''}`);
-        if (events.dice) {
+        if (pendingIncome) parts.push(pendingIncome);
+        else if (events.dice) {
             const changes = (events.balances || []).flatMap(entry => {
                 const change = entry.income - entry.payment;
                 const player = game.players[entry.index];
@@ -1533,7 +1534,7 @@ const CardBoardField = (() => {
         result.textContent = parts.join(' · ');
         result.hidden = !events.dice && !constructionName;
         result.dataset.kind = constructionName ? 'build' : events.dice ? 'roll' : 'idle';
-        result.dataset.net = String(net);
+        result.dataset.net = pendingIncome ? '' : String(net);
         result.dataset.largeIncome = String(net >= 5);
         const details = node('cardboardEventDetails');
         const summary = details?.querySelector('summary');
@@ -1546,7 +1547,7 @@ const CardBoardField = (() => {
         details.dataset.forecast = String(Boolean(facts.rollForecast) && !hasResult);
         details.dataset.hasResult = String(hasResult);
         details.dataset.largeIncome = String(net >= 5);
-        summary.dataset.net = String(net);
+        summary.dataset.net = result.dataset.net;
         summary.dataset.largeIncome = String(net >= 5);
         if (!hasResult) {
             details.dataset.activationPreview = 'false';
@@ -1558,7 +1559,7 @@ const CardBoardField = (() => {
         const headingText = constructionName
             ? construction.kind === 'landmark' ? '目標完成' : '建設完了'
             : `${events.dice.harbor ? `港${events.dice.base}→${events.dice.effective}` : `出目${events.dice.effective ?? events.dice.base}`}`;
-        const detailText = constructionName || `施設${count}回・${events.incomplete ? '確認分' : '収支'}`;
+        const detailText = pendingIncome ? '収支未確定' : constructionName || `施設${count}回・${events.incomplete ? '確認分' : '収支'}`;
         let heading = summary.querySelector('.cardboard-result-heading');
         let detail = summary.querySelector('.cardboard-result-detail');
         if (!heading || !detail) {
@@ -1655,7 +1656,8 @@ const CardBoardField = (() => {
         if (!validIndex(selectedIndex)) selectedIndex = selfIndex ?? currentIndex;
         const newRoll = feedback?.refresh(facts) === true;
         const events = turnEventsFor(game, facts.display);
-        updateCurrentResult(events, game, selfIndex);
+        const pendingIncome = UiTurnReceipt.pendingIncomeLabel(game.phase, GAME_PHASES);
+        updateCurrentResult(events, game, selfIndex, pendingIncome);
         replayResult = { events, game, session, turn: game.turnCount, actor: currentIndex };
         const freshResultLogs = feedback?.takeResultLogs() || [];
         const freshEvents = freshResultLogs.length ? UiTurnEvents.project(freshResultLogs, {
@@ -1823,7 +1825,7 @@ const CardBoardField = (() => {
         // construction event on redraw, Undo, restore, or theme changes.
         const replayHtml = events.dice && events.activations?.some(event => event.facility)
             ? '<button type="button" data-cardboard-replay-result>発動を順に確認</button>' : '';
-        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true }));
+        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true, pendingIncome }));
         const nextDisclosure = receipt.querySelector('details');
         if (nextDisclosure) nextDisclosure.open = Boolean(open && receiptSession === session && previousDice === dice);
         receipt.scrollTop = freshResultLogs.length || previousDice !== dice ? 0 : previousReceiptScroll;
@@ -1860,10 +1862,10 @@ const CardBoardField = (() => {
                     ? CardBoardTransfers.project(freshEvents) : []).filter(route => route.amount > 0);
                 const routes = transferRoutes.slice(0, 3).map(route => route.text);
                 announceResult.textContent = [
-                    freshEvents.actorName ? `${freshEvents.actorName}の結果` : '',
+                    freshEvents.actorName ? `${freshEvents.actorName}の${pendingIncome ? '手番' : '結果'}` : '',
                     diceText,
-                    facilityCount ? `施設発動${facilityCount}回${facilityNames.length ? `：${facilityNames.join('、')}` : ''}`
-                        : legacyFacilityRecords.length ? `施設の発動記録${legacyFacilityRecords.length}件` : '施設発動なし',
+                    pendingIncome || (facilityCount ? `施設発動${facilityCount}回${facilityNames.length ? `：${facilityNames.join('、')}` : ''}`
+                        : legacyFacilityRecords.length ? `施設の発動記録${legacyFacilityRecords.length}件` : '施設発動なし'),
                     ...routes,
                     transferRoutes.length > routes.length ? `ほか${transferRoutes.length - routes.length}件のコイン移動は画面の収支欄で確認` : '',
                     freshEvents.omittedActivations ? `ほか${freshEvents.omittedActivations}件は内訳で確認` : '',

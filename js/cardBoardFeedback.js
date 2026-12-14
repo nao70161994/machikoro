@@ -62,8 +62,11 @@ const CardBoardFeedback = (() => {
             // A resolved roll may still await radio/harbor/special choices.
             // Only their new append is presented; never replay earlier income.
             const waiting = [phases.REROLL_CONFIRM, phases.HARBOR_CHOICE, phases.PENDING].includes(old.phase);
+            // Keeping a roll with no matching facilities can reach BUILD
+            // without a new log entry. Announce its now-final zero once.
+            const keptRoll = old.phase === phases.REROLL_CONFIRM && snapshot.phase === phases.BUILD;
             if (!invalidated && append && waiting && snapshot.resolution &&
-                old.resolution === snapshot.resolution && !game.builtThisTurn && log.length > old.length) {
+                old.resolution === snapshot.resolution && !game.builtThisTurn && (log.length > old.length || keptRoll)) {
                 const anchor = log.findLast(entry => resolution(entry, game) === snapshot.resolution);
                 if (anchor) resultLogs = [anchor, ...log.slice(old.length)];
             }
