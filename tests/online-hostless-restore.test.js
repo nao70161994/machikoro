@@ -93,6 +93,20 @@ runTest('hostless確認modalは承認と明示拒否を別payloadで返す', () 
     });
 });
 
+runTest('hostless確認を開いた後に部屋・原席・socketが変わったら応答を送らない', () => {
+    for (const replacement of [{ myRoomId: 'ROOM02' }, { myOriginalPlayerIndex: 0 }, { socket: null }]) {
+        const runtime = loadOnlineRuntime();
+        const { handlers } = seedHostlessRestoreBundle(runtime);
+        handlers.hostlessRestoreConfirmation({ roomId: 'ROOM01', candidateCount: 2 });
+        const confirmation = runtime.getConfirmRequests().pop();
+        runtime.setOnlineState(replacement);
+        if (replacement.socket === null) runtime.initSocket();
+        confirmation.onOk();
+        confirmation.onCancel();
+        assert.strictEqual(runtime.getSocketEmits().length, 0);
+    }
+});
+
 runTest('hostless不一致statusはeffect flag有効でも固有案内とbundleを保持する', () => {
     const runtime = loadOnlineRuntime();
     runtime.window.MACHIKORO_ONLINE_RECONNECT_STATUS_EFFECT_AUTHORITY_ENABLED = true;

@@ -2,7 +2,7 @@
  * Service Worker - オフラインキャッシュ
  * バージョンを上げるとキャッシュが更新される
  */
-const CACHE_NAME = 'machikoro-v398';
+const CACHE_NAME = 'machikoro-v399';
 
 const STATIC_ASSETS = [
   '/',
@@ -156,6 +156,8 @@ const STATIC_ASSETS = [
   '/js/onlineActionCommit.js',
   '/js/onlineSocketConnect.js',
   '/js/onlineSocketRegistry.js',
+  '/js/onlineConnectionLifecycleRuntime.js',
+  '/js/onlineSessionNotices.js',
   '/js/onlineInboundActionRuntime.js',
   '/js/onlineGameEngineRuntime.js',
   '/js/onlineLobbyRequestRuntime.js',

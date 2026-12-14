@@ -77,7 +77,7 @@ const OnlineSocketRegistry = (() => {
         return Object.freeze({ claim, snapshot });
     }
 
-    function createBinder(socket, dynamicEvents = {}) {
+    function createBinder(socket, dynamicEvents = {}, isCurrentSocket = null) {
         if (!socket || typeof socket.on !== 'function') {
             throw new TypeError('socket.on is required');
         }
@@ -93,7 +93,11 @@ const OnlineSocketRegistry = (() => {
                 if (typeof handler !== 'function') {
                     throw new TypeError(`${key} handler is required`);
                 }
-                socket.on(names[key], handler);
+                // Socket.IO may deliver an old listener after the session has been replaced.
+                const listener = isCurrentSocket ? (...args) => {
+                    if (isCurrentSocket(socket)) return handler(...args);
+                } : handler;
+                socket.on(names[key], listener);
                 nextIndex++;
                 return handler;
             },
@@ -106,7 +110,45 @@ const OnlineSocketRegistry = (() => {
         });
     }
 
-    return Object.freeze({ keys, order, staticEventNames, eventNames, createUnavailableReportController, createBinder });
+    function registerSession(binder, {
+        lobby, syncLobby, resetLobby, restoreHandlers, notices, rejoin, registerHostless,
+        connect, disconnect, connectError, appError,
+    }) {
+        binder.on(keys.ROOM_CREATED, payload => lobby.handleRoomCreated(payload));
+        binder.on(keys.ROOM_JOINED, payload => lobby.handleRoomJoined(payload));
+        binder.on(keys.PLAYER_LIST, (players, state) => {
+            syncLobby(state);
+            lobby.handlePlayerList(players, state);
+        });
+        binder.on(keys.GAME_START, payload => {
+            resetLobby();
+            return lobby.handle(payload);
+        });
+        binder.on(keys.GAME_ACTION, restoreHandlers.gameAction);
+        binder.on(keys.ACTION_ACCEPTED, restoreHandlers.actionAccepted);
+        binder.on(keys.TABLE_REACTION, notices.tableReaction);
+        binder.on(keys.ONLINE_REMATCH_STATUS, notices.rematchStatus);
+        binder.on(keys.ONLINE_REMATCH_IDENTITY, notices.rematchIdentity);
+        binder.on(keys.REJOIN_DATA, rejoin);
+        registerHostless(binder, {
+            collect: keys.HOSTLESS_COLLECT,
+            confirmation: keys.HOSTLESS_CONFIRMATION,
+            status: keys.HOSTLESS_STATUS,
+            approved: keys.HOSTLESS_APPROVED,
+        });
+        binder.on(keys.PLAYER_REJOINED, restoreHandlers.playerRejoined);
+        binder.on(keys.PLAYER_DISCONNECTED, notices.playerDisconnected);
+        binder.on(keys.HOST_CHANGED, restoreHandlers.hostChanged);
+        binder.on(keys.CONNECT, connect);
+        binder.on(keys.DISCONNECT, disconnect);
+        binder.on(keys.CONNECT_ERROR, connectError);
+        binder.on(keys.APP_ERROR, appError);
+        return binder.assertComplete();
+    }
+
+    return Object.freeze({
+        keys, order, staticEventNames, eventNames, createUnavailableReportController, createBinder, registerSession,
+    });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = OnlineSocketRegistry;

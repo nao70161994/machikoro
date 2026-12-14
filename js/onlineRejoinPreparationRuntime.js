@@ -41,9 +41,24 @@ const OnlineRejoinPreparationRuntime = (() => {
             throw new TypeError('online rejoin preparation restore schema version is required');
         }
 
-        function beginRestore() {
+        // Only compare notices carried from a previous restore. A live signature
+        // mismatch must still reach storage so the incomplete bundle is isolated.
+        function supersededNotice(event, input) {
+            if (event.type !== 'hostChanged' && event.type !== 'playerRejoined') return false;
+            const notice = event.payload;
+            const epoch = input.hostEpoch ?? input.gameStartPayload?.hostEpoch;
+            if (event.type === 'hostChanged' && Number.isSafeInteger(epoch) &&
+                    Number.isSafeInteger(notice?.hostEpoch) && notice.hostEpoch < epoch) return true;
+            const sequence = input.stateSnapshot?.actionSeq;
+            return notice?.restoreAudit?.signed === true && Number.isSafeInteger(sequence) &&
+                Number.isSafeInteger(notice.snapshotSeq) && notice.snapshotSeq < sequence;
+        }
+
+        function beginRestore(input = {}) {
             const shouldCarry = dependencies.isQueueCarryRequired();
-            const carriedEvents = shouldCarry ? dependencies.readRestoreQueue().slice() : [];
+            const carriedEvents = shouldCarry
+                ? dependencies.readRestoreQueue().filter(event => !supersededNotice(event, input))
+                : [];
             const restoreGeneration = dependencies.incrementRestoreGeneration();
             dependencies.startRestore();
             dependencies.observeReconnect(dependencies.reconnectEvents.RESTORE_STARTED);
@@ -58,7 +73,7 @@ const OnlineRejoinPreparationRuntime = (() => {
                 })),
             });
             const pureTransition = dependencies.restoreQueueState.planCarry(
-                dependencies.readRestoreQueue(),
+                carriedEvents,
                 shouldCarry,
                 restoreGeneration
             );
@@ -198,7 +213,7 @@ const OnlineRejoinPreparationRuntime = (() => {
         }
 
         function prepare(input = {}) {
-            const restoreGeneration = beginRestore();
+            const restoreGeneration = beginRestore(input);
             const gameStartPayload = input.gameStartPayload;
             const replayActionLog = dependencies.normalizeActionLog(input.actionLog);
             const fullActionLog = dependencies.normalizeActionLog(input.fullActionLog);

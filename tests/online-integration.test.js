@@ -1129,6 +1129,33 @@ runTest('online integration: rejoin retry は正規化済みsessionで再送す�
     });
 });
 
+runTest('online integration: 旧socketのイベントは新しい部屋の接続と保存に干渉しない', () => {
+    const rt = loadIntegrationRuntime({ includeOnline: true });
+    rt.initSocket();
+    const previous = { ...rt.__test.socketHandlers };
+    rt.__test.setOnlineState({ socket: null });
+    rt.initSocket();
+    rt.__test.setOnlineState({
+        myRoomId: 'ROOM02', myOriginalPlayerIndex: 1, myPlayerName: 'Bob',
+        reconnectToken: 'new-token', gameGeneration: 2,
+    });
+    assert.strictEqual(rt.saveOnlineSession(), true);
+    const saved = rt.localStorage.getItem('onlineSession');
+    const before = rt.__test.getOnlineState();
+    const events = Object.keys(previous);
+    assert.deepStrictEqual(events, Object.keys(rt.__test.socketHandlers));
+    assert.ok(events.includes('rejoinData') && events.includes('appError'));
+    for (const event of events) {
+        assert.notStrictEqual(previous[event], rt.__test.socketHandlers[event]);
+        previous[event]({ roomId: 'ROOM02', playerIndex: 1, gameGeneration: 3, reconnectToken: 'late' });
+    }
+    assert.deepStrictEqual(rt.__test.getOnlineState(), before);
+    assert.strictEqual(rt.localStorage.getItem('onlineSession'), saved);
+    assert.deepStrictEqual(rt.__test.socketEmits, []);
+    rt.__test.socketHandlers.disconnect();
+    assert.strictEqual(rt.__test.getOnlineState().isReconnectingOnline, true);
+});
+
 runTest('online integration: 再戦identityは新tokenと世代を保存して次の再接続へ使う', () => {
     const rt = loadIntegrationRuntime({ includeOnline: true });
     rt.initSocket();

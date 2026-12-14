@@ -173,6 +173,8 @@ function loadOnlineRuntime(options = {}) {
     loadScript(context, 'js/onlineActionCommit.js');
     loadScript(context, 'js/onlineSocketConnect.js');
     loadScript(context, 'js/onlineSocketRegistry.js');
+    loadScript(context, 'js/onlineConnectionLifecycleRuntime.js');
+    loadScript(context, 'js/onlineSessionNotices.js');
     loadScript(context, 'js/onlineInboundActionRuntime.js');
     loadScript(context, 'js/onlineGameEngineRuntime.js');
     loadScript(context, 'js/onlineLobbyRequestRuntime.js');

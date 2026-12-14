@@ -443,7 +443,6 @@ const _pendingOutboundState = OnlinePendingOutboundState.createController({
 const APP_ERROR_EVENT = 'appError';
 const ONLINE_ACTION_LOG_LIMIT = 200;
 const ONLINE_ACTION_ACK_TIMEOUT_MS = OnlineRetryPolicy.defaults.actionAckTimeoutMs;
-const ONLINE_REJOIN_RETRY_DELAY_MS = OnlineRetryPolicy.defaults.rejoinDelayMs;
 const ONLINE_RESTORE_EVENT_QUEUE_LIMIT = 256;
 const ONLINE_RESTORE_SCHEMA_VERSION = 2;
 const ONLINE_SESSION_STORAGE_KEY = 'onlineSession';
@@ -484,10 +483,6 @@ function getOnlineActionFlightState() {
         ..._onlineActionFlightController.snapshot(),
         hasPendingOutboundAction: !!_readPendingOutboundActionForCurrentSession(),
     });
-}
-
-function _setOnlineRejoinAttemptCount(value) {
-    return _onlineRejoinAttemptController.setAttemptCount(value);
 }
 
 function _markOnlineRejoinAttemptExhausted() {
@@ -1046,55 +1041,41 @@ function _clearRejoinRetry() {
     _clearOnlineRejoinTimer();
 }
 
+const _onlineRejoinRequests = _onlineReconnectRuntime.createRequests({
+    getSession: onlineSessionSnapshot,
+    readSavedSession: () => typeof readOnlineSession === 'function' ? readOnlineSession() : null,
+    isPlanEnabled: isOnlineReconnectRequestPlanAuthorityEnabled,
+    isEffectEnabled: isOnlineReconnectRequestEffectAuthorityEnabled,
+    isCallbackActive: _isOnlineReconnectCallbackAuthorityActive,
+    selectExecutor: OnlineEffectAuthority.selectExecutor,
+    getExecutor: () => typeof OnlineReconnectRequest === 'undefined' ? null : OnlineReconnectRequest,
+    recordDiagnostic: (key, selection) => {
+        _onlineDiagnosticSelections[key] = selection;
+    },
+    emitRejoin: session => onlineSocketEffects.rejoinRoom(buildOnlineRejoinPayload(session)),
+    observeReconnect: _observeOnlineReconnectEvent,
+    setGameStatusText: message => onlineDomEffects.setGameStatusText(message),
+    applyStatus: _applyOnlineReconnectStatusEffectAuthority,
+    isHostlessPending: () => _hostlessRestoreState.isPending(),
+    requestHostlessRestore: _requestHostlessRestore,
+    invalidateCpuSchedule: () => onlineClientEffects.invalidateCpuSchedule(),
+    render: () => onlineClientEffects.render(),
+});
+
 function _finishRejoinRetryTimeout() {
-    if (_hostlessRestoreState.isPending()) return true;
-    if (_requestHostlessRestore()) {
-        onlineDomEffects.setStatusText('⏳ 元のホストを60秒待機後、参加者データの一致確認を開始します...');
-        return true;
-    }
-    _clearOnlineRejoinTimer();
-    _markOnlineRejoinAttemptExhausted();
-    const retryExhaustedMessage = '❌ 再接続がタイムアウトしました。再接続をやり直すか、タイトルへ戻ってください。';
-    // Canonical state is unknown. Keep all game input and host CPU blocked.
-    setOnlineReconnectLegacyFlag(true);
-    _observeOnlineReconnectEvent(OnlineReconnectState.events.RETRY_EXHAUSTED);
-    _applyOnlineReconnectStatusEffectAuthority(
-        OnlineReconnectState.events.RETRY_EXHAUSTED,
-        retryExhaustedMessage
-    );
-    onlineClientEffects.invalidateCpuSchedule();
-    try { onlineClientEffects.render(); } catch (_) {}
-    return false;
+    return _onlineRejoinRequests.finishTimeout();
 }
 
 function _handleOnlineRejoinResponseTimeout() {
-    let shouldExhaust = false;
-    if (_isOnlineReconnectCallbackAuthorityActive()) {
-        const decision = OnlineRetryPolicy.rejoinTimeoutDecision(
-            onlineSessionSnapshot().isReconnectingOnline,
-            _onlineRejoinAttemptController.getAttemptCount()
-        );
-        if (decision === OnlineRetryPolicy.timeoutDecisions.IGNORE) return;
-        shouldExhaust = decision === OnlineRetryPolicy.timeoutDecisions.EXHAUST;
-    } else {
-        if (!onlineSessionSnapshot().isReconnectingOnline) return;
-        shouldExhaust = OnlineRetryPolicy.isRejoinExhausted(_onlineRejoinAttemptController.getAttemptCount());
-    }
-    if (shouldExhaust) {
-        _finishRejoinRetryTimeout();
-        return;
-    }
-    const saved = !onlineSessionSnapshot().myRoomId && typeof readOnlineSession === 'function'
-        ? readOnlineSession() : null;
-    _emitOnlineRejoinRequest(saved);
+    _onlineRejoinRequests.handleResponseTimeout();
 }
 
-function _armOnlineRejoinResponseTimeout() {
-    if (_hasOnlineRejoinTimer() || _onlineRejoinAttemptController.isExhausted() || typeof setTimeout !== 'function') return true;
-    return _onlineRejoinTimerController.arm(
-        _handleOnlineRejoinResponseTimeout,
-        ONLINE_REJOIN_RETRY_DELAY_MS
-    ).armed;
+function _scheduleRejoinRetry() {
+    return _onlineRejoinRequests.scheduleRetry();
+}
+
+function _emitOnlineRejoinRequest(sessionOverride = null) {
+    return _onlineRejoinRequests.request(sessionOverride);
 }
 
 function _clearOnlineActionTimeout() {
@@ -1107,121 +1088,6 @@ function _setOnlineActionInFlight(value) {
         _handleOnlineActionTimeout,
         ONLINE_ACTION_ACK_TIMEOUT_MS
     );
-}
-
-function _legacyOnlineRejoinRequestPlan(session) {
-    const decisions = OnlineRetryPolicy.requestDecisions;
-    const currentSocket = onlineSessionSnapshot().socket;
-    /** @type {'reject' | 'wait-for-socket' | 'exhaust' | 'emit'} */
-    let decision = decisions.REJECT;
-    if (currentSocket && session.roomId && !(session.playerIndex < 0) && session.playerName && session.reconnectToken) {
-        if (currentSocket.connected === false) decision = decisions.WAIT_FOR_SOCKET;
-        else if (OnlineRetryPolicy.isRejoinExhausted(_onlineRejoinAttemptController.getAttemptCount())) decision = decisions.EXHAUST;
-        else decision = decisions.EMIT;
-    }
-    return Object.freeze({
-        decision,
-        result: decision !== decisions.REJECT,
-        nextAttemptCount: decision === decisions.EMIT
-            ? _onlineRejoinAttemptController.getAttemptCount() + 1
-            : _onlineRejoinAttemptController.getAttemptCount(),
-    });
-}
-
-function _onlineReconnectRequestPlanSelection(session) {
-    const currentSocket = onlineSessionSnapshot().socket;
-    const legacyPlan = _legacyOnlineRejoinRequestPlan(session);
-    const requested = isOnlineReconnectRequestPlanAuthorityEnabled();
-    const stateSelection = OnlineReconnectState.selectAuthorityState(
-        _onlineReconnectRuntime.rawSnapshot(),
-        { eventAuthorityEnabled: requested }
-    );
-    const stateReady = stateSelection.source === 'event';
-    const selected = OnlineRetryPolicy.selectRejoinRequestPlan({
-        hasSocket: !!currentSocket,
-        roomId: session.roomId,
-        playerIndex: session.playerIndex,
-        playerName: session.playerName,
-        reconnectToken: session.reconnectToken,
-        socketConnected: currentSocket && currentSocket.connected,
-        attemptCount: _onlineRejoinAttemptController.getAttemptCount(),
-    }, legacyPlan, {
-        authorityEnabled: requested && stateReady,
-    });
-    if (!requested || stateReady) return selected;
-    return Object.freeze({
-        ...selected,
-        source: 'legacy-fallback',
-        fallbackReason: stateSelection.fallbackReason || 'state-authority-unavailable',
-    });
-}
-
-function _onlineReconnectRequestEffectAuthoritySelection(planSelection) {
-    const enabled = isOnlineReconnectRequestEffectAuthorityEnabled();
-    return OnlineEffectAuthority.selectExecutor({
-        enabled,
-        authoritativePlan: !!planSelection && planSelection.source === 'pure',
-        executorAvailable: typeof OnlineReconnectRequest !== 'undefined' &&
-            typeof OnlineReconnectRequest.execute === 'function',
-        planFallbackReason: planSelection && planSelection.fallbackReason || '',
-        preserveEmptyPlanFallbackReason: true,
-    });
-}
-
-function _emitOnlineRejoinSocket(session) {
-    onlineSocketEffects.rejoinRoom(buildOnlineRejoinPayload(session));
-}
-
-function _runOnlineReconnectRequestEffectsLegacy(plan, session) {
-    _clearOnlineRejoinTimer();
-    _setOnlineRejoinAttemptCount(plan.nextAttemptCount);
-    _emitOnlineRejoinSocket(session);
-    _armOnlineRejoinResponseTimeout();
-}
-
-function _runOnlineReconnectRequestEffects(planSelection, session) {
-    const effectSelection = _onlineReconnectRequestEffectAuthoritySelection(planSelection);
-    _onlineDiagnosticSelections.onlineReconnectRequestEffectSelection = effectSelection;
-    if (effectSelection.source !== 'executor') {
-        _runOnlineReconnectRequestEffectsLegacy(planSelection.plan, session);
-        return effectSelection;
-    }
-    OnlineReconnectRequest.execute(planSelection.plan, {
-        clearTimer: () => _clearOnlineRejoinTimer(),
-        setAttemptCount: value => { _setOnlineRejoinAttemptCount(value); },
-        emitRejoin: () => _emitOnlineRejoinSocket(session),
-        armTimer: () => _armOnlineRejoinResponseTimeout(),
-    });
-    return effectSelection;
-}
-
-function _emitOnlineRejoinRequest(sessionOverride = null) {
-    const currentSession = onlineSessionSnapshot();
-    const session = sessionOverride || {
-        roomId: currentSession.myRoomId,
-        playerIndex: currentSession.myOriginalPlayerIndex,
-        playerName: currentSession.myPlayerName,
-        reconnectToken: currentSession.reconnectToken,
-        gameGeneration: currentSession.gameGeneration,
-    };
-    let planSelection = _onlineReconnectRequestPlanSelection(session);
-    if (planSelection.plan.decision === OnlineRetryPolicy.requestDecisions.REJECT) {
-        _onlineDiagnosticSelections.onlineReconnectRequestPlanSelection = planSelection;
-        return false;
-    }
-    setOnlineReconnectLegacyFlag(true);
-    _observeOnlineReconnectEvent(OnlineReconnectState.events.RECONNECT_REQUESTED);
-    if (currentSession.isOnlineGame) {
-        onlineDomEffects.setGameStatusText('⏳ サーバーに再参加しています...');
-    }
-    planSelection = _onlineReconnectRequestPlanSelection(session);
-    _onlineDiagnosticSelections.onlineReconnectRequestPlanSelection = planSelection;
-    if (planSelection.plan.decision === OnlineRetryPolicy.requestDecisions.WAIT_FOR_SOCKET) return true;
-    if (planSelection.plan.decision === OnlineRetryPolicy.requestDecisions.EXHAUST) {
-        return _finishRejoinRetryTimeout();
-    }
-    _runOnlineReconnectRequestEffects(planSelection, session);
-    return true;
 }
 
 function resumeOnlineReconnectAfterPageActivation() {
@@ -1518,247 +1384,57 @@ function _runOnlineActionCommitEffects(
     ).result;
 }
 
-function _legacyOnlineSocketConnectPlan() {
-    const session = onlineSessionSnapshot();
-    return Object.freeze({
-        clearWaitingStatus: onlineDomEffects.isStatusWaiting(),
-        requestRejoin: !!(session.myRoomId && session.myOriginalPlayerIndex >= 0 &&
-            session.myPlayerName && session.reconnectToken),
-    });
-}
-
-function _onlineSocketConnectPlanSelection() {
-    const session = onlineSessionSnapshot();
-    const legacyPlan = _legacyOnlineSocketConnectPlan();
-    const requested = isOnlineSocketConnectPlanAuthorityEnabled();
-    const stateSelection = OnlineReconnectState.selectAuthorityState(
-        _onlineReconnectRuntime.rawSnapshot(),
-        { eventAuthorityEnabled: requested }
-    );
-    const stateReady = stateSelection.source === 'event' &&
-        stateSelection.state === OnlineReconnectState.states.CONNECTING;
-    const selected = OnlineSocketConnect.selectPlan({
-        waitingStatus: onlineDomEffects.isStatusWaiting(),
-        onlineActive: session.isOnlineGame,
-        reconnecting: session.isReconnectingOnline,
-        restoreInProgress: _onlineRestoreLifecycleController.isInProgress(),
-        hasRoomId: !!session.myRoomId,
-        originalPlayerIndex: session.myOriginalPlayerIndex,
-        hasPlayerName: !!session.myPlayerName,
-        hasReconnectToken: !!session.reconnectToken,
-    }, legacyPlan, {
-        authorityEnabled: requested && stateReady,
-    });
-    if (!requested || stateReady) return selected;
-    return Object.freeze({
-        ...selected,
-        source: 'legacy-fallback',
-        fallbackReason: stateSelection.source !== 'event'
-            ? (stateSelection.fallbackReason || 'state-authority-unavailable')
-            : 'socket-connect-state-not-connecting',
-    });
-}
-
-function _onlineSocketConnectEffectAuthoritySelection(planSelection) {
-    const enabled = isOnlineSocketConnectEffectAuthorityEnabled();
-    return OnlineEffectAuthority.selectExecutor({
-        enabled,
-        authoritativePlan: planSelection && planSelection.source === 'pure-plan',
-        executorAvailable: typeof OnlineSocketConnect !== 'undefined' &&
-            typeof OnlineSocketConnect.execute === 'function',
-        planFallbackReason: 'socket-connect-plan-not-authoritative',
-    });
-}
-
-function _runOnlineSocketConnectEffectsLegacy(plan) {
-    if (plan.clearWaitingStatus) onlineDomEffects.setStatusText('');
-    if (plan.requestRejoin) {
-        setOnlineReconnectLegacyFlag(true);
-        _emitOnlineRejoinRequest();
-    }
-    return true;
-}
+const onlineConnectionLifecycle = OnlineConnectionLifecycleRuntime.createRuntime({
+    connectPolicy: OnlineSocketConnect,
+    disconnectPolicy: OnlineSocketDisconnect,
+    hostPolicy: OnlineHostChanged,
+    effectAuthority: OnlineEffectAuthority,
+    reconnect: _onlineReconnectRuntime,
+    reconnectState: OnlineReconnectState,
+    diagnostics: _onlineDiagnosticSelections,
+    flags: {
+        connectPlan: isOnlineSocketConnectPlanAuthorityEnabled,
+        connectEffects: isOnlineSocketConnectEffectAuthorityEnabled,
+        disconnectPlan: isOnlineSocketDisconnectPlanAuthorityEnabled,
+        disconnectEffects: isOnlineSocketDisconnectEffectAuthorityEnabled,
+        hostPlan: isOnlineHostChangedPlanAuthorityEnabled,
+        hostEffects: isOnlineHostChangedEffectAuthorityEnabled,
+    },
+    getSession: onlineSessionSnapshot,
+    isRestoring: () => _onlineRestoreLifecycleController.isInProgress(),
+    isStatusWaiting: () => onlineDomEffects.isStatusWaiting(),
+    clearWaitingStatus: () => onlineDomEffects.setStatusText(''),
+    markReconnecting: () => setOnlineReconnectLegacyFlag(true),
+    requestRejoin: () => _emitOnlineRejoinRequest(),
+    finishLobby: () => finishOnlineLobbyRequest(),
+    invalidateRestoreGeneration: () => _incrementOnlineRestoreGeneration(),
+    finishRestore: () => _finishOnlineRestore(),
+    quarantineRestore: () => _quarantineOnlineRestore(),
+    clearRestoreQueue: () => _clearOnlineRestoreEventQueue(),
+    clearActionFlight: () => _setOnlineActionInFlight(false),
+    observeReconnect: event => _observeOnlineReconnectEvent(event),
+    applyReconnectStatus: (event, message) => _applyOnlineReconnectStatusEffectAuthority(event, message),
+    setHostState: isHost => onlineComposition.sessionState.setHost(isHost),
+    addHostLog: () => {
+        const currentGame = onlineGameRuntimeSnapshot().game;
+        currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, '👑 あなたがホストになりました');
+    },
+    render: () => onlineClientEffects.render(),
+    scheduleCpu: () => onlineClientEffects.scheduleCpu(),
+    invalidateCpuSchedule: () => onlineClientEffects.invalidateCpuSchedule(),
+    persistHostState: notice => _persistOnlineHostState(notice),
+});
 
 function _runOnlineSocketConnectEffects() {
-    const planSelection = _onlineSocketConnectPlanSelection();
-    _onlineDiagnosticSelections.onlineSocketConnectPlanSelection = planSelection;
-    const effectSelection = _onlineSocketConnectEffectAuthoritySelection(planSelection);
-    _onlineDiagnosticSelections.onlineSocketConnectEffectSelection = effectSelection;
-    if (effectSelection.source !== 'executor') {
-        return _runOnlineSocketConnectEffectsLegacy(planSelection.plan);
-    }
-    return OnlineSocketConnect.execute(planSelection.plan, {
-        clearWaitingStatus: () => { onlineDomEffects.setStatusText(''); },
-        markReconnecting: () => setOnlineReconnectLegacyFlag(true),
-        requestRejoin: () => _emitOnlineRejoinRequest(),
-    }).result;
-}
-
-function _legacyOnlineSocketDisconnectPlan() {
-    const session = onlineSessionSnapshot();
-    return Object.freeze({
-        active: session.isOnlineGame || !!session.myRoomId ||
-            _onlineRestoreLifecycleController.isInProgress(),
-        abortRestore: _onlineRestoreLifecycleController.isInProgress(),
-    });
-}
-
-function _onlineSocketDisconnectPlanSelection() {
-    const online = onlineSessionSnapshot().isOnlineGame;
-    _onlineReconnectRuntime.reconcile({ event: 'socket-disconnect-plan' });
-    const legacyPlan = _legacyOnlineSocketDisconnectPlan();
-    const requested = isOnlineSocketDisconnectPlanAuthorityEnabled();
-    const stateSelection = OnlineReconnectState.selectAuthorityState(
-        _onlineReconnectRuntime.rawSnapshot(),
-        { eventAuthorityEnabled: requested }
-    );
-    const stateReady = stateSelection.source === 'event';
-    const selected = OnlineSocketDisconnect.selectPlan({
-        onlineActive: online,
-        waitingRoomActive: !online && !!onlineSessionSnapshot().myRoomId,
-        restoreInProgress: _onlineRestoreLifecycleController.isInProgress(),
-    }, legacyPlan, {
-        authorityEnabled: requested && stateReady,
-    });
-    if (!requested || stateReady) return selected;
-    return Object.freeze({
-        ...selected,
-        source: 'legacy-fallback',
-        fallbackReason: stateSelection.fallbackReason || 'state-authority-unavailable',
-    });
-}
-
-function _onlineSocketDisconnectEffectAuthoritySelection(planSelection) {
-    const enabled = isOnlineSocketDisconnectEffectAuthorityEnabled();
-    return OnlineEffectAuthority.selectExecutor({
-        enabled,
-        authoritativePlan: planSelection && planSelection.source === 'pure-plan',
-        executorAvailable: typeof OnlineSocketDisconnect !== 'undefined' &&
-            typeof OnlineSocketDisconnect.execute === 'function',
-        planFallbackReason: 'socket-disconnect-plan-not-authoritative',
-    });
-}
-
-function _runOnlineSocketDisconnectEffectsLegacy(plan) {
-    finishOnlineLobbyRequest();
-    if (!plan.active) return false;
-    if (plan.abortRestore) {
-        _incrementOnlineRestoreGeneration();
-        _finishOnlineRestore();
-        _quarantineOnlineRestore();
-        _clearOnlineRestoreEventQueue();
-    }
-    setOnlineReconnectLegacyFlag(true);
-    _setOnlineActionInFlight(false);
-    onlineClientEffects.invalidateCpuSchedule();
-    _observeOnlineReconnectEvent(OnlineReconnectState.events.SOCKET_DISCONNECTED);
-    const waitingRoom = !onlineSessionSnapshot().isOnlineGame &&
-        !!onlineSessionSnapshot().myRoomId;
-    _applyOnlineReconnectStatusEffectAuthority(
-        OnlineReconnectState.events.SOCKET_DISCONNECTED,
-        waitingRoom
-            ? '⏳ 待機室へ再接続中です。60秒間は席を保持します。'
-            : '⏳ 接続が切れました。再接続しています...'
-    );
-    return true;
+    return onlineConnectionLifecycle.connect();
 }
 
 function _runOnlineSocketDisconnectEffects() {
-    const planSelection = _onlineSocketDisconnectPlanSelection();
-    _onlineDiagnosticSelections.onlineSocketDisconnectPlanSelection = planSelection;
-    const effectSelection = _onlineSocketDisconnectEffectAuthoritySelection(planSelection);
-    _onlineDiagnosticSelections.onlineSocketDisconnectEffectSelection = effectSelection;
-    if (effectSelection.source !== 'executor') {
-        return _runOnlineSocketDisconnectEffectsLegacy(planSelection.plan);
-    }
-    return OnlineSocketDisconnect.execute(planSelection.plan, {
-        finishLobby: () => finishOnlineLobbyRequest(),
-        invalidateRestoreGeneration: () => { _incrementOnlineRestoreGeneration(); },
-        finishRestore: () => { _finishOnlineRestore(); },
-        quarantineRestore: () => { _quarantineOnlineRestore(); },
-        clearRestoreQueue: () => { _clearOnlineRestoreEventQueue(); },
-        markReconnecting: () => setOnlineReconnectLegacyFlag(true),
-        clearActionFlight: () => _setOnlineActionInFlight(false),
-        invalidateCpuSchedule: () => { onlineClientEffects.invalidateCpuSchedule(); },
-        observeDisconnect: () => _observeOnlineReconnectEvent(
-            OnlineReconnectState.events.SOCKET_DISCONNECTED
-        ),
-        updateStatus: () => {
-            const waitingRoom = !onlineSessionSnapshot().isOnlineGame &&
-                !!onlineSessionSnapshot().myRoomId;
-            _applyOnlineReconnectStatusEffectAuthority(
-                OnlineReconnectState.events.SOCKET_DISCONNECTED,
-                waitingRoom
-                    ? '⏳ 待機室へ再接続中です。60秒間は席を保持します。'
-                    : '⏳ 接続が切れました。再接続しています...'
-            );
-        },
-    }).result;
-}
-
-function _legacyOnlineHostChangedPlan(newHostPlayerIndex) {
-    return Object.freeze({
-        isHost: Number.isInteger(newHostPlayerIndex) &&
-            newHostPlayerIndex === onlineSessionSnapshot().myOriginalPlayerIndex,
-    });
-}
-
-function _onlineHostChangedPlanSelection(newHostPlayerIndex) {
-    const originalPlayerIndex = onlineSessionSnapshot().myOriginalPlayerIndex;
-    const legacyPlan = _legacyOnlineHostChangedPlan(newHostPlayerIndex);
-    return OnlineHostChanged.selectPlan({
-        newHostPlayerIndex,
-        myOriginalPlayerIndex: originalPlayerIndex,
-    }, legacyPlan, {
-        authorityEnabled: isOnlineHostChangedPlanAuthorityEnabled(),
-    });
-}
-
-function _onlineHostChangedEffectAuthoritySelection(planSelection) {
-    const enabled = isOnlineHostChangedEffectAuthorityEnabled();
-    return OnlineEffectAuthority.selectExecutor({
-        enabled,
-        authoritativePlan: planSelection && planSelection.source === 'pure-plan',
-        executorAvailable: typeof OnlineHostChanged !== 'undefined' &&
-            typeof OnlineHostChanged.execute === 'function',
-        planFallbackReason: 'host-changed-plan-not-authoritative',
-    });
-}
-
-function _runOnlineHostChangedEffectsLegacy(notice) {
-    const { newHostPlayerIndex } = notice;
-    if (_setOnlineHostState(newHostPlayerIndex)) {
-        const currentGame = onlineGameRuntimeSnapshot().game;
-        currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `👑 あなたがホストになりました`);
-        onlineClientEffects.render();
-        onlineClientEffects.scheduleCpu();
-    } else {
-        onlineClientEffects.invalidateCpuSchedule();
-    }
-    _persistOnlineHostState(notice);
-    return true;
+    return onlineConnectionLifecycle.disconnect();
 }
 
 function _runOnlineHostChangedEffects(notice) {
-    const { newHostPlayerIndex } = notice;
-    const planSelection = _onlineHostChangedPlanSelection(newHostPlayerIndex);
-    _onlineDiagnosticSelections.onlineHostChangedPlanSelection = planSelection;
-    const effectSelection = _onlineHostChangedEffectAuthoritySelection(planSelection);
-    _onlineDiagnosticSelections.onlineHostChangedEffectSelection = effectSelection;
-    if (effectSelection.source !== 'executor') {
-        return _runOnlineHostChangedEffectsLegacy(notice);
-    }
-    return OnlineHostChanged.execute(planSelection.plan, {
-        setHostState: isHost => { onlineComposition.sessionState.setHost(isHost); },
-        addHostLog: () => {
-            const currentGame = onlineGameRuntimeSnapshot().game;
-            currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `👑 あなたがホストになりました`);
-        },
-        render: () => onlineClientEffects.render(),
-        scheduleCpu: () => onlineClientEffects.scheduleCpu(),
-        invalidateCpuSchedule: () => { onlineClientEffects.invalidateCpuSchedule(); },
-        persistHostState: () => _persistOnlineHostState(notice),
-    }).result;
+    return onlineConnectionLifecycle.hostChanged(notice);
 }
 
 function _onlineRejoinPersistenceEffectAuthoritySelection(planSelection) {
@@ -2519,67 +2195,14 @@ function ensureOnlineSocketReady() {
 }
 
 // オンライン対戦（Socket.IO）
-function initSocket() {
-    if (onlineSessionSnapshot().socket) return true;
-    if (typeof io !== 'function') {
-        const message = 'オンライン機能を読み込めませんでした。サーバーURLから開き直してください。';
-        onlineClientEffects.showNotice(message, { announce: false });
-        onlineDomEffects.setStatusText(`❌ ${message}`);
-        if (onlineSocketUnavailableReportController.claim()) {
-            const origin = typeof location !== 'undefined' ? location.origin : '';
-            const href = typeof ClientReporting !== 'undefined' && typeof location !== 'undefined'
-                ? ClientReporting.clientUrl(location) : origin;
-            if (typeof markClientFlowCheckpoint === 'function') {
-                markClientFlowCheckpoint('socket-io-unavailable', {
-                    href,
-                    origin,
-                    hasServiceWorkerController: !!(typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller),
-                });
-            }
-            if (typeof reportClientError === 'function') {
-                reportClientError({
-                    source: 'socket-io-unavailable',
-                    message: 'Socket.IO client script is unavailable',
-                    stack: 'href=' + href + '\norigin=' + origin,
-                });
-            }
-        }
-        return false;
-    }
-    const connectedSession = onlineComposition.sessionState.setSocket(io());
-    const currentSocket = connectedSession.socket;
-    const hostlessEvents = OnlinePayload.hostlessRestoreEvents;
-    const socketEvents = OnlineSocketRegistry.createBinder(currentSocket, {
-        hostlessCollect: hostlessEvents.COLLECT,
-        hostlessConfirmation: hostlessEvents.CONFIRMATION,
-        hostlessStatus: hostlessEvents.STATUS,
-        hostlessApproved: hostlessEvents.APPROVED,
-        appError: APP_ERROR_EVENT,
+function _focusOnlineGame() {
+    return UiScreenFocus.focusGameOrPending(document, {
+        pendingEligible: typeof isCurrentHumanUiTurn === 'function' && isCurrentHumanUiTurn(),
     });
+}
 
-    const handleGameAction = onlineInboundActionRuntime.handleGameAction;
-    const handleActionAccepted = onlineInboundActionRuntime.handleActionAccepted;
-
-    const handlePlayerRejoined = notice => {
-        if (_queueOnlineEventDuringRestore('playerRejoined', notice)) return;
-        const { playerIndex, playerName } = notice;
-        if (notice.gameGeneration === (onlineSessionSnapshot().gameGeneration ?? 0)) {
-            onlineStorage.persistRestoreIdentity(notice);
-        }
-        if (playerIndex !== onlineSessionSnapshot().myOriginalPlayerIndex) {
-            const currentGame = onlineGameRuntimeSnapshot().game;
-            currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `🔌 ${playerName}が再接続しました`);
-        }
-        onlineClientEffects.render();
-    };
-
-    const handleHostChanged = notice => {
-        if (_queueOnlineEventDuringRestore('hostChanged', notice)) return;
-        if (notice.gameGeneration !== undefined &&
-                notice.gameGeneration !== (onlineSessionSnapshot().gameGeneration ?? 0)) return;
-        return _runOnlineHostChangedEffects(notice);
-    };
-    const onlineLobbyStartRuntime = OnlineLobbyStartRuntime.createRuntime({
+function _createOnlineLobbyStartRuntime(restoreHandlers) {
+    return OnlineLobbyStartRuntime.createRuntime({
         abortRestore: (generation, message) => _abortOnlineRestore(generation, message),
         acceptRoom: value => onlineComposition.sessionState.acceptRoom(value),
         acceptSchema: selection => acceptsNegotiatedGameSchema(selection),
@@ -2598,17 +2221,9 @@ function initSocket() {
         finishLobbyRequest: kind => finishOnlineLobbyRequest(kind),
         flushRestoreEvents: (generation, sequence, handlers) =>
             _flushOnlineRestoreEvents(generation, sequence, handlers),
-        focusGame: () => UiScreenFocus.focusGameOrPending(document, {
-            pendingEligible: typeof isCurrentHumanUiTurn === 'function' &&
-                isCurrentHumanUiTurn(),
-        }),
+        focusGame: _focusOnlineGame,
         getGame: () => onlineGameRuntimeSnapshot().game,
-        getRestoreEventHandlers: () => ({
-            gameAction: handleGameAction,
-            actionAccepted: handleActionAccepted,
-            hostChanged: handleHostChanged,
-            playerRejoined: handlePlayerRejoined,
-        }),
+        getRestoreEventHandlers: () => restoreHandlers,
         getRestoreGeneration: () => _onlineRestoreLifecycleController.getGeneration(),
         getSession: onlineSessionSnapshot,
         incrementRestoreGeneration: () => _incrementOnlineRestoreGeneration(),
@@ -2651,6 +2266,9 @@ function initSocket() {
         startRestore: () => _startOnlineRestore(),
         writeRestoreJson: onlineStorage.writeRestoreBundlePart,
     });
+}
+
+function _createOnlineRejoinRuntime(restoreHandlers) {
     const onlineRejoinPreparationRuntime = OnlineRejoinPreparationRuntime.createRuntime({
         applyHostPayload: (payload, hostPlayerIndex, hostEpoch) =>
             _applyOnlineHostPayload(payload, hostPlayerIndex, hostEpoch),
@@ -2752,18 +2370,10 @@ function initSocket() {
         emitAction: emitPendingOnlineAction,
         flushRestoreEvents: (generation, sequence, handlers) =>
             _flushOnlineRestoreEvents(generation, sequence, handlers),
-        focusGame: () => UiScreenFocus.focusGameOrPending(document, {
-            pendingEligible: typeof isCurrentHumanUiTurn === 'function' &&
-                isCurrentHumanUiTurn(),
-        }),
+        focusGame: _focusOnlineGame,
         getGame: () => onlineGameRuntimeSnapshot().game,
         getPending: () => _readPendingOutboundActionForCurrentSession(),
-        getRestoreEventHandlers: () => ({
-            gameAction: handleGameAction,
-            actionAccepted: handleActionAccepted,
-            hostChanged: handleHostChanged,
-            playerRejoined: handlePlayerRejoined,
-        }),
+        getRestoreEventHandlers: () => restoreHandlers,
         getRestoreGeneration: () => _onlineRestoreLifecycleController.getGeneration(),
         getSocket: () => onlineSessionSnapshot().socket,
         initGame: (names, settings, order, options) => initOnlineGame(names, settings, order, options),
@@ -2800,7 +2410,7 @@ function initSocket() {
         setStatusText: message => onlineDomEffects.setStatusText(message),
         showGame: () => onlineDomEffects.showGame(),
     });
-    const onlineRejoinRuntime = OnlineRejoinRuntime.createRuntime({
+    return OnlineRejoinRuntime.createRuntime({
         abortRestore: (generation, message) => _abortOnlineRestore(generation, message),
         acceptSchema: selection => acceptsNegotiatedGameSchema(selection),
         activationRuntime: onlineRejoinActivationRuntime,
@@ -2814,65 +2424,11 @@ function initSocket() {
         setStatusText: message => onlineDomEffects.setStatusText(message),
     });
 
-    socketEvents.on(
-        OnlineSocketRegistry.keys.ROOM_CREATED,
-        payload => onlineLobbyStartRuntime.handleRoomCreated(payload)
-    );
-    socketEvents.on(
-        OnlineSocketRegistry.keys.ROOM_JOINED,
-        payload => onlineLobbyStartRuntime.handleRoomJoined(payload)
-    );
-    socketEvents.on(
-        OnlineSocketRegistry.keys.PLAYER_LIST,
-        (players, lobbyState) => {
-            syncOnlineLobbySelection(lobbyState);
-            onlineLobbyStartRuntime.handlePlayerList(players, lobbyState);
-        }
-    );
+}
 
-    socketEvents.on(OnlineSocketRegistry.keys.GAME_START, payload => {
-        onlineLobbySelectionRuntime.reset();
-        return onlineLobbyStartRuntime.handle(payload);
-    });
-
-    socketEvents.on(OnlineSocketRegistry.keys.GAME_ACTION, handleGameAction);
-    socketEvents.on(OnlineSocketRegistry.keys.ACTION_ACCEPTED, handleActionAccepted);
-    socketEvents.on(OnlineSocketRegistry.keys.TABLE_REACTION, payload => {
-        const session = onlineSessionSnapshot();
-        if (!payload || !session.isOnlineGame || session.socket !== currentSocket ||
-                payload.roomId !== session.myRoomId || payload.generation !== (session.gameGeneration ?? 0) ||
-                !Number.isInteger(payload.seat)) return;
-        const player = onlineGameRuntimeSnapshot().game?.players[payload.seat];
-        if (player) onlineDomEffects.receiveTableReaction(payload.kind, payload.seat, player.name);
-    });
-    socketEvents.on(OnlineSocketRegistry.keys.ONLINE_REMATCH_STATUS, payload => {
-        if (!payload || payload.state === 'cancelled') {
-            onlineDomEffects.setRematchStatusText('オンライン再戦は成立しませんでした。');
-            return;
-        }
-        onlineDomEffects.setRematchStatusText(`再戦の同意を待っています（${payload.votes}/${payload.required}）`);
-    });
-    socketEvents.on(OnlineSocketRegistry.keys.ONLINE_REMATCH_IDENTITY, (payload, acknowledge) => {
-        const session = onlineSessionSnapshot();
-        if (!payload || payload.roomId !== session.myRoomId ||
-                payload.playerIndex !== session.myOriginalPlayerIndex) return;
-        onlineComposition.sessionState.setReconnectToken(payload.reconnectToken);
-        onlineComposition.sessionState.setGameGeneration(payload.gameGeneration);
-        if (saveOnlineSession() && typeof acknowledge === 'function') acknowledge();
-    });
-
-    socketEvents.on(
-        OnlineSocketRegistry.keys.REJOIN_DATA,
-        payload => onlineRejoinRuntime.handle(payload)
-    );
-
+function _registerOnlineHostlessEvents(socketEvents, keys) {
     OnlineHostlessRestoreState.registerSocketEvents(socketEvents, {
-        keys: {
-            collect: OnlineSocketRegistry.keys.HOSTLESS_COLLECT,
-            confirmation: OnlineSocketRegistry.keys.HOSTLESS_CONFIRMATION,
-            status: OnlineSocketRegistry.keys.HOSTLESS_STATUS,
-            approved: OnlineSocketRegistry.keys.HOSTLESS_APPROVED,
-        },
+        keys,
         getSession: onlineSessionSnapshot,
         setStatusText: message => onlineDomEffects.setStatusText(message),
         submitCandidate: generation => _submitHostlessRestoreCandidate(generation),
@@ -2889,33 +2445,89 @@ function initSocket() {
             _observeOnlineReconnectEvent(OnlineReconnectState.events.RETRY_EXHAUSTED),
         statusMessage: reason => OnlinePayload.hostlessRestoreStatusMessage(reason),
     });
+}
 
-    socketEvents.on(OnlineSocketRegistry.keys.PLAYER_REJOINED, handlePlayerRejoined);
-
-    socketEvents.on(OnlineSocketRegistry.keys.PLAYER_DISCONNECTED, ({ playerIndex, playerName }) => {
-        const name = playerName || `プレイヤー${playerIndex + 1}`;
-        const currentGame = onlineGameRuntimeSnapshot().game;
-        currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `🔌 ${name}が切断しました`);
-        onlineClientEffects.render();
+function _createOnlineSessionNotices(socket) {
+    return OnlineSessionNotices.createRuntime({
+        socket,
+        getSession: onlineSessionSnapshot,
+        getGame: () => onlineGameRuntimeSnapshot().game,
+        queueDuringRestore: _queueOnlineEventDuringRestore,
+        persistRestoreIdentity: notice => onlineStorage.persistRestoreIdentity(notice),
+        applyHostChange: _runOnlineHostChangedEffects,
+        setRematchIdentity: (token, generation) => {
+            onlineComposition.sessionState.setReconnectToken(token);
+            onlineComposition.sessionState.setGameGeneration(generation);
+        },
+        saveSession: saveOnlineSession,
+        render: () => onlineClientEffects.render(),
+        systemLog: message => onlineGameRuntimeSnapshot().game?.addLog(LOG_TYPES.SYSTEM, message),
+        receiveReaction: (kind, seat, name) => onlineDomEffects.receiveTableReaction(kind, seat, name),
+        setRematchStatus: message => onlineDomEffects.setRematchStatusText(message),
     });
+}
 
-    socketEvents.on(OnlineSocketRegistry.keys.HOST_CHANGED, handleHostChanged);
+function initSocket() {
+    if (onlineSessionSnapshot().socket) return true;
+    if (typeof io !== 'function') {
+        const message = 'オンライン機能を読み込めませんでした。サーバーURLから開き直してください。';
+        onlineClientEffects.showNotice(message, { announce: false });
+        onlineDomEffects.setStatusText(`❌ ${message}`);
+        if (onlineSocketUnavailableReportController.claim()) {
+            const origin = typeof location !== 'undefined' ? location.origin : '';
+            const href = typeof ClientReporting !== 'undefined' && typeof location !== 'undefined'
+                ? ClientReporting.clientUrl(location) : origin;
+            if (typeof markClientFlowCheckpoint === 'function') {
+                markClientFlowCheckpoint('socket-io-unavailable', {
+                    href,
+                    origin,
+                    hasServiceWorkerController: !!(typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller),
+                });
+            }
+            if (typeof reportClientError === 'function') {
+                reportClientError({
+                    source: 'socket-io-unavailable',
+                    message: 'Socket.IO client script is unavailable',
+                    stack: 'href=' + href + '\norigin=' + origin,
+                });
+            }
+        }
+        return false;
+    }
+    const connectedSession = onlineComposition.sessionState.setSocket(io());
+    const currentSocket = connectedSession.socket;
+    const hostlessEvents = OnlinePayload.hostlessRestoreEvents;
+    const socketEvents = OnlineSocketRegistry.createBinder(currentSocket, {
+        hostlessCollect: hostlessEvents.COLLECT,
+        hostlessConfirmation: hostlessEvents.CONFIRMATION,
+        hostlessStatus: hostlessEvents.STATUS,
+        hostlessApproved: hostlessEvents.APPROVED,
+        appError: APP_ERROR_EVENT,
+    }, socket => socket === onlineSessionSnapshot().socket);
 
-    socketEvents.on(OnlineSocketRegistry.keys.CONNECT, () => {
-        _runOnlineSocketConnectEffects();
+    const notices = _createOnlineSessionNotices(currentSocket);
+    const restoreHandlers = Object.freeze({
+        gameAction: onlineInboundActionRuntime.handleGameAction,
+        actionAccepted: onlineInboundActionRuntime.handleActionAccepted,
+        hostChanged: notices.hostChanged,
+        playerRejoined: notices.playerRejoined,
     });
-
-    socketEvents.on(OnlineSocketRegistry.keys.DISCONNECT, () => {
-        _runOnlineSocketDisconnectEffects();
+    const onlineRejoinRuntime = _createOnlineRejoinRuntime(restoreHandlers);
+    return OnlineSocketRegistry.registerSession(socketEvents, {
+        lobby: _createOnlineLobbyStartRuntime(restoreHandlers),
+        syncLobby: syncOnlineLobbySelection,
+        resetLobby: () => onlineLobbySelectionRuntime.reset(),
+        restoreHandlers,
+        notices,
+        rejoin: payload => onlineRejoinRuntime.handle(payload),
+        registerHostless: _registerOnlineHostlessEvents,
+        connect: _runOnlineSocketConnectEffects,
+        disconnect: _runOnlineSocketDisconnectEffects,
+        connectError: () => onlineDomEffects.setStatusText(
+            '⏳ サーバーに接続中です。初回は起動に30秒ほどかかる場合があります...'
+        ),
+        appError: handleAppError,
     });
-
-    socketEvents.on(OnlineSocketRegistry.keys.CONNECT_ERROR, () => {
-        onlineDomEffects.setStatusText('⏳ サーバーに接続中です。初回は起動に30秒ほどかかる場合があります...');
-    });
-
-    socketEvents.on(OnlineSocketRegistry.keys.APP_ERROR, handleAppError);
-    socketEvents.assertComplete();
-    return true;
 }
 
 function _runOnlineReconnectTerminalCleanupLegacy() {
@@ -3401,12 +3013,4 @@ function _submitHostlessRestoreCandidate(generation) {
 
 function _sendRecreateRoomFromBundle(bundle) {
     return getOnlineRestoreRequestRuntime().sendRecreateRoomFromBundle(bundle);
-}
-
-function _scheduleRejoinRetry() {
-    if (OnlineRetryPolicy.isRejoinExhausted(_onlineRejoinAttemptController.getAttemptCount())) return _finishRejoinRetryTimeout();
-    onlineDomEffects.setStatusText(
-        OnlineRetryPolicy.rejoinWaitingMessage(_onlineRejoinAttemptController.getAttemptCount())
-    );
-    return _armOnlineRejoinResponseTimeout();
 }

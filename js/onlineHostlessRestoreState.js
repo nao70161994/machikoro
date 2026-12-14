@@ -96,9 +96,12 @@ const OnlineHostlessRestoreState = (() => {
             if (roomId !== getSession().myRoomId) return;
             const message =
                 `${candidateCount || 0}人の参加者データが完全一致しました。あなたを新しいホストとして暫定復元しますか？`;
+            const socket = getSocket();
+            const seat = getSession().myOriginalPlayerIndex;
             const respond = approved => {
-                const socket = getSocket();
-                if (!socket || socket.connected === false) return;
+                const session = getSession();
+                if (!socket || socket !== getSocket() || socket.connected === false ||
+                        session.myRoomId !== roomId || session.myOriginalPlayerIndex !== seat) return;
                 confirmRestore({ roomId, approved: approved === true }, socket);
             };
             if (typeof showConfirmation !== 'function' ||
