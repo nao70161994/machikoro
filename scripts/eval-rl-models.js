@@ -5,6 +5,7 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 
 const {
     evaluateRlVsJs,
+    readModelSnapshot,
     isRlSelfPlay,
     assertRlModelLineupCompatible,
     summarizeEvaluationEntry,
@@ -211,7 +212,7 @@ function evaluatorSha256() {
 
 function modelSha256(modelPath) {
     if (!modelPath || !fs.existsSync(modelPath)) return null;
-    return crypto.createHash('sha256').update(fs.readFileSync(modelPath)).digest('hex');
+    return readModelSnapshot(modelPath).sha256;
 }
 
 function collectBuildCounts(summaries, key) {
@@ -327,7 +328,7 @@ function buildStrategyProfile(summaries, cardCatalog = loadStrategyCardCatalog()
     };
 }
 
-function summarizeModel(spec, entries, evaluationConfig = {}) {
+function summarizeModel(spec, entries, evaluationConfig = {}, sha256 = modelSha256(spec.path)) {
     const summaries = entries.map(summarizeEvaluationEntry);
     return {
         id: spec.id,
@@ -335,7 +336,7 @@ function summarizeModel(spec, entries, evaluationConfig = {}) {
         source: spec.source,
         status: spec.status,
         path: spec.path,
-        modelSha256: modelSha256(spec.path),
+        modelSha256: sha256,
         evaluatorSha256: evaluatorSha256(),
         score: scoreSummaries(summaries),
         buildSignature: buildSignature(summaries),
@@ -352,8 +353,11 @@ function sortModelResults(results) {
 function evaluateModelSpec(spec, args, index, evaluator = evaluateRlVsJs) {
     const seed = args.independentSeeds ? args.seed + index * args.games * 10 : args.seed;
     const sharedSeeds = !args.independentSeeds;
+    // Keep the evaluated bytes and reported digest together even during republication.
+    const snapshot = spec.path && fs.existsSync(spec.path) ? readModelSnapshot(spec.path) : null;
     const options = {
         modelPath: spec.path,
+        rlModelData: snapshot ? JSON.parse(snapshot.body.toString('utf8')) : undefined,
         games: args.games,
         seed,
         maxSteps: args.maxSteps,
@@ -380,7 +384,7 @@ function evaluateModelSpec(spec, args, index, evaluator = evaluateRlVsJs) {
         independentSeeds: !!args.independentSeeds,
         pairedSeats: !!args.pairedSeats,
         abortOnExhaustion: args.abortOnExhaustion === true,
-    });
+    }, snapshot?.sha256 ?? null);
 }
 
 function reusableEvaluationConfigMatches(cached, expected) {

@@ -324,6 +324,11 @@ def main():
             )
             sys.exit(1)
 
+    js_eval_opponents = _parse_csv_list(args.js_eval_opponents)
+    js_eval_lineups = _parse_js_eval_lineups(args.js_eval_lineups)
+    if args.js_eval_games > 0:
+        validate_ranking_lineups(js_eval_opponents, js_eval_lineups)
+    scoring = _checkpoints.checkpoint_scoring(args, js_eval_opponents, js_eval_lineups)
     top_checkpoints = []
     checkpoint_game_offset = 0
     ranking_outputs = (args.summary_output, args.summary_run_index_csv, args.summary_config_index_csv)
@@ -333,6 +338,8 @@ def main():
                 args.best_checkpoint, max(1, args.best_checkpoint_top_k)
             )
             if top_checkpoints:
+                if 0 < args.eval_every <= args.games and (args.js_eval_games > 0 or scoring["rates"]):
+                    _checkpoints.validate_checkpoint_scoring(top_checkpoints, scoring)
                 _commit_checkpoint_ranking(args.best_checkpoint, top_checkpoints)
                 _publish_checkpoint_ranking(args.best_checkpoint, top_checkpoints, *ranking_outputs)
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -356,10 +363,6 @@ def main():
     )
     player_count_text = f", players={player_count_label}, state_dim={state_dim}"
     print(f"学習開始: {args.games} ゲーム, hidden={args.hidden}, lr={args.lr}, run={args.run_label}{oracle_text}{seed_text}{player_count_text}")
-    js_eval_opponents = _parse_csv_list(args.js_eval_opponents)
-    js_eval_lineups = _parse_js_eval_lineups(args.js_eval_lineups)
-    if args.js_eval_games > 0:
-        validate_ranking_lineups(js_eval_opponents, js_eval_lineups)
     js_eval_label = args.js_eval_lineups if js_eval_lineups else ",".join(js_eval_opponents)
     train_opponents = _parse_training_opponents(args.train_opponents)
     reward_config, terminal_config, curriculum_config = training_configs(args)
@@ -592,9 +595,7 @@ def main():
                 evaluation = _checkpoints.checkpoint_evaluation(
                     (wr_rnd, wr_normal, wr_strong, wr_expert), js_entries,
                     js_enabled=args.js_eval_games > 0,
-                    weights_text=args.summary_weights,
-                    draw_penalty=args.summary_draw_penalty,
-                    exhausted_penalty=args.summary_exhausted_penalty,
+                    **scoring.get("options", {}),
                 )
                 if evaluation is None:
                     print("有効な評価結果がないため順位を維持します")

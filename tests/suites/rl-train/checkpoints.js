@@ -648,3 +648,49 @@ with TemporaryDirectory() as folder:
     assert path.with_suffix(".npz").read_bytes() == original
 `);
 });
+
+runTest('rl train: 旧順位は同じ採点条件のみ再利用し、方式変更時は再公開前に停止する', () => {
+    runPython(`
+import contextlib, io, json, sys, tempfile
+from pathlib import Path
+from unittest.mock import patch
+from scripts.rl import train, checkpoints as cp
+
+rates = [0.5] * 4
+rows = [{"opponent": "strong", "result": {"games": 100, "wins": {"rl": 100}}}]
+py = cp.checkpoint_evaluation(rates, [], js_enabled=False)
+js = cp.checkpoint_evaluation(rates, rows, js_enabled=True)
+partial = cp.checkpoint_evaluation([0.5, None, None, None], [], js_enabled=False)
+assert py["score"] == 5 and js["score"] == 1
+for current, other in [(py, js), (js, py), (partial, py)]:
+    legacy = {k: v for k, v in current.items() if k != "scoreConfig"}
+    assert cp._update_top_checkpoints([legacy], current, 1) == [legacy]
+    for previous in [legacy, current]:
+        try:
+            cp._update_top_checkpoints([previous], other, 1)
+        except ValueError as exc:
+            assert "--best-checkpoint" in str(exc)
+        else:
+            raise AssertionError("incompatible ranking accepted")
+
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "best")
+    source = cp._candidate_checkpoint_path(base, 1)
+    train.RLAgent(hidden=4).save(source)
+    entry = dict(py, game=1, path=source, checkpointSha256=cp._checkpoint_digest(source + ".npz"))
+    cp._commit_checkpoint_ranking(base, [entry])
+    before = {p: p.read_bytes() for p in Path(directory).iterdir()}
+    argv = ["train", "--hidden", "4", "--games", "1", "--eval-every", "1",
+            "--js-eval-games", "100", "--js-eval-opponents", "strong",
+            "--best-checkpoint", base, "--load-checkpoint", base]
+    errors = io.StringIO()
+    with patch.object(sys, "argv", argv), contextlib.redirect_stderr(errors):
+        try:
+            train.main()
+        except SystemExit as exc:
+            assert exc.code == 2 and "採点条件" in errors.getvalue()
+        else:
+            raise AssertionError("resume should have stopped")
+    assert {p: p.read_bytes() for p in Path(directory).iterdir()} == before
+`);
+});

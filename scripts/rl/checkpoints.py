@@ -20,10 +20,74 @@ def _fallback_checkpoint_score(wr_rnd, wr_normal, wr_strong, wr_expert):
     return sum(scores) if scores else None
 
 
+_RATE_NAMES = ("rnd", "normal", "strong", "expert")
+
+
+def _js_scoring(lineups, games, weights_text="", draw_penalty=0.25, exhausted_penalty=0.01):
+    return {
+        "method": "js-weighted-average",
+        "lineups": lineups,
+        "games": games,
+        "options": {"weights_text": weights_text, "draw_penalty": draw_penalty,
+                    "exhausted_penalty": exhausted_penalty},
+    }
+
+
+def _python_scoring(metrics):
+    return {"method": "python-weighted-sum",
+            "rates": [name for name in _RATE_NAMES if metrics.get(name) is not None]}
+
+
+def checkpoint_scoring(args, opponents, lineups):
+    if args.js_eval_games > 0:
+        return _js_scoring(lineups or [["rl", player] for player in opponents], args.js_eval_games,
+                           args.summary_weights, args.summary_draw_penalty, args.summary_exhausted_penalty)
+    games = (args.eval_random_games,) + (args.eval_heuristic_games,) * 3
+    return _python_scoring({name: count for name, count in zip(_RATE_NAMES, games) if count > 0})
+
+
+def _js_result_scoring(js, **options):
+    lineups = [row.get("lineup") or row["result"].get("players") or ["rl", row.get("opponent")]
+               for row in js]
+    games = js[0]["result"]["games"]
+    if any(row["result"].get("games") != games for row in js):
+        raise ValueError("JS 評価の対戦数が揃っていません")
+    return _js_scoring(lineups, games, **options)
+
+
+def _legacy_score_matches(entry, scoring):
+    # Before scoreConfig, JS evaluations retained the raw results. Recompute
+    # with the requested penalties/weights instead of guessing from the score.
+    js = entry.get("jsSummary")
+    if js:
+        if scoring["method"] != "js-weighted-average" or not isinstance(js, list):
+            return False
+        if any(not isinstance(row, dict) or not isinstance(row.get("result"), dict) for row in js):
+            return False
+        if _js_result_scoring(js, **scoring["options"]) != scoring:
+            return False
+        score = _score_js_entries(js, **scoring["options"])
+    else:
+        if _python_scoring(entry) != scoring:
+            return False
+        score = _fallback_checkpoint_score(*(entry.get(name) for name in _RATE_NAMES))
+    return score is not None and math.isclose(score, entry["score"], rel_tol=1e-12, abs_tol=1e-12)
+
+
+def validate_checkpoint_scoring(entries, scoring):
+    for entry in entries:
+        if "scoreConfig" in entry:
+            matches = entry["scoreConfig"] == scoring
+        else:
+            matches = _legacy_score_matches(entry, scoring)
+        if not matches:
+            raise ValueError("順位表と今回の採点条件が一致しません。以前と同じ条件か、別の --best-checkpoint を指定してください")
+
+
 def checkpoint_evaluation(rates, js_entries, *, js_enabled, **score_options):
     """A failed JS run cannot compete with an unrelated Python scoring scale."""
     metrics = {name: value if value is not None and math.isfinite(value) else None
-               for name, value in zip(("rnd", "normal", "strong", "expert"), rates)}
+               for name, value in zip(_RATE_NAMES, rates)}
     if js_enabled:
         if not js_entries or any(not entry.get("result", {}).get("games") for entry in js_entries):
             return None
@@ -32,7 +96,8 @@ def checkpoint_evaluation(rates, js_entries, *, js_enabled, **score_options):
         score = _fallback_checkpoint_score(*rates)
     if score is None or not math.isfinite(score):
         return None
-    return {**metrics, "score": score, "jsSummary": js_entries}
+    scoring = _js_result_scoring(js_entries, **score_options) if js_enabled else _python_scoring(metrics)
+    return {**metrics, "score": score, "jsSummary": js_entries, "scoreConfig": scoring}
 
 
 def _copy_checkpoint(src_model_path, dst_model_path):
@@ -172,6 +237,8 @@ def _ranked_checkpoint_source(path):
 def _update_top_checkpoints(candidates, candidate, top_k):
     if top_k <= 0:
         return []
+    if "scoreConfig" in candidate:
+        validate_checkpoint_scoring(candidates, candidate["scoreConfig"])
     updated = [dict(entry) for entry in candidates]
     updated.append(dict(candidate))
     updated.sort(key=lambda entry: entry.get("score", float("-inf")), reverse=True)
