@@ -16,7 +16,7 @@ const OnlineRejoinPreparationRuntime = (() => {
         }
         const requiredEffects = [
             'applyHostPayload', 'applyReconnectStatus', 'calculateRank', 'clearHostlessState',
-            'clearPending', 'clearQuarantine', 'clearRetry', 'getDefaultCards', 'getDefaultLandmarks',
+            'clearPending', 'clearQuarantine', 'clearRetry', 'clearRetryTimer', 'getDefaultCards', 'getDefaultLandmarks',
             'getOriginalPlayerIndex', 'incrementRestoreGeneration', 'invalidateCpuSchedule',
             'isActionLogPlanAuthorityEnabled', 'isPendingPlanAuthorityEnabled',
             'isPersistencePlanAuthorityEnabled', 'isQueueCarryRequired',
@@ -68,7 +68,9 @@ const OnlineRejoinPreparationRuntime = (() => {
             );
             dependencies.recordQueueDiagnostic(selection);
             dependencies.replaceRestoreQueue(selection.transition.queue);
-            dependencies.clearRetry();
+            // Keep the attempt count until the rejoin is actually accepted.
+            // A failed local offer can itself trigger another rejoin.
+            dependencies.clearRetryTimer();
             dependencies.clearHostlessState();
             return restoreGeneration;
         }
@@ -214,7 +216,9 @@ const OnlineRejoinPreparationRuntime = (() => {
             if (offerSelection.plan.offer) {
                 dependencies.setReconnectFlag(true);
                 dependencies.setStatusText(LOCAL_OFFER_STATUS);
-                dependencies.sendLocalBundle(offerSelection.plan.bundle);
+                if (!dependencies.sendLocalBundle(offerSelection.plan.bundle)) {
+                    return Object.freeze({ ready: false, reason: 'local-bundle-send-failed', restoreGeneration });
+                }
                 return Object.freeze({ ready: false, reason: 'local-bundle-offered' });
             }
             gameStartPayload.schemaVersion = dependencies.restoreSchemaVersion;

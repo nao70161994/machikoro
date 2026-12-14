@@ -1015,8 +1015,8 @@ runTest('hostChanged 後のホスト復元payloadは新ホストindexを保存�
     const restoreAudit = { signed: true, signedStartSeq: 42, signature: 'renewed' };
     handlers.hostChanged({ newHostPlayerIndex: 1, gameGeneration: 0, restoreAudit, snapshotSeq: 42 });
     handlers.playerRejoined({ playerIndex: 0, playerName: 'Alice', gameGeneration: 0,
-        reconnectTokenHashes: ['next-a', 'hash-b'], restoreAudit: { signed: true }, snapshotSeq: 41 });
-    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineRestoreAudit')).signature, 'renewed');
+        reconnectTokenHashes: ['next-a', 'hash-b'], restoreAudit: { ...restoreAudit, signature: 'updated' }, snapshotSeq: 42 });
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineRestoreAudit')).signature, 'updated');
     assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineGameStart')).reconnectTokenHashes[0], 'next-a');
     const storedGameStart = JSON.parse(rt.localStorage.getItem('onlineGameStart'));
     assert.strictEqual(storedGameStart.hostPlayerIndex, 1);
@@ -1449,4 +1449,128 @@ runTest('署名済み範囲の後続だけをホストの復元に送り、混�
     saveLog({ ...tail, seq: undefined });
     assert.strictEqual(rt._tryRestoreRoom(), false);
     assert.strictEqual(rt._isOnlineRestoreBundleIncomplete(), true);
+});
+
+runTest('再提示の送信失敗で復元待ちを解除し、履歴を保持して通常の再接続に戻る', () => {
+    for (const mode of ['disconnected', 'schema', 'exception']) {
+        const { rt, start } = restoreHostRuntime();
+        const socket = rt.getOnlineState().socket;
+        const emit = socket.emit;
+        if (mode === 'disconnected') socket.connected = false;
+        if (mode === 'exception') {
+            socket.emit = (event, ...args) => {
+                if (event === 'recreateRoom') throw new Error('transport unavailable');
+                return emit.call(socket, event, ...args);
+            };
+        }
+        if (mode === 'schema') {
+            rt.window.MACHIKORO_GAME_SCHEMA_NEGOTIATION_ENABLED = true;
+            rt.window.MACHIKORO_GAME_SCHEMA_RECREATE_WIRE_ENABLED = true;
+            start.gameSchema = { actionVersion: 1, snapshotVersion: 1 };
+            rt.localStorage.setItem('onlineGameStart', JSON.stringify(start));
+        }
+        const log = JSON.stringify([{
+            seq: 1, action: 'rollDice', data: mode === 'schema' ? 'bad' : {}, playerIndex: 0,
+        }]);
+        rt.localStorage.setItem('onlineActionLog', log);
+        const reply = { gameStartPayload: start, playerIndex: 0, hostPlayerIndex: 0, hostEpoch: 1, actionLog: [] };
+        const handlers = rt.getSocketHandlers();
+        assert.strictEqual(handlers.rejoinData(reply), false);
+        assert.strictEqual(rt.localStorage.getItem('onlineActionLog'), log);
+        assert.strictEqual(rt.getSocketEmits().some(event => event.name === 'recreateRoom'), false);
+        assert.strictEqual(vm.runInContext('_onlineRestoreLifecycleController.isInProgress()', rt), false);
+        if (mode === 'disconnected') {
+            socket.connected = true;
+            handlers.connect();
+        }
+        assert.ok(rt.getSocketEmits().some(event => event.name === 'rejoinRoom'));
+        assert.strictEqual(vm.runInContext('_hasOnlineRejoinTimer()', rt), true);
+        if (mode === 'schema') {
+            handlers.rejoinData(reply);
+            assert.strictEqual(vm.runInContext('_onlineRejoinAttemptController.getAttemptCount()', rt), 2);
+        }
+        socket.emit = emit;
+        assert.strictEqual(handlers.rejoinData({ ...reply,
+            actionLog: [{ seq: 1, action: 'rollDice', data: { forceDice: 3 }, playerIndex: 0 }],
+        }), true);
+        assert.strictEqual(rt.getOnlineState().isReconnectingOnline, false);
+        assert.strictEqual(vm.runInContext('_hasOnlineRejoinTimer()', rt), false);
+    }
+});
+
+function signedNoticeFixture(hostChanged) {
+    const { rt, start } = restoreHostRuntime();
+    const crypto = require('crypto');
+    const secret = 'restore-notice-test';
+    const audit = require('../server/restoreAuditGateway')({
+        ...require('../server/restoreAudit'),
+        ...require('../server/restoreAuditPayload')({
+            normalizePlayerSettings: settings => settings,
+            canonicalizeActionData: (_action, data) => data,
+            normalizeClientActionId: id => id,
+        }),
+        restoreAuditBuildOptions: () => ({ crypto, secret }),
+        restoreAuditVerificationOptions: roomId => ({ crypto, secret, roomId }),
+    });
+    const roomId = 'ROOM01';
+    if (hostChanged) start.hostPlayerIndex = 1;
+    const wire = { ...start };
+    delete wire.schemaVersion;
+    const snapshot = { actionSeq: 42, coins: [3, 5] };
+    const renewed = { ...wire, reconnectTokenHashes: ['hash-a', 'next-b'] };
+    if (hostChanged) Object.assign(renewed, { hostPlayerIndex: 0, hostEpoch: 2 });
+    for (const suffix of ['', ':room:ROOM01']) {
+        rt.localStorage.setItem('onlineGameStart' + suffix, JSON.stringify(start));
+        rt.localStorage.setItem('onlineStateSnapshot' + suffix, JSON.stringify(snapshot));
+        rt.localStorage.setItem('onlineRestoreAudit' + suffix,
+            JSON.stringify(audit.buildRestoreSnapshotAudit(roomId, wire, snapshot)));
+        rt.localStorage.setItem('onlineActionLog' + suffix, '[]');
+    }
+    const notice = {
+        gameGeneration: 0, snapshotSeq: 42,
+        reconnectTokenHashes: renewed.reconnectTokenHashes,
+        restoreAudit: audit.buildRestoreSnapshotAudit(roomId, renewed, snapshot),
+        ...(hostChanged ? { newHostPlayerIndex: 0, hostEpoch: 2 } : { playerIndex: 1, playerName: 'Bob' }),
+    };
+    const notify = rt.getSocketHandlers()[hostChanged ? 'hostChanged' : 'playerRejoined'];
+    return { rt, audit, notice, notify };
+}
+
+runTest('再発行・ホスト移譲の開始情報と署名が一緒に更新され、旧世代を無視する', () => {
+    for (const hostChanged of [false, true]) {
+        const { rt, notice, notify, audit } = signedNoticeFixture(hostChanged);
+        notify({ ...notice, gameGeneration: 1 });
+        assert.strictEqual(rt._readLocalRestoreBundle().gameStartPayload.reconnectTokenHashes[1], 'hash-b');
+        notify(notice);
+        assert.ok(rt._tryRestoreRoom());
+        const emitted = rt.getSocketEmits().find(event => event.name === 'recreateRoom');
+        const data = JSON.parse(JSON.stringify(emitted.payload));
+        assert.strictEqual(data.gameStartPayload.reconnectTokenHashes[1], 'next-b');
+        assert.strictEqual(audit.isVerifiedClientRestoreSnapshot(
+            data.roomId, data.gameStartPayload, data.stateSnapshot, data.restoreAudit
+        ), true);
+    }
+});
+
+runTest('再発行・ホスト移譲の部分保存失敗と異なる手数の署名を当該部屋だけ隔離する', () => {
+    for (const hostChanged of [false, true]) {
+        for (const failed of ['onlineGameStart', 'onlineGameStart:room:ROOM01',
+            'onlineRestoreAudit', 'onlineRestoreAudit:room:ROOM01', 'snapshotSeq', 'unsigned']) {
+            const { rt, notice, notify } = signedNoticeFixture(hostChanged);
+            const write = rt.localStorage.setItem.bind(rt.localStorage);
+            rt.localStorage.setItem = (key, value) => {
+                if (key === failed) throw new Error('quota');
+                write(key, value);
+            };
+            if (failed === 'snapshotSeq') notice.snapshotSeq--;
+            if (failed === 'unsigned') delete notice.restoreAudit;
+            notify(notice);
+            assert.strictEqual(rt.getOnlineState().isRoomHost, true);
+            assert.ok(rt.localStorage.getItem('onlineRestoreBundleStatus:room:ROOM01'));
+            assert.strictEqual(rt.localStorage.getItem('onlineRestoreBundleStatus:room:ROOM02'), null);
+            assert.strictEqual(rt._readLocalRestoreBundle(), null);
+            assert.strictEqual(rt._tryRestoreRoom(), false);
+            assert.strictEqual(rt.getSocketEmits().some(event => event.name === 'recreateRoom'), false);
+        }
+    }
 });

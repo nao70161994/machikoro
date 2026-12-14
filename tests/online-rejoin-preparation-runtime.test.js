@@ -69,6 +69,7 @@ function createHarness(options = {}) {
         clearPending: () => calls.push(['clearPending']),
         clearQuarantine: () => calls.push(['clearQuarantine']),
         clearRetry: () => calls.push(['clearRetry']),
+        clearRetryTimer: () => calls.push(['clearRetryTimer']),
         clearRestoreBundleIncomplete: () => calls.push(['clearRestoreBundleIncomplete']),
         getDefaultCards: () => ['麦畑', 'パン屋'],
         getDefaultLandmarks: () => { calls.push(['getDefaultLandmarks']); return ['役所']; },
@@ -135,7 +136,7 @@ function createHarness(options = {}) {
                 legacyTransition,
                 { authorityEnabled: true }
             ),
-        sendLocalBundle: value => calls.push(['sendLocalBundle', value]),
+        sendLocalBundle: value => { calls.push(['sendLocalBundle', value]); return true; },
         serverActionSeq(payload, snapshot, actionLog) {
             calls.push(['serverActionSeq', payload, snapshot, actionLog]);
             return Math.max(payload.actionSeq || 0, snapshot?.actionSeq || 0,

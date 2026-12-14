@@ -1932,3 +1932,28 @@ runTest('旧保存に施設選択がない場合は全施設と在庫を復元�
         assert.strictEqual(rt.resumeGame({ generationIndex: 0 }), true);
     }
 });
+
+runTest('再接続情報の一時的な読取失敗・未保存・破損直後の別タブ更新で正常な保存を消さない', () => {
+    for (const initial of ['error', null, '{broken']) {
+        const rt = loadStorageRuntime();
+        const session = JSON.stringify({
+            roomId: 'ROOM01', playerIndex: 0, playerName: 'Alice', reconnectToken: 'token-a',
+        });
+        rt.localStorage.setItem('onlineSession', session);
+        rt.localStorage.setItem('onlineActionLog', '[]');
+        const read = rt.localStorage.getItem.bind(rt.localStorage);
+        let first = true;
+        rt.localStorage.getItem = key => {
+            if (key !== 'onlineSession' || !first) return read(key);
+            first = false;
+            if (initial === 'error') throw new Error('storage unavailable');
+            return initial;
+        };
+        rt.reconnectOnline();
+        assert.strictEqual(read('onlineSession'), session);
+        assert.strictEqual(read('onlineActionLog'), '[]');
+        assert.deepStrictEqual(rt.emits, []);
+        rt.reconnectOnline();
+        assert.strictEqual(rt.emits[0].name, 'rejoinRoom');
+    }
+});

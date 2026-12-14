@@ -211,16 +211,21 @@ function onChangeLocalSaveGeneration(generationIndex) {
     return !!(decoded && decoded.ok);
 }
 
-function readOnlineSession() {
+function readOnlineSessionRecord() {
+    const raw = safeStorageGet(STORAGE_ONLINE_SESSION_KEY, false);
+    if (raw === false) return { status: 'unavailable', session: null };
+    if (raw === null) return { status: 'missing', session: null };
     try {
-        const storageFacade = getStorageOnlineStorageFacade();
-        const session = storageFacade && typeof storageFacade.readStorageJson === 'function'
-            ? storageFacade.readStorageJson(STORAGE_ONLINE_SESSION_KEY, null)
-            : JSON.parse(safeStorageGet(STORAGE_ONLINE_SESSION_KEY) || 'null');
-        return normalizeOnlineSessionPayload(session);
-    } catch(e) {
-        return null;
+        const session = normalizeOnlineSessionPayload(JSON.parse(raw));
+        if (session) return { status: 'valid', session };
+    } catch (_) {
+        // Only an observed, malformed value is eligible for cleanup.
     }
+    return { status: 'invalid', session: null, raw };
+}
+
+function readOnlineSession() {
+    return readOnlineSessionRecord().session;
 }
 
 function deleteSavedGame() {
@@ -257,9 +262,12 @@ function cancelPendingOnlineReconnectTransport() {
 }
 
 function reconnectOnline() {
-    const session = readOnlineSession();
+    const record = readOnlineSessionRecord();
+    const session = record.session;
     if (!session) {
-        if (safeStorageGet(STORAGE_ONLINE_SESSION_KEY)) {
+        if (record.status === 'unavailable') {
+            showNotice('再接続データを読み取れませんでした。保存設定を確認して再試行してください。');
+        } else if (record.status === 'invalid' && safeStorageGet(STORAGE_ONLINE_SESSION_KEY) === record.raw) {
             safeStorageRemove(STORAGE_ONLINE_SESSION_KEY);
             ONLINE_RESTORE_BUNDLE_KEYS.forEach(safeStorageRemove);
             updateResumeButton();

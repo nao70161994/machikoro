@@ -83,13 +83,19 @@ function createOnlineRestoreRequestRuntime(dependencies = {}) {
             playerName: session.myPlayerName,
             reconnectToken: session.reconnectToken,
         };
-        const encoded = dependencies.encodeRecreateRoomPayload(payload);
-        if (!encoded.ok || !session.socket || session.socket.connected === false) {
-            dependencies.setStatusText('❌ 復元payloadのschema変換に失敗しました');
-            return false;
+        try {
+            const encoded = dependencies.encodeRecreateRoomPayload(payload);
+            if (!encoded.ok) {
+                dependencies.setStatusText('❌ 復元payloadのschema変換に失敗しました');
+                return false;
+            }
+            if (session.socket && session.socket.connected !== false &&
+                    dependencies.recreateRoom(encoded.value) !== false) return true;
+        } catch (_) {
+            // The transport may go away between the connection check and emit.
         }
-        dependencies.recreateRoom(encoded.value);
-        return true;
+        dependencies.setStatusText('❌ 復元データを送信できませんでした');
+        return false;
     }
 
     function tryRestoreRoom() {

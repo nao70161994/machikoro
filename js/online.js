@@ -1725,7 +1725,8 @@ function _onlineHostChangedEffectAuthoritySelection(planSelection) {
     });
 }
 
-function _runOnlineHostChangedEffectsLegacy(newHostPlayerIndex, hostEpoch) {
+function _runOnlineHostChangedEffectsLegacy(notice) {
+    const { newHostPlayerIndex } = notice;
     if (_setOnlineHostState(newHostPlayerIndex)) {
         const currentGame = onlineGameRuntimeSnapshot().game;
         currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `👑 あなたがホストになりました`);
@@ -1734,17 +1735,18 @@ function _runOnlineHostChangedEffectsLegacy(newHostPlayerIndex, hostEpoch) {
     } else {
         onlineClientEffects.invalidateCpuSchedule();
     }
-    _persistOnlineHostState(newHostPlayerIndex, hostEpoch);
+    _persistOnlineHostState(notice);
     return true;
 }
 
-function _runOnlineHostChangedEffects(newHostPlayerIndex, hostEpoch) {
+function _runOnlineHostChangedEffects(notice) {
+    const { newHostPlayerIndex } = notice;
     const planSelection = _onlineHostChangedPlanSelection(newHostPlayerIndex);
     _onlineDiagnosticSelections.onlineHostChangedPlanSelection = planSelection;
     const effectSelection = _onlineHostChangedEffectAuthoritySelection(planSelection);
     _onlineDiagnosticSelections.onlineHostChangedEffectSelection = effectSelection;
     if (effectSelection.source !== 'executor') {
-        return _runOnlineHostChangedEffectsLegacy(newHostPlayerIndex, hostEpoch);
+        return _runOnlineHostChangedEffectsLegacy(notice);
     }
     return OnlineHostChanged.execute(planSelection.plan, {
         setHostState: isHost => { onlineComposition.sessionState.setHost(isHost); },
@@ -1755,7 +1757,7 @@ function _runOnlineHostChangedEffects(newHostPlayerIndex, hostEpoch) {
         render: () => onlineClientEffects.render(),
         scheduleCpu: () => onlineClientEffects.scheduleCpu(),
         invalidateCpuSchedule: () => { onlineClientEffects.invalidateCpuSchedule(); },
-        persistHostState: () => _persistOnlineHostState(newHostPlayerIndex, hostEpoch),
+        persistHostState: () => _persistOnlineHostState(notice),
     }).result;
 }
 
@@ -2444,9 +2446,9 @@ function _setOnlineHostState(hostPlayerIndex) {
     ).isRoomHost;
 }
 
-function _persistOnlineHostState(hostPlayerIndex, hostEpoch) {
-    onlineStorage.persistHostState(onlineSessionSnapshot(), hostPlayerIndex, hostEpoch,
-        /** @type {any} */ (globalThis).OnlineRestoreMetadata);
+function _persistOnlineHostState(notice) {
+    onlineStorage.persistHostState(onlineSessionSnapshot(), notice.newHostPlayerIndex, notice.hostEpoch,
+        /** @type {any} */ (globalThis).OnlineRestoreMetadata, notice);
 }
 
 const onlineInboundActionRuntime = OnlineInboundActionRuntime.createRuntime({
@@ -2558,25 +2560,12 @@ function initSocket() {
     const handleGameAction = onlineInboundActionRuntime.handleGameAction;
     const handleActionAccepted = onlineInboundActionRuntime.handleActionAccepted;
 
-    function refreshRestoreSignature(notice) {
-        if (notice.gameGeneration !== (onlineSessionSnapshot().gameGeneration ?? 0) ||
-                _isOnlineRestoreBundleIncomplete()) return;
-        if (Array.isArray(notice.reconnectTokenHashes)) {
-            _writeOnlineGameStartPatch({ reconnectTokenHashes: notice.reconnectTokenHashes });
-        }
-        if (!notice.restoreAudit?.signed || !Number.isSafeInteger(notice.snapshotSeq) ||
-                _readOnlineStateSnapshot()?.actionSeq !== notice.snapshotSeq) return;
-        try {
-            _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.restoreAudit, notice.restoreAudit);
-        } catch (_) {
-            // A quota error must not prevent the live host transition.
-        }
-    }
-
     const handlePlayerRejoined = notice => {
         if (_queueOnlineEventDuringRestore('playerRejoined', notice)) return;
         const { playerIndex, playerName } = notice;
-        refreshRestoreSignature(notice);
+        if (notice.gameGeneration === (onlineSessionSnapshot().gameGeneration ?? 0)) {
+            onlineStorage.persistRestoreIdentity(notice);
+        }
         if (playerIndex !== onlineSessionSnapshot().myOriginalPlayerIndex) {
             const currentGame = onlineGameRuntimeSnapshot().game;
             currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `🔌 ${playerName}が再接続しました`);
@@ -2586,9 +2575,9 @@ function initSocket() {
 
     const handleHostChanged = notice => {
         if (_queueOnlineEventDuringRestore('hostChanged', notice)) return;
-        const result = _runOnlineHostChangedEffects(notice.newHostPlayerIndex, notice.hostEpoch);
-        refreshRestoreSignature(notice);
-        return result;
+        if (notice.gameGeneration !== undefined &&
+                notice.gameGeneration !== (onlineSessionSnapshot().gameGeneration ?? 0)) return;
+        return _runOnlineHostChangedEffects(notice);
     };
     const onlineLobbyStartRuntime = OnlineLobbyStartRuntime.createRuntime({
         abortRestore: (generation, message) => _abortOnlineRestore(generation, message),
@@ -2676,6 +2665,7 @@ function initSocket() {
         clearPending: () => _clearPendingOutboundAction(),
         clearQuarantine: () => _clearOnlineRestoreQuarantine(),
         clearRetry: () => _clearRejoinRetry(),
+        clearRetryTimer: () => _clearOnlineRejoinTimer(),
         getDefaultCards: () => CARDS.map(card => card.name),
         getDefaultLandmarks: () => Player.landmarkNames(),
         getOriginalPlayerIndex: () => onlineSessionSnapshot().myOriginalPlayerIndex,

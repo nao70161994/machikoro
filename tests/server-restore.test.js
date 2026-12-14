@@ -331,6 +331,8 @@ runTest('server restart restore は署名済みcompact snapshotを完全actionLo
             hostPlayerIndex: 0, hostEpoch: 2, stateSnapshot });
         assert.strictEqual(changed.snapshotSeq, 42);
         assert.strictEqual(changed.restoreAudit.signed, true);
+        assert.deepStrictEqual(changed.reconnectTokenHashes, payload.gameStartPayload.reconnectTokenHashes);
+        assert.strictEqual(Object.hasOwn(changed, 'reconnectToken'), false);
         payload.restoreAudit = changed.restoreAudit;
         payload.gameStartPayload = { ...payload.gameStartPayload, actionSeq: 43, schemaVersion: 2 };
         payload.actionLog = signRestoreActionLog(roomId, [
