@@ -149,7 +149,8 @@ for opponents, lineups in [(["rl"], []), ([], [["rl", "rl", "rl"]])]:
 runTest('rl train: 最終評価は長時間無出力にせず段階を表示する', () => {
     const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'train.py'), 'utf8');
     assert.ok(source.includes('最終評価開始:'));
-    assert.ok(source.includes('最終評価進捗: random完了'));
+    const evaluation = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'evaluation.py'), 'utf8');
+    assert.ok(evaluation.includes('最終評価進捗: random完了'));
     assert.ok(source.includes('最終評価進捗: JS CPU評価開始'));
 });
 
@@ -1029,7 +1030,7 @@ print(env.pending_target_index)
 });
 
 runTest('rl train: eval_vs_js_cpu は run-local browser export path を使う', () => {
-    const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'train.py'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'evaluation.py'), 'utf8');
     assert.ok(source.includes('browser_path = model_path + ".browser.json"'));
     assert.ok(!source.includes('browser_path = os.path.join(MODEL_DIR, "model.browser.json")'));
 });
@@ -1050,7 +1051,8 @@ print(_resolve_run_model_path("ignored", "custom/output.npz"))
 
     const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'train.py'), 'utf8');
     assert.ok(source.includes('model_path = _resolve_run_model_path(args.run_label, args.model_path)'));
-    assert.ok(source.includes('_export_browser_checkpoint(model_path, model_path + ".browser.json")'));
+    const checkpoints = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'checkpoints.py'), 'utf8');
+    assert.ok(checkpoints.includes('export_browser_checkpoint(model_path, model_path + ".browser.json")'));
     assert.ok(!source.includes('model_path = os.path.join(MODEL_DIR, "model")'));
 });
 
@@ -3189,5 +3191,129 @@ with tempfile.TemporaryDirectory() as directory:
     assert agent.net.policy_head.b[0] == 7
     heads = json.loads(Path(model + ".browser.json").read_text())["layers"]
     assert "tvTargetHead" not in heads and "businessTargetHead" in heads and "moverTargetHead" in heads
+`);
+});
+
+runTest('rl train: 定期評価と最終評価で対戦順・試合数・統計対象を維持する', () => {
+    runPython(`
+from unittest.mock import patch
+from scripts.rl import evaluation
+
+events = []
+def play(agent, opponent, count, *, max_steps, return_stats=False):
+    events.append((opponent, count, max_steps, return_stats))
+    return {"winRate": 0.25} if return_stats else 0.5
+
+for final in (False, True):
+    events.clear()
+    progress = []
+    with patch.object(evaluation, "eval_vs_random", lambda a, n, **kw: play(a, "random", n, **kw)), \\
+         patch.object(evaluation, "eval_vs_heuristic", play), patch.object(evaluation, "eval_vs_pool", play):
+        rates, builds = evaluation.evaluate_opponents(
+            None, ["pool"], random_games=2, heuristic_games=3, pool_games=4,
+            max_steps=10, progress=progress.append if final else None)
+    assert events == [("random", 2, 10, True), ("weak", 3, 10, True), ("normal", 3, 10, True),
+                      ("strong", 3, 10, False), ("expert", 3, 10, False), (["pool"], 4, 10, False)]
+    assert rates == (0.25, 0.25, 0.25, 0.5, 0.5, 0.5)
+    assert list(builds) == ["rnd", "weak", "nrm"]
+    assert len(progress) == (4 if final else 0)
+assert evaluation.format_rate(float("nan")) == "n/a"
+`);
+});
+
+runTest('rl train: 評価区間をまたがず集計し、改行と引用符を含むCSVをJSでも読める', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-window-'));
+    try {
+        const file = path.join(dir, 'metrics.csv');
+        runPython(`
+from scripts.rl.training_metrics import BatchMetrics, _append_metrics_csv
+stats = BatchMetrics()
+stats.record({"policy_loss":4})
+stats.record(None)
+assert stats.averages()["policy_loss"] == 2
+assert stats.averages()["rare_pending_loss_weight"] == 0.5
+assert not any(BatchMetrics().averages().values())
+for game in (1, 2):
+    _append_metrics_csv(r"${file}", [{"game":game, "run_label":'a,"b"\\n次の行'}])
+`);
+        const { loadMetrics } = require('../scripts/summarize-rl-metrics');
+        assert.deepStrictEqual(loadMetrics(file).map(row => [row.game, row.run_label]), [
+            ['1', 'a,"b"\n次の行'], ['2', 'a,"b"\n次の行'],
+        ]);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+runTest('rl train: 評価の欠落とJS評価の失敗時には異なる尺度で順位を上書きしない', () => {
+    const output = runPython(`
+import json, tempfile
+from pathlib import Path
+from scripts.rl import checkpoints as cp
+
+missing = float("nan")
+rates = (0.2, 0.2, 0.2, 0.2)
+assert cp.checkpoint_evaluation(rates, [], js_enabled=False)["score"] == 2.0
+assert cp.checkpoint_evaluation(rates, [], js_enabled=True) is None
+assert cp.checkpoint_evaluation((missing,) * 4, [], js_enabled=False) is None
+js = [{"opponent":"normal", "result":{"games":10, "wins":{"rl":9, "normal":1}}}]
+assert cp.checkpoint_evaluation((missing,) * 4, js, js_enabled=True)["score"] == 0.9
+partial = cp.checkpoint_evaluation((0, missing, missing, missing), [], js_enabled=False)
+assert partial["normal"] is None and partial["score"] == 0
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "best")
+    candidate = cp._candidate_checkpoint_path(base, 1)
+    Path(candidate + ".npz").write_bytes(b"data")
+    cp._commit_checkpoint_ranking(base, [{**partial, "game":1, "path":candidate,
+        "checkpointSha256":cp._checkpoint_digest(candidate + ".npz")}])
+    assert cp._load_ranked_checkpoints(base, 1)[0][0]["normal"] is None
+    print(Path(base + ".ranking.json").read_text())
+`);
+    assert.strictEqual(JSON.parse(output)[0].normal, null);
+});
+
+runTest('rl train: progressの生成失敗は前回の一式を維持し、再開時に破損を検知する', () => {
+    runPython(`
+import tempfile, json
+from pathlib import Path
+from scripts.rl import checkpoints as cp
+
+class Model:
+    def save(self, path):
+        Path(path + ".npz").write_bytes(self.data)
+
+def export(src, target):
+    Path(target).write_bytes(b"browser")
+
+def fail(src, target):
+    export(src, target)
+    raise OSError("interrupted")
+
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "model")
+    model = Model()
+    model.data = b"old"
+    path = cp._save_progress_checkpoint(model, base, 1, export_browser_checkpoint=export)
+    def contents():
+        return {p.name: p.read_bytes() for p in Path(directory).iterdir()}
+    previous = contents()
+    model.data = b"new"
+    try:
+        cp._save_progress_checkpoint(model, base, 2, export_browser_checkpoint=fail)
+    except OSError as err:
+        assert str(err) == "interrupted"
+    else:
+        raise AssertionError("expected failed export")
+    assert contents() == previous
+    assert cp._ranked_checkpoint_source(path) == path
+    Path(path + ".npz").write_bytes(b"wrong")
+    try:
+        cp._ranked_checkpoint_source(path)
+    except ValueError as err:
+        assert "progress" in str(err)
+    else:
+        raise AssertionError("expected digest mismatch")
+    cp._write_checkpoint_json(path + ".meta.json", {"kind":"progress", "game":1})
+    assert cp._ranked_checkpoint_source(path) == path
 `);
 });
