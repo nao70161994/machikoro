@@ -742,6 +742,17 @@ test('10人の320px縦持ちでも全員の所有カードと市場を俯瞰で�
     await cameraCommand(page, 'overview');
     await expectWholeTable(page,10);
     await expectOwnedCards(page);
+    const sides = await page.evaluate(async () => {
+        const read = () => Array.from(document.querySelectorAll('#cardboardSeats > .cardboard-player'),
+            panel => panel.dataset.seatPosition);
+        const settled = read();
+        render();
+        const immediate = read();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return { settled, immediate, next: read() };
+    });
+    expect(sides.immediate).toEqual(sides.settled);
+    expect(sides.next).toEqual(sides.settled);
     await page.screenshot({path:testInfo.outputPath('card-table-10-portrait.png')});
 });
 

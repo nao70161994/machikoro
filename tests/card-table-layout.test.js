@@ -139,3 +139,59 @@ runTest('序中盤は5%改善で風車を採用し、小差では既存の風車
     assert.strictEqual(preferPinwheelScore(0, 0.4, false, false), false);
     assert.strictEqual(preferPinwheelScore(0.4, NaN, false, false), false);
 });
+
+runTest('2〜10人の自席を下に置き、他席は表示順に割り当てる', () => {
+    const { seatPositions } = require('../js/cardTableLayout');
+    const sides = ['left', 'top', 'right', 'left', 'top', 'right', 'left', 'top', 'right'];
+    for (let count = 2; count <= 10; count++) {
+        const indices = Object.freeze(Array.from({ length: count }, (_, index) => count - 1 - index));
+        const expected = count === 2 ? ['top'] : count === 3 ? ['left', 'right'] : sides.slice(0, count - 1);
+        for (const self of indices) {
+            const positions = seatPositions(indices, self);
+            assert.ok(positions instanceof Map);
+            assert.strictEqual(positions.size, count);
+            assert.strictEqual(positions.get(self), 'bottom');
+            assert.deepStrictEqual(indices.filter(index => index !== self).map(index => positions.get(index)), expected);
+        }
+    }
+});
+
+runTest('自席が未確定または不在なら表示順の先頭を下に置く', () => {
+    const { seatPositions } = require('../js/cardTableLayout');
+    for (const self of [undefined, null, -1, 3]) {
+        assert.deepStrictEqual(seatPositions([2, 0, 1], self), new Map([[2, 'bottom'], [0, 'left'], [1, 'right']]));
+    }
+});
+
+runTest('横長の1段市場は6列・4列の最良候補から5%以上改善したときに採用する', () => {
+    const { preferMarketPlan } = require('../js/cardTableLayout');
+    const regular = { market: 4 };
+    const wide = { market: 12 };
+    const choose = (score, previous = null) => preferMarketPlan(wide, score, new Map([
+        [6, { score: 0.98, plan: { market: 6 } }],
+        [4, { score: 1, plan: regular }],
+        [12, { score, plan: wide }],
+    ]), previous);
+    assert.strictEqual(choose(1.049), regular);
+    assert.strictEqual(choose(1.05), wide);
+    assert.strictEqual(choose(1.049, { score: 1.04, plan: wide }), regular);
+    const previous = { score: 0.97, plan: { market: 6 } };
+    assert.strictEqual(choose(1.049, previous), previous.plan);
+    assert.strictEqual(choose(1.049, { ...previous, score: 0.969 }), regular);
+});
+
+runTest('1列市場は2列から8%以上改善したときに採用し、未満なら複数列の最良候補を選ぶ', () => {
+    const { preferMarketPlan } = require('../js/cardTableLayout');
+    const single = { market: 1 };
+    const triple = { market: 3 };
+    const choose = (score, previous = null) => preferMarketPlan(single, score, new Map([
+        [2, { score: 1, plan: { market: 2 } }],
+        [3, { score: 1.02, plan: triple }],
+        [1, { score, plan: single }],
+    ]), previous);
+    assert.strictEqual(choose(1.079), triple);
+    assert.strictEqual(choose(1.08), single);
+    const previous = { score: 1.06, plan: { market: 1, side: 2 } };
+    assert.strictEqual(choose(1.079, previous), triple);
+    assert.strictEqual(choose(1.08, previous), previous.plan);
+});

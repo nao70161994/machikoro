@@ -77,6 +77,53 @@ const CardTableLayout = (() => {
         return [...new Set([chosenColumns, 4, 6, 8, 12, 18].map(columns => Math.min(columns, maximum)))];
     }
 
+    function seatPositions(indices, selfIndex) {
+        const positions = new Map();
+        if (!indices.length) return positions;
+        const bottom = indices.includes(selfIndex) ? selfIndex : indices[0];
+        positions.set(bottom, 'bottom');
+        const opponents = indices.filter(index => index !== bottom);
+        const order = opponents.length === 1 ? ['top']
+            : opponents.length === 2 ? ['left', 'right'] : ['left', 'top', 'right'];
+        opponents.forEach((index, i) => positions.set(index, order[i % order.length]));
+        return positions;
+    }
+
+    function preferMarketPlan(chosen, bestScore, marketPlans, previousCandidate) {
+        // Avoid a wide single-row market unless its measured native
+        // footprint materially enlarges the entire table.
+        if (chosen.market > 6) {
+            const regular = [marketPlans.get(6), marketPlans.get(4)].filter(Boolean)
+                .sort((left, right) => right.score - left.score)[0];
+            if (regular && bestScore < regular.score * 1.05) {
+                chosen = regular.plan;
+                bestScore = regular.score;
+            }
+        }
+        // A single market column sacrifices side-by-side comparison.
+        // Adopt it only when cards become materially larger than the
+        // best two-column layout, rather than winning a numerical tie.
+        const twoColumns = marketPlans.get(2);
+        const oneColumn = marketPlans.get(1);
+        if (chosen.market === 1 && twoColumns && oneColumn.score < twoColumns.score * 1.08) {
+            const alternatives = [...marketPlans].filter(([columns]) => columns !== 1).map(([, candidate]) => candidate);
+            let preferred = alternatives[0];
+            for (const candidate of alternatives.slice(1)) {
+                if (candidate.score > preferred.score + 0.0001) preferred = candidate;
+            }
+            chosen = preferred.plan;
+            bestScore = preferred.score;
+        }
+        // Preserve a valid prior arrangement when its current fit is
+        // close enough. Do not undo the two-column market preference.
+        if (previousCandidate && ((previousCandidate.plan.market !== 1 || chosen.market === 1) &&
+            (previousCandidate.plan.market <= 6 || chosen.market > 6)) &&
+            retainLayoutScore(previousCandidate.score, bestScore)) {
+            chosen = previousCandidate.plan;
+        }
+        return chosen;
+    }
+
     function create({ world, viewport, market, onLayout = () => {} }) {
         let state = { selfIndex: 0, playerCount: 0, session: null };
         let frame = 0;
@@ -108,16 +155,9 @@ const CardTableLayout = (() => {
         }
         function assignSeats(panels, selfIndex) {
             const sides = { bottom: [], left: [], top: [], right: [] };
-            const self = panels.find(panel => Number(panel.dataset.playerIndex) === selfIndex) || panels[0];
-            if (self) sides.bottom.push(self);
-            const others = panels.filter(panel => panel !== self);
-            if (others.length === 1) sides.top.push(others[0]);
-            else if (others.length === 2) {
-                sides.left.push(others[0]);
-                sides.right.push(others[1]);
-            } else {
-                others.forEach((panel, index) => sides[['left', 'top', 'right'][index % 3]].push(panel));
-            }
+            const indices = panels.map(panel => Number(panel.dataset.playerIndex));
+            const positions = seatPositions(indices, selfIndex);
+            panels.forEach((panel, i) => sides[positions.get(indices[i])].push(panel));
             return sides;
         }
         function layout() {
@@ -309,37 +349,7 @@ const CardTableLayout = (() => {
                         }
                     }
                 }
-                // Avoid a wide single-row market unless its measured native
-                // footprint materially enlarges the entire table.
-                if (chosen.market > 6) {
-                    const regular = [marketPlans.get(6), marketPlans.get(4)].filter(Boolean)
-                        .sort((left, right) => right.score - left.score)[0];
-                    if (regular && bestScore < regular.score * 1.05) {
-                        chosen = regular.plan;
-                        bestScore = regular.score;
-                    }
-                }
-                // A single market column sacrifices side-by-side comparison.
-                // Adopt it only when cards become materially larger than the
-                // best two-column layout, rather than winning a numerical tie.
-                const twoColumns = marketPlans.get(2);
-                const oneColumn = marketPlans.get(1);
-                if (chosen.market === 1 && twoColumns && oneColumn.score < twoColumns.score * 1.08) {
-                    const alternatives = [...marketPlans].filter(([columns]) => columns !== 1).map(([, candidate]) => candidate);
-                    let preferred = alternatives[0];
-                    for (const candidate of alternatives.slice(1)) {
-                        if (candidate.score > preferred.score + 0.0001) preferred = candidate;
-                    }
-                    chosen = preferred.plan;
-                    bestScore = preferred.score;
-                }
-                // Preserve a valid prior arrangement when its current fit is
-                // close enough. Do not undo the two-column market preference.
-                if (previousCandidate && ((previousCandidate.plan.market !== 1 || chosen.market === 1) &&
-                    (previousCandidate.plan.market <= 6 || chosen.market > 6)) &&
-                    retainLayoutScore(previousCandidate.score, bestScore)) {
-                    chosen = previousCandidate.plan;
-                }
+                chosen = preferMarketPlan(chosen, bestScore, marketPlans, previousCandidate);
                 if (!readingSeat) lastOverviewContext = overviewContext;
             }
             // Two opposite seats can spend their unused horizontal space on
@@ -809,7 +819,7 @@ const CardTableLayout = (() => {
     }
 
     return Object.freeze({
-        create, computePinwheelGeometry, marketScaleWithinHole, endColumnCandidates,
+        create, seatPositions, preferMarketPlan, computePinwheelGeometry, marketScaleWithinHole, endColumnCandidates,
         railColumnCandidates, ownerColumnGap, retainLayoutScore, marketColumnCandidates, preferPinwheelScore,
         ownerGroupBracket, ownerReceiptSpace, ownerReceiptScore, ownerReceiptCandidateClear,
         ownerReceiptSideCandidates, snapOwnerPosition, compareOwnerPlacementScores, buildNoticePosition,
