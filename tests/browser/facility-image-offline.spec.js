@@ -69,10 +69,9 @@ test('対局中のSW更新をキーで適用してオフライン再読込後に
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.addInitScript(() => {
-            localStorage.setItem('machikoroDesignTheme', 'cardboard');
-            sessionStorage.setItem('testBoots', String(Number(sessionStorage.getItem('testBoots')) + 1));
-        });
+        let loads = 0;
+        page.on('load', () => { loads++; });
+        await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
         await page.goto('/');
         await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
         await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
@@ -85,11 +84,17 @@ test('対局中のSW更新をキーで適用してオフライン再読込後に
             startGameNow(2, [{ type: 'human', name: '更新前' }, { type: 'human', name: '再開後' }]);
             acceptHotseatHandoff();
             const game = GameRuntimeState.runtime.snapshot().game;
-            game.currentPlayer().coins = 17;
+            game.rollDice(1);
+            if (!game.buildCard(createCardByName('麦畑'))) throw new Error('麦畑を購入できません');
+            SHOP_STOCK['麦畑']--;
+            game.nextTurn();
             render();
             saveGameState();
         });
         const before = await snapshot();
+        expect(before.turnCount).toBe(1);
+        expect(before.currentPlayerIndex).toBe(1);
+        expect(before.shopStock['麦畑']).toBeGreaterThanOrEqual(0);
         await page.evaluate(async () => {
             // A different URL triggers a real second installation without deploying another build.
             await caches.open('machikoro-test-obsolete');
@@ -103,6 +108,7 @@ test('対局中のSW更新をキーで適用してオフライン再読込後に
         await expect(update).toBeFocused();
         await page.screenshot({ path: testInfo.outputPath('waiting-update.png'), scale: 'css' });
         expect(await snapshot()).toEqual(before);
+        expect(loads).toBe(1);
         await context.setOffline(true);
         await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
         await expect(page.locator('#btnResume')).toBeVisible();
@@ -111,7 +117,7 @@ test('対局中のSW更新をキーで適用してオフライン再読込後に
         await page.locator('#btnResume').press('Enter');
         await expect(page.locator('#gameScreen')).toBeVisible();
         expect(await snapshot()).toEqual(before);
-        expect(await page.evaluate(() => sessionStorage.getItem('testBoots'))).toBe('2');
+        expect(loads).toBe(2);
         expect(errors).toEqual([]);
     } finally {
         await context.close();
