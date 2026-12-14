@@ -380,6 +380,7 @@ const TEST_GROUPS = {
         'summarize-rl-metrics.test.js',
         'cli-args.test.js',
         'test-utils.test.js',
+        'test-coverage.test.js',
         'test-process-runner.test.js',
         'check-static-files.test.js',
         'batch-test-script.test.js',
