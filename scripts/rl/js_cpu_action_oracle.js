@@ -1,6 +1,7 @@
 const readline = require('readline');
 const {
     loadRuntime,
+    createRng,
     actionToLabel,
 } = require('../selfplay.js');
 
@@ -213,6 +214,11 @@ function chooseAction(input) {
 }
 
 if (require.main === module) {
+    if (process.argv[2] === '--trace-seed') {
+        const seed = Number(process.argv[3]);
+        if (!Number.isSafeInteger(seed)) throw new Error('Invalid trace seed');
+        runtime.Math.random = createRng(seed);
+    }
     const rl = readline.createInterface({ input: process.stdin, terminal: false });
     rl.on('line', line => {
         try {

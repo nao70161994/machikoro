@@ -18,7 +18,7 @@ function collectTests(report, requireResults = false) {
                     test.results[test.results.length - 1].status === 'interrupted')) {
                     throw new Error('Test was selected but never executed to completion: ' + id);
                 }
-                tests.push({ id, project: test.projectName, file: spec.file, title: spec.title, expectedStatus: test.expectedStatus || 'passed',
+                tests.push({ id, project: test.projectName, file: spec.file, title: spec.title, tags: spec.tags || [], expectedStatus: test.expectedStatus || 'passed',
                     optInSkipAllowed: spec.file === 'ui-playthrough.spec.js' &&
                         spec.title === '人間席の実UI操作とCPU弱で開始から結果まで進める' &&
                         test.projectName === 'mobile-webkit' && process.env.RUN_UI_PLAYTHROUGH !== '1',
@@ -97,10 +97,32 @@ function discover(shard) {
     return JSON.parse(result.stdout);
 }
 
+// Release and manual review selectors use Playwright tags so title edits
+// cannot silently remove a case. Count parameterized tests after discovery.
+const minimumTagCounts = {
+    'pr-card-table': 7,
+    'pr-receipts': 8,
+    'pr-browser': 5,
+    'review-plaza': 6,
+    'review-construction': 23,
+    'review-profile': 32,
+};
+
+function checkBrowserTags(report, minimums = minimumTagCounts) {
+    const tests = collectTests(report).filter(test => test.project === 'mobile-webkit' && test.expectedStatus !== 'skipped');
+    for (const [tag, minimum] of Object.entries(minimums)) {
+        const count = tests.filter(test => test.tags.includes(tag)).length;
+        if (count < minimum) throw new Error(`@${tag} selected ${count} WebKit tests, expected at least ${minimum}`);
+    }
+}
+
 function main(argv = process.argv.slice(2)) {
     const [command, ...flags] = argv;
     const values = Object.fromEntries(flags.map(flag => flag.replace(/^--/, '').split('=')));
-    if (command === 'plan') {
+    if (command === 'tags') {
+        checkBrowserTags(discover());
+        console.log('Playwright release and review tag coverage passed');
+    } else if (command === 'plan') {
         const count = Number(values.shards);
         if (!Number.isInteger(count) || count < 2) throw new Error('--shards must be an integer >= 2');
         const plan = createPlan(discover(), Array.from({ length: count }, (_, index) => discover(`${index + 1}/${count}`)));
@@ -118,8 +140,8 @@ function main(argv = process.argv.slice(2)) {
         const summary = assertStableExecution(verifyReports(plan, files.map(file => JSON.parse(fs.readFileSync(file, 'utf8'))), Number(values.shard) || undefined));
         if (values.output) fs.writeFileSync(values.output, JSON.stringify(summary, null, 2) + '\n');
         console.log(`Nightly stable execution coverage: ${summary.total} tests; ${summary.skipped} allowed skips; 0 retries; ${JSON.stringify(summary.projects)}`);
-    } else throw new Error('Expected plan or verify');
+    } else throw new Error('Expected tags, plan or verify');
 }
 
 if (require.main === module) main();
-module.exports = { collectTests, assertSameTests, createPlan, verifyReports, assertStableExecution };
+module.exports = { checkBrowserTags, minimumTagCounts, collectTests, assertSameTests, createPlan, verifyReports, assertStableExecution };

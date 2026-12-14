@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { stubAds, selectDesignTheme } = require('./helpers/title');
 const { spawn } = require('child_process');
 const path = require('path');
 const twa = require('../../scripts/twa-emulator-smoke');
@@ -30,32 +31,9 @@ function collectRuntimeErrors(page) {
     return errors;
 }
 
-async function stubAds(page) {
-    await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({
-        status: 200,
-        contentType: 'application/javascript',
-        body: '',
-    }));
-}
-
 async function prepare(page) {
     await stubAds(page);
     await page.goto('/');
-}
-
-async function selectDesignTheme(page, design) {
-    const switcher = page.locator('#designSwitcher');
-    const activeTab = await page.locator('.tab-btn[aria-selected="true"]').getAttribute('data-tab');
-    const wasVisible = await switcher.isVisible();
-    if (!wasVisible) await page.locator('#tabTournament').click();
-    if (!await switcher.evaluate(element => element.open)) {
-        await switcher.locator('summary').click();
-    }
-    await page.locator('#designThemeSelect').selectOption(design);
-    await switcher.locator('summary').click();
-    if (!wasVisible && activeTab && activeTab !== 'tournament') {
-        await page.locator(`#tab${activeTab.charAt(0).toUpperCase()}${activeTab.slice(1)}`).click();
-    }
 }
 
 async function startLocalGame(page) {
@@ -960,7 +938,7 @@ test('320pxから480pxで長い手番名と終盤player情報が枠内に収ま�
     }
 });
 
-test('320pxから480pxで10人盤面を要約し次操作とCPU理由を表示する', async ({ page }) => {
+test('320pxから480pxで10人盤面を要約し次操作とCPU理由を表示する', { tag: '@pr-card-table' }, async ({ page }) => {
     await prepare(page);
     await selectDesignTheme(page, 'sunset');
     await page.locator('#customGameSetup > summary').click();

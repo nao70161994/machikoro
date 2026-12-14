@@ -266,7 +266,7 @@ test('横持ちの実出目と振り直し操作・市場・各席HUDが祖先�
 // One controlled market covers every printed facility and both unavailable
 // reasons. Refill captions exercise the longest stock label without changing
 // the rule used to decide whether a facility can be built.
-test('市場の全38施設は4画面で価格と在庫と建設不可理由をカード内に分けて表示する', async ({ page }, testInfo) => {
+test('市場の全38施設は4画面で価格と在庫と建設不可理由をカード内に分けて表示する', { tag: ['@review-construction', '@review-profile'] }, async ({ page }, testInfo) => {
     await prepare(page);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -361,7 +361,7 @@ test('キーボードでログを開閉すると見出しからメニューに�
     await expect(summary).toBeFocused();
 });
 
-test('過去ログを閲覧中は追記後も位置とキーボードフォーカスを保つ', async ({ page }) => {
+test('過去ログを閲覧中は追記後も位置とキーボードフォーカスを保つ', { tag: '@pr-card-table' }, async ({ page }) => {
     await prepare(page);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;

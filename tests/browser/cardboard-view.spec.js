@@ -78,7 +78,7 @@ async function intrinsicCards(page, index) {
     })));
 }
 for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1024, height: 768 }, { width: 1440, height: 936 }]) {
-    test(`カード盤面は4ビュー切替でも同一状態と共有市場を保つ ${viewport.width}`, async ({ page }, testInfo) => {
+    test(`カード盤面は4ビュー切替でも同一状態と共有市場を保つ ${viewport.width}`, { tag: [844, 1440].includes(viewport.width) ? '@pr-browser' : [] }, async ({ page }, testInfo) => {
         await prepare(page, viewport);
         await expect(page.locator('svg[data-local-facility-art="ready"]')).toHaveCount(1);
         const artwork = page.locator('#cardboardSeats .cardboard-card .cardboard-art svg');
@@ -673,7 +673,7 @@ for (let roundTripBatch = 1; roundTripBatch <= marketRoundTripCases; roundTripBa
     });
 }
 
-test('市場の即時再表示は古いcloseイベントで共有DOMとフォーカスを失わない', async ({ page }) => {
+test('市場の即時再表示は古いcloseイベントで共有DOMとフォーカスを失わない', { tag: '@review-construction' }, async ({ page }) => {
     await prepare(page, { width: 1440, height: 936 });
     const before = await state(page);
     const reopened = await page.evaluate(async () => {
@@ -709,7 +709,7 @@ test.describe('PCの同一対局での往復', () => {
     // viewport, so use desktop pixel density and input as well. Keep the
     // five continuous round trips, all assertions and the 45s deadline.
     test.use({ deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: devices['Desktop Safari'].userAgent });
-    test('同じ対局で市場と表示モードを5連続往復して共有DOMとフォーカスを保つ', async ({ page }) => {
+    test('同じ対局で市場と表示モードを5連続往復して共有DOMとフォーカスを保つ', { tag: ['@review-construction', '@review-profile'] }, async ({ page }) => {
         await prepare(page, { width: 1440, height: 936 });
         await page.evaluate(() => {
             GameRuntimeState.runtime.snapshot().game.phase = GAME_PHASES.BUILD;
@@ -821,7 +821,7 @@ test('横持ちの建設操作は拡大市場を開き購入後は見える操�
     await expect(page.locator('#cardboardMarket .compact-market-expand')).toBeFocused();
 });
 
-test('中央市場を拡大してカードを比較し、閉じると起動操作へ戻る', async ({ page }) => {
+test('中央市場を拡大してカードを比較し、閉じると起動操作へ戻る', { tag: '@review-profile' }, async ({ page }) => {
     await prepare(page, { width: 390, height: 844 }, 2);
     const before = await state(page);
     await camera(page, 'market');
@@ -952,7 +952,7 @@ async function observeEndgameConstruction(page) {
     });
 }
 
-test('購入とUndo・保存再開はカード盤面と既存ビューで共通の状態を使う', async ({ page }) => {
+test('購入とUndo・保存再開はカード盤面と既存ビューで共通の状態を使う', { tag: ['@pr-browser', '@review-profile'] }, async ({ page }) => {
     await prepareEndgameConstruction(page, { width: 844, height: 390 });
     const before = await state(page);
     await camera(page, 'market');
@@ -1021,7 +1021,7 @@ test('購入とUndo・保存再開はカード盤面と既存ビューで共通�
     expect(await state(page)).toEqual(before);
 });
 
-test('終盤の購入とUndoはReduced Motionで移動演出を作らない', async ({ page }) => {
+test('終盤の購入とUndoはReduced Motionで移動演出を作らない', { tag: '@review-profile' }, async ({ page }) => {
     await prepareEndgameConstruction(page);
     const before = await state(page);
     const buildNotice = page.locator('#cardboardBuildNotice');
@@ -1047,7 +1047,7 @@ test('終盤の購入とUndoはReduced Motionで移動演出を作らない', as
     expect(await state(page)).toEqual(before);
 });
 
-test('終盤の購入とUndoは発動中の演出へ建設レイヤーを重ねない', async ({ page }) => {
+test('終盤の購入とUndoは発動中の演出へ建設レイヤーを重ねない', { tag: '@review-profile' }, async ({ page }) => {
     await prepareEndgameConstruction(page);
     const before = await state(page);
     const buildNotice = page.locator('#cardboardBuildNotice');
@@ -1162,7 +1162,7 @@ test('OSの動き低減中もランドマーク完成を静的に強調する', 
 });
 
 for (const viewport of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
-test(`にぎわい広場の勝利カードコレクション ${viewport.width}px`, async ({ page }) => {
+test(`にぎわい広場の勝利カードコレクション ${viewport.width}px`, { tag: ['@pr-card-table', '@review-construction'] }, async ({ page }) => {
     await prepare(page, viewport, 2, false);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await camera(page, 'overview');
@@ -1689,7 +1689,7 @@ test('建設可の絞り込みでもサイコロ前と購入後は市場を見�
 });
 
 for (const viewport of [{ width: 844, height: 390 }, { width: 320, height: 568 }]) {
-test(`明示した発動確認は全所有者を順に示し再描画とテーマ復帰で再生しない ${viewport.width}px`, async ({ page }, testInfo) => {
+test(`明示した発動確認は全所有者を順に示し再描画とテーマ復帰で再生しない ${viewport.width}px`, { tag: ['@pr-browser', '@review-construction', '@review-profile'] }, async ({ page }, testInfo) => {
     await prepare(page, viewport);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1788,6 +1788,14 @@ test(`明示した発動確認は全所有者を順に示し再描画とテー�
     await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase === GAME_PHASES.BUILD)).toBe(true);
     await expect(page.locator('.cardboard-activation-tag')).toHaveCount(0);
     const beforeManualReview = await state(page);
+    if (viewport.width === 320) {
+        // The portrait purchase dialog can open between the engine update
+        // and the first actionable tap on the receipt.
+        const market = page.locator('#cardboardMarketDialog');
+        await expect(market).toBeVisible();
+        await page.locator('#cardboardMarketClose').click();
+        await expect(market).toBeHidden();
+    }
     await page.locator('#cardboardEventDetails > summary').click();
     const replayButton = page.locator('#cardboardDiceReceipt [data-cardboard-replay-result]');
     await expect(replayButton).toBeVisible();
@@ -2024,7 +2032,7 @@ const desktopConstructionTest = test.extend({
 for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844,height:390},{width:1440,height:936},
     {width:320,height:844,updateBanner:true}]) {
     const constructionTest = viewport.width === 1440 ? desktopConstructionTest : test;
-    constructionTest(`実ロール後の新規建設通知は4画面で読めて正本を変更しない ${viewport.width}px${viewport.width === 1440 ? ' PC' : ''}${viewport.updateBanner ? ' 更新通知あり' : ''}`, async ({ page, isMobile, hasTouch }, testInfo) => {
+    constructionTest(`実ロール後の新規建設通知は4画面で読めて正本を変更しない ${viewport.width}px${viewport.width === 1440 ? ' PC' : ''}${viewport.updateBanner ? ' 更新通知あり' : ''}`, { tag: [390, 1440].includes(viewport.width) ? ['@review-construction', '@review-profile'] : '@review-construction' }, async ({ page, isMobile, hasTouch }, testInfo) => {
         await prepare(page, viewport, 2, false);
         const device = devices[viewport.width === 1440 ? 'Desktop Safari' : 'iPhone 13'];
         const profile = await page.evaluate(() => ({
@@ -2232,7 +2240,7 @@ for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844
 }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
-    test(`相手正面を移動してから市場で購入しても元の視点へ戻れる ${viewport.width}px`, async ({ page }, testInfo) => {
+    test(`相手正面を移動してから市場で購入しても元の視点へ戻れる ${viewport.width}px`, { tag: ['@review-construction', '@review-profile'] }, async ({ page }, testInfo) => {
         await prepare(page, viewport, 2, false);
         await page.evaluate(() => {
             const game = GameRuntimeState.runtime.snapshot().game;
@@ -2293,7 +2301,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 }
 
 
-test('施設結果の金額は強調し大きな数値も省略せず収める', async ({ page }, testInfo) => {
+test('施設結果の金額は強調し大きな数値も省略せず収める', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 390, height: 844 }, 4, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -2345,7 +2353,7 @@ test('施設結果の金額は強調し大きな数値も省略せず収める',
 // Start from the real two-card town and buy a third kind after an actual roll.
 // Keep the overview used by the normal UI playthrough; visiting the market
 // camera first restores a reading view and does not reproduce the overlap.
-test('320pxの初回貸金業建設通知は所有施設と名前と市場操作を覆わない', async ({ page }, testInfo) => {
+test('320pxの初回貸金業建設通知は所有施設と名前と市場操作を覆わない', { tag: ['@review-construction', '@review-profile'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
     await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
@@ -2580,7 +2588,7 @@ test('席の顔と建設状況は10人の所有者に一致し街の発展と表
     expect(await table.evaluate(el => getComputedStyle(el).backgroundImage)).not.toContain('svg');
 });
 
-test('狭い画面で座席をキーボード選択すると選択先までスクロールする', async ({ page }) => {
+test('狭い画面で座席をキーボード選択すると選択先までスクロールする', { tag: '@pr-card-table' }, async ({ page }) => {
     await prepare(page, { width: 320, height: 568 }, 10, false);
     const seats = page.locator('#cardboardRoster .cardboard-roster-seat');
     await seats.first().focus();

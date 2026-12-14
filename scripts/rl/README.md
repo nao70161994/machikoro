@@ -558,7 +558,7 @@ js=weak=25%(f50%/s0%/d0%)/0@122.5 normal=0%(f0%/s0%/d0%)/0@72.0 strong=25%(f0%/s
 
 3人以上の lineup 評価では `STATE_DIM = 353` の多人数モデルだけを使う。`STATE_DIM = 145` の2人用モデルを多人数 lineup に混ぜると比較対象がずれるため、JS評価 / build pass 診断は2人用モデルを検出した時点でエラーにする。
 
-### 4人 trace 比較
+### 2〜10人の trace 比較
 
 4人用モデルは Python 学習環境と JS 実戦環境のズレが致命的になりやすい。固定ダイス列で同じ lineup を走らせ、最初の差分を検出する。
 
@@ -573,6 +573,8 @@ npm run compare-rl-match-trace -- \
 ```
 
 `trace matched: steps=30` なら、その範囲では状態・合法手・選択手・ロール消費に加え、記録終了時の勝者・ターン数・未決着の判定が一致している。`--lineup` は `rl,weak,normal,strong` などに差し替えられる。指定する場合は2〜10席のうち1席以上を `rl` とし、空席や未知のCPU名は指定できない。
+
+2人用モデルでは `--lineup rl,weak` で弱CPUと比較できる。`--js-cpu-oracle` 付きの対戦記録では、Python 側でも弱CPUを含むすべての相手を JS CPU に任せる。対局ごとに `--seed` から初期化した JS の乱数列を全CPU席で共有し、固定のダイス列とは別に消費する。oracle が停止した場合は比較も停止する。学習時の弱CPUは従来どおり Python で合法手から一様に選ぶ。
 
 ### JS CPU との比較評価
 
@@ -815,9 +817,14 @@ screenの `review.json` が `advance-strength-100` または `advance-diversity-
 
 `--best-checkpoint` を付けると、各評価時点で最良だったモデルを `.npz` と `.browser.json`、さらに参照用の `.meta.json` で別保存する。JS 評価を有効にすると JS の重み付きスコアを使い、失敗や結果なしの周期は順位を更新しない。JS 評価を無効にした場合のみ `expert/strong/normal/rnd` のうち評価済みの勝率を重み付きで合計する。未評価は JSON で `null` とし、全項目が未評価なら更新を見送る。`--summary-output` も併用していれば、学習終了後に `meta.json` へ `bestRuns` / `bestConfigs` の抜粋に加えて、この run 自身に対応する `summaryRunContext` も追記される。`summaryRunContext` には `runIndexEntry` として run 全体順位、`configIndexEntry` として設定全体順位、`combinedTop` に入っていればその順位と entry も入る。`meta.json` には `artifacts` として `checkpointPath` / `browserCheckpointPath` / `metaPath` / `summaryPath` / `runIndexCsvPath` / `configIndexCsvPath` もまとまって入る。
 
+順位表の各候補には採点条件を `scoreConfig` として保存する。継続学習で新しい候補を採点するときは、Python の評価対象、または JS の座席構成・試合数・重み指定・ペナルティが保存時と一致することを確認する。旧形式では対戦結果から同じ条件で点数を再現できるか確認する。条件が異なる場合や比較に必要な情報がない場合は、学習元を `--load-checkpoint` で指定し、`--best-checkpoint` に新しい保存先を使う。新しい採点がない場合は従来どおり復元だけ行える。
+
 進捗保存では `.progress.npz`、ブラウザ出力、両者の SHA-256 を含むメタデータを一時ディレクトリで生成し、メタデータを最後に置き換える。生成失敗時は以前の一式を維持する。3ファイルの置換は個別に行うため、置換途中の強制終了には注意。`--load-checkpoint` は進捗に記録された学習用ファイルのハッシュがあれば照合し、不一致なら停止する。旧形式のハッシュなしファイルも読み込める。再開は学習済みパラメーターと最適化状態を引き継ぐ。乱数の状態や対戦相手のプールは保存しない。
 
 順位を更新するときは、候補原本の `.candidate-<game>.npz` と順位表の `.ranking.json` を先に確定する。同じ `--best-checkpoint` で継続学習すると、候補原本の SHA-256 を確認し、公開途中で止まった順位付きファイルを再生成する。順位付きモデルを `--load-checkpoint` で直接指定した場合も、順位表があれば対応する候補原本を読み込む。継続学習用の成果物を移動・保管する場合は、順位表とそこから参照される候補原本を含める。
+
+`eval-rl-models` と `eval-rl-vs-js` は順位表がある場合、対象順位の有無と、順位表・公開済みメタデータ・ブラウザ出力の SHA-256 の対応を確認する。保存する順位数を減らしても以前のファイルは削除されない。後評価の `--run-ranks` には現在の順位表にある順位だけを指定する。公開途中で止まった場合は同じ条件で継続学習して公開を完了させる。順位表のない旧形式のモデルは引き続き直接評価できる。
+
 `--restore-best-at-end` と `--best-checkpoint` の併用時には、今回の評価結果と、`--load` または `--load-checkpoint` で実際に読み込んで継続した順位表から、1位の候補原本の SHA-256 を再確認して復元する。新規学習では以前の候補番号を避けて保存する。定期評価前に終えた新規学習や教材だけの学習で候補がない場合、最終学習結果を `model.npz` と `model.browser.json` に残す。以前の `best_model` と評価メタ情報はそのまま残るため、今回の結果を確認するときは `model` を使う。
 
 集計結果には run 別だけでなく `hidden/lr` ごとの best config も含まれる。

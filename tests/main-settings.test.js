@@ -142,7 +142,7 @@ runTest('main backup exportは復元不能な容量・JSON・保存状態を成�
     const rt = loadMainRuntime();
     rt.elements.appBackupStatus = makeElement();
     rt.localStorage.setItem('gameStats', JSON.stringify({ padding: 'x'.repeat(1100000) }));
-    rt.localStorage.setItem('cpuTournamentHistoryV1', JSON.stringify([{ padding: 'x'.repeat(1100000) }]));
+    rt.localStorage.setItem('cpuTournamentHistoryV1', '[]'.padEnd(1100000));
     assert.strictEqual(rt.exportAppBackup(), false);
     assert.ok(rt.elements.appBackupStatus.textContent.includes('書き出せません'));
     rt.localStorage.removeItem('cpuTournamentHistoryV1');
@@ -193,7 +193,7 @@ runTest('main backupは容量不足時に途中まで書いた内容を先に戻
         set(key, value);
         written.push(key);
     };
-    await rt.importAppBackup(backupFile({ gameStats: '{"n":1234}', cpuTournamentHistoryV1: '[{"n":12}]' }));
+    await rt.importAppBackup(backupFile({ gameStats: '{"n":1234}', machikoroSetupPresetsV1: '[{"id":"old","name":"設定"}]' }));
     assert.deepStrictEqual(written, ['gameStats', 'savedGame']);
     assert.deepStrictEqual(Object.fromEntries(rt.__test.localStorageData), { savedGame: original });
     assert.ok(rt.elements.appBackupStatus.textContent.includes('元のデータは変更されていません'));
@@ -239,7 +239,13 @@ runTest('構造が壊れた設定は確認画面の前に拒否し既存保存�
     rt.localStorage.setItem('savedGame', original);
     let confirmations = 0;
     rt.showConfirm = () => { confirmations++; };
-    assert.strictEqual(await rt.importAppBackup(backupFile({ playerSettings: '[null]' })), false);
+    for (const data of [
+        { playerSettings: '[null]' },
+        { cpuTournamentHistoryV1: '[{}]' },
+        { machikoroSetupPresetsV1: '[{"id":"old","name":"設定"},{}]' },
+    ]) {
+        assert.strictEqual(await rt.importAppBackup(backupFile(data)), false);
+    }
     assert.strictEqual(confirmations, 0);
     assert.strictEqual(rt.localStorage.getItem('savedGame'), original);
     rt.__test.flushTimeouts();

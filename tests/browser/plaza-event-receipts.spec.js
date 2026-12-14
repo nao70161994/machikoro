@@ -43,7 +43,7 @@ async function attachReceiptScreenshot(page, testInfo, viewportWidth, stage) {
 
 for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 },
     { width: 844, height: 390 }, { width: 1440, height: 936 }]) {
-    test(`ログを閉じたまま出目・複数発動・建設・目標達成が読める ${viewport.width}`, async ({ page }) => {
+    test(`ログを閉じたまま出目・複数発動・建設・目標達成が読める ${viewport.width}`, { tag: '@pr-receipts' }, async ({ page }) => {
         await prepare(page, viewport);
         await page.evaluate(() => {
             const crypto = window.crypto;
@@ -104,7 +104,7 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }
 
 for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 },
     { width: 844, height: 390 }, { width: 1440, height: 936 }]) {
-    test(`施設とランドマークの建設結果が追える ${viewport.width}`, async ({ page }) => {
+    test(`施設とランドマークの建設結果が追える ${viewport.width}`, { tag: '@pr-receipts' }, async ({ page }) => {
         await prepare(page, viewport);
         await page.evaluate(() => {
             const game = GameRuntimeState.runtime.snapshot().game;
