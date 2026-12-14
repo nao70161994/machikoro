@@ -264,7 +264,8 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
         await page.evaluate(() => {
             startGameNow(4, Array.from({ length: 4 }, (_, i) => ({ type: 'human', name: '街' + (i + 1) })));
         });
-        for (let round = 1; round <= 3; round++) {
+        const rounds = 8;
+        for (let round = 1; round <= rounds; round++) {
             await page.evaluate(() => acceptHotseatHandoff());
             await expect(page.locator('#cardboardSeats > .cardboard-player')).toHaveCount(4);
             for (const stage of ['early', 'late']) {
@@ -298,6 +299,8 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
                     });
                     await button.click();
                     await expect(button).toHaveAttribute('aria-pressed', 'true');
+                    await expect(button).toHaveAttribute('tabindex', '0');
+                    await expect(page.locator('#cardboardSeats .cardboard-player-selected')).toHaveAttribute('data-player-index', String(seat));
                     const elapsed = await page.evaluate(() => window.__response);
                     expect(elapsed).toBeGreaterThan(0);
                     responseMs.push(elapsed);
@@ -319,7 +322,7 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
                 render();
             });
             await expect(page.locator('.winner-screen')).toBeVisible();
-            if (round < 3) {
+            if (round < rounds) {
                 await page.locator('#winnerRematchButton').click();
                 await page.locator('#confirmOkBtn').click();
                 await expect(page.locator('.winner-screen')).toBeHidden();
