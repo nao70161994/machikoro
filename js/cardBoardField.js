@@ -162,7 +162,7 @@ const CardBoardField = (() => {
     }
 
     const {
-        ownerReceiptSpace, ownerReceiptScore, ownerReceiptCandidateClear,
+        seatPositions, ownerReceiptSpace, ownerReceiptScore, ownerReceiptCandidateClear,
         ownerReceiptSideCandidates, snapOwnerPosition, compareOwnerPlacementScores, buildNoticePosition,
     } = typeof CardTableLayout !== 'undefined' ? CardTableLayout : require('./cardTableLayout');
 
@@ -1795,7 +1795,7 @@ const CardBoardField = (() => {
         board.dataset.townStage = UiCardBoard.townStage(game.players[selfIndex ?? currentIndex], enabledLandmarks);
         board.classList.remove('cardboard-focus-view');
         const indices = UiCardBoard.selectTableIndices(game.players.length);
-        const others = indices.filter(index => index !== selfIndex);
+        const positions = seatPositions(indices, selfIndex);
         let removedFocusedPanel = false;
         seats.querySelectorAll('.cardboard-player').forEach(element => {
             const index = Number(/** @type {HTMLElement} */ (element).dataset.playerIndex);
@@ -1813,14 +1813,10 @@ const CardBoardField = (() => {
                 /** @type {HTMLElement} */ (panel).dataset.playerIndex = String(index);
                 seats.appendChild(panel);
             }
-            const position = index === selfIndex ? 'bottom'
-                : others.length === 1 ? 'top'
-                    : others.length === 2 ? (index === others[0] ? 'left' : 'right')
-                        : index === others[0] ? 'left' : index === others[1] ? 'top' : 'right';
             panel.classList.toggle('cardboard-player-self', index === selfIndex);
             panel.classList.toggle('cardboard-player-current', index === currentIndex);
             panel.classList.toggle('cardboard-player-selected', index === selectedIndex);
-            /** @type {HTMLElement} */ (panel).dataset.seatPosition = position;
+            /** @type {HTMLElement} */ (panel).dataset.seatPosition = positions.get(index);
             replacePlayerHtml(panel, UiCardBoard.buildPlayerHtml(game.players[index], {
                 index, players: game.players, selfIndex, currentIndex, enabledLandmarks, escapeHtml, events, contentOnly: true,
                 playerSettings: facts.playerSettings,
