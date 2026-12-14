@@ -8,16 +8,7 @@ const {
     HOSTLESS_RESTORE_TERMINAL_REASONS,
     createHostlessRestoreCoordinator,
 } = require('../server/hostlessRestoreCoordinator');
-
-function runTest(name, fn) {
-    try {
-        fn();
-        console.log(`テスト成功: ${name}`);
-    } catch (error) {
-        console.error(`テスト失敗: ${name}`);
-        throw error;
-    }
-}
+const { runTest } = require('./helpers/test-utils');
 
 function createClock() {
     let now = 1_000;

@@ -817,6 +817,12 @@ function validateTestGroups() {
     const listedFiles = new Set();
     const errors = [];
 
+    for (const suite of fs.readdirSync(path.join(__dirname, 'suites'), { withFileTypes: true })) {
+        if (suite.isDirectory() && !actualSet.has(suite.name + '.test.js')) {
+            errors.push(`missing test entry for suites/${suite.name}`);
+        }
+    }
+
     for (const [group, files] of Object.entries(TEST_GROUPS)) {
         const seenInGroup = new Set();
         for (const file of files) {

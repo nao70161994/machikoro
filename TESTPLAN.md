@@ -2,6 +2,8 @@
 
 ## 使い方
 
+大きなテストは `tests/suites/<スイート名>/` で機能別に管理する。たとえば `node tests/main.test.js` で全体、`node tests/suites/main/game-setup.js` で対戦準備だけを検査できる。ファイルを追加したら対応する `tests/<スイート名>.test.js` の一覧に拡張子なしで登録する。スイートの登録漏れと重複は実行時に検出する。従来のグループと実行順の確認には `node tests/run-all.js online --list` などを使う。
+
 注記:
 - この文書は回帰シナリオ一覧です。確認手順はまず Playwright、Socket E2E、Android emulator などで自動化してください。
 - 「自動確認」は現在のテストが検査する範囲です。「未自動化の確認範囲」は自動テストの不足を示し、ユーザーへ実機確認を依頼する指示ではありません。

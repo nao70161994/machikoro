@@ -11,17 +11,7 @@ const {
     validateRestoreAuditRecord,
     verifySignedRestoreAuditRecord,
 } = require('../server/restoreAudit');
-
-
-function runTest(name, fn) {
-    try {
-        fn();
-        console.log(`テスト成功: ${name}`);
-    } catch (error) {
-        console.error(`テスト失敗: ${name}`);
-        throw error;
-    }
-}
+const { runTest } = require('./helpers/test-utils');
 
 function startPayload(overrides = {}) {
     return Object.assign({

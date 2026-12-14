@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 const { createStorage, loadScripts, makeElement, runTest } = require('./helpers/test-utils');
 const { loadScriptsWithStringMarket } = require('./helpers/string-market-runtime');
-process.env.RESTORE_AUDIT_SECRET = process.env.RESTORE_AUDIT_SECRET || 'test-restore-audit-secret';
+require('./helpers/restore-test-env');
 const releaseAsyncTests = [];
 
 function runAsyncTest(name, fn) {
