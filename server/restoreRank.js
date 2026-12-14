@@ -1,48 +1,22 @@
 'use strict';
 
-const RESTORE_RANK_ACTIONS = new Set([
-    'rollDice',
-    'selectDice',
-    'rerollDice',
-    'skipReroll',
-    'resolveHarbor',
-    'resolveTV',
-    'resolveBusiness',
-    'resolveCleaning',
-    'resolveMover',
-    'resolveRenovation',
-    'resolveIT',
-    'buildCard',
-    'buildLandmark',
-    'undoBuild',
-    'nextTurn',
-]);
+const GameActionContract = require('../js/actionContract');
+const { normalizeCounter, replayProgress, isNonnegativeSafeInteger } = require('../js/onlineRestoreMetadata');
 
 function isRestoreRankAction(entry) {
-    return !!(entry && typeof entry.action === 'string' && RESTORE_RANK_ACTIONS.has(entry.action));
-}
-
-function nonnegativeSafeIntegerOrZero(value) {
-    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+    return GameActionContract.isKnownAction(entry?.action);
 }
 
 function restorePayloadRankDetails(gameStartPayload, stateSnapshot, actionLog) {
-    const hostEpoch = nonnegativeSafeIntegerOrZero(gameStartPayload?.hostEpoch);
-    const gameStartSeq = nonnegativeSafeIntegerOrZero(gameStartPayload?.actionSeq);
-    const snapshotSeq = nonnegativeSafeIntegerOrZero(stateSnapshot?.actionSeq);
-    const replayedActionCount = Array.isArray(actionLog)
-        ? actionLog.filter(isRestoreRankAction).length
-        : 0;
-    const logSeq = Number.isSafeInteger(snapshotSeq + replayedActionCount)
-        ? snapshotSeq + replayedActionCount
-        : snapshotSeq;
-    const actionSeq = Math.max(0, snapshotSeq, logSeq);
-    const source = replayedActionCount > 0 && actionSeq === logSeq && logSeq > 0
+    const hostEpoch = normalizeCounter(gameStartPayload?.hostEpoch);
+    const gameStartSeq = normalizeCounter(gameStartPayload?.actionSeq);
+    const { snapshotSeq, replayedActionCount, logSeq } = replayProgress(stateSnapshot, actionLog, isRestoreRankAction);
+    const source = replayedActionCount > 0 && logSeq > 0
         ? 'actionLog'
-        : (actionSeq === snapshotSeq && snapshotSeq > 0 ? 'stateSnapshot' : 'none');
+        : (snapshotSeq > 0 ? 'stateSnapshot' : 'none');
     return {
         hostEpoch,
-        actionSeq,
+        actionSeq: logSeq,
         gameStartSeq,
         snapshotSeq,
         logSeq,
@@ -63,9 +37,9 @@ function isIncomingRestoreNewer(room, gameStartPayload, stateSnapshot, actionLog
     if ((gameStartPayload?.gameGeneration ?? 0) !== generation) return false;
     const currentRank = restorePayloadRank(room.gameStartPayload, room.stateSnapshot, room.actionLog);
     const current = {
-        hostEpoch: Number.isSafeInteger(room.hostEpoch) && room.hostEpoch >= 0
+        hostEpoch: isNonnegativeSafeInteger(room.hostEpoch)
             ? room.hostEpoch : currentRank.hostEpoch,
-        actionSeq: Number.isSafeInteger(room.actionSeq) && room.actionSeq >= 0
+        actionSeq: isNonnegativeSafeInteger(room.actionSeq)
             ? room.actionSeq : currentRank.actionSeq,
     };
     const incoming = restorePayloadRank(gameStartPayload, stateSnapshot, actionLog);
@@ -76,13 +50,11 @@ function isIncomingRestoreNewer(room, gameStartPayload, stateSnapshot, actionLog
 function canReplaceRestoredRoom(room, playerIndex, gameStartPayload, stateSnapshot, actionLog) {
     if (!room || room.restored !== true) return false;
     if (!Number.isInteger(playerIndex) || gameStartPayload?.hostPlayerIndex !== playerIndex) return false;
-    const currentRank = restorePayloadRank(room.gameStartPayload, room.stateSnapshot, room.actionLog);
-    const currentHostEpoch = Number.isSafeInteger(room.hostEpoch) && room.hostEpoch >= 0
-        ? room.hostEpoch : currentRank.hostEpoch;
-    const incomingRank = restorePayloadRank(gameStartPayload, stateSnapshot, actionLog);
+    const currentHostEpoch = isNonnegativeSafeInteger(room.hostEpoch)
+        ? room.hostEpoch : normalizeCounter(room.gameStartPayload?.hostEpoch);
     if (Number.isInteger(room.hostPlayerIndex) &&
             room.hostPlayerIndex !== playerIndex &&
-            incomingRank.hostEpoch <= currentHostEpoch) {
+            normalizeCounter(gameStartPayload?.hostEpoch) <= currentHostEpoch) {
         return false;
     }
     return isIncomingRestoreNewer(room, gameStartPayload, stateSnapshot, actionLog);

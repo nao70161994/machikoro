@@ -23,6 +23,12 @@ const OnlineRoomShare = (() => {
         return Math.max(0, Math.ceil((reservedUntil - now) / 1000));
     }
 
+    function reservationDisplay(playerName, reservedUntil, now = Date.now()) {
+        const seconds = remainingReservationSeconds(reservedUntil, now);
+        const countdown = seconds > 0 ? `・残り${seconds}秒` : '';
+        return { seconds, label: `${playerName || '参加者'}（再接続待ち${countdown}）` };
+    }
+
     function buildWaitingStatus(roomId, players = null) {
         const normalizedRoomId = normalizeRoomId(roomId);
         if (!Array.isArray(players)) {
@@ -109,12 +115,11 @@ const OnlineRoomShare = (() => {
                 : !player ? '参加済み' : player.ready === false ? '準備中' : '準備完了';
             const roles = player ? [index === options.hostPlayerIndex ? 'ホスト' : '',
                 index === options.myPlayerIndex ? 'あなた' : ''].filter(Boolean) : [];
-            const remainingSeconds = disconnected ? remainingReservationSeconds(player.reservedUntil, options.now) : 0;
             const name = empty ? '空いている席' : label;
-            const countdown = disconnected && remainingSeconds > 0
-                ? ` data-reserved-until="${player.reservedUntil}" data-player-name="${escapeText(player.name)}"` : '';
-            const displayName = disconnected
-                ? `${name}（再接続待ち${remainingSeconds > 0 ? `・残り${remainingSeconds}秒` : ''}）` : name;
+            const reservation = disconnected ? reservationDisplay(name, player.reservedUntil, options.now) : null;
+            const countdown = reservation && reservation.seconds > 0
+                ? ` data-reserved-until="${player.reservedUntil}" data-player-name="${escapeText(name)}"` : '';
+            const displayName = reservation ? reservation.label : name;
             const remove = options.isHost === true && player && index !== options.hostPlayerIndex
                 ? `<button type="button" class="room-seat-remove" data-ui-action="removeOnlineLobbyPlayer" data-player-index="${index}" aria-label="${escapeText(`${name}${disconnected ? '（再接続待ち）' : ''}を待機室から外す`)}">外す</button>` : '';
             const side = position < tableColumns ? 'near' : 'far';
@@ -229,6 +234,7 @@ const OnlineRoomShare = (() => {
         escapeText,
         normalizeRoomId,
         remainingReservationSeconds,
+        reservationDisplay,
         selectRoomIdText,
         toggleRoomQr,
     });

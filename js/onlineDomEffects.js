@@ -1,6 +1,9 @@
 'use strict';
 
 const OnlineDomEffects = (() => {
+    const roomShare = typeof module !== 'undefined' && module.exports
+        ? require('./onlineRoomShare')
+        : globalThis.OnlineRoomShare;
     const ids = Object.freeze({
         createButton: 'onlineCreateSubmitButton',
         cpuSpeed: 'onlineCpuSpeed',
@@ -85,11 +88,15 @@ const OnlineDomEffects = (() => {
             return changed;
         }
 
-        function setStatusText(value) {
+        function stopWaitingReservationCountdown() {
             if (waitingCountdownTimer !== null && typeof clearTimeout === 'function') {
                 clearTimeout(waitingCountdownTimer);
                 waitingCountdownTimer = null;
             }
+        }
+
+        function setStatusText(value) {
+            stopWaitingReservationCountdown();
             setHtml(ids.waitingPanel, '');
             const lobbyChanged = setLobbyStatusText(value);
             const gameChanged = setGameStatusText(value);
@@ -99,21 +106,20 @@ const OnlineDomEffects = (() => {
         function refreshWaitingReservationCountdowns(now = Date.now()) {
             const panel = element(ids.waitingPanel);
             if (!panel || typeof panel.querySelectorAll !== 'function') return 0;
-            const targets = Array.from(panel.querySelectorAll('[data-reserved-until]'));
-            for (const target of targets) {
+            let active = 0;
+            for (const target of Array.from(panel.querySelectorAll('[data-reserved-until]'))) {
                 const reservedUntil = Number(target.getAttribute('data-reserved-until'));
-                const playerName = target.getAttribute('data-player-name') || '参加者';
-                const seconds = Math.max(0, Math.ceil((reservedUntil - now) / 1000));
-                target.textContent = `${playerName}（再接続待ち・残り${seconds}秒）`;
+                const playerName = target.getAttribute('data-player-name');
+                const { seconds, label } = roomShare.reservationDisplay(playerName, reservedUntil, now);
+                target.textContent = label;
+                target.title = label;
+                if (seconds > 0) active++;
             }
-            return targets.length;
+            return active;
         }
 
         function scheduleWaitingReservationCountdown() {
-            if (waitingCountdownTimer !== null && typeof clearTimeout === 'function') {
-                clearTimeout(waitingCountdownTimer);
-                waitingCountdownTimer = null;
-            }
+            stopWaitingReservationCountdown();
             if (refreshWaitingReservationCountdowns() === 0 || typeof setTimeout !== 'function') return false;
             waitingCountdownTimer = setTimeout(() => {
                 waitingCountdownTimer = null;
@@ -260,6 +266,7 @@ const OnlineDomEffects = (() => {
         }
 
         function showGame() {
+            stopWaitingReservationCountdown();
             setGameStatusText('');
             const titleChanged = setDisplay(ids.titleScreen, 'none');
             const gameChanged = setDisplay(ids.gameScreen, 'block');

@@ -283,3 +283,57 @@ runTest('入力エラーは該当欄へ戻り、入力または招待リンク�
     assert.strictEqual(elements.playerNameInputError.textContent, '');
     assert.strictEqual(runtime.showInputError('missing', ''), false);
 });
+
+runTest('待機席の本文とtitleを同期し、最後の期限到達または退出でタイマーを止める', () => {
+    const { elements, runtime } = createRuntime();
+    const seat = (name, deadline) => ({
+        getAttribute: attr => attr === 'data-player-name' ? name : deadline,
+    });
+    const seats = [seat('Alice', '2000'), seat('Bob', '3000'), seat('Carol', 'invalid')];
+    elements.onlineWaitingPanel.querySelectorAll = selector =>
+        selector === '[data-reserved-until]' ? seats : [];
+    const original = { now: Date.now, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
+    let now = 1000;
+    const timers = new Set();
+    function tick() {
+        assert.strictEqual(timers.size, 1);
+        const [callback] = timers;
+        timers.delete(callback);
+        now += 1000;
+        callback();
+    }
+    try {
+        Date.now = () => now;
+        global.setTimeout = (callback, delay) => {
+            assert.strictEqual(delay, 1000);
+            timers.add(callback);
+            return callback;
+        };
+        global.clearTimeout = callback => timers.delete(callback);
+        runtime.renderWaitingLobby('待機中', '');
+        assert.strictEqual(seats[0].title, 'Alice（再接続待ち・残り1秒）');
+        assert.strictEqual(seats[2].title, 'Carol（再接続待ち）');
+        tick();
+        assert.strictEqual(seats[0].title, 'Alice（再接続待ち）');
+        assert.strictEqual(seats[1].title, 'Bob（再接続待ち・残り1秒）');
+        for (const target of seats) assert.strictEqual(target.textContent, target.title);
+        tick();
+        assert.strictEqual(seats[1].textContent, 'Bob（再接続待ち）');
+        assert.strictEqual(seats[1].title, seats[1].textContent);
+        assert.strictEqual(timers.size, 0);
+        seats.push(seat('Dave', '5000'));
+        runtime.renderWaitingLobby('再参加', '');
+        runtime.renderWaitingLobby('更新', '');
+        assert.strictEqual(timers.size, 1);
+        runtime.setStatusText('退出');
+        assert.strictEqual(timers.size, 0);
+        runtime.renderWaitingLobby('再参加', '');
+        assert.strictEqual(timers.size, 1);
+        runtime.showGame();
+        assert.strictEqual(timers.size, 0);
+    } finally {
+        Date.now = original.now;
+        global.setTimeout = original.setTimeout;
+        global.clearTimeout = original.clearTimeout;
+    }
+});

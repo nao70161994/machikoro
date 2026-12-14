@@ -1,5 +1,10 @@
 'use strict';
 
+function pendingActionSpec(index, key) {
+    return index && typeof key === 'string' && Object.prototype.hasOwnProperty.call(index, key)
+        ? index[key] : null;
+}
+
 const PendingActionQueue = Object.freeze({
     createContract(actions) {
         if (!actions || typeof actions !== 'object') {
@@ -44,8 +49,8 @@ const PendingActionQueue = Object.freeze({
         const queue = [];
         for (const entry of game.pendingActionQueue) {
             if (!entry || typeof entry !== 'object') continue;
-            const fieldSpec = contract.byField[entry.field];
-            const actionSpec = contract.byAction[entry.action];
+            const fieldSpec = pendingActionSpec(contract.byField, entry.field);
+            const actionSpec = pendingActionSpec(contract.byAction, entry.action);
             if (entry.field && entry.action && (!fieldSpec || fieldSpec !== actionSpec)) continue;
             const spec = fieldSpec || actionSpec;
             if (!spec) continue;
@@ -98,7 +103,7 @@ const PendingActionQueue = Object.freeze({
     },
 
     planEnqueue(game, contract, field) {
-        const spec = contract && contract.byField && contract.byField[field];
+        const spec = pendingActionSpec(contract?.byField, field);
         if (!game || !spec) return Object.freeze({ ok: false });
         const value = (Number.isInteger(game[field]) ? game[field] : 0) + 1;
         const queue = Array.isArray(game.pendingActionQueue)
@@ -114,7 +119,7 @@ const PendingActionQueue = Object.freeze({
     },
 
     planConsume(game, contract, field, canResolve) {
-        const spec = contract && contract.byField && contract.byField[field];
+        const spec = pendingActionSpec(contract?.byField, field);
         const currentValue = game && Number.isInteger(game[field]) ? game[field] : 0;
         if (!game || !spec || currentValue <= 0 || canResolve !== true) {
             return Object.freeze({ ok: false });
@@ -139,7 +144,7 @@ const PendingActionQueue = Object.freeze({
     },
 
     planClear(game, contract, field) {
-        const spec = contract && contract.byField && contract.byField[field];
+        const spec = pendingActionSpec(contract?.byField, field);
         if (!game || !spec) return Object.freeze({ ok: false });
         const queue = Array.isArray(game.pendingActionQueue)
             ? game.pendingActionQueue.filter(entry => entry &&

@@ -46,6 +46,8 @@
 - `onlineStateSnapshot`: 長期対戦で action log を畳み込む snapshot。
 - `onlinePendingAction`: 送信済みだが ack 前に切断した可能性がある action。
 
+復元候補を比較する際の進捗は、検証対象の snapshot の連番と、以降のログに含まれる既知の操作件数から算出する。操作名はクライアントとサーバーで共通の `GameActionContract` の登録を参照し、継承したプロパティや未知の操作を数えない。この進捗比較の後も、操作の内容と順序は別途検証する。待機室の席の有効期限と解放はサーバーで管理し、クライアントは期限に達した表示の秒数更新を止める。
+
 注意: client snapshot はサーバー再起動後の復元材料ですが、通常の live room では既存 room の token / host / rank 判定より優先しません。
 
 ### Trust boundary and cheating model
