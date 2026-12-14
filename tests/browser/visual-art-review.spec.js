@@ -1043,7 +1043,7 @@ test('夕暮れのカード詳細は専用記号を使いスマホとデスク�
     }
 });
 
-test('夕暮れのランドマーク詳細も専用施設アートをスマホとデスクトップで記録する', async ({ page }, testInfo) => {
+test('夕暮れのランドマーク詳細も専用施設アートをスマホとデスクトップで記録する', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepareSunset(page);
     await page.locator('.setup-quick-play').click();
     await expect(page.locator('#gameScreen')).toBeVisible();
@@ -2257,7 +2257,7 @@ test('オンライン復元の途中表示は祝福せず復元後の本当の�
 });
 
 for (const width of [320, 390, 844, 1440]) {
-    test(`広場テーマは共通アートと街の盤面を表示する ${width}px`, async ({ page }, testInfo) => {
+    test(`広場テーマは共通アートと街の盤面を表示する ${width}px`, { tag: '@review-plaza' }, async ({ page }, testInfo) => {
         const height = width === 844 ? 390 : 844;
         await page.setViewportSize({ width, height });
         await stubAds(page);
@@ -2422,7 +2422,7 @@ for (const width of [320, 390, 844, 1440]) {
 }
 
 for (const size of [{ width: 320, height: 844 }, { width: 844, height: 390 }]) {
-    test(`広場の終盤と補助操作は画面内で完了できる ${size.width}px`, async ({ page }, testInfo) => {
+    test(`広場の終盤と補助操作は画面内で完了できる ${size.width}px`, { tag: '@review-plaza' }, async ({ page }, testInfo) => {
         await page.setViewportSize(size);
         await stubAds(page);
         await page.goto('/');
@@ -2634,7 +2634,7 @@ test('広場は場外でマウスを離した後にパンを続けず、フォ�
 test.describe('市場の連続操作', () => {
     test.use({ serviceWorkers: 'block' });
     for (const design of ['classic', 'sunset', 'plaza', 'cardboard']) {
-        test(`市場の詳細ボタンは購入再描画をまたぐ押下でも開く ${design}`, async ({ page }, testInfo) => {
+        test(`市場の詳細ボタンは購入再描画をまたぐ押下でも開く ${design}`, { tag: '@review-profile' }, async ({ page }, testInfo) => {
             await page.setViewportSize({ width: 390, height: 844 });
             await stubAds(page);
             await page.goto('/');

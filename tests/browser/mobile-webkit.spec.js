@@ -938,7 +938,7 @@ test('320pxから480pxで長い手番名と終盤player情報が枠内に収ま�
     }
 });
 
-test('320pxから480pxで10人盤面を要約し次操作とCPU理由を表示する', async ({ page }) => {
+test('320pxから480pxで10人盤面を要約し次操作とCPU理由を表示する', { tag: '@pr-card-table' }, async ({ page }) => {
     await prepare(page);
     await selectDesignTheme(page, 'sunset');
     await page.locator('#customGameSetup > summary').click();
