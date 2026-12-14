@@ -32,6 +32,39 @@ async function resume(page, port) {
     await expect(page.locator('#gameScreen')).toBeVisible();
 }
 
+async function prepareRoom(browser, pages, port, humanCount, withCpu = false) {
+    const count = humanCount + Number(withCpu);
+    for (let seat = 0; seat < humanCount; seat++) {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+        pages.push(page);
+        await stubAds(page);
+        await page.goto(`http://127.0.0.1:${port}/`);
+        await page.locator('#tabOnline').click();
+        await page.locator('#playerNameInput').fill(`街${seat + 1}`);
+    }
+    const [host] = pages;
+    if (count > 2) {
+        await host.locator('#onlineAdvancedSettings > summary').click();
+        for (let seat = 2; seat < count; seat++) {
+            await host.locator('[data-ui-action="changeOnlineCount"][data-delta="1"]').click();
+        }
+        if (withCpu) await host.locator('[data-ui-change="onlinePlayerType"][data-player-index="2"]').selectOption('normal');
+        await host.locator('#onlineAdvancedSettings > summary').click();
+    }
+    if (!withCpu) await host.evaluate(() => replaceEnabledLandmarkSelection(['駅']));
+    await host.locator('#onlineCreateSubmitButton').click();
+    const room = await host.locator('#onlineWaitingPanel .room-id-display').innerText();
+    const ready = '[data-ui-action="setOnlineLobbyReady"][data-ready="true"]';
+    for (const page of pages.slice(1)) {
+        await page.locator('#onlineTabJoin').click();
+        await page.locator('#roomIdInput').fill(room.trim());
+        await page.locator('#onlineJoinSubmitButton').click();
+        await page.locator(ready).click();
+    }
+    await host.locator(ready).click();
+    return room;
+}
+
 for (const count of [2, 4]) {
     test(`オンライン${count}人戦は提案中だけ断れて再提案後の全員同意で再戦する`, { tag: '@pr-browser' }, async ({ browser }, testInfo) => {
         test.setTimeout(120000);
@@ -39,33 +72,8 @@ for (const count of [2, 4]) {
         const pages = [];
         try {
             const [port] = await once(server, 'message');
-            for (let seat = 0; seat < count; seat++) {
-                const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-                pages.push(page);
-                await stubAds(page);
-                await page.goto(`http://127.0.0.1:${port}/`);
-                await page.locator('#tabOnline').click();
-                await page.locator('#playerNameInput').fill(`街${seat + 1}`);
-            }
+            const room = await prepareRoom(browser, pages, port, count);
             const [host, guest] = pages;
-            if (count > 2) {
-                await host.locator('#onlineAdvancedSettings > summary').click();
-                for (let seat = 2; seat < count; seat++) {
-                    await host.locator('[data-ui-action="changeOnlineCount"][data-delta="1"]').click();
-                }
-                await host.locator('#onlineAdvancedSettings > summary').click();
-            }
-            await host.evaluate(() => replaceEnabledLandmarkSelection(['駅']));
-            await host.locator('#onlineCreateSubmitButton').click();
-            const room = await host.locator('#onlineWaitingPanel .room-id-display').innerText();
-            const ready = '[data-ui-action="setOnlineLobbyReady"][data-ready="true"]';
-            for (const page of pages.slice(1)) {
-                await page.locator('#onlineTabJoin').click();
-                await page.locator('#roomIdInput').fill(room.trim());
-                await page.locator('#onlineJoinSubmitButton').click();
-                await page.locator(ready).click();
-            }
-            await host.locator(ready).click();
             let active;
             for (const page of pages) {
                 await expect(page.locator('#gameScreen')).toBeVisible();
@@ -142,3 +150,35 @@ for (const count of [2, 4]) {
         }
     });
 }
+
+test('オンラインの普通CPUから次の人間に手番が戻り正本と一致する', { tag: '@pr-browser' }, async ({ browser }) => {
+    const server = launchServer();
+    const pages = [];
+    try {
+        const [port] = await once(server, 'message');
+        const room = await prepareRoom(browser, pages, port, 2, true);
+        const owners = new Map();
+        for (const page of pages) {
+            await expect(page.locator('#gameScreen')).toBeVisible();
+            owners.set(await page.evaluate(() => onlineSessionSnapshot().myPlayerIndex), page);
+        }
+        expect(owners.size).toBe(2);
+        const cpu = [0, 1, 2].find(index => !owners.has(index));
+        for (let seat = 0; seat < cpu; seat++) {
+            const actor = owners.get(seat);
+            await actor.locator('#btnRoll').click();
+            await actor.locator('#cardboardMarketClose').click();
+            await actor.locator('#btnSkip').click();
+            await actor.locator('#confirmOkBtn').click();
+        }
+        const next = (cpu + 1) % 3;
+        await expect(owners.get(next).locator('#btnRoll')).toBeEnabled({ timeout: 20000 });
+        const result = await compareWithServer(server, room, pages);
+        expect(result.state.currentPlayerIndex).toBe(next);
+        expect(result.state.turnCount).toBe(cpu + 1);
+        expect(result.state.players).toHaveLength(3);
+    } finally {
+        server.kill();
+        for (const page of pages) await page.close();
+    }
+});
