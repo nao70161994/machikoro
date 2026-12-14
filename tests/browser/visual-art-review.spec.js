@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { stubAds, selectDesignTheme } = require('./helpers/title');
 const { verifyWinnerNotices } = require('./helpers/winner-notices');
 
 // Explicit review PNGs, failure DOM context, and API/source traces retain
@@ -8,35 +9,12 @@ test.use({
     trace: { mode: 'retain-on-failure', screenshots: false, snapshots: false, sources: true },
 });
 
-async function stubAds(page) {
-    await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({
-        status: 200,
-        contentType: 'application/javascript',
-        body: '',
-    }));
-}
-
 async function prepareSunset(page) {
     await stubAds(page);
     await page.goto('/');
     await selectDesignTheme(page, 'sunset');
     await expect(page.locator('#designThemeCurrentLabel')).toHaveText('夕暮れの街');
     await expect(page.locator('.title-brand-mark')).toBeVisible();
-}
-
-async function selectDesignTheme(page, design) {
-    const switcher = page.locator('#designSwitcher');
-    const activeTab = await page.locator('.tab-btn[aria-selected="true"]').getAttribute('data-tab');
-    const wasVisible = await switcher.isVisible();
-    if (!wasVisible) await page.locator('#tabTournament').click();
-    if (!await switcher.evaluate(element => element.open)) {
-        await switcher.locator('summary').click();
-    }
-    await page.locator('#designThemeSelect').selectOption(design);
-    await switcher.locator('summary').click();
-    if (!wasVisible && activeTab && activeTab !== 'tournament') {
-        await page.locator(`#tab${activeTab.charAt(0).toUpperCase()}${activeTab.slice(1)}`).click();
-    }
 }
 
 async function showInterfaceIconReview(page) {
