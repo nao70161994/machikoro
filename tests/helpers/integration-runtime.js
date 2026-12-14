@@ -343,6 +343,7 @@ function loadIntegrationRuntime(options = {}) {
         'js/uiLogHighlightEffects.js',
         'js/uiCardOrder.js',
         'js/uiInputPolicy.js',
+        'js/uiInputRuntime.js',
         'js/uiBuildMenu.js',
         'js/uiBuildMenuRuntime.js',
         'js/uiPendingMenu.js',

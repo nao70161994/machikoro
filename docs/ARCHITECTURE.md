@@ -29,8 +29,17 @@
 | CPU action scheduling | `js/main.js` | `js/CPU.js`, `js/RLCPU.js`, `js/online.js` |
 | Online client state | `js/online.js` | `js/main.js`, `js/storage.js`, `js/ui.js` |
 | Online server authority | `server.js` | client action names, `GameManager` runtime loaded via `vm` |
-| Rendering | `js/ui.js` | global `game`, `cpuPlayers`, `SHOP_STOCK`, online turn ownership |
+| Rendering | `js/ui.js`, `js/uiRenderRuntime.js` | `UiGameStatusEffects`, `UiWinnerEffects`, `UiPlayerDisplay` |
+| UI input | `js/uiInputRuntime.js` | `UiInputPolicy`, `GameRuntimeState`, `OnlineRuntimeState` |
+| Modal lifecycle | `js/uiModalRuntime.js` | `UiModalPolicy`, `UiModalDomEffects`, `UiScreenFocus` |
 | Persistence | `js/storage.js`, `js/online.js`, `server.js` | duplicated snapshot fields |
+
+### 手番表示と操作の境界
+
+- `renderActiveGameState` は同期的な描画ごとに対局と接続の状態を取得する。`UiInputRuntime.snapshot` の操作一覧はその判断中だけ共有し、次のクリックで現在の状態を再評価する。出目の読み上げには通信の応答待ちでも直前の結果を伝える専用判定がある。
+- 対局中と終了時のDOM操作はそれぞれ `UiGameStatusEffects` と `UiWinnerEffects` が担当する。終了時は生成した表示内容と現在の要素を照合し、既に開いている記録や再戦の投票状況を維持する。
+- 座席パネルは同一対局の再描画で開閉とフォーカスを引き継ぐ。操作の採用やUndoでプレイヤー配列を置き換えるため、対局の識別にはCPU一覧を使う。
+- モーダルを閉じたとき、新たな保留操作がフォーカスを取得済みなら開く前の要素に戻さない。対局のリセットでは以前の確認に結びついた確定と取消を両方破棄する。
 
 ## Important invariants
 

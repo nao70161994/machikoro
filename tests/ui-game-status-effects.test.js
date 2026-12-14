@@ -223,3 +223,31 @@ runTest('通信品質effectは状態classと文言を同じviewから反映す�
     UiGameStatusEffects.applyConnectionQuality({ visible: false, kind: 'good', label: '' }, element);
     assert.strictEqual(element.style.display, 'none');
 });
+
+runTest('状態のDOM描画はカード盤面の段階・席・残高を読み上げ、ほかのテーマでは本文を使う', () => {
+    const { makeElement } = require('./helpers/test-utils');
+    const children = [];
+    const status = makeElement({
+        appendChild(child) { children.push(child); },
+        replaceChildren() { children.length = 0; },
+    });
+    const document = {
+        documentElement: { dataset: { design: 'cardboard' } },
+        getElementById: id => id === 'status' ? status : null,
+        createElement: () => makeElement(),
+    };
+    const effects = UiGameStatusEffects.createDomEffects(document);
+    const view = {
+        turnPlayerName: '席2 · Alice', turnPlayerCoins: 0,
+        turnTimeline: { stages: [{ state: 'current', label: '建設', detail: '施設を選択' }] },
+    };
+    effects.setStatusText('通常', view);
+    assert.deepStrictEqual(children.map(child => child.getAttribute('aria-label')), [
+        '席2 · Aliceのターン', '0コイン', '現在の段階：建設、施設を選択',
+    ]);
+    effects.setStatusText('通常', { ...view, turnTimeline: null });
+    assert.strictEqual(children.length, 2);
+    document.documentElement.dataset.design = 'plaza';
+    effects.setStatusText('通常', view);
+    assert.strictEqual(status.textContent, '通常');
+});

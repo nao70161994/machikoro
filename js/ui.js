@@ -495,6 +495,9 @@ function _render() {
     if (typeof updateGameActivityStatus === 'function') updateGameActivityStatus();
 }
 
+const gameStatusDom = UiGameStatusEffects.createDomEffects(document);
+const winnerDom = UiWinnerEffects.createDomEffects(document, UiBuildMenu.sameFacilityMarkup);
+
 function renderWinnerState(winner) {
     dismissTurnGreeting();
     plazaFeedback?.reset();
@@ -503,15 +506,14 @@ function renderWinnerState(winner) {
         CardBoardField.closeTown(false);
         CardBoardField.closeMarket(false);
     }
-    if (document.body && document.body.classList) document.body.classList.add('game-finished');
+    winnerDom.showFinished();
     const gameState = uiGameRuntimeSnapshot();
     const currentGame = gameState.game;
     const winnerIdx = currentGame.players.indexOf(winner);
-    const turnTimeline = document.getElementById('turnTimeline');
-    if (turnTimeline) turnTimeline.style.display = 'none';
     const isCPUWinner = !!currentCpuPlayerAt(winnerIdx);
+    const firstPresentation = !winSoundPlayed;
     let streakState = UiWinner.streakRuntime.snapshot();
-    if (!winSoundPlayed) {
+    if (firstPresentation) {
         streakState = UiWinner.streakRuntime.recordWinner(winner.name, currentGame.players);
         safeUiStorageSet('winStreak', streakState.winStreak);
         safeUiStorageSet('lastWinnerName', streakState.lastWinnerName);
@@ -522,58 +524,49 @@ function renderWinnerState(winner) {
     } catch (error) {
         resultAdSlot = '';
     }
-    const firstPresentation = !winSoundPlayed;
     if (firstPresentation) UiWinner.gameOriginRuntime.record(uiOnlineRuntimeSnapshot().isOnlineGame);
-    const statusHtml = UiWinner.buildWinnerScreenHtml({
-        renderPlayerKindIcon: UiPlayerDisplay.renderPlayerKindIcon,
-        designTheme: document.documentElement?.dataset?.design,
-        renderCoinMark: UiBuildMenu.renderCoinMark,
-        isCpuPlayer: index => !!currentCpuPlayerAt(index),
-        compactReview: document.documentElement?.dataset?.design === 'cardboard' || UiWinner.shouldCompactReview(
-            document.documentElement?.dataset?.design,
-            typeof window !== 'undefined' ? window.innerWidth : Infinity
-        ),
-        enabledLandmarks: getEnabledLandmarkSelection(),
-        townHtml: document.documentElement?.dataset?.design === 'cardboard'
-            ? UiCardBoard.buildPlayerHtml(winner, {
-                winnerCollection: true, index: winnerIdx, players: currentGame.players,
-                enabledLandmarks: getEnabledLandmarkSelection(),
-                renderFacilityArt: UiBuildMenu.renderFacilityArt, escapeHtml, getEffectText,
-            })
-            : UiBuildMenu.renderTownHtml(winner, getEnabledLandmarkSelection()),
+    const designTheme = document.documentElement?.dataset?.design;
+    const enabledLandmarks = getEnabledLandmarkSelection();
+    const result = {
         winner,
         players: currentGame.players,
         isCpuWinner: isCPUWinner,
         turnCount: currentGame.turnCount + 1,
+    };
+    const statusHtml = UiWinner.buildWinnerScreenHtml({
+        ...result,
+        renderPlayerKindIcon: UiPlayerDisplay.renderPlayerKindIcon,
+        designTheme,
+        renderCoinMark: UiBuildMenu.renderCoinMark,
+        isCpuPlayer: index => !!currentCpuPlayerAt(index),
+        compactReview: designTheme === 'cardboard' || UiWinner.shouldCompactReview(
+            designTheme,
+            typeof window !== 'undefined' ? window.innerWidth : Infinity
+        ),
+        enabledLandmarks,
+        townHtml: designTheme === 'cardboard'
+            ? UiCardBoard.buildPlayerHtml(winner, {
+                winnerCollection: true, index: winnerIdx, players: currentGame.players,
+                enabledLandmarks,
+                renderFacilityArt: UiBuildMenu.renderFacilityArt, escapeHtml, getEffectText,
+            })
+            : UiBuildMenu.renderTownHtml(winner, enabledLandmarks),
         winStreak: streakState.winStreak,
         logEntries: logHistoryController.snapshot().entries,
         decisionLogEntries: currentGame.log,
         logTypes: LOG_TYPES,
         reviewSummary: currentGame.reviewSummary,
         marketSupply: currentGame.marketSupply,
-        rematchStatus: firstPresentation ? '' : document.getElementById('winnerRematchStatus')?.textContent,
         canRematch: !UiWinner.gameOriginRuntime.wasOnline(),
         canOnlineRematch: UiWinner.gameOriginRuntime.wasOnline() &&
             !!uiOnlineRuntimeSnapshot().socket,
         resultAdSlot,
         escapeHtml,
     });
-    const winnerStatusText = UiWinner.buildWinnerStatusText({
-        players: currentGame.players,
-        winner,
-        isCpuWinner: isCPUWinner,
-        turnCount: currentGame.turnCount + 1,
-    });
+    const winnerStatusText = UiWinner.buildWinnerStatusText(result);
     UiWinnerEffects.execute({ statusHtml, winnerStatusText, firstPresentation }, {
-        setStatusHtml(html) {
-            const status = document.getElementById('status');
-            status?.classList.add('game-winner');
-            if (status.innerHTML !== html) status.innerHTML = html;
-        },
-        announceWinner(text) {
-            const status = document.getElementById("turnStatusAnnouncer");
-            if (status) status.textContent = text;
-        },
+        setStatusHtml: html => winnerDom.setStatusHtml(html, firstPresentation),
+        announceWinner: winnerDom.announceWinner,
         markPresented() {
             winSoundPlayed = true;
             triggerUiHaptic('win');
@@ -600,29 +593,13 @@ function renderWinnerState(winner) {
         updateResumeButton,
         startConfetti,
         applyTerminalControls(controls) {
-            const btnRoll = /** @type {HTMLButtonElement} */ (document.getElementById("btnRoll"));
-            btnRoll.disabled = controls.rollDisabled;
-            const btnSkip = /** @type {HTMLButtonElement} */ (document.getElementById("btnSkip"));
-            btnSkip.disabled = controls.skipDisabled;
-            btnSkip.textContent = controls.skipText;
-            const btnReroll = /** @type {HTMLButtonElement} */ (document.getElementById("btnReroll"));
-            btnReroll.style.display = controls.rerollDisplay;
-            btnReroll.hidden = controls.rerollDisplay === 'none';
-            document.getElementById("diceChoose").innerHTML = controls.diceChooseHtml;
-            document.getElementById("buildMenu").innerHTML = controls.buildMenuHtml;
+            gameStatusDom.applyTerminalControls(controls);
             renderBuildShortcut(true);
         },
         renderTutorial,
         renderLog,
         renderPlayers,
-        focusWinnerAction() {
-            /** @type {HTMLDivElement | null} */
-            const heading = document.querySelector('.winner-title');
-            if (heading && typeof heading.focus === 'function') {
-                heading.focus({ preventScroll: true });
-                heading.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-            }
-        },
+        focusWinnerAction: winnerDom.focusWinnerAction,
     });
     // renderPlayers above also refreshes the underlying board. End its body-
     // level transfers and pending feedback after that refresh, before paint.
@@ -696,21 +673,46 @@ async function shareGameResultImage() {
     }
 }
 
+function updateActiveDiceDisplay(currentGame, diceValues) {
+    updateDiceDisplay(diceValues);
+    const diceKey = [
+        currentGame.turnCount,
+        currentGame.currentPlayerIndex,
+        currentGame.usedReroll ? 1 : 0,
+        ...(diceValues || []),
+    ].join(':');
+    const announcementPlan = diceResultAnnouncementController.transition(diceValues, {
+        eligible: diceResultAnnouncementEligible(),
+        rerolled: currentGame.usedReroll === true,
+        resultKey: UiDiceDisplay.resultIdentity(
+            currentGame.diceResolutionSequence,
+            diceKey
+        ),
+    });
+    UiDiceDisplay.applyAnnouncementPlan(
+        announcementPlan,
+        document.getElementById('diceResultAnnouncer')
+    );
+}
+
 function renderActiveGameState(current) {
-    if (document.body && document.body.classList) document.body.classList.remove('game-finished');
-    document.getElementById('status')?.classList.remove('game-winner');
+    winnerDom.clearFinished();
     UiWinner.gameOriginRuntime.reset();
     const gameState = uiGameRuntimeSnapshot();
     const onlineState = uiOnlineRuntimeSnapshot();
+    const input = uiInputRuntime.snapshot(gameState, onlineState);
     const currentGame = gameState.game;
-    const isCPUTurn = !!currentCpuPlayerAt(currentGame.currentPlayerIndex);
-    const humanPlayerCount = currentGame.players.reduce((count, player, playerIndex) =>
-        count + (currentCpuPlayerAt(playerIndex) ? 0 : 1), 0);
+    const cpuPlayers = Array.isArray(gameState.cpuPlayers) ? gameState.cpuPlayers : [];
+    const cpuPlayerIndexes = currentGame.players
+        .map((player, index) => cpuPlayers[index] ? index : -1)
+        .filter(index => index >= 0);
+    const isCPUTurn = cpuPlayerIndexes.includes(currentGame.currentPlayerIndex);
+    const humanPlayerCount = currentGame.players.length - cpuPlayerIndexes.length;
     const previousTurnState = activeGameTurnStateController.snapshot();
     const view = UiGameStatusView.buildActiveGameView({
         current,
         designTheme: document.documentElement?.dataset?.design,
-        isHumanTurn: isCurrentHumanUiTurn(),
+        isHumanTurn: input.isHumanTurn,
         players: currentGame.players,
         phase: currentGame.phase,
         phases: GAME_PHASES,
@@ -722,15 +724,13 @@ function renderActiveGameState(current) {
         previousPhase: previousTurnState.previousPhase,
         isReplaying: onlineState.isReplaying,
         isCpuTurn: isCPUTurn,
-        canRoll: canShowUiAction('rollDice'),
-        canNextTurn: canShowUiAction('nextTurn'),
+        canRoll: input.canShow('rollDice'),
+        canNextTurn: input.canShow('nextTurn'),
         pendingRenovation: currentGame.pendingRenovation,
         pendingIT: currentGame.pendingIT,
         builtThisTurn: currentGame.builtThisTurn,
         previousCoins: gameState.prevCoins,
-        cpuPlayerIndexes: currentGame.players
-            .map((player, playerIndex) => currentCpuPlayerAt(playerIndex) ? playerIndex : -1)
-            .filter(playerIndex => playerIndex >= 0),
+        cpuPlayerIndexes,
         isOnlineGame: onlineState.isOnlineGame,
         myPlayerIndex: onlineState.myPlayerIndex,
         lastDice1: currentGame.lastDice1,
@@ -738,117 +738,27 @@ function renderActiveGameState(current) {
         lastDiceResult: currentGame.lastDiceResult,
     });
     UiGameStatusEffects.execute(view, {
-        setStatusText(text) {
-            const status = document.getElementById("status");
-            if (!status) return;
-            if (document.documentElement?.dataset?.design !== 'cardboard' || status.classList.contains('game-winner')) {
-                status.textContent = text;
-                return;
-            }
-            status.replaceChildren();
-            const turnLabel = document.createElement('span');
-            turnLabel.className = 'cardboard-turn-status-name';
-            turnLabel.textContent = `👤 ${view.turnPlayerName || 'プレイヤー'}のターン`;
-            turnLabel.title = turnLabel.textContent;
-            turnLabel.setAttribute('aria-label', `${view.turnPlayerName || 'プレイヤー'}のターン`);
-            status.appendChild(turnLabel);
-            const balance = document.createElement('span');
-            balance.className = 'cardboard-turn-status-coins';
-            balance.textContent = `🪙 ${view.turnPlayerCoins ?? 0}コイン`;
-            balance.setAttribute('aria-label', `${view.turnPlayerCoins ?? 0}コイン`);
-            status.appendChild(balance);
-            const currentStep = view.turnTimeline?.stages?.find(stage => stage.state === 'current');
-            if (!currentStep) return;
-            const phase = document.createElement('span');
-            phase.className = 'cardboard-phase-indicator';
-            phase.textContent = `今：${currentStep.label}`;
-            phase.setAttribute('aria-label', `現在の段階：${currentStep.label}${currentStep.detail ? `、${currentStep.detail}` : ''}`);
-            if (currentStep.detail) phase.title = currentStep.detail;
-            status.appendChild(phase);
-        },
-        renderTurnTimeline(timeline) {
-            const container = document.getElementById('turnTimeline');
-            if (container) container.style.display = 'block';
-            UiGameStatusEffects.applyTurnTimeline(
-                timeline,
-                document.getElementById('turnTimelineList')
-            );
-        },
+        setStatusText: text => gameStatusDom.setStatusText(text, view),
+        renderTurnTimeline: gameStatusDom.renderTurnTimeline,
         announceTurn(name, isCpuTurn, playerIndex) {
             showTurnAnnouncer(name, isCpuTurn, playerIndex);
             if (!isCpuTurn) triggerUiHaptic('turn');
         },
-        setPreviousPlayerIndex(playerIndex, turnCount, phase) {
-            activeGameTurnStateController.set(playerIndex, turnCount, phase);
-        },
-        setRollDisabled(disabled) {
-            const btnRoll = /** @type {HTMLButtonElement} */ (document.getElementById("btnRoll"));
-            btnRoll.disabled = disabled;
-        },
-        setSkipButton(skipButton) {
-            const btnSkip = /** @type {HTMLButtonElement} */ (document.getElementById("btnSkip"));
-            btnSkip.disabled = skipButton.disabled;
-            btnSkip.textContent = skipButton.textContent;
-        },
-        hideReroll() {
-            const btnReroll = /** @type {HTMLButtonElement} */ (document.getElementById("btnReroll"));
-            btnReroll.style.display = "none";
-            btnReroll.hidden = true;
-        },
-        updateDiceDisplay(diceValues) {
-            updateDiceDisplay(diceValues);
-            const diceKey = [
-                currentGame.turnCount,
-                currentGame.currentPlayerIndex,
-                currentGame.usedReroll ? 1 : 0,
-                ...(diceValues || []),
-            ].join(':');
-            const announcementPlan = diceResultAnnouncementController.transition(diceValues, {
-                eligible: diceResultAnnouncementEligible(),
-                rerolled: currentGame.usedReroll === true,
-                resultKey: UiDiceDisplay.resultIdentity(
-                    currentGame.diceResolutionSequence,
-                    diceKey
-                ),
-            });
-            UiDiceDisplay.applyAnnouncementPlan(
-                announcementPlan,
-                document.getElementById('diceResultAnnouncer')
-            );
-        },
-        runRenderStep(name, callback) {
-            safeRenderStep(name, callback);
-        },
-        renderDiceChoose() {
-            renderDiceChoose();
-        },
-        renderPending() {
-            renderPending();
-        },
-        renderTutorial() {
-            renderTutorial();
-        },
-        renderLog() {
-            renderLog();
-        },
-        renderPlayers() {
-            renderPlayers();
-        },
-        showCoinAnimation(playerIndex, diff) {
-            showCoinAnimation(playerIndex, diff);
-        },
-        announceCoinChanges(text) {
-            const announcer = document.getElementById('coinChangeAnnouncer');
-            if (!announcer) return;
-            announcer.textContent = '';
-            announcer.textContent = text;
-        },
-        setPreviousCoins(coins) {
-            GameRuntimeState.runtime.setPreviousCoins(coins);
-        },
-        renderBuildMenu() {
-            renderBuildMenu();
-        },
+        setPreviousPlayerIndex: activeGameTurnStateController.set,
+        setRollDisabled: gameStatusDom.setRollDisabled,
+        setSkipButton: gameStatusDom.setSkipButton,
+        hideReroll: gameStatusDom.hideReroll,
+        updateDiceDisplay: diceValues => updateActiveDiceDisplay(currentGame, diceValues),
+        runRenderStep: safeRenderStep,
+        renderDiceChoose,
+        renderPending,
+        renderTutorial,
+        renderLog,
+        renderPlayers,
+        showCoinAnimation: (playerIndex, diff) => showCoinAnimation(playerIndex, diff),
+        announceCoinChanges: gameStatusDom.announceCoinChanges,
+        setPreviousCoins: coins => GameRuntimeState.runtime.setPreviousCoins(coins),
+        renderBuildMenu,
         syncUiInteractabilityAfterRender() {
             if (typeof syncUiInteractabilityAfterRender === 'function') syncUiInteractabilityAfterRender('render-active-game-state');
         },
@@ -876,14 +786,19 @@ function persistAfterRender() {
     saveGameState();
 }
 
+const uiInputRuntime = UiInputRuntime.create({
+    policy: UiInputPolicy,
+    getGameState: uiGameRuntimeSnapshot,
+    getOnlineState: uiOnlineRuntimeSnapshot,
+    isReconnecting: onlineState => typeof isOnlineReconnectInputBlocked === 'function'
+        ? isOnlineReconnectInputBlocked()
+        : onlineState.isReconnectingOnline,
+    isActionInFlight: () => uiOnlineActionFlightState().inFlight,
+    allowedActionsFor: game => GameManager.allowedActionsFor(game),
+});
+
 function currentUiAllowedActions() {
-    const currentGame = uiGameRuntimeSnapshot().game;
-    if (!currentGame) return new Set();
-    try {
-        if (typeof currentGame.allowedActions === 'function') return currentGame.allowedActions();
-        if (typeof GameManager !== 'undefined' && GameManager && typeof GameManager.allowedActionsFor === 'function') return GameManager.allowedActionsFor(currentGame);
-    } catch (_) {}
-    return new Set();
+    return uiInputRuntime.allowedActions(uiGameRuntimeSnapshot().game);
 }
 
 function uiOnlineActionFlightState() {
@@ -897,49 +812,22 @@ function uiOnlineActionFlightState() {
 }
 
 function isOnlineUiInputBlocked() {
-    const onlineState = uiOnlineRuntimeSnapshot();
-    const isReconnecting = typeof isOnlineReconnectInputBlocked === 'function'
-        ? isOnlineReconnectInputBlocked()
-        : onlineState.isReconnectingOnline;
-    const socketAvailable = !!onlineState.socket;
-    return UiInputPolicy.onlineBlockReason({
-        isOnlineGame: onlineState.isOnlineGame,
-        isReconnecting,
-        actionInFlight: uiOnlineActionFlightState().inFlight,
-        socketAvailable,
-        socketConnected: socketAvailable ? onlineState.socket.connected : false,
-    }) !== '';
+    return uiInputRuntime.blockReason() !== '';
 }
 
 function isCurrentHumanUiTurn() {
-    const currentGame = uiGameRuntimeSnapshot().game;
-    const onlineState = uiOnlineRuntimeSnapshot();
-    const hasGame = !!currentGame;
-    const currentPlayerIndex = hasGame ? currentGame.currentPlayerIndex : -1;
-    return UiInputPolicy.isHumanTurn({
-        hasGame,
-        isCpuTurn: hasGame && !!currentCpuPlayerAt(currentPlayerIndex),
-        isOnlineGame: onlineState.isOnlineGame,
-        onlineBlockReason: isOnlineUiInputBlocked() ? 'blocked' : '',
-        currentPlayerIndex,
-        myPlayerIndex: onlineState.myPlayerIndex,
-    });
+    return uiInputRuntime.snapshot().isHumanTurn;
 }
 
 function canShowUiAction(action) {
-    const humanTurn = !!action && isCurrentHumanUiTurn();
-    return UiInputPolicy.canShowAction(
-        action,
-        humanTurn,
-        humanTurn ? currentUiAllowedActions() : null
-    );
+    return !!action && uiInputRuntime.snapshot().canShow(action);
 }
 
-function uiActionDisabledAttr(action) {
-    return canShowUiAction(action) ? '' : ' disabled';
+function uiActionDisabledAttr(action, input = uiInputRuntime.snapshot()) {
+    return input.canShow(action) ? '' : ' disabled';
 }
 
-function setDiceChooseContent(el, html, identity = '') {
+function setDiceChooseContent(el, html, identity = '', input = uiInputRuntime.snapshot()) {
     if (!el) return;
     const nextHtml = html || "";
     const active = document.activeElement;
@@ -947,7 +835,7 @@ function setDiceChooseContent(el, html, identity = '') {
         (typeof el.contains === 'function' && el.contains(active)));
     const focusPlan = diceChoiceFocusController.transition(
         !!nextHtml,
-        diceChoiceFocusEligible(),
+        input.focusEligible,
         nextHtml ? identity : '',
         activeWithin
     );
@@ -958,50 +846,38 @@ function setDiceChooseContent(el, html, identity = '') {
     });
 }
 
-function diceChoiceFocusEligible() {
-    return uiOnlineRuntimeSnapshot().isReplaying !== true && isCurrentHumanUiTurn();
-}
-
 function diceResultAnnouncementEligible() {
-    const currentGame = uiGameRuntimeSnapshot().game;
-    const onlineState = uiOnlineRuntimeSnapshot();
-    if (!currentGame || onlineState.isReplaying === true ||
-            !!currentCpuPlayerAt(currentGame.currentPlayerIndex)) return false;
-    return !onlineState.isOnlineGame ||
-        currentGame.currentPlayerIndex === onlineState.myPlayerIndex;
+    return uiInputRuntime.canAnnounceDice();
 }
 
 function renderDiceChoose() {
     const el = document.getElementById("diceChoose");
     if (!el) return;
-    if (!isCurrentHumanUiTurn()) { setDiceChooseContent(el, ""); return; }
-    const currentGame = uiGameRuntimeSnapshot().game;
+    const input = uiInputRuntime.snapshot();
+    if (!input.isHumanTurn) { setDiceChooseContent(el, "", "", input); return; }
+    const currentGame = input.game;
     const options = {
         phase: currentGame.phase,
         lastDiceResult: currentGame.lastDiceResult,
         lastDice1: currentGame.lastDice1,
         lastDice2: currentGame.lastDice2,
-        allowedActions: currentUiAllowedActions(),
-        disabledAttr: uiActionDisabledAttr,
+        allowedActions: input.allowedActions(),
+        disabledAttr: action => uiActionDisabledAttr(action, input),
         phases: GAME_PHASES,
         useSunsetIcons: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design),
     };
     const html = UiDiceChoice.buildHtml(options);
-    setDiceChooseContent(el, html, UiDiceChoice.choiceIdentity(options));
+    setDiceChooseContent(el, html, UiDiceChoice.choiceIdentity(options), input);
 }
 
-function shouldShowPendingForCurrentPlayer() {
-    const currentGame = uiGameRuntimeSnapshot().game;
-    const state = {
+function shouldShowPendingForCurrentPlayer(input = uiInputRuntime.snapshot()) {
+    const currentGame = input.game;
+    return !!currentGame && UiPendingMenu.shouldShowForCurrentPlayer({
         phase: currentGame.phase,
         pendingPhase: GAME_PHASES.PENDING,
         pendingIT: currentGame.pendingIT,
         pendingRenovation: currentGame.pendingRenovation,
-    };
-    if (!UiPendingMenu.isPendingDisplayCandidate(state)) return false;
-    return UiPendingMenu.shouldShowForCurrentPlayer({
-        ...state,
-        isHumanTurn: isCurrentHumanUiTurn(),
+        isHumanTurn: input.isHumanTurn,
     });
 }
 
@@ -1012,12 +888,7 @@ function normalizePendingModalInteraction(el, modal, hasContent) {
     );
 }
 
-function pendingModalFocusEligible() {
-    const onlineState = uiOnlineRuntimeSnapshot();
-    return onlineState.isReplaying !== true && isCurrentHumanUiTurn();
-}
-
-function updatePendingModalContent(el, modal, html) {
+function updatePendingModalContent(el, modal, html, input = uiInputRuntime.snapshot()) {
     if (!el || !modal) return false;
     let nextHtml = html || "";
     if (nextHtml) {
@@ -1033,7 +904,7 @@ function updatePendingModalContent(el, modal, html) {
         const activeWithin = UiPendingEffects.containsActiveElement(modal, el, activeElement);
         const focusPlan = pendingModalFocusController.transition(!!nextHtml, {
             activeWithin,
-            focusEligible: pendingModalFocusEligible(),
+            focusEligible: input.focusEligible,
         });
         const changed = el.innerHTML !== nextHtml;
         if (changed) el.innerHTML = nextHtml;
@@ -1049,8 +920,8 @@ function updatePendingModalContent(el, modal, html) {
     });
 }
 
-function hidePendingModalContent(el, modal) {
-    updatePendingModalContent(el, modal, "");
+function hidePendingModalContent(el, modal, input = uiInputRuntime.snapshot()) {
+    updatePendingModalContent(el, modal, "", input);
 }
 
 function shouldRenderPendingField(nextPending, allowedActions, field, action) {
@@ -1140,14 +1011,14 @@ function buildPendingMenuHtml(game, allowedActions, nextPending) {
 function renderPending() {
     const el = document.getElementById("pendingMenu");
     const modal = document.getElementById("pendingModal");
-    if (!shouldShowPendingForCurrentPlayer()) { hidePendingModalContent(el, modal); return; }
-    const currentGame = uiGameRuntimeSnapshot().game;
+    const input = uiInputRuntime.snapshot();
+    if (!shouldShowPendingForCurrentPlayer(input)) { hidePendingModalContent(el, modal, input); return; }
+    const currentGame = input.game;
     const nextPending = typeof GameManager !== 'undefined' && GameManager.nextPendingActionFor
         ? GameManager.nextPendingActionFor(currentGame)
         : null;
-    const allowedActions = currentUiAllowedActions();
-    const html = buildPendingMenuHtml(currentGame, allowedActions, nextPending);
-    updatePendingModalContent(el, modal, html);
+    const html = buildPendingMenuHtml(currentGame, input.allowedActions(), nextPending);
+    updatePendingModalContent(el, modal, html, input);
 }
 
 function renderPlayerDifficultyLabel(difficulty) {
@@ -1183,10 +1054,12 @@ function getPlayerSettingForRender(index, player) {
     return resolved;
 }
 
-const playerPanelRenderCache = new WeakMap();
-const playerPanelDisclosureCache = new WeakMap();
-const playerPanelDisclosureListeners = new WeakSet();
-const playerPanelDisclosureClickListeners = new WeakSet();
+const playerPanels = UiRenderRuntime.createPlayerPanels({
+    document,
+    sameMarkup: UiBuildMenu.sameFacilityMarkup,
+    snapshotBuildings: snapshotTownBuildingCounts,
+    animateBuildings: (container, previous, current) => animateNewTownBuildings(container, previous, current),
+});
 
 const townCoinHistory = UiLogDisplay.createTownCoinHistory(LOG_TYPE_DISPLAY);
 const townCoinEffects = UiLogHighlightEffects.createTownCoinEffects({
@@ -1282,7 +1155,9 @@ function renderPlayers() {
     const settings = currentGame.players.map((player, index) => getPlayerSettingForRender(index, player));
     const onlineMyPlayerIndex = onlineState.isOnlineGame ? onlineState.myPlayerIndex : -1;
     const localCpuGame = !onlineState.isOnlineGame && settings.some(setting => setting.type === 'cpu');
-    const plazaDesign = document.documentElement?.dataset?.design === 'plaza';
+    const design = document.documentElement?.dataset?.design;
+    const plazaDesign = design === 'plaza';
+    const useSunsetIcons = design === 'sunset' || plazaDesign;
     const primaryPlayerIndex = onlineState.isOnlineGame
         ? onlineMyPlayerIndex
         : (localCpuGame ? settings.findIndex(setting => setting.type === 'human') : currentGame.currentPlayerIndex);
@@ -1292,147 +1167,48 @@ function renderPlayers() {
         settings,
         currentPlayerIndex: currentGame.currentPlayerIndex,
         plaza: plazaDesign,
-        compactInactive: document.documentElement?.dataset?.design === 'plaza' || currentGame.players.length >= 5 ||
+        compactInactive: plazaDesign || currentGame.players.length >= 5 ||
             (typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
                 (window.matchMedia('(max-width: 480px)').matches ||
                     window.matchMedia('(orientation: landscape) and (max-height: 600px)').matches)),
         myPlayerIndex: primaryPlayerIndex,
-        compactCurrentPlayer: document.documentElement?.dataset?.design === 'plaza' || primaryPlayerIndex >= 0 &&
+        compactCurrentPlayer: plazaDesign || primaryPlayerIndex >= 0 &&
             currentGame.currentPlayerIndex !== primaryPlayerIndex &&
             settings[currentGame.currentPlayerIndex]?.type === 'cpu',
         enabledLandmarks: getEnabledLandmarkSelection(),
         landmarkCost: Player.landmarkCost,
         getLandmarkEmoji,
-        getCoinMark: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design)
+        getCoinMark: useSunsetIcons
             ? UiBuildMenu.renderCoinMark
             : null,
-        useSunsetIcons: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design),
-        renderPlayerKindIcon: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design)
+        useSunsetIcons,
+        renderPlayerKindIcon: useSunsetIcons
             ? UiPlayerDisplay.renderPlayerKindIcon
             : null,
-        getLandmarkBadgeIcon: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design)
+        getLandmarkBadgeIcon: useSunsetIcons
             ? UiBuildMenu.renderLandmarkBadgeIcon
             : null,
         compareCardNames: compareCardNamesForDisplay,
         escapeHtml,
         loanEffect: CARD_EFFECTS.LOAN,
     });
-    const navigation = document.getElementById('playerNavigation');
     const navigationHtml = UiPlayerDisplay.buildPlayerNavigationHtml(currentGame.players, {
         marketTargetId: typeof UiMarketTarget !== 'undefined' ? UiMarketTarget.id(document) : 'buildMenu',
         currentPlayerIndex: currentGame.currentPlayerIndex,
         myPlayerIndex: onlineMyPlayerIndex,
-        useSunsetIcons: ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design),
+        useSunsetIcons,
         escapeHtml,
     });
-    if (navigation) {
-        const activeLink = document.activeElement;
-        const focusedHref = activeLink && navigation.contains?.(activeLink) ? activeLink.getAttribute('href') : null;
-        if (navigation.innerHTML !== navigationHtml) navigation.innerHTML = navigationHtml;
-        navigation.style.display = navigationHtml ? 'flex' : 'none';
-        const playerArea = document.querySelector('.player-area');
-        const gameScreen = document.getElementById('gameScreen');
-        const gameLog = document.getElementById('gameLogContainer');
-        const promoteNavigation = currentGame.players.length >= 5 &&
-            !['sunset', 'plaza'].includes(document.documentElement?.dataset?.design);
-        const navigationParent = promoteNavigation ? gameScreen : playerArea;
-        const navigationAnchor = promoteNavigation ? gameLog : document.getElementById('players');
-        if (navigationParent && navigationAnchor &&
-                (navigation.parentElement !== navigationParent || navigation.nextElementSibling !== navigationAnchor)) {
-            navigationParent.insertBefore(navigation, navigationAnchor);
-        }
-        if (focusedHref && document.activeElement !== activeLink) {
-            Array.from(navigation.querySelectorAll('a')).find(link => link.getAttribute('href') === focusedHref)?.focus();
-        }
-    }
-    const container = document.getElementById("players");
-    if (container && typeof container.addEventListener === 'function' &&
-        !playerPanelDisclosureClickListeners.has(container)) {
-        container.addEventListener('click', event => {
-            const target = /** @type {HTMLElement | null} */ (event.target);
-            if (target?.closest('button')) return;
-            const summary = target?.closest('summary');
-            const panel = summary?.parentElement;
-            if (!panel || typeof panel.matches !== 'function' ||
-                    !panel.matches('details.player-box-compact')) return;
-            event.preventDefault();
-            const detailsPanel = /** @type {HTMLDetailsElement} */ (panel);
-            detailsPanel.open = !detailsPanel.open;
-            const disclosure = playerPanelDisclosureCache.get(container);
-            if (!disclosure) return;
-            if (detailsPanel.open) disclosure.openPanelIds.add(detailsPanel.id);
-            else disclosure.openPanelIds.delete(detailsPanel.id);
-        }, true);
-        playerPanelDisclosureClickListeners.add(container);
-    }
-    if (container && typeof container.addEventListener === 'function' &&
-            !playerPanelDisclosureListeners.has(container)) {
-        container.addEventListener('toggle', event => {
-            const panel = /** @type {HTMLElement | null} */ (event.target);
-            const disclosure = playerPanelDisclosureCache.get(container);
-            if (!panel || typeof panel.matches !== 'function' ||
-                    !panel.matches('details.player-box-compact') || !disclosure) return;
-            const detailsPanel = /** @type {HTMLDetailsElement} */ (panel);
-            if (detailsPanel.open) disclosure.openPanelIds.add(detailsPanel.id);
-            else disclosure.openPanelIds.delete(detailsPanel.id);
-        }, true);
-        playerPanelDisclosureListeners.add(container);
-    }
-    const previous = playerPanelRenderCache.get(container);
-    // Restore replay renders the initial game before applying its snapshot and
-    // tail actions. Treat the final restored ownership as the visual baseline,
-    // including when the last replay render already has identical markup.
-    if (previous?.replaying && !onlineState.isReplaying) {
-        previous.townBuildingCounts = snapshotTownBuildingCounts(currentGame.players);
-        previous.townSession = townSession;
-        previous.replaying = false;
-    }
-    // Human-turn recovery can render again immediately after a purchase.
-    // Keep unchanged panels, including their coin animation and focused cards.
-    if (!previous || previous.players !== currentGame.players ||
-            previous.html !== html || previous.firstChild !== container.firstElementChild) {
-        const townBuildingCounts = snapshotTownBuildingCounts(currentGame.players);
-        const previousDisclosure = playerPanelDisclosureCache.get(container);
-        const sameGame = previousDisclosure && currentGame.turnCount >= previousDisclosure.turnCount;
-        const openPanelIds = sameGame
-            ? new Set(previousDisclosure.openPanelIds)
-            : new Set();
-        if (sameGame) {
-            const panels = /** @type {NodeListOf<HTMLDetailsElement>} */ (
-                container.querySelectorAll('details.player-box-compact')
-            );
-            panels.forEach(panel => {
-                if (panel.open) openPanelIds.add(panel.id);
-            });
-        }
-        const focusedSummary = document.activeElement;
-        const focusedPanelId = sameGame && focusedSummary?.tagName === 'SUMMARY' &&
-            container.contains?.(focusedSummary) ? focusedSummary.parentElement?.id : null;
-        container.innerHTML = html;
-        if (['sunset', 'plaza'].includes(document.documentElement?.dataset?.design) && !onlineState.isReplaying) {
-            animateNewTownBuildings(container, previous?.townSession === townSession
-                ? previous.townBuildingCounts : null, townBuildingCounts);
-        }
-        const panels = /** @type {NodeListOf<HTMLDetailsElement>} */ (
-            container.querySelectorAll('details.player-box-compact')
-        );
-        panels.forEach(panel => {
-            if (openPanelIds.has(panel.id)) panel.open = true;
-            if (panel.id === focusedPanelId) panel.querySelector('summary')?.focus({ preventScroll: true });
-        });
-        playerPanelDisclosureCache.set(container, {
-            turnCount: currentGame.turnCount,
-            openPanelIds,
-        });
-        playerPanelRenderCache.set(container, {
-            players: currentGame.players,
-            townSession,
-            replaying: onlineState.isReplaying === true,
-            html,
-            firstChild: container.firstElementChild,
-            townBuildingCounts,
-        });
-    }
+    const container = document.getElementById('players');
+    playerPanels.renderNavigation(navigationHtml, currentGame.players.length >= 5 && !useSunsetIcons);
+    playerPanels.render(container, {
+        html,
+        players: currentGame.players,
+        turnCount: currentGame.turnCount,
+        session: townSession,
+        replaying: onlineState.isReplaying === true,
+        animate: useSunsetIcons,
+    });
     if (typeof PlazaField !== 'undefined') PlazaField.render(
         currentGame.players, primaryPlayerIndex, currentGame.currentPlayerIndex, escapeHtml,
         getEnabledLandmarkSelection(), townSession, currentGame.phase, CARDS, UiBuildMenu.renderFacilityArt,
@@ -1443,7 +1219,7 @@ function renderPlayers() {
     const preview = document.getElementById('turnIncomeForecast');
     if (preview) {
         plazaIncomePreviewPanel?.positionForecast();
-        const html = document.documentElement?.dataset?.design === 'cardboard' ? '' : rollForecast;
+        const html = design === 'cardboard' ? '' : rollForecast;
         if (preview.innerHTML !== html) preview.innerHTML = html;
         preview.hidden = !html;
     }
@@ -1473,7 +1249,7 @@ function renderPlayers() {
         },
     });
     plazaIncomePreviewPanel?.refresh(currentGame);
-    if (['sunset', 'plaza'].includes(document.documentElement?.dataset?.design)) {
+    if (useSunsetIcons) {
         animateTownCoinEvents(container, currentGame, townSession, onlineState.isReplaying === true);
     } else clearTownCoinEffects();
 }
@@ -1530,19 +1306,13 @@ function currentUndoBuildActionState() {
         });
     }
     try {
-        const allowedActions = currentUiAllowedActions();
-        const visibleState = UiBuildMenu.undoBuildActionState({
-            hasUndoState: true,
-            hasGame: true,
-            builtThisTurn: true,
-            allowedActions,
-        });
+        const input = uiInputRuntime.snapshot(gameState);
         return UiBuildMenu.undoBuildActionState({
             hasUndoState: true,
             hasGame: true,
             builtThisTurn: true,
-            allowedActions,
-            isHumanTurn: visibleState.visible && isCurrentHumanUiTurn(),
+            allowedActions: input.allowedActions(),
+            isHumanTurn: input.isHumanTurn,
         });
     } catch (_) {
         return UiBuildMenu.undoBuildActionState({});
@@ -1583,20 +1353,20 @@ function hasPendingBuildChoice(currentGame) {
 }
 
 function currentBuildShortcutView(forceHidden) {
-    const currentGame = uiGameRuntimeSnapshot().game;
-    const onlineState = uiOnlineRuntimeSnapshot();
-    return !forceHidden && currentGame
-        ? UiBuildMenu.buildShortcutView({
-            phase: currentGame.phase,
-            buildPhase: GAME_PHASES.BUILD,
-            hasPending: hasPendingBuildChoice(currentGame),
-            builtThisTurn: currentGame.builtThisTurn,
-            isHumanTurn: isCurrentHumanUiTurn(),
-            isReplaying: onlineState.isReplaying,
-            inputBlocked: isOnlineUiInputBlocked(),
-            allowedActions: currentUiAllowedActions(),
-        })
-        : UiBuildMenu.buildShortcutView({});
+    if (forceHidden) return UiBuildMenu.buildShortcutView({});
+    const input = uiInputRuntime.snapshot();
+    const currentGame = input.game;
+    if (!currentGame) return UiBuildMenu.buildShortcutView({});
+    return UiBuildMenu.buildShortcutView({
+        phase: currentGame.phase,
+        buildPhase: GAME_PHASES.BUILD,
+        hasPending: hasPendingBuildChoice(currentGame),
+        builtThisTurn: currentGame.builtThisTurn,
+        isHumanTurn: input.isHumanTurn,
+        isReplaying: input.isReplaying,
+        inputBlocked: input.inputBlocked,
+        allowedActions: input.allowedActions(),
+    });
 }
 
 function renderBuildShortcut(forceHidden = false) {
@@ -1822,7 +1592,7 @@ const buildMenuRuntime = UiBuildMenuRuntime.create({
     isSmallScreen: () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
         window.matchMedia('(max-width: 480px)').matches,
     getShortcutView: currentBuildShortcutView,
-    canRestoreActionFocus: () => uiOnlineRuntimeSnapshot().isReplaying !== true && isCurrentHumanUiTurn(),
+    canRestoreActionFocus: () => uiInputRuntime.snapshot().focusEligible,
     buildHtml: buildBuildMenuHtml,
     isDisabled: uiDisabledState,
     focusGame: () => UiScreenFocus.focusGame(document),
@@ -1991,6 +1761,7 @@ function setAppInertForModal(enabled) {
 }
 
 function resetAccessibleModalRuntimeState() {
+    confirmModalRuntime.reset();
     buildMenuRuntime.resetFocus();
     diceChoiceFocusController.reset();
     diceResultAnnouncementController.reset();
@@ -2065,14 +1836,18 @@ const uiModalRuntime = UiModalRuntime.createRuntime({
     },
 });
 
-function isUiModalOpenEffectAuthorityEnabled() {
+function uiModalEffectFlag(name) {
     try {
         const root = typeof window !== 'undefined' ? window : globalThis;
-        const value = root && root.MACHIKORO_UI_MODAL_OPEN_EFFECT_AUTHORITY_ENABLED;
+        const value = root && root[name];
         return value === true || value === 1 || value === '1';
     } catch (_) {
         return false;
     }
+}
+
+function isUiModalOpenEffectAuthorityEnabled() {
+    return uiModalEffectFlag('MACHIKORO_UI_MODAL_OPEN_EFFECT_AUTHORITY_ENABLED');
 }
 
 function legacyUiModalOpenPlan(id) {
@@ -2096,13 +1871,7 @@ function openAccessibleModal(id) {
 }
 
 function isUiModalCloseEffectAuthorityEnabled() {
-    try {
-        const root = typeof window !== 'undefined' ? window : globalThis;
-        const value = root && root.MACHIKORO_UI_MODAL_CLOSE_EFFECT_AUTHORITY_ENABLED;
-        return value === true || value === 1 || value === '1';
-    } catch (_) {
-        return false;
-    }
+    return uiModalEffectFlag('MACHIKORO_UI_MODAL_CLOSE_EFFECT_AUTHORITY_ENABLED');
 }
 
 function uiModalClosePlanInput(id, options, visibleBlockingIds, nextActiveModalId) {
@@ -2170,14 +1939,21 @@ function setConfirmModalAwaitingChoice(value) {
     } catch (_) {}
 }
 
-const confirmModalController = UiModalPolicy.createConfirmController(
-    setConfirmModalAwaitingChoice
-);
+const confirmModalRuntime = UiModalRuntime.createConfirmRuntime({
+    controller: UiModalPolicy.createConfirmController(setConfirmModalAwaitingChoice),
+    getDocument: () => document,
+    canOpen: canOpenBlockingModal,
+    open: openAccessibleModal,
+    close: closeAccessibleModal,
+    closeMarket: () => {
+        if (typeof CardBoardField !== 'undefined') CardBoardField.closeMarket();
+    },
+    showNotice: message => showNotice(message),
+    ensureScreenFocus: () => UiScreenFocus.ensureCurrentScreenFocus(document),
+});
 
 function closeConfirmModal(accepted) {
-    const transition = confirmModalController.close(accepted);
-    closeAccessibleModal('confirmModal');
-    if (transition.cancelHandler) transition.cancelHandler();
+    confirmModalRuntime.close(accepted);
 }
 
 function handleModalKeydown(event) {
@@ -2383,16 +2159,17 @@ function finishCardDetailClose() {
     if (document.getElementById('cardDetailModal')?.style.display !== 'none') return;
     const returnToMarket = cardDetailReturnsToMarket;
     cardDetailReturnsToMarket = false;
+    const pendingFocused = uiModalRuntime.pendingHasFocus();
     if (returnToMarket && typeof CardBoardField !== 'undefined') {
-        // A human handoff queued while reading details takes priority over
-        // restoring a native top-layer market above the handoff overlay.
-        if (hotseatHandoffController.snapshot().visible || visibleBlockingModalIds().length > 0) {
+        // A newly focused pending action or queued handoff takes priority
+        // over restoring the native top-layer market.
+        if (pendingFocused || hotseatHandoffController.snapshot().visible || visibleBlockingModalIds().length > 0) {
             CardBoardField.closeMarket(false);
             return;
         }
         if (CardBoardField.resumeMarketAfterDetail(origin?.target)) return;
     }
-    if (!origin || origin.target?.isConnected) return;
+    if (pendingFocused || !origin || origin.target?.isConnected) return;
     const replacement = Array.from(/** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('button[data-action]'))).find(element =>
         element.dataset.action === origin.action && element.dataset.cardName === origin.cardName &&
         element.dataset.landmarkName === origin.landmarkName && !element.disabled &&
@@ -2415,32 +2192,7 @@ function escapeHtml(str) {
 
 
 function showConfirm(message, onOk, onCancel) {
-    const modal = document.getElementById('confirmModal');
-    const messageEl = document.getElementById('confirmMessage');
-    const okBtn = document.getElementById('confirmOkBtn');
-    const cancelBtn = document.getElementById('confirmCancelBtn');
-    if (!modal || !messageEl || !okBtn || !cancelBtn) {
-        showNotice('確認ダイアログを表示できません');
-        return false;
-    }
-    if (!canOpenBlockingModal('confirmModal')) return false;
-    const marketDialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('cardboardMarketDialog'));
-    if (marketDialog?.open && typeof CardBoardField !== 'undefined') CardBoardField.closeMarket();
-    messageEl.textContent = message;
-    if (!openAccessibleModal('confirmModal')) return false;
-    confirmModalController.open(onCancel);
-    okBtn.onclick = () => {
-        closeConfirmModal(true);
-        try {
-            onOk();
-        } finally {
-            UiScreenFocus.ensureCurrentScreenFocus(document);
-        }
-    };
-    cancelBtn.onclick = () => {
-        closeConfirmModal(false);
-    };
-    return true;
+    return confirmModalRuntime.show(message, onOk, onCancel);
 }
 
 // Upgrade only art references when the shared local symbol definitions arrive.

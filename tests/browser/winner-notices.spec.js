@@ -134,6 +134,15 @@ test('同名の勝者と他席を320pxの結果画面で識別できる', async 
     const screenshot = testInfo.outputPath('winner-duplicate-seats.png');
     await page.screenshot({ path: screenshot, animations: 'disabled' });
     await testInfo.attach('winner-duplicate-seats', { path: screenshot, contentType: 'image/png' });
+
+    const summary = page.locator('.winner-collection-details > summary');
+    await summary.focus();
+    await summary.press('Enter');
+    await expect(page.locator('.winner-collection-details')).toHaveJSProperty('open', true);
+    expect(await summary.evaluate(element => {
+        render();
+        return element.isConnected && element === document.activeElement && element.parentElement.open;
+    })).toBe(true);
 });
 
 test('横向きで文字を拡大しても手渡し先を読んで開始できる', async ({ page }, testInfo) => {

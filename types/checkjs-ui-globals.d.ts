@@ -32,6 +32,7 @@ declare var UiDiceChoice: typeof import("../js/uiDiceChoice");
 declare var UiDiceDisplay: typeof import("../js/uiDiceDisplay");
 declare var UiGameStatusView: typeof import("../js/uiGameStatusView");
 declare var UiInputPolicy: typeof import("../js/uiInputPolicy");
+declare var UiInputRuntime: typeof import("../js/uiInputRuntime");
 declare var UiLogDisplay: typeof import("../js/uiLogDisplay");
 declare var UiLogHighlightEffects: typeof import("../js/uiLogHighlightEffects");
 declare var UiModalClose: typeof import("../js/uiModalClose");
