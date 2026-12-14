@@ -2736,6 +2736,9 @@ test('駅のガイドで出目と相手の赤い施設を確認して選択に�
         await expect(guide).toContainText('2〜12');
         for (const highContrast of [false, true]) {
             await page.evaluate(enabled => document.body.classList.toggle('accessibility-high-contrast', enabled), highContrast);
+            await expect(guide.locator('.tutorial-title')).toBeVisible();
+            await expect(guide.locator('.tutorial-body')).toBeVisible();
+            await expect(guide.locator('.tutorial-tag').first()).toBeVisible();
             const surfaces = await guide.locator('.tutorial-title, .tutorial-body, .tutorial-tag').evaluateAll(measureSurfaces);
             expect(surfaces.length).toBeGreaterThanOrEqual(4);
             for (const surface of surfaces) {
@@ -2782,7 +2785,10 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }
         expect(new Set(result.map(item => item.name)).size).toBe(6);
         expect(result.filter(item => item.status !== '建設済' || item.overflow > 1)).toEqual([]);
         const mall = page.locator('#cardboardSeats [data-player-index="0"] .cardboard-landmark[data-landmark-name="ショッピングモール"]');
-        await mall.scrollIntoViewIfNeeded();
+        const details = page.locator('#cardboardEventDetails');
+        if (await details.evaluate(element => element.open)) await details.locator('summary').click();
+        await mall.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center' }));
+        await mall.click({ trial: true });
         await page.screenshot({ path: testInfo.outputPath(`reach-${viewport.width}.png`), scale: 'css' });
         await mall.press('Enter');
         await expect(page.locator('#cardDetailModal')).toBeVisible();
