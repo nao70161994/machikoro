@@ -1050,7 +1050,7 @@ print(_resolve_run_model_path("ignored", "custom/output.npz"))
 
     const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'train.py'), 'utf8');
     assert.ok(source.includes('model_path = _resolve_run_model_path(args.run_label, args.model_path)'));
-    assert.ok(source.includes('export_checkpoint(model_path + ".npz", model_path + ".browser.json", fmt="json")'));
+    assert.ok(source.includes('_export_browser_checkpoint(model_path, model_path + ".browser.json")'));
     assert.ok(!source.includes('model_path = os.path.join(MODEL_DIR, "model")'));
 });
 
@@ -3028,4 +3028,166 @@ for mall in (False, True):
 print(json.dumps(amounts))
 `);
     assert.deepStrictEqual(JSON.parse(actual), expected);
+});
+
+runTest('rl train: 評価なしの新規学習は以前のbestとメタ情報を使わず、明示再開だけ順位を継承する', () => {
+    runPython(`
+import json
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from scripts.rl import train
+
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "best")
+    model = str(Path(directory) / "model")
+    old = train.RLAgent(hidden=4)
+    old.net.policy_head.b[0] = 99
+    source = train._candidate_checkpoint_path(base, 1)
+    old.save(source)
+    entries = [{"game": 1, "score": 1.0, "path": source, "runLabel": "older",
+                "checkpointSha256": train._checkpoint_digest(source + ".npz")}]
+    train._commit_checkpoint_ranking(base, entries)
+    train._publish_checkpoint_ranking(base, entries, None, None, None)
+    previous = {p: p.read_bytes() for p in Path(directory).glob("best*")}
+
+    def train_model(*extra):
+        args = ["train", "--games", "0", "--initial-eval-games", "0",
+                "--final-eval-random-games", "0", "--final-eval-heuristic-games", "0",
+                "--final-eval-pool-games", "0", "--js-eval-games", "0", "--hidden", "4",
+                "--run-label", "new", "--model-path", model, "--best-checkpoint", base,
+                "--restore-best-at-end", "--metrics-csv", model + ".csv",
+                "--summary-output", model + ".json", *extra]
+        with patch.object(sys, "argv", args), patch.object(train, "_write_metrics_summary"):
+            train.main()
+        check = train.RLAgent(hidden=4)
+        check.load(model)
+        exported = json.loads(Path(model + ".browser.json").read_text())
+        assert exported["layers"]["policyHead"]["bias"] == check.net.policy_head.b.tolist()
+        return check.net.policy_head.b[0]
+
+    for extra in [("--load",), ("--pending-curriculum-samples", "4"),
+                  ("--games", "1", "--max-steps", "2", "--eval-every", "0")]:
+        assert train_model(*extra) != 99
+        assert all(p.read_bytes() == data for p, data in previous.items())
+    assert train_model("--load") == 99
+    assert train_model("--load-checkpoint", base) == 99
+    assert Path(base + ".meta.json").read_bytes() == previous[Path(base + ".meta.json")]
+    assert train_model("--games", "1", "--max-steps", "2", "--eval-every", "1",
+                       "--eval-max-steps", "2", "--eval-random-games", "1",
+                       "--eval-heuristic-games", "1", "--eval-pool-games", "0") != 99
+    assert train._checkpoint_digest(source + ".npz") == entries[0]["checkpointSha256"]
+    assert json.loads(Path(base + ".meta.json").read_text())["runLabel"] == "new"
+`);
+});
+
+runTest('rl train: 部分的なtarget headを持つモデルの再開は既存の重みとAdam状態を保存する', () => {
+    runPython(`
+import tempfile
+from pathlib import Path
+import numpy as np
+from scripts.rl.agent import RLAgent
+from scripts.rl.encode import STATE_DIM_4P
+
+def agent(slots):
+    return RLAgent(hidden=4, state_dim=STATE_DIM_4P, target_slots=slots)
+
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "model")
+    heads = ["tv_target_head", "bc_target_head", "mover_target_head"]
+    for mask in range(1, 7):
+        old = agent(3)
+        for index, name in enumerate(heads):
+            head = getattr(old.net, name)
+            if mask & (1 << index):
+                head.b[:] = [9, 6, 3]
+                head.t = 17
+                head.mW.fill(0.25)
+                head.vb.fill(0.5)
+            else:
+                setattr(old.net, name, None)
+        old.save(base)
+        current = agent(3)
+        current.load(base)
+        current.save(base)
+        check = agent(0)
+        check.load(base)
+        for name in heads:
+            source = getattr(old.net, name)
+            loaded = getattr(check.net, name)
+            assert loaded is not None
+            if source is None:
+                assert loaded.t == 0
+                continue
+            for key in ("W", "b", "mW", "vW", "mb", "vb", "t"):
+                np.testing.assert_array_equal(getattr(loaded, key), getattr(source, key))
+`);
+});
+
+runTest('rl train: 2人の交換教材は両席で交換・見送りを扱い、渡す2種と受け取る3種を組み合わせる', () => {
+    runPython(`
+from itertools import product
+from unittest.mock import patch
+from scripts.rl import train
+from scripts.rl.cards import CARD_NAMES, NUM_CARDS
+from scripts.rl.game_env import ACT_BC_BASE, ACT_PASS
+
+seats = {"businessExchange": set(), "businessSkip": set()}
+pairs = set()
+configure = train._configure_pending_curriculum_env
+def record(index, count):
+    env, kind, target, action = configure(index, count)
+    seats[kind].add(env.current)
+    assert env.current != target and action in env.valid_actions()
+    if kind == "businessExchange":
+        give, take = divmod(action - ACT_BC_BASE, NUM_CARDS)
+        pairs.add((CARD_NAMES[give], CARD_NAMES[take]))
+    else:
+        assert action == ACT_PASS
+    return env, kind, target, action
+
+with patch.object(train, "_configure_pending_curriculum_env", record):
+    stats = train.run_pending_curriculum(train.RLAgent(hidden=4), 12, (2, 2))
+assert stats["actionTrained"] == 12
+assert all(values == {0, 1} for values in seats.values())
+assert pairs == set(product(("パン屋", "麦畑"), ("鉱山", "サンマ漁船", "マグロ漁船")))
+`);
+});
+
+runTest('rl train: 最終復元は破損した候補を拒否し、部分的なtarget headを評価時に追加しない', () => {
+    runPython(`
+import json
+import tempfile
+from pathlib import Path
+from scripts.rl import train
+from scripts.rl.encode import STATE_DIM_4P
+
+with tempfile.TemporaryDirectory() as directory:
+    model = str(Path(directory) / "model")
+    source = str(Path(directory) / "candidate")
+    best = train.RLAgent(hidden=4, state_dim=STATE_DIM_4P, target_slots=3)
+    best.net.tv_target_head = None
+    best.net.policy_head.b[0] = 7
+    best.save(source)
+    agent = train.RLAgent(hidden=4, state_dim=STATE_DIM_4P, target_slots=3)
+    agent.net.policy_head.b[0] = 5
+    entry = {"path": source, "checkpointSha256": "invalid"}
+    try:
+        train._save_final_checkpoint(agent, model, [entry], restore_best=True)
+    except ValueError as error:
+        assert "Invalid saved checkpoint source" in str(error)
+    else:
+        raise AssertionError("invalid digest accepted")
+    check = train.RLAgent(hidden=4, state_dim=STATE_DIM_4P)
+    check.load(model)
+    assert check.net.policy_head.b[0] == 5
+    entry["checkpointSha256"] = train._checkpoint_digest(source + ".npz")
+    train._save_final_checkpoint(agent, model, [entry], restore_best=True)
+    assert train._checkpoint_digest(model + ".npz") == entry["checkpointSha256"]
+    assert agent.net.tv_target_head is None
+    assert agent.net.policy_head.b[0] == 7
+    heads = json.loads(Path(model + ".browser.json").read_text())["layers"]
+    assert "tvTargetHead" not in heads and "businessTargetHead" in heads and "moverTargetHead" in heads
+`);
 });

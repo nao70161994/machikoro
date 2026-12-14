@@ -475,14 +475,17 @@ def _replace_curriculum_cards(env: MachikoroEnv, player_index: int,
 
 def _configure_pending_curriculum_env(sample_index: int, player_count: int):
     env = MachikoroEnv(player_count=player_count)
-    env.current = sample_index % player_count
+    kinds = (("businessExchange", "businessSkip") if player_count == 2
+             else ("tv", "businessExchange", "businessSkip", "mover"))
+    variant, kind_index = divmod(sample_index, len(kinds))
+    kind = kinds[kind_index]
+    # Rotate seats between cycles even when the number of kinds equals the player count.
+    env.current = (variant + kind_index) % player_count
     opponents = [index for index in range(player_count) if index != env.current]
     random.shuffle(opponents)
     for rank, player_index in enumerate(opponents):
         env.players[player_index].coins = 3 + rank * 3 + random.randint(0, 1)
 
-    kinds = ("tv", "businessExchange", "businessSkip", "mover")
-    kind = kinds[sample_index % len(kinds)]
     env.phase = PHASE_PENDING
     if kind == "tv":
         env.pending_tv = 1
@@ -493,7 +496,7 @@ def _configure_pending_curriculum_env(sample_index: int, player_count: int):
         if kind == "businessExchange":
             highest = env._target_opponent_slots()[0]
             premium_cards = ("鉱山", "サンマ漁船", "マグロ漁船")
-            target_card = premium_cards[(sample_index // len(kinds)) % len(premium_cards)]
+            target_card = premium_cards[variant % len(premium_cards)]
             _replace_curriculum_cards(env, env.current, ("麦畑", "パン屋", "食品倉庫"))
             for player_index in opponents:
                 _replace_curriculum_cards(env, player_index, ("麦畑", "パン屋", "改装屋"))
@@ -514,7 +517,7 @@ def _configure_pending_curriculum_env(sample_index: int, player_count: int):
         _replace_curriculum_cards(env, env.current, ("食品倉庫", "麦畑", "パン屋", "貸金業"))
         for player_index in opponents:
             _replace_curriculum_cards(env, player_index, ("麦畑", "パン屋"))
-        if (sample_index // len(kinds)) % 3 == 2:
+        if variant % 3 == 2:
             # Keep the teacher action (麦畑 or パン屋) legal while still
             # exposing a dormant card in the state for the target head.
             env.players[env.current].dormant["食品倉庫"] = 1
@@ -532,14 +535,14 @@ def _configure_pending_curriculum_env(sample_index: int, player_count: int):
     if kind == "tv":
         action = ACT_TV_TARGET
     elif kind == "businessExchange":
-        give_name = "パン屋" if (sample_index // len(kinds)) % 2 == 0 else "麦畑"
+        give_name = "パン屋" if variant % 2 == 0 else "麦畑"
         give_index = CARD_INDEX[give_name]
         take_index = CARD_INDEX[target_card]
         action = ACT_BC_BASE + give_index * NUM_CARDS + take_index
     elif kind == "businessSkip":
         action = ACT_PASS
     else:
-        give_name = "麦畑" if (sample_index // len(kinds)) % 2 == 0 else "パン屋"
+        give_name = "麦畑" if variant % 2 == 0 else "パン屋"
         action = ACT_MOVER_BASE + CARD_INDEX[give_name]
     return env, kind, target_index, action
 
@@ -583,13 +586,11 @@ def run_pending_curriculum(agent: RLAgent, samples: int,
         for sample_index in range(samples):
             if max_count <= 2:
                 player_count = 2
-                curriculum_index = 1 if sample_index % 2 == 0 else 2
             else:
                 multiplayer_counts = [count for count in curriculum_counts if count >= 3]
                 player_count = random.choice(multiplayer_counts)
-                curriculum_index = sample_index
             env, curriculum_kind, target_index, action = _configure_pending_curriculum_env(
-                curriculum_index, player_count
+                sample_index, player_count
             )
             kind_counts[curriculum_kind] = kind_counts.get(curriculum_kind, 0) + 1
             state = _encode_for_agent(env, agent)
@@ -1078,14 +1079,19 @@ def _valid_checkpoint_score(entry):
     return type(game) is int and game >= 0 and type(score) in (int, float) and math.isfinite(score)
 
 
-def _load_ranked_checkpoints(base_path, top_k):
-    entries = []
+def _last_candidate_game(base_path):
     game_offset = 0
     candidate_prefix = base_path + ".candidate-"
     for filename in glob.glob(glob.escape(candidate_prefix) + "*.npz"):
         suffix = filename[len(candidate_prefix):-4]
         if suffix.isdecimal():
             game_offset = max(game_offset, int(suffix))
+    return game_offset
+
+
+def _load_ranked_checkpoints(base_path, top_k):
+    entries = []
+    game_offset = _last_candidate_game(base_path)
     ranking_path = base_path + ".ranking.json"
     if os.path.isfile(ranking_path):
         with open(ranking_path, encoding="utf-8") as fh:
@@ -1188,6 +1194,29 @@ def _export_browser_checkpoint(src_model_path, dst_browser_path):
             os.remove(temporary_path)
 
 
+def _save_final_checkpoint(agent, model_path, top_checkpoints, *, restore_best):
+    # Always persist the final in-memory model.  In particular, a
+    # curriculum-only run (--games 0) has no episode buffer to flush but is a
+    # valid way to build upgraded target/Business heads.
+    agent.save(model_path)
+
+    if not restore_best:
+        return
+    if top_checkpoints:
+        # Restore the ranked source, not an old published file at the same path.
+        best = top_checkpoints[0]
+        source = best["path"]
+        if _checkpoint_digest(source + ".npz") != best["checkpointSha256"]:
+            raise ValueError(f"Invalid saved checkpoint source: {source}.npz")
+        # Evaluation must use the original heads without warm-start upgrades.
+        agent.net.load(source)
+        _copy_checkpoint(source, model_path)
+        print(f"best checkpointを最終モデルへ復元: {source}.npz")
+    else:
+        print("評価済み候補がないため最終モデルを保持します")
+    _export_browser_checkpoint(model_path, model_path + ".browser.json")
+
+
 def _checkpoint_digest(path):
     with open(path, "rb") as fh:
         digest = hashlib.sha256()
@@ -1214,6 +1243,7 @@ def _publish_checkpoint_ranking(base_path, entries, summary_path, run_index, con
             if (
                 isinstance(published, dict)
                 and published.get("rank") == rank
+                and published.get("runLabel") == entry.get("runLabel")
                 and published.get("sourceCheckpointPath") == entry["path"] + ".npz"
                 and published.get("score") == entry["score"]
                 and published.get("checkpointSha256") == entry["checkpointSha256"]
@@ -1426,7 +1456,7 @@ def eval_vs_js_cpu(model_path, opponents, games=10, max_steps=5000, lineups=None
         return []
     _validate_js_eval_opponents(opponents, lineups)
     browser_path = model_path + ".browser.json"
-    export_checkpoint(model_path + ".npz", browser_path, fmt="json")
+    _export_browser_checkpoint(model_path, browser_path)
     command = [
         "node",
         os.path.join("scripts", "eval-rl-vs-js.js"),
@@ -1677,24 +1707,11 @@ def main():
 
     model_path = _resolve_run_model_path(args.run_label, args.model_path)
     checkpoint_path = model_path + ".npz"
-    top_checkpoints = []
-    checkpoint_game_offset = 0
-    ranking_outputs = (args.summary_output, args.summary_run_index_csv, args.summary_config_index_csv)
-    if (args.load or args.load_checkpoint) and args.best_checkpoint:
-        try:
-            top_checkpoints, checkpoint_game_offset = _load_ranked_checkpoints(
-                args.best_checkpoint, max(1, args.best_checkpoint_top_k)
-            )
-            if top_checkpoints:
-                _commit_checkpoint_ranking(args.best_checkpoint, top_checkpoints)
-                _publish_checkpoint_ranking(args.best_checkpoint, top_checkpoints, *ranking_outputs)
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            parser.error(f"継続学習の best checkpoint を確認できません: {exc}")
-
+    loaded = False
     if args.load_checkpoint:
         try:
             source_path = _ranked_checkpoint_source(args.load_checkpoint)
-            _, _, loaded_checkpoint_path = _load_agent_checkpoint(agent, source_path, require_exists=True)
+            loaded, _, loaded_checkpoint_path = _load_agent_checkpoint(agent, source_path, require_exists=True)
             print(f"モデル読み込み: {loaded_checkpoint_path}")
         except (SchemaVersionError, ValueError, KeyError, OSError, TypeError) as exc:
             print(
@@ -1714,6 +1731,23 @@ def main():
                 f"新規学習を開始するには手動で削除してください: rm {checkpoint_path}"
             )
             sys.exit(1)
+
+    top_checkpoints = []
+    checkpoint_game_offset = 0
+    ranking_outputs = (args.summary_output, args.summary_run_index_csv, args.summary_config_index_csv)
+    if loaded and args.best_checkpoint:
+        try:
+            top_checkpoints, checkpoint_game_offset = _load_ranked_checkpoints(
+                args.best_checkpoint, max(1, args.best_checkpoint_top_k)
+            )
+            if top_checkpoints:
+                _commit_checkpoint_ranking(args.best_checkpoint, top_checkpoints)
+                _publish_checkpoint_ranking(args.best_checkpoint, top_checkpoints, *ranking_outputs)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            parser.error(f"継続学習の best checkpoint を確認できません: {exc}")
+    elif args.best_checkpoint:
+        # Reusing a directory must not replace candidates still referenced by the old ranking.
+        checkpoint_game_offset = _last_candidate_game(args.best_checkpoint)
 
     configured_target_heads = _set_target_head_learning_rate(agent, args.target_head_lr)
     if configured_target_heads > 0:
@@ -2107,16 +2141,8 @@ def main():
     # 末尾の未学習データをフラッシュ
     if len(agent.rewards) > 0:
         agent.train()
-    # Always persist the final in-memory model.  In particular, a
-    # curriculum-only run (--games 0) has no episode buffer to flush but is a
-    # valid way to build upgraded target/Business heads.
-    agent.save(model_path)
-
-    if args.restore_best_at_end and args.best_checkpoint and os.path.exists(args.best_checkpoint + ".npz"):
-        _copy_checkpoint(args.best_checkpoint, model_path)
-        agent.load(model_path)
-        export_checkpoint(model_path + ".npz", model_path + ".browser.json", fmt="json")
-        print(f"best checkpointを最終モデルへ復元: {args.best_checkpoint}.npz")
+    _save_final_checkpoint(agent, model_path, top_checkpoints,
+                           restore_best=args.restore_best_at_end and bool(args.best_checkpoint))
 
     print(f"\n学習完了。モデル保存先: {model_path}.npz")
     print(
@@ -2179,7 +2205,7 @@ def main():
                 },
             )
             print(f"metrics集計を書き出しました: {args.summary_output}")
-            if args.best_checkpoint:
+            if top_checkpoints and top_checkpoints[0].get("runLabel") == args.run_label:
                 meta_path = args.best_checkpoint + ".meta.json"
                 if os.path.exists(meta_path):
                     with open(meta_path, "r", encoding="utf-8") as fh:

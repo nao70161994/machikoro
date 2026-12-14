@@ -236,7 +236,9 @@ TV / Business / Moverの対象選択は前者へ分離する。
 均等に含むランダム多人数局面を生成する。継続学習では
 `--pending-curriculum-refresh-samples 40 --pending-curriculum-refresh-every 250` を併用できる。
 多人数では脅威度上位3枠のtarget headとBusiness give / take / skipを教師付き更新し、2人戦ではtarget headを
-作らずBusiness交換と見送りだけを更新する。これらも既定は0である。
+作らずBusiness交換と見送りだけを更新する。2人戦では交互に交換と見送りを出し、2例ごとに担当席を入れ替える。
+12例で渡す施設2種（パン屋・麦畑）と受け取る施設3種（鉱山・サンマ漁船・マグロ漁船）の全6通りを扱う。
+事前学習・追加学習とも既定の教材数は0である。
 Business教師局面は、低価値施設を渡して高価値施設を取る交換、自分のエンジンを守る交換、価値が上がらない
 交換の見送りを分けて生成する。見送りgateを持たない旧checkpointへcurriculumを適用した場合はgate version 1へ
 明示的に移行してから学習し、見送りサンプルがno-opになることを防ぐ。
@@ -250,7 +252,8 @@ Business give / take / skipも低い微調整率から立ち上げる場合は�
 
 3人以上のrunをtarget headなしの旧checkpointから開始した場合、共有層・方策・価値・Business headは読み継ぎ、
 要求されたTV / Business / Mover target headだけを新規初期化する。更新後checkpointには3 headが保存されるため、
-次回以降は学習済みheadをそのまま復元する。
+次回以降は学習済みheadをそのまま復元する。3種類のうち一部だけを持つcheckpointでも、
+保存済みの重み・バイアスとAdamの更新履歴を引き継ぎ、不足しているheadだけを追加する。
 
 **エージェント席はゲームごとにランダム化**（先手/後手を均等に経験）。
 
@@ -804,6 +807,8 @@ screenの `review.json` が `advance-strength-100` または `advance-diversity-
 `--best-checkpoint` を付けると、各評価時点で最良だったモデルを `.npz` と `.browser.json`、さらに参照用の `.meta.json` で別保存する。判定は JS 評価があればその重み付き score、無ければ `expert/strong/normal/rnd` の重み付き代替スコアを使う。`--summary-output` も併用していれば、学習終了後に `meta.json` へ `bestRuns` / `bestConfigs` の抜粋に加えて、この run 自身に対応する `summaryRunContext` も追記される。`summaryRunContext` には `runIndexEntry` として run 全体順位、`configIndexEntry` として設定全体順位、`combinedTop` に入っていればその順位と entry も入る。`meta.json` には `artifacts` として `checkpointPath` / `browserCheckpointPath` / `metaPath` / `summaryPath` / `runIndexCsvPath` / `configIndexCsvPath` もまとまって入る。
 
 順位を更新するときは、候補原本の `.candidate-<game>.npz` と順位表の `.ranking.json` を先に確定する。同じ `--best-checkpoint` で継続学習すると、候補原本の SHA-256 を確認し、公開途中で止まった順位付きファイルを再生成する。順位付きモデルを `--load-checkpoint` で直接指定した場合も、順位表があれば対応する候補原本を読み込む。継続学習用の成果物を移動・保管する場合は、順位表とそこから参照される候補原本を含める。
+`--restore-best-at-end` と `--best-checkpoint` の併用時には、今回の評価結果と、`--load` または `--load-checkpoint` で実際に読み込んで継続した順位表から、1位の候補原本の SHA-256 を再確認して復元する。新規学習では以前の候補番号を避けて保存する。定期評価前に終えた新規学習や教材だけの学習で候補がない場合、最終学習結果を `model.npz` と `model.browser.json` に残す。以前の `best_model` と評価メタ情報はそのまま残るため、今回の結果を確認するときは `model` を使う。
+
 集計結果には run 別だけでなく `hidden/lr` ごとの best config も含まれる。
 
 ### 現行の実験方針（2026-05）
