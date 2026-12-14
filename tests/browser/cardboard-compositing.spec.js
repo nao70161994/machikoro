@@ -55,6 +55,9 @@ test('発動カードの合成ヒントは実演出条件だけで有効にな�
             phase: GameRuntimeState.runtime.snapshot().game.phase };
     });
     expect(observations.phase).toBe('build');
+    const activated = page.locator('#cardboardSeats .cardboard-card-activated').first();
+    await expect(activated).toHaveCSS('transition-property', 'transform');
+    await expect(activated).not.toHaveCSS('box-shadow', 'none');
     for (const stage of ['idle', 'reviewed']) expect(observations[stage]).toEqual({ hint: 'auto', animation: 'none' });
     for (const stage of ['roll', 'additional', 'replay']) {
         expect(observations[stage]).toEqual({ hint: 'transform, opacity', animation: 'cardboard-card-activate' });
