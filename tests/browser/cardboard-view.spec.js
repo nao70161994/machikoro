@@ -1058,6 +1058,8 @@ test('終盤の購入とUndoは発動中の演出へ建設レイヤーを重ね�
     await expect(page.locator('#cardboardBuildFlight')).toHaveCount(0);
     expect(await page.evaluate(() => window.__observedBuildFlight)).toBeNull();
     await page.locator('#activeConstructionGuardFixture').evaluate(element => element.remove());
+    await camera(page, 'back');
+    await expect(page.locator('#cardboardMarket .undo-btn')).toBeVisible();
     await page.locator('#cardboardMarket .undo-btn').click();
     await page.locator('#confirmOkBtn').click();
     expect(await state(page)).toEqual(before);

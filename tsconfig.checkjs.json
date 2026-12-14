@@ -162,6 +162,7 @@
     "js/sharedMarketMount.js",
     "js/plazaField.js",
     "js/uiInputPolicy.js",
+    "js/uiInputRuntime.js",
     "js/uiBuildMenu.js",
     "js/uiBuildMenuRuntime.js",
     "js/uiCompactMarket.js",

@@ -184,7 +184,10 @@ const UiCardBoard = (() => {
     // estimate. Never trim a condition or multiplier into a misleading amount.
     function overviewEffectLabel(summary) {
         if (typeof summary !== 'string' || !summary.trim()) return '';
-        const text = summary.trim().replace(/ランドマーク/gu, '目標').replace(/コイン$/u, '');
+        const text = summary.trim()
+            .replace(/ランドマーク/gu, '目標')
+            .replace(/均等分配$/u, '等分')
+            .replace(/コイン$/u, '');
         const units = Array.from(text).reduce((total, character) => total + (/^[\x20-\x7e]$/.test(character) ? 1 : 2), 0);
         return units <= 22 ? `基本 ${text}` : '効果は詳細へ';
     }

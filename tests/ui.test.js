@@ -666,6 +666,35 @@ runTest('showConfirm はCancelとEscapeで任意のcancel callbackを一度だ�
 });
 
 
+runTest('対局リセット後は以前の確認に応答しても確定や取消を実行しない', () => {
+    for (const button of ['confirmOkBtn', 'confirmCancelBtn']) {
+        const { context, elements } = loadUiRuntime();
+        const calls = [];
+        context.showConfirm('前の対局', () => calls.push('ok'), () => calls.push('cancel'));
+        const previous = elements[button].onclick;
+        context.resetAccessibleModalRuntimeState();
+        previous();
+        assert.deepStrictEqual(calls, []);
+        assert.strictEqual(context.__machikoroConfirmModalOpen, false);
+    }
+});
+
+runTest('showConfirm は確定後・再表示後に前の選択を再実行しない', () => {
+    const { context, elements } = loadUiRuntime();
+    const calls = [];
+    context.showConfirm('1回目', () => calls.push('first'));
+    const previousOk = elements.confirmOkBtn.onclick;
+    const previousCancel = elements.confirmCancelBtn.onclick;
+    previousOk();
+    previousOk();
+    context.showConfirm('2回目', () => calls.push('second'), () => calls.push('cancel'));
+    previousCancel();
+    previousOk();
+    assert.strictEqual(context.__machikoroConfirmModalOpen, true);
+    elements.confirmOkBtn.onclick();
+    assert.deepStrictEqual(calls, ['first', 'second']);
+});
+
 runTest('blocking modal はdeny-by-defaultで二重openを拒否する', () => {
     const { context, elements } = loadUiRuntime();
     let okCount = 0;
@@ -725,8 +754,15 @@ runTest('pending modal はblocking modal中に表示されず既存内容も閉�
     assert.strictEqual(context.__machikoroModalPolicyViolations[0].type, 'pending-modal-open-denied');
 });
 
-runTest('blocking modalを閉じると残っているpending actionを再表示する', () => {
-    const { context, elements } = loadUiRuntime();
+function setupPendingDuringModal(globals = {}) {
+    const { context, elements } = loadUiRuntime({ globals });
+    const opener = makeElement();
+    const action = makeElement();
+    opener.focus = () => { context.document.activeElement = opener; };
+    action.focus = () => { context.document.activeElement = action; };
+    elements.pendingMenu.querySelector = () => action;
+    elements.pendingModal.contains = target => target === action;
+    opener.focus();
     const makePlayer = name => ({ name, coins: 3, cards: [], getMinorCards() { return []; }, isDormant() { return false; } });
     context.GameManager = {
         nextPendingActionFor() { return { action: 'resolveTV', field: 'pendingTV', count: 1 }; },
@@ -745,6 +781,11 @@ runTest('blocking modalを閉じると残っているpending actionを再表示�
         currentPlayer() { return this.players[this.currentPlayerIndex]; },
     };
 
+    return { context, elements, action };
+}
+
+runTest('blocking modalを閉じると残っているpending actionを再表示する', () => {
+    const { context, elements } = setupPendingDuringModal();
     assert.strictEqual(context.showRules(), true);
     context.renderPending();
     assert.strictEqual(elements.pendingModal.style.display, 'none');
@@ -754,6 +795,37 @@ runTest('blocking modalを閉じると残っているpending actionを再表示�
     assert.strictEqual(elements.rulesModal.style.display, 'none');
     assert.strictEqual(elements.pendingModal.style.display, 'flex');
     assert.ok(elements.pendingMenu.innerHTML.includes('data-action="resolveTV"'));
+});
+
+for (const enabled of [false, true]) {
+    runTest(`ルールをEscapeで閉じた際に保留操作へ移ったfocusを奪わない（close authority ${enabled}）`, () => {
+        const { context, elements, action } = setupPendingDuringModal({
+            MACHIKORO_UI_MODAL_CLOSE_EFFECT_AUTHORITY_ENABLED: enabled,
+        });
+        assert.strictEqual(context.showRules(), true);
+        context.renderPending();
+        context.handleModalKeydown({ key: 'Escape', preventDefault() {} });
+        assert.strictEqual(elements.pendingModal.style.display, 'flex');
+        assert.strictEqual(context.document.activeElement === action, true);
+    });
+}
+
+runTest('詳細を閉じた際に保留操作へ移ったfocusをnative市場に戻さない', () => {
+    const calls = [];
+    const { context, action } = setupPendingDuringModal({
+        HTMLElement: class {},
+        CardBoardField: {
+            suspendMarketForDetail() { return true; },
+            resumeMarketAfterDetail() { calls.push('resume'); return true; },
+            closeMarket(restoreFocus) { calls.push(['close', restoreFocus]); },
+        },
+    });
+    context.buildCardDetailContent = () => ({ title: '麦畑', html: '' });
+    assert.strictEqual(context.showCardDetail('麦畑'), true);
+    context.renderPending();
+    context.closeCardDetail();
+    assert.deepStrictEqual(calls, [['close', false]]);
+    assert.strictEqual(context.document.activeElement === action, true);
 });
 
 runTest('non-blocking notice はblocking modal中も表示できる', () => {
@@ -838,7 +910,21 @@ runTest('renderWinnerState はローカル終了時に既存オンライン復�
     context.localStorage.setItem('savedGame', '{}');
     context.localStorage.setItem('onlineSession', '{}');
 
+    const focusCalls = [];
+    const heading = makeElement({
+        focus(options) { focusCalls.push(['focus', options.preventScroll]); },
+        scrollIntoView(options) { focusCalls.push(['scroll', options.block, options.behavior]); },
+    });
+    const query = context.document.querySelector.bind(context.document);
+    context.document.querySelector = key => key === '.winner-title' ? heading : query(key);
     context.renderWinnerState(winner);
+    assert.ok(context.document.body.classList.contains('game-finished'));
+    assert.ok(elements.status.classList.contains('game-winner'));
+    assert.strictEqual(elements.turnTimeline.style.display, 'none');
+    assert.strictEqual(elements.btnSkip.disabled, true);
+    assert.strictEqual(elements.btnReroll.hidden, true);
+    assert.strictEqual(elements.btnReroll.style.display, 'none');
+    assert.deepStrictEqual(focusCalls, [['focus', true], ['scroll', 'center', 'instant']]);
 
     assert.deepStrictEqual(feedbackCleanup, [['town', false], ['market', false], ['players'], ['feedback']]);
     assert.strictEqual(context.localStorage.getItem('savedGame'), null);
@@ -858,6 +944,7 @@ runTest('renderWinnerState はローカル終了時に既存オンライン復�
     elements.turnStatusAnnouncer.textContent = 'already-announced';
     context.renderWinnerState(winner);
     assert.strictEqual(elements.turnStatusAnnouncer.textContent, 'already-announced');
+    assert.strictEqual(focusCalls.length, 2, '再描画ではフォーカスとスクロールを移さない');
 });
 
 runTest('renderWinnerState はオンライン再戦投票中のsessionとsocketを保持する', () => {
@@ -888,7 +975,8 @@ runTest('renderWinnerState はオンライン再戦投票中のsessionとsocket�
     assert.ok(elements.status.innerHTML.includes('id="winnerRematchStatus" role="status"'));
     context.document.getElementById('winnerRematchStatus').textContent = '再戦の同意を待っています（1/2）';
     context.renderWinnerState(winner);
-    assert.ok(elements.status.innerHTML.includes('再戦の同意を待っています（1/2）'));
+    assert.strictEqual(context.document.getElementById('winnerRematchStatus').textContent,
+        '再戦の同意を待っています（1/2）');
     assert.ok(elements.status.innerHTML.includes('data-ui-action="requestOnlineRematch"'));
 });
 
@@ -2587,4 +2675,63 @@ runTest('広場の手番収支は遊園地の追加手番で基準を更新し�
     game.rollDice();
     game.selectDiceCount(false, 2);
     assert.strictEqual(balance().net, 1);
+});
+
+runTest('座席パネルの開閉とフォーカスは同一対局の手番更新に限って復元する', () => {
+    const { context, elements } = loadUiRuntime();
+    context.window = { matchMedia: () => ({ matches: true }) };
+    const container = elements.players;
+    let panel;
+    const listeners = {};
+    container.addEventListener = (name, listener) => {
+        assert.ok(!listeners[name], 'register ' + name + ' once');
+        listeners[name] = listener;
+    };
+    container.contains = target => target === panel?.summary;
+    container.querySelectorAll = selector =>
+        selector === 'details.player-box-compact' && panel ? [panel] : [];
+    Object.defineProperty(container, 'innerHTML', {
+        set(html) {
+            assert.match(html, /<details id="playerBox1"/);
+            context.document.activeElement = null;
+            panel = {
+                id: 'playerBox1',
+                open: false,
+                matches: selector => selector === 'details.player-box-compact',
+                querySelector: selector => selector === 'summary' ? panel.summary : null,
+            };
+            panel.summary = {
+                tagName: 'SUMMARY',
+                parentElement: panel,
+                closest: selector => selector === 'summary' ? panel.summary : null,
+                focus() { context.document.activeElement = this; },
+            };
+            container.firstElementChild = panel;
+        },
+    });
+    const draw = turnCount => {
+        const players = ['Alice', 'Bob'].map(name => ({
+            name, coins: 3, cards: [], dormantCards: [], landmarks: {}, isDormant: () => false,
+        }));
+        context.game = { players, turnCount, currentPlayerIndex: 0 };
+        context.renderPlayers();
+    };
+    context.cpuPlayers = [null, null];
+    draw(1);
+    panel.summary.focus();
+    listeners.click({ target: panel.summary, preventDefault() {} });
+    assert.strictEqual(panel.open, true);
+    draw(2);
+    assert.strictEqual(panel.open, true);
+    assert.strictEqual(context.document.activeElement, panel.summary);
+    panel.open = false;
+    listeners.toggle({ target: panel });
+    draw(2);
+    assert.strictEqual(panel.open, false);
+    panel.open = true;
+    listeners.toggle({ target: panel });
+    context.cpuPlayers = [null, null];
+    draw(2);
+    assert.strictEqual(panel.open, false, '別対局の同じ番号の席を開かない');
+    assert.strictEqual(context.document.activeElement, null);
 });

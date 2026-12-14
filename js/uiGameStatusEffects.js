@@ -53,6 +53,88 @@ const UiGameStatusEffects = (() => {
         'checkAutoSkip',
     ]);
 
+    /** @param {Document} document */
+    function createDomEffects(document) {
+        function setStatusText(text, view) {
+            const status = document.getElementById('status');
+            if (!status) return;
+            if (document.documentElement?.dataset?.design !== 'cardboard' || status.classList.contains('game-winner')) {
+                status.textContent = text;
+                return;
+            }
+            status.replaceChildren();
+            const name = (view.turnPlayerName || 'プレイヤー') + 'のターン';
+            const coins = (view.turnPlayerCoins ?? 0) + 'コイン';
+            const turn = document.createElement('span');
+            turn.className = 'cardboard-turn-status-name';
+            turn.textContent = '👤 ' + name;
+            turn.title = turn.textContent;
+            turn.setAttribute('aria-label', name);
+            status.appendChild(turn);
+            const balance = document.createElement('span');
+            balance.className = 'cardboard-turn-status-coins';
+            balance.textContent = '🪙 ' + coins;
+            balance.setAttribute('aria-label', coins);
+            status.appendChild(balance);
+            const current = view.turnTimeline?.stages?.find(stage => stage.state === 'current');
+            if (!current) return;
+            const phase = document.createElement('span');
+            phase.className = 'cardboard-phase-indicator';
+            phase.textContent = '今：' + current.label;
+            phase.setAttribute('aria-label', '現在の段階：' + current.label + (current.detail ? '、' + current.detail : ''));
+            if (current.detail) phase.title = current.detail;
+            status.appendChild(phase);
+        }
+
+        function renderTurnTimeline(timeline) {
+            const container = document.getElementById('turnTimeline');
+            if (container) container.style.display = 'block';
+            applyTurnTimeline(timeline, document.getElementById('turnTimelineList'));
+        }
+
+        function setRollDisabled(disabled) {
+            const roll = /** @type {HTMLButtonElement} */ (document.getElementById('btnRoll'));
+            roll.disabled = disabled;
+        }
+
+        function setSkipButton({ disabled, textContent }) {
+            const skip = /** @type {HTMLButtonElement} */ (document.getElementById('btnSkip'));
+            skip.disabled = disabled;
+            skip.textContent = textContent;
+        }
+
+        function setRerollDisplay(display) {
+            const reroll = document.getElementById('btnReroll');
+            reroll.style.display = display;
+            reroll.hidden = display === 'none';
+        }
+
+        function applyTerminalControls(controls) {
+            setRollDisabled(controls.rollDisabled);
+            setSkipButton({ disabled: controls.skipDisabled, textContent: controls.skipText });
+            setRerollDisplay(controls.rerollDisplay);
+            document.getElementById('diceChoose').innerHTML = controls.diceChooseHtml;
+            document.getElementById('buildMenu').innerHTML = controls.buildMenuHtml;
+        }
+
+        function announceCoinChanges(text) {
+            const announcer = document.getElementById('coinChangeAnnouncer');
+            if (!announcer) return;
+            announcer.textContent = '';
+            announcer.textContent = text;
+        }
+
+        return Object.freeze({
+            setStatusText,
+            renderTurnTimeline,
+            setRollDisabled,
+            setSkipButton,
+            hideReroll: () => setRerollDisplay('none'),
+            applyTerminalControls,
+            announceCoinChanges,
+        });
+    }
+
     function execute(view = {}, effects = {}) {
         for (const name of REQUIRED_EFFECTS) {
             if (typeof effects[name] !== 'function') {
@@ -154,6 +236,7 @@ const UiGameStatusEffects = (() => {
 
     return Object.freeze({
         createTurnStateController,
+        createDomEffects,
         REQUIRED_EFFECTS,
         execute,
         applyActivityStatus,

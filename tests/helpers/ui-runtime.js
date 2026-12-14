@@ -154,6 +154,7 @@ function loadUiRuntime(options = {}) {
         'js/uiCardOrder.js',
         'js/uiPlayerDisplay.js',
         'js/uiInputPolicy.js',
+        'js/uiInputRuntime.js',
         'js/uiMarketTarget.js',
         'js/uiBuildMenu.js',
         'js/uiBuildMenuRuntime.js',
