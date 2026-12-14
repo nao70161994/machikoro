@@ -394,6 +394,29 @@ for (const width of [390, 1440]) test(`12の出目では建設候補を市場内
     expect(geometry.inViewport).toBe(true);
 });
 
+test('出目の描画直後に発動確認を始めたら自動送金で上書きしない', async ({ page }) => {
+    await prepare(page, { width: 844, height: 390 });
+    const result = await page.evaluate(async () => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        const modes = () => Array.from(document.querySelectorAll('.cardboard-transfer[data-mode]'),
+            coin => coin.dataset.mode);
+        game.rollDice(1);
+        render();
+        await frame();
+        const dice = document.querySelector('#cardboardDiceConfirmation')?.textContent;
+        const before = modes();
+        document.querySelector('[data-cardboard-replay-result]').click();
+        const manual = modes();
+        await frame();
+        return { dice, before, manual, after: modes() };
+    });
+    expect(result.dice).toContain('出目 1');
+    expect(result.before).toEqual([]);
+    expect(result.manual).toContain('timeline');
+    expect(result.after).toEqual(result.manual);
+});
+
 test('4人戦の施設発動は全体盤面と補助カード詳細の同じ街で確認できる', async ({ page }, testInfo) => {
     await prepare(page, { width: 320, height: 844 }, 4, false);
     await page.evaluate(() => {
