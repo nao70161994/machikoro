@@ -38,6 +38,20 @@ const AppBackup = (() => {
         });
     }
 
+    // Validate before asking to replace existing data. Game snapshots receive
+    // additional rule-level validation in validateImportedBackup.
+    function validRecord(key, value) {
+        if (key === 'playerSettings') return settings.isPlayerSettingsList(value);
+        if (key === 'machikoroSetupPresetsV1') {
+            return Array.isArray(value) && value.every(preset => isPlainObject(preset) &&
+                (preset.playerSettings === undefined || settings.isPlayerSettingsList(preset.playerSettings)));
+        }
+        if (key === 'savedGameHistoryV1' || key === 'cpuTournamentHistoryV1') {
+            return Array.isArray(value) && value.every(isPlainObject);
+        }
+        return isPlainObject(value);
+    }
+
     function parseEnvelope(text) {
         if (typeof text !== 'string' || text.length === 0 || text.length > MAX_TOTAL_CHARS) return null;
         let parsed;
@@ -51,7 +65,9 @@ const AppBackup = (() => {
             total += value.length;
             if (total > MAX_TOTAL_CHARS) return null;
             if (JSON_KEYS.has(key)) {
-                try { JSON.parse(value); } catch (_) { return null; }
+                try {
+                    if (!validRecord(key, JSON.parse(value))) return null;
+                } catch (_) { return null; }
             }
             data[key] = value;
         }

@@ -192,7 +192,7 @@ runTest('main backupは容量不足時に途中まで書いた内容を先に戻
         set(key, value);
         written.push(key);
     };
-    await rt.importAppBackup(backupFile({ gameStats: '{"n":1234}', cpuTournamentHistoryV1: '[12345678]' }));
+    await rt.importAppBackup(backupFile({ gameStats: '{"n":1234}', cpuTournamentHistoryV1: '[{"n":12}]' }));
     assert.deepStrictEqual(written, ['gameStats', 'savedGame']);
     assert.deepStrictEqual(Object.fromEntries(rt.__test.localStorageData), { savedGame: original });
     assert.ok(rt.elements.appBackupStatus.textContent.includes('元のデータは変更されていません'));
@@ -227,6 +227,20 @@ runTest('main backupは一部キーを読み取れない場合に書き出しも
     assert.ok(rt.elements.appBackupStatus.textContent.includes('読み込めない'));
     await rt.importAppBackup(backupFile({ gameStats: '{}' }));
     assert.deepStrictEqual(Object.fromEntries(rt.__test.localStorageData), { savedGame: '{"legacy":true}' });
+    rt.__test.flushTimeouts();
+    assert.strictEqual(rt.reloadCount ?? 0, 0);
+});
+
+runTest('構造が壊れた設定は確認画面の前に拒否し既存保存を変更しない', async () => {
+    const rt = loadMainRuntime();
+    rt.elements.appBackupStatus = makeElement();
+    const original = '{"legacy":true}';
+    rt.localStorage.setItem('savedGame', original);
+    let confirmations = 0;
+    rt.showConfirm = () => { confirmations++; };
+    assert.strictEqual(await rt.importAppBackup(backupFile({ playerSettings: '[null]' })), false);
+    assert.strictEqual(confirmations, 0);
+    assert.strictEqual(rt.localStorage.getItem('savedGame'), original);
     rt.__test.flushTimeouts();
     assert.strictEqual(rt.reloadCount ?? 0, 0);
 });

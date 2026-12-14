@@ -132,3 +132,14 @@ runTest('storage settings はアクセシビリティ設定を安全な範囲へ
     assert.strictEqual(StorageSettings.normalizeSoundVolume(null), 100);
     assert.strictEqual(StorageSettings.normalizeSoundVolume(''), 100);
 });
+
+runTest('破損した席設定はほかの保存設定の読み込みを中断しない', () => {
+    for (const playerSettings of ['[null]', '42', '{', '[{"difficulty":[]}]']) {
+        const result = StorageSettings.normalizeStoredSettings({
+            playerSettings, musicEnabled: 'true', selectedCount: '4',
+        });
+        assert.strictEqual(result.playerSettings, null);
+        assert.strictEqual(result.musicEnabled, true);
+        assert.strictEqual(result.selectedCount, 4);
+    }
+});

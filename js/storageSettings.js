@@ -6,12 +6,23 @@ function normalizePlayerCount(value) {
     return Math.min(10, Math.max(2, count));
 }
 
+function isPlayerSettingsList(value) {
+    return Array.isArray(value) && value.every(setting =>
+        setting !== null && typeof setting === 'object' && !Array.isArray(setting) &&
+        ['type', 'difficulty', 'name', 'rlModelId', 'modelId', 'rlModelSelection'].every(key =>
+            setting[key] == null || typeof setting[key] === 'string'));
+}
+
 function normalizePlayerSettings(value, selectedCount, normalizeName) {
     if (!value) return null;
+    // Ignore only the damaged preference when reading legacy local data.
+    let players;
+    try { players = JSON.parse(value); } catch (_) { return null; }
+    if (!isPlayerSettingsList(players)) return null;
     const nameNormalizer = typeof normalizeName === 'function'
         ? normalizeName
         : ((name, index) => String(name || '').trim() || `プレイヤー${index + 1}`);
-    return JSON.parse(value).slice(0, selectedCount).map((setting, index) => ({
+    return players.slice(0, selectedCount).map((setting, index) => ({
         type: setting.type === 'cpu' ? 'cpu' : 'human',
         difficulty: setting.difficulty || 'normal',
         name: nameNormalizer(setting.name, index),
@@ -134,6 +145,7 @@ const preferenceKeys = Object.freeze([
 const StorageSettings = Object.freeze({
     preferenceKeys,
     normalizePlayerCount,
+    isPlayerSettingsList,
     normalizePlayerSettings,
     normalizeTutorialEnabled,
     normalizeTutorialLevel,

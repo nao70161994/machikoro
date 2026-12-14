@@ -85,3 +85,16 @@ runTest('backupは削除失敗を検出し、先に削除した保存値も復�
     assert.deepStrictEqual(AppBackup.replace(envelope, facade), { applied: false, restored: true });
     assert.deepStrictEqual(AppBackup.readSnapshot(facade), before);
 });
+
+runTest('backupは構造不正の設定と履歴を読み書き両方向で拒否する', () => {
+    for (const data of [
+        { playerSettings: '[null]' }, { playerSettings: '{}' }, { playerSettings: '[[1]]' },
+        { playerSettings: '[{"name":{}}]' }, { gameStats: '[]' },
+        { cpuTournamentHistoryV1: '[42]' }, { savedGameHistoryV1: '{}' },
+        { machikoroSetupPresetsV1: '[{"playerSettings":[null]}]' },
+    ]) {
+        assert.strictEqual(AppBackup.serializeEnvelope({ data }), null);
+        assert.strictEqual(AppBackup.parseEnvelope(JSON.stringify(AppBackup.buildEnvelope({ data }))), null);
+    }
+    assert.ok(AppBackup.serializeEnvelope({ data: { playerSettings: '[{},{"type":"cpu"}]' } }));
+});
