@@ -386,6 +386,8 @@ function loadIntegrationRuntime(options = {}) {
         files.push('js/onlineActionCommit.js');
         files.push('js/onlineSocketConnect.js');
         files.push('js/onlineSocketRegistry.js');
+        files.push('js/onlineConnectionLifecycleRuntime.js');
+        files.push('js/onlineSessionNotices.js');
         files.push('js/onlineInboundActionRuntime.js');
         files.push('js/onlineGameEngineRuntime.js');
         files.push('js/onlineLobbyRequestRuntime.js');

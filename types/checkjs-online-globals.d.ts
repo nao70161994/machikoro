@@ -43,6 +43,8 @@ declare var OnlineReconnectRequest: typeof import("../js/onlineReconnectRequest"
 declare var OnlineReconnectState: typeof import("../js/onlineReconnectState");
 declare var OnlineRejoinActivationRuntime: typeof import("../js/onlineRejoinActivationRuntime");
 declare var OnlineRejoinPersistence: typeof import("../js/onlineRejoinPersistence").OnlineRejoinPersistence;
+declare var OnlineConnectionLifecycleRuntime: typeof import("../js/onlineConnectionLifecycleRuntime");
+declare var OnlineSessionNotices: typeof import("../js/onlineSessionNotices");
 declare var OnlineRejoinPreparationRuntime: typeof import("../js/onlineRejoinPreparationRuntime");
 declare var OnlineRejoinRuntime: typeof import("../js/onlineRejoinRuntime");
 declare var OnlineRestoreAbort: typeof import("../js/onlineRestoreAbort").OnlineRestoreAbort;

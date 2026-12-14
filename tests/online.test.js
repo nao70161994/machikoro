@@ -52,7 +52,9 @@ runTest('online rejoin timer stateはreconnect runtimeだけが所有する', ()
     assert.strictEqual(source.includes('_rejoinRetryDeadline'), false);
     assert.strictEqual(source.includes('createRejoinTimerController({'), false);
     assert.ok(runtimeSource.includes('createRejoinTimerController({'));
-    assert.ok(source.includes('_onlineRejoinTimerController.arm('));
+    assert.ok(!source.includes('_onlineRejoinTimerController.arm('));
+    assert.ok(runtimeSource.includes('timer.arm(handleResponseTimeout, policy.defaults.rejoinDelayMs)'));
+    assert.ok(source.includes('_onlineReconnectRuntime.createRequests('));
 });
 
 runTest('online lobby pendingはcontrollerだけが所有しlegacy globalをread-only投影する', () => {
@@ -351,7 +353,10 @@ runTest('rejoinRoom送信経路はbuildOnlineRejoinPayloadでclientVersion契約
     assert.strictEqual(directOnlineRejoinEmits.length, 0);
     assert.strictEqual((onlineSource.match(/onlineSocketEffects\.rejoinRoom\(buildOnlineRejoinPayload/g) || []).length, 1);
     assert.ok(onlineSource.includes('function _emitOnlineRejoinRequest(sessionOverride = null)'));
-    assert.ok(onlineSource.includes('_armOnlineRejoinResponseTimeout();'));
+    assert.ok(onlineSource.includes('_onlineRejoinRequests.request(sessionOverride)'));
+    const runtimeSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'onlineReconnectRuntime.js'), 'utf8');
+    assert.ok(!runtimeSource.includes('rejoinRoom'));
+    assert.ok(runtimeSource.includes('effects.emitRejoin(session)'));
     assert.ok(storageSource.includes('_emitOnlineRejoinRequest(session)'));
     assert.ok(!storageSource.includes("socket.emit('rejoinRoom'"));
     assert.ok(!storageSource.includes('buildStorageOnlineRejoinPayload'));

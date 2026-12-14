@@ -375,3 +375,26 @@ runTest('再参加の保存失敗は不完全な履歴として隔離する', ()
     assert.strictEqual(harness.runtime.persistRestoreBundle(prepared), false);
     assert.deepStrictEqual(harness.calls.at(-1), ['markRestoreBundleIncomplete', 3, 0]);
 });
+
+runTest('重複再参加は新しい復元情報より古い署名通知とホスト移譲のみを破棄する', () => {
+    const signed = { signed: true };
+    const queue = [
+        { type: 'playerRejoined', payload: { snapshotSeq: 1, restoreAudit: signed } },
+        { type: 'hostChanged', payload: { hostEpoch: 1 } },
+        { type: 'hostChanged', payload: { snapshotSeq: 1, restoreAudit: signed } },
+        { type: 'gameAction', payload: { seq: 4 } },
+        { type: 'actionAccepted', payload: { seq: 5 } },
+        { type: 'playerRejoined', payload: { playerIndex: 1 } },
+        { type: 'hostChanged', payload: { hostEpoch: 3 } },
+        { type: 'playerRejoined', payload: { snapshotSeq: 2, restoreAudit: signed } },
+        { type: 'playerRejoined', payload: { snapshotSeq: 3, restoreAudit: signed } },
+    ];
+    const harness = createHarness({ queue });
+    harness.runtime.prepare(prepareInput({ restoreAudit: signed }));
+    assert.deepStrictEqual(harness.calls.find(call => call[0] === 'replaceRestoreQueue')[1],
+        queue.slice(3).map(event => ({ ...event, generation: 5 })));
+    const older = createHarness({ queue });
+    older.runtime.prepare(prepareInput({ stateSnapshot: null, hostEpoch: 1 }));
+    assert.deepStrictEqual(older.calls.find(call => call[0] === 'replaceRestoreQueue')[1],
+        queue.map(event => ({ ...event, generation: 5 })));
+});

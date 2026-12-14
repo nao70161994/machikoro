@@ -101,6 +101,8 @@
     "js/onlineActionCommit.js",
     "js/onlineSocketConnect.js",
     "js/onlineSocketRegistry.js",
+    "js/onlineConnectionLifecycleRuntime.js",
+    "js/onlineSessionNotices.js",
     "js/onlineInboundActionRuntime.js",
     "js/onlineGameEngineRuntime.js",
     "js/onlineLobbyRequestRuntime.js",

@@ -139,7 +139,7 @@ function rejoinRequestPlansEqual(left, right) {
  * @param {Object} input
  * @param {{decision: string, result: boolean, nextAttemptCount: number}} legacyPlan
  * @param {{authorityEnabled?: boolean}} [options]
- * @returns {{plan: Object, source: string, matched: boolean, fallbackReason: string}}
+ * @returns {{plan: ReturnType<typeof rejoinRequestPlan>, source: string, matched: boolean, fallbackReason: string}}
  */
 function selectRejoinRequestPlan(input, legacyPlan, options = {}) {
     const purePlan = rejoinRequestPlan(input);
