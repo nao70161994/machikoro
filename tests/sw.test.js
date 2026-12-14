@@ -4,16 +4,7 @@ const path = require('path');
 const vm = require('vm');
 const { injectServiceWorkerBuildHash } = require('../server/staticAssets');
 
-async function runTest(name, fn) {
-    try {
-        await fn();
-        console.log(`テスト成功: ${name}`);
-    } catch (error) {
-        console.error(`テスト失敗: ${name}`);
-        console.error(error.stack);
-        process.exitCode = 1;
-    }
-}
+const { runTest } = require('./helpers/test-utils');
 
 function makeResponse(label, status = 200) {
     return {
@@ -209,8 +200,8 @@ function dispatchMessage(runtime, data) {
     runtime.listeners.message({ data });
 }
 
-(async () => {
-    await runTest('Service Worker install はRLモデルをprecacheしない', async () => {
+function registerLifecycleTests() {
+    runTest('Service Worker install はRLモデルをprecacheしない', async () => {
         const runtime = loadServiceWorker();
         await dispatchInstall(runtime);
         assert.strictEqual(runtime.addAllCalls.length, 0);
@@ -221,19 +212,19 @@ function dispatchMessage(runtime, data) {
         assert.ok(!assets.some(asset => asset.includes('/models/rl_model/portfolio/')), 'RL models must not be install precached');
     });
 
-    await runTest('Service Worker install は任意asset失敗だけなら完了する', async () => {
+    runTest('Service Worker install は任意asset失敗だけなら完了する', async () => {
         const runtime = loadServiceWorker({ addReject: asset => asset === '/icons/icon-512.png' });
         await dispatchInstall(runtime);
         assert.ok(runtime.addCalls.includes('/index.html'));
         assert.ok(runtime.addCalls.includes('/icons/icon-512.png'));
     });
 
-    await runTest('Service Worker install は重要asset失敗なら失敗する', async () => {
+    runTest('Service Worker install は重要asset失敗なら失敗する', async () => {
         const runtime = loadServiceWorker({ addReject: asset => asset === '/index.html' });
         await assert.rejects(() => dispatchInstall(runtime), /Critical precache failed/);
     });
 
-    await runTest('Service Worker install失敗は稼働中の旧世代cacheを変更しない', async () => {
+    runTest('Service Worker install失敗は稼働中の旧世代cacheを変更しない', async () => {
         const oldShell = makeResponse('old-shell');
         const runtime = loadServiceWorker({
             buildHash: 'new-build',
@@ -252,7 +243,7 @@ function dispatchMessage(runtime, data) {
         assert.deepStrictEqual(runtime.deletedCaches, []);
     });
 
-    await runTest('静的配信のService Workerも直前バージョンとcacheを分ける', async () => {
+    runTest('静的配信のService Workerも直前バージョンとcacheを分ける', async () => {
         const oldCache = 'machikoro-v377';
         const oldShell = makeResponse('old-shell');
         const runtime = loadServiceWorker({
@@ -265,7 +256,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.cacheEntry(oldCache, '/index.html'), oldShell);
     });
 
-    await runTest('Service Worker activate はclients.claimをwaitUntil内で完了する', async () => {
+    runTest('Service Worker activate はclients.claimをwaitUntil内で完了する', async () => {
         const runtime = loadServiceWorker();
         await dispatchActivate(runtime);
 
@@ -273,7 +264,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.context.self.clients.claimed, true);
     });
 
-    await runTest('Service Worker activate成功時だけ旧世代cacheを削除して新世代を残す', async () => {
+    runTest('Service Worker activate成功時だけ旧世代cacheを削除して新世代を残す', async () => {
         const oldShell = makeResponse('old-shell');
         const runtime = loadServiceWorker({
             buildHash: 'new-build',
@@ -298,21 +289,21 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.context.self.clients.claimed, true);
     });
 
-    await runTest('Service Worker はSKIP_WAITING messageでskipWaitingする', async () => {
+    runTest('Service Worker はSKIP_WAITING messageでskipWaitingする', async () => {
         const runtime = loadServiceWorker();
         dispatchMessage(runtime, { type: 'SKIP_WAITING' });
 
         assert.strictEqual(runtime.context.self.skipWaitingCalled, true);
     });
 
-    await runTest('Service Worker は未知messageでskipWaitingしない', async () => {
+    runTest('Service Worker は未知messageでskipWaitingしない', async () => {
         const runtime = loadServiceWorker();
         dispatchMessage(runtime, { type: 'UNKNOWN_MESSAGE' });
 
         assert.strictEqual(runtime.context.self.skipWaitingCalled, false);
     });
 
-    await runTest('PWA model loading docs はRLモデルJSONのnetwork-first fallback方針を記載する', async () => {
+    runTest('PWA model loading docs はRLモデルJSONのnetwork-first fallback方針を記載する', async () => {
         const docs = fs.readFileSync(path.join(__dirname, '..', 'docs', 'PWA_MODEL_LOADING.md'), 'utf8');
 
         assert.ok(docs.includes('network-first'));
@@ -320,7 +311,7 @@ function dispatchMessage(runtime, data) {
         assert.ok(!docs.includes('cache-first で扱う'));
     });
 
-    await runTest('Service Worker runtime cache put 失敗でもnetwork responseを返す', async () => {
+    runTest('Service Worker runtime cache put 失敗でもnetwork responseを返す', async () => {
         const network = makeResponse('network-model');
         const request = makeRequest('https://example.test/models/rl_model/portfolio/seed103-4p.browser.json');
         const runtime = loadServiceWorker({
@@ -334,7 +325,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.putCalls.length, 1);
     });
 
-    await runTest('Service Worker はRLモデルJSONをruntime network-firstで更新する', async () => {
+    runTest('Service Worker はRLモデルJSONをruntime network-firstで更新する', async () => {
         const cached = makeResponse('cached-model');
         const network = makeResponse('network-model');
         const request = makeRequest('https://example.test/models/rl_model/portfolio/seed103-4p.browser.json');
@@ -352,7 +343,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.putCalls[0].request, request);
     });
 
-    await runTest('Service Worker はoffline時にcached RLモデルJSONへfallbackする', async () => {
+    runTest('Service Worker はoffline時にcached RLモデルJSONへfallbackする', async () => {
         const cached = makeResponse('cached-model');
         const request = makeRequest('https://example.test/models/rl_model/portfolio/seed71-top3.browser.json');
         const runtime = loadServiceWorker({
@@ -365,7 +356,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.fetchCalls.length, 1);
     });
 
-    await runTest('Service Worker はRLモデルJSONのHTTP失敗時にcached fallbackを返す', async () => {
+    runTest('Service Worker はRLモデルJSONのHTTP失敗時にcached fallbackを返す', async () => {
         const cached = makeResponse('cached-model');
         const network = makeResponse('server-error', 503);
         const request = makeRequest('https://example.test/models/rl_model/portfolio/seed71-top3.browser.json');
@@ -379,7 +370,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.fetchCalls.length, 1);
     });
 
-    await runTest('更新待ちに新HTMLが配信され途中で通信が切れても起動資産は稼働中の世代で揃う', async () => {
+    runTest('更新待ちに新HTMLが配信され途中で通信が切れても起動資産は稼働中の世代で揃う', async () => {
         const shell = ['/', '/index.html', '/js/main.js', '/style.css'];
         const runtime = loadServiceWorker({
             buildHash: 'active',
@@ -403,7 +394,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(version.response.label, 'new-build');
     });
 
-    await runTest('起動用キャッシュ削除後は通信で復旧しても旧世代へ単独の資産を書き戻さない', async () => {
+    runTest('起動用キャッシュ削除後は通信で復旧しても旧世代へ単独の資産を書き戻さない', async () => {
         const request = makeRequest('https://example.test/js/main.js');
         const network = makeResponse('new-build');
         const runtime = loadServiceWorker({ fetchResponse: () => network });
@@ -413,7 +404,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.putCalls.length, 0);
     });
 
-    await runTest('Service Worker は更新待ちのキャッシュを参照しない', async () => {
+    runTest('Service Worker は更新待ちのキャッシュを参照しない', async () => {
         const request = makeRequest('https://example.test/js/main.js');
         const runtime = loadServiceWorker({
             fetchReject: true,
@@ -424,7 +415,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(response.type, 'error');
     });
 
-    await runTest('Service Worker はHTML requestをoffline時にshellへfallbackする', async () => {
+    runTest('Service Worker はHTML requestをoffline時にshellへfallbackする', async () => {
         const shell = makeResponse('shell');
         const request = makeRequest('https://example.test/some/page', { accept: 'text/html' });
         const runtime = loadServiceWorker({
@@ -435,7 +426,7 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(response, shell);
     });
 
-    await runTest('Service Worker はHTML HTTP失敗時にcached pageへfallbackする', async () => {
+    runTest('Service Worker はHTML HTTP失敗時にcached pageへfallbackする', async () => {
         const cached = makeResponse('cached-page');
         const network = makeResponse('server-error', 503);
         const request = makeRequest('https://example.test/some/page', { accept: 'text/html' });
@@ -448,7 +439,7 @@ function dispatchMessage(runtime, data) {
     });
 
 
-    await runTest('Service Worker はallowlist外GETをruntime cacheしない', async () => {
+    runTest('Service Worker はallowlist外GETをruntime cacheしない', async () => {
         const request = makeRequest('https://example.test/scripts/private-report.js');
         const runtime = loadServiceWorker({
             fetchResponse: () => makeResponse('private-script'),
@@ -460,14 +451,15 @@ function dispatchMessage(runtime, data) {
         assert.strictEqual(runtime.putCalls.length, 0);
     });
 
-    await runTest('Service Worker はsocket.io requestを横取りしない', async () => {
+    runTest('Service Worker はsocket.io requestを横取りしない', async () => {
         const request = makeRequest('https://example.test/socket.io/socket.io.js');
         const runtime = loadServiceWorker();
         const { response, waitUntilPromises } = await dispatchFetch(runtime, request);
         assert.strictEqual(response, null);
     });
-})();
+}
 
+registerLifecycleTests();
 
 runTest('cached HTML/JS/CSS/model return after stalled-network deadline without late cache overwrite', async () => {
     for (const pathname of ['/privacy.html', '/external.js', '/external.css', '/models/rl_model/portfolio/example.browser.json']) {
