@@ -1291,8 +1291,18 @@ const CardBoardField = (() => {
             if (!button) return;
             facts?.onUserInspection?.();
             selectedIndex = Number(button.dataset.cardboardPlayerIndex);
-            scrollMemory.capture('roster', node('cardboardRoster'));
-            draw();
+            // Inspection changes neither the game nor the layout inputs. Keep
+            // focus and scroll on the live buttons, invalidating their HTML cache.
+            const roster = node('cardboardRoster');
+            renderedHtml.delete(roster);
+            roster.querySelectorAll('[data-cardboard-player-index]').forEach(seat => {
+                const selected = seat === button;
+                seat.setAttribute('aria-pressed', String(selected));
+                seat.setAttribute('tabindex', selected ? '0' : '-1');
+            });
+            node('cardboardSeats').querySelectorAll('.cardboard-player').forEach(panel => {
+                panel.classList.toggle('cardboard-player-selected', Number(panel.getAttribute('data-player-index')) === selectedIndex);
+            });
             tableCamera?.focusSeat(selectedIndex);
         });
         node('cardboardRoster').addEventListener('keydown', event => {
@@ -1309,9 +1319,7 @@ const CardBoardField = (() => {
             const nextSeat = /** @type {HTMLButtonElement | undefined} */ (seats[nextIndex]);
             nextSeat?.focus({ preventScroll: true });
             nextSeat?.click();
-            // Selection redraws the roster and restores its old horizontal offset.
-            const selected = node('cardboardRoster').querySelectorAll('.cardboard-roster-seat')[nextIndex];
-            selected?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+            nextSeat?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         });
         const captureThemeFocus = () => {
             const active = /** @type {HTMLElement | null} */ (document.activeElement);

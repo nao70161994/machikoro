@@ -251,3 +251,84 @@ test(`${MATCH_PLAYER_COUNT}人固定seedの${MATCH_DESIGN_LABEL}CPU対局は完�
     }
     await page.evaluate(() => clearInterval(window.__matchMonitor));
 });
+
+// One Chromium shard only. Keep this controlled probe separate from the timed CPU match.
+if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
+    test('横画面の席移動と連続再戦の描画・メモリを記録する', async ({ page }, testInfo) => {
+        const cdp = await page.context().newCDPSession(page);
+        const samples = [];
+        await page.setViewportSize({ width: 844, height: 390 });
+        await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
+        await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
+        await page.goto('/');
+        await page.evaluate(() => {
+            startGameNow(4, Array.from({ length: 4 }, (_, i) => ({ type: 'human', name: '街' + (i + 1) })));
+        });
+        const rounds = 24;
+        test.setTimeout(rounds * 6000);
+        for (let round = 1; round <= rounds; round++) {
+            await page.evaluate(() => acceptHotseatHandoff());
+            await expect(page.locator('#cardboardSeats > .cardboard-player')).toHaveCount(4);
+            for (const stage of ['early', 'late']) {
+                await page.evaluate(late => {
+                    const game = GameRuntimeState.runtime.snapshot().game;
+                    if (late) {
+                        const names = [...getEnabledLandmarkSelection()];
+                        for (const player of game.players) {
+                            player.cards = CARDS.slice(0, 18).flatMap(card => [card, card]);
+                            for (const name of names) player.landmarks[name] = name !== names.at(-1);
+                        }
+                        render();
+                    }
+                    window.__frames = [];
+                    const frame = time => {
+                        window.__frames.push(time);
+                        window.__probeFrame = requestAnimationFrame(frame);
+                    };
+                    window.__probeFrame = requestAnimationFrame(frame);
+                }, stage === 'late');
+                const responseMs = [];
+                for (const seat of [1, 2, 3, 0]) {
+                    const button = page.locator('#cardboardRoster [data-cardboard-player-index="' + seat + '"]');
+                    await page.evaluate(() => {
+                        window.__response = null;
+                        document.addEventListener('click', () => {
+                            const start = performance.now();
+                            window.__response = new Promise(resolve => requestAnimationFrame(() =>
+                                requestAnimationFrame(() => resolve(performance.now() - start))));
+                        }, { capture: true, once: true });
+                    });
+                    await button.click();
+                    await expect(button).toHaveAttribute('aria-pressed', 'true');
+                    await expect(button).toHaveAttribute('tabindex', '0');
+                    await expect(page.locator('#cardboardSeats .cardboard-player-selected')).toHaveAttribute('data-player-index', String(seat));
+                    const elapsed = await page.evaluate(() => window.__response);
+                    expect(elapsed).toBeGreaterThan(0);
+                    responseMs.push(elapsed);
+                }
+                const intervals = await page.evaluate(() => {
+                    cancelAnimationFrame(window.__probeFrame);
+                    const times = window.__frames;
+                    return times.slice(1).map((time, index) => time - times[index]);
+                });
+                expect(intervals.length).toBeGreaterThan(1);
+                await cdp.send('HeapProfiler.collectGarbage');
+                const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+                const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
+                samples.push({ round, stage, responseMs, intervals, usedSize, nodes, jsEventListeners });
+            }
+            await page.evaluate(() => {
+                const game = GameRuntimeState.runtime.snapshot().game;
+                for (const name of getEnabledLandmarkSelection()) game.currentPlayer().landmarks[name] = true;
+                render();
+            });
+            await expect(page.locator('.winner-screen')).toBeVisible();
+            if (round < rounds) {
+                await page.locator('#winnerRematchButton').click();
+                await page.locator('#confirmOkBtn').click();
+                await expect(page.locator('.winner-screen')).toBeHidden();
+            }
+        }
+        await fs.writeFile(testInfo.outputPath('board-performance.json'), JSON.stringify(samples));
+    });
+}
