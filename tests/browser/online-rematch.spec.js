@@ -5,12 +5,37 @@ const { stubAds } = require('./helpers/title');
 
 test.use({ serviceWorkers: 'block', video: 'off', trace: 'off' });
 
+function launchServer(port = 0) {
+    return fork(require.resolve('./helpers/rematch-server'), [String(port)], {
+        env: { ...process.env, NTFY_TOPIC: '', NODE_ENV: 'test', CANONICAL_STATE_STORE: 'noop' },
+    });
+}
+
+async function compareWithServer(server, room, pages) {
+    const reply = once(server, 'message');
+    server.send(room.trim());
+    const [canonical] = await reply;
+    expect(canonical).toBeTruthy();
+    for (const page of pages) {
+        await expect.poll(() => page.evaluate(() => {
+            const { log, reviewSummary, ...state } = GameSnapshot.serializeGameState(
+                GameRuntimeState.runtime.snapshot().game, SHOP_STOCK);
+            return { state, seq: _lastAppliedOnlineActionSeq() };
+        })).toEqual(canonical);
+    }
+    return canonical;
+}
+
+async function resume(page, port) {
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.locator('[data-ui-action="reconnectOnline"]').click();
+    await expect(page.locator('#gameScreen')).toBeVisible();
+}
+
 for (const count of [2, 4]) {
     test(`オンライン${count}人戦は提案中だけ断れて再提案後の全員同意で再戦する`, { tag: '@pr-browser' }, async ({ browser }, testInfo) => {
         test.setTimeout(120000);
-        const server = fork(require.resolve('./helpers/rematch-server'), [], {
-            env: { ...process.env, NTFY_TOPIC: '', NODE_ENV: 'test', CANONICAL_STATE_STORE: 'noop' },
-        });
+        let server = launchServer();
         const pages = [];
         try {
             const [port] = await once(server, 'message');
@@ -48,6 +73,28 @@ for (const count of [2, 4]) {
                     GameRuntimeState.runtime.snapshot().game.currentPlayerIndex)) active = page;
             }
             await active.locator('#btnRoll').click();
+            for (const page of pages) {
+                await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
+            }
+            const rolled = await compareWithServer(server, room, pages);
+            if (count === 2) {
+                const stopped = once(server, 'exit');
+                server.kill();
+                await stopped;
+                for (const page of pages) await page.goto('about:blank');
+                server = launchServer(port);
+                await once(server, 'message');
+                for (const page of pages) await resume(page, port);
+            } else {
+                await host.goto('about:blank');
+                const hostCount = async clients => (await Promise.all(clients.map(page =>
+                    page.evaluate(() => onlineSessionSnapshot().isRoomHost)))).filter(Boolean).length;
+                await expect.poll(() => hostCount(pages.slice(1))).toBe(1);
+                await resume(host, port);
+                await expect.poll(() => hostCount(pages)).toBe(1);
+                expect(await host.evaluate(() => onlineSessionSnapshot().isRoomHost)).toBe(false);
+            }
+            expect(await compareWithServer(server, room, pages)).toEqual(rolled);
             await active.locator('#cardboardMarketLandmarksTab').click();
             await active.locator('#cardboardMarketDialog [data-action="buildLandmark"][data-landmark-name="駅"]').click();
             if (await active.locator('#confirmModal').isVisible()) await active.locator('#confirmOkBtn').click();
