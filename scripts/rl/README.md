@@ -31,7 +31,13 @@ Termuxでの開発・学習は `python3 -m pip install -r scripts/rl/requirement
 | `encode.py` | 局面ベクトル化・行動マスク生成 |
 | `network.py` | numpy 製 MLP（Layer + PolicyValueNet） |
 | `agent.py` | GAE Actor-Critic エージェント |
-| `train.py` | 学習ループ（JS oracle / self / pool / 報酬設計 / metrics 出力） |
+| `train.py` | 学習、評価、保存の進行管理、従来の呼び出し口 |
+| `training_options.py` | CLI 引数と報酬・教材設定 |
+| `training.py` | 対戦相手の抽選、対局、遷移の記録と再利用 |
+| `curriculum.py` | 模倣学習と対象選択の教材生成 |
+| `evaluation.py` | 周期・最終評価、JS CPU 対戦、建設統計 |
+| `training_metrics.py` | 評価区間の平均、CSV、集計レポート |
+| `checkpoints.py` | 進捗、候補の採点、順位表、最終モデルの復元と出力 |
 | `heuristic.py` | 評価用ヒューリスティックエージェント（4段階） |
 | `js_cpu_action_oracle.js` | JS 側 `CPU.js` を Node から呼ぶ行動 oracle |
 | `js_cpu_oracle.py` | Python 学習ループから JS CPU oracle を使うための subprocess wrapper |
@@ -804,7 +810,9 @@ screenの `review.json` が `advance-strength-100` または `advance-diversity-
 
 昇格審査では候補と基準に同じ対戦相手の構成と同じ実効試合数を使う。多人数の昇格では対JSと直接対戦のそれぞれで3・4・5・10人を1構成ずつ記録する。同人数の重複、勝数と勝率の不一致、信頼区間の逆転は無効な証拠として扱う。試合の枯渇がある場合は枯渇を先に報告する。
 
-`--best-checkpoint` を付けると、各評価時点で最良だったモデルを `.npz` と `.browser.json`、さらに参照用の `.meta.json` で別保存する。判定は JS 評価があればその重み付き score、無ければ `expert/strong/normal/rnd` の重み付き代替スコアを使う。`--summary-output` も併用していれば、学習終了後に `meta.json` へ `bestRuns` / `bestConfigs` の抜粋に加えて、この run 自身に対応する `summaryRunContext` も追記される。`summaryRunContext` には `runIndexEntry` として run 全体順位、`configIndexEntry` として設定全体順位、`combinedTop` に入っていればその順位と entry も入る。`meta.json` には `artifacts` として `checkpointPath` / `browserCheckpointPath` / `metaPath` / `summaryPath` / `runIndexCsvPath` / `configIndexCsvPath` もまとまって入る。
+`--best-checkpoint` を付けると、各評価時点で最良だったモデルを `.npz` と `.browser.json`、さらに参照用の `.meta.json` で別保存する。JS 評価を有効にすると JS の重み付きスコアを使い、失敗や結果なしの周期は順位を更新しない。JS 評価を無効にした場合のみ `expert/strong/normal/rnd` のうち評価済みの勝率を重み付きで合計する。未評価は JSON で `null` とし、全項目が未評価なら更新を見送る。`--summary-output` も併用していれば、学習終了後に `meta.json` へ `bestRuns` / `bestConfigs` の抜粋に加えて、この run 自身に対応する `summaryRunContext` も追記される。`summaryRunContext` には `runIndexEntry` として run 全体順位、`configIndexEntry` として設定全体順位、`combinedTop` に入っていればその順位と entry も入る。`meta.json` には `artifacts` として `checkpointPath` / `browserCheckpointPath` / `metaPath` / `summaryPath` / `runIndexCsvPath` / `configIndexCsvPath` もまとまって入る。
+
+進捗保存では `.progress.npz`、ブラウザ出力、両者の SHA-256 を含むメタデータを一時ディレクトリで生成し、メタデータを最後に置き換える。生成失敗時は以前の一式を維持する。3ファイルの置換は個別に行うため、置換途中の強制終了には注意。`--load-checkpoint` は進捗に記録された学習用ファイルのハッシュがあれば照合し、不一致なら停止する。旧形式のハッシュなしファイルも読み込める。再開は学習済みパラメーターと最適化状態を引き継ぐ。乱数の状態や対戦相手のプールは保存しない。
 
 順位を更新するときは、候補原本の `.candidate-<game>.npz` と順位表の `.ranking.json` を先に確定する。同じ `--best-checkpoint` で継続学習すると、候補原本の SHA-256 を確認し、公開途中で止まった順位付きファイルを再生成する。順位付きモデルを `--load-checkpoint` で直接指定した場合も、順位表があれば対応する候補原本を読み込む。継続学習用の成果物を移動・保管する場合は、順位表とそこから参照される候補原本を含める。
 `--restore-best-at-end` と `--best-checkpoint` の併用時には、今回の評価結果と、`--load` または `--load-checkpoint` で実際に読み込んで継続した順位表から、1位の候補原本の SHA-256 を再確認して復元する。新規学習では以前の候補番号を避けて保存する。定期評価前に終えた新規学習や教材だけの学習で候補がない場合、最終学習結果を `model.npz` と `model.browser.json` に残す。以前の `best_model` と評価メタ情報はそのまま残るため、今回の結果を確認するときは `model` を使う。

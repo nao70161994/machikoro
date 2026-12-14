@@ -45,8 +45,8 @@ function parseWeights(text) {
     return weights;
 }
 
-function parseCsvLine(line) {
-    const values = [];
+function* csvRecords(line) {
+    let values = [];
     let current = '';
     let inQuotes = false;
     for (let i = 0; i < line.length; i++) {
@@ -60,6 +60,11 @@ function parseCsvLine(line) {
             } else {
                 current += ch;
             }
+        } else if (ch === '\n' || (ch === '\r' && line[i + 1] === '\n')) {
+            if (values.length || current) yield [...values, current];
+            values = [];
+            current = '';
+            if (ch === '\r') i++;
         } else if (ch === ',') {
             values.push(current);
             current = '';
@@ -69,17 +74,18 @@ function parseCsvLine(line) {
             current += ch;
         }
     }
-    values.push(current);
-    return values;
+    if (values.length || current) yield [...values, current];
+}
+
+function parseCsvLine(line) {
+    return csvRecords(line).next().value || [''];
 }
 
 function loadMetrics(csvPath) {
-    const body = fs.readFileSync(csvPath, 'utf8').trim();
-    if (!body) return [];
-    const lines = body.split('\n');
-    const header = parseCsvLine(lines[0]);
-    return lines.slice(1).filter(Boolean).map(line => {
-        const values = parseCsvLine(line);
+    const records = csvRecords(fs.readFileSync(csvPath, 'utf8'));
+    const header = records.next().value;
+    if (!header) return [];
+    return Array.from(records, values => {
         const row = {};
         for (let i = 0; i < header.length; i++) {
             row[header[i]] = values[i] ?? '';
