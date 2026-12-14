@@ -42,9 +42,10 @@ async function connectToBrowser(timeoutMs = 90000) {
 
 async function waitForHumanPhase(page, phase, timeoutMs = 30000) {
     await page.waitForFunction(expected => {
-        const game = globalThis.GameRuntimeState?.runtime?.snapshot?.().game;
-        const status = document.getElementById('status')?.textContent || '';
-        return game && game.phase === expected && !status.includes('CPU');
+        const state = globalThis.GameRuntimeState?.runtime?.snapshot?.();
+        const game = state?.game;
+        return game?.phase === expected && Array.isArray(state.cpuPlayers)
+            && !state.cpuPlayers[game.currentPlayerIndex];
     }, phase, { timeout: timeoutMs });
 }
 
@@ -64,6 +65,72 @@ async function waitForAndroidFocus(expectedPackage, artifactName) {
     }
     fs.writeFileSync(path.join(ARTIFACT_DIR, artifactName), dump);
     throw new Error(`Android foreground did not switch to ${expectedPackage}`);
+}
+
+async function exerciseMarket(page, screenshotPath) {
+    await waitForHumanPhase(page, 'roll');
+    await page.locator('#btnRoll').click();
+    await waitForHumanPhase(page, 'build');
+    // The engine advances before the dice animation finishes. Wait for the
+    // actual shelf, including the portrait dialog that moves it into view.
+    const market = page.locator('#cardboardMarket');
+    const affordableCards = market.locator('button[data-action="buildCard"]:enabled:visible');
+    await affordableCards.first().waitFor();
+    const buildBaseline = await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        const humanPlayerIndex = game.currentPlayerIndex;
+        const player = game.players[humanPlayerIndex];
+        return { humanPlayerIndex, coins: player.coins, cards: player.cards.length };
+    });
+    const choices = await affordableCards.evaluateAll(buttons => buttons.map(button => ({
+        name: button.dataset.cardName,
+        cost: Number(button.querySelector('.compact-market-price-cost')?.textContent.match(/[0-9]+/)?.[0]),
+    })));
+    const selectedCard = choices.find(card => card.cost > 0) || choices[0];
+    assert.ok(selectedCard?.name && Number.isInteger(selectedCard.cost), 'missing market card or displayed price');
+    const marketCard = affordableCards.nth(choices.indexOf(selectedCard));
+    const cardBounds = await marketCard.boundingBox();
+    assert.ok(cardBounds && cardBounds.width > 0 && cardBounds.height > 0,
+        'the first affordable market card has no visible hit target');
+    await marketCard.click();
+    const undo = market.locator('.undo-btn:visible');
+    await undo.waitFor();
+    const built = await page.evaluate(index => {
+        const player = GameRuntimeState.runtime.snapshot().game.players[index];
+        return { coins: player.coins, cards: player.cards.length };
+    }, buildBaseline.humanPlayerIndex);
+    assert.strictEqual(built.cards, buildBaseline.cards + 1,
+        `market card ${selectedCard.name} tap did not build a facility`);
+    if (selectedCard.cost > 0) {
+        assert.strictEqual(built.coins, buildBaseline.coins - selectedCard.cost,
+            'market build did not spend the displayed card cost');
+    } else {
+        assert.strictEqual(built.coins, buildBaseline.coins,
+            'zero-cost market build unexpectedly changed the coin balance');
+    }
+    if (screenshotPath) await page.screenshot({ path: screenshotPath });
+    await undo.click();
+    await page.locator('#confirmModal').waitFor({ state: 'visible' });
+    await page.locator('#confirmOkBtn').click();
+    await page.locator('#confirmModal').waitFor({ state: 'hidden' });
+    await page.waitForFunction(expected => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        const player = game.players[expected.humanPlayerIndex];
+        return player.cards.length === expected.cards && player.coins === expected.coins;
+    }, {
+        humanPlayerIndex: buildBaseline.humanPlayerIndex,
+        cards: buildBaseline.cards,
+        coins: buildBaseline.coins,
+    });
+    return { buildBaseline, built, selectedCard };
+}
+
+async function finishTurn(page) {
+    await page.locator('#btnSkip').click();
+    await page.locator('#confirmModal').waitFor({ state: 'visible' });
+    await page.locator('#confirmOkBtn').click();
+    await page.locator('#confirmModal').waitFor({ state: 'hidden' });
+    await waitForHumanPhase(page, 'roll');
 }
 
 async function main() {
@@ -225,82 +292,7 @@ async function main() {
             `active game overflows the TWA viewport: ${JSON.stringify(initial)}`);
         await page.screenshot({ path: path.join(ARTIFACT_DIR, 'game.png') });
 
-        await waitForHumanPhase(page, 'roll');
-        await page.locator('#btnRoll').click();
-        await waitForHumanPhase(page, 'build');
-        const buildBaseline = await page.evaluate(() => {
-            const game = GameRuntimeState.runtime.snapshot().game;
-            const humanPlayerIndex = game.players.findIndex(player =>
-                !String(player.name || '').includes('CPU')
-            );
-            if (humanPlayerIndex < 0) throw new Error('TWA quick-play did not create a human player');
-            const player = game.players[humanPlayerIndex];
-            return {
-                humanPlayerIndex,
-                coins: player.coins,
-                cards: player.cards.length,
-            };
-        });
-        const affordableCards = page.locator('#buildMenu button.card-btn[data-action="buildCard"]:not(:disabled)');
-        const selectedCardIndex = await affordableCards.evaluateAll(buttons => {
-            const costs = buttons.map(button => Number(
-                button.querySelector('.card-cost')?.textContent?.replace(/[^0-9]/g, '') || 0
-            ));
-            const paidIndex = costs.findIndex(cost => cost > 0);
-            return paidIndex >= 0 ? paidIndex : (buttons.length > 0 ? 0 : -1);
-        });
-        assert.ok(selectedCardIndex >= 0, 'there is no affordable market card');
-        const marketCard = affordableCards.nth(selectedCardIndex);
-        await marketCard.waitFor({ state: 'visible' });
-        const cardBounds = await marketCard.boundingBox();
-        assert.ok(cardBounds && cardBounds.width > 0 && cardBounds.height > 0,
-            'the first affordable market card has no visible hit target');
-        const selectedCard = await marketCard.evaluate(button => ({
-            name: button.dataset.cardName,
-            cost: Number(button.querySelector('.card-cost')?.textContent?.replace(/[^0-9]/g, '') || 0),
-        }));
-        await marketCard.click();
-        const undo = page.locator('#buildMenu .undo-btn');
-        await undo.waitFor({ state: 'visible' });
-        await page.waitForFunction(({ playerIndex, cardCount }) => {
-            const game = GameRuntimeState.runtime.snapshot().game;
-            return game.players[playerIndex].cards.length === cardCount;
-        }, {
-            playerIndex: buildBaseline.humanPlayerIndex,
-            cardCount: buildBaseline.cards + 1,
-        });
-        const built = await page.evaluate(() => {
-            const state = GameRuntimeState.runtime.snapshot();
-            const humanPlayerIndex = state.game.players.findIndex(player =>
-                !String(player.name || '').includes('CPU')
-            );
-            const player = state.game.players[humanPlayerIndex];
-            return { coins: player.coins, cards: player.cards.length };
-        });
-        assert.strictEqual(built.cards, buildBaseline.cards + 1,
-            `market card ${selectedCard.name} tap did not build a facility`);
-        if (selectedCard.cost > 0) {
-            assert.strictEqual(built.coins, buildBaseline.coins - selectedCard.cost,
-                'market build did not spend the displayed card cost');
-        } else {
-            assert.strictEqual(built.coins, buildBaseline.coins,
-                'zero-cost market build unexpectedly changed the coin balance');
-        }
-        await page.screenshot({ path: path.join(ARTIFACT_DIR, 'market.png') });
-
-        await undo.click();
-        await page.locator('#confirmModal').waitFor({ state: 'visible' });
-        await page.locator('#confirmOkBtn').click();
-        await page.locator('#confirmModal').waitFor({ state: 'hidden' });
-        await page.waitForFunction(expected => {
-            const game = GameRuntimeState.runtime.snapshot().game;
-            const player = game.players[expected.humanPlayerIndex];
-            return player.cards.length === expected.cards && player.coins === expected.coins;
-        }, {
-            humanPlayerIndex: buildBaseline.humanPlayerIndex,
-            cards: buildBaseline.cards,
-            coins: buildBaseline.coins,
-        });
+        const { buildBaseline, built, selectedCard } = await exerciseMarket(page, path.join(ARTIFACT_DIR, 'market.png'));
         const resumeBaseline = await page.evaluate(() => {
             const game = GameRuntimeState.runtime.snapshot().game;
             return {
@@ -350,11 +342,7 @@ async function main() {
             || matchMedia('(display-mode: fullscreen)').matches), 'TWA display mode was lost after resume');
         await page.screenshot({ path: path.join(ARTIFACT_DIR, 'resumed.png') });
         // Finish the human turn through the real control after returning from Android Home.
-        await page.locator('#btnSkip').click();
-        await page.locator('#confirmModal').waitFor({ state: 'visible' });
-        await page.locator('#confirmOkBtn').click();
-        await page.locator('#confirmModal').waitFor({ state: 'hidden' });
-        await waitForHumanPhase(page, 'roll');
+        await finishTurn(page);
         const result = {
             status: 'passed',
             testBoundary: process.env.TWA_SIGNED_APK_RUN_ID
@@ -369,6 +357,7 @@ async function main() {
             nativeCutoutInsets,
             initial,
             buildBaseline,
+            selectedCard,
             built,
             undoRestoredState: true,
             backgroundResumeStatePreserved: true,
@@ -386,7 +375,11 @@ async function main() {
     }
 }
 
-main().catch(error => {
-    console.error(error && error.stack || error);
-    process.exitCode = 1;
-});
+module.exports = { exerciseMarket, finishTurn };
+
+if (require.main === module) {
+    main().catch(error => {
+        console.error(error && error.stack || error);
+        process.exitCode = 1;
+    });
+}
