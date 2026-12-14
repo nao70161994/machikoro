@@ -9,18 +9,21 @@ const {
     __rooms,
 } = require('../../server');
 
+const { runTest: runSharedTest } = require('./test-utils');
+
+function clearRooms() {
+    for (const roomId of Object.keys(__rooms)) delete __rooms[roomId];
+}
+
 function runTest(name, fn) {
-    try {
-        for (const roomId of Object.keys(__rooms)) delete __rooms[roomId];
-        fn();
-        console.log(`テスト成功: ${name}`);
-    } catch (error) {
-        console.error(`テスト失敗: ${name}`);
-        console.error(error.stack);
-        process.exitCode = 1;
-    } finally {
-        for (const roomId of Object.keys(__rooms)) delete __rooms[roomId];
-    }
+    return runSharedTest(name, async () => {
+        clearRooms();
+        try {
+            await fn();
+        } finally {
+            clearRooms();
+        }
+    });
 }
 
 function makeRoom() {

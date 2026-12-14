@@ -5,16 +5,7 @@ const {
     createHostlessRestoreRuntime,
 } = require('../server/hostlessRestoreRuntime');
 const OnlineHostlessRestoreState = require('../js/onlineHostlessRestoreState');
-
-function runTest(name, fn) {
-    try {
-        fn();
-        console.log(`テスト成功: ${name}`);
-    } catch (error) {
-        console.error(`テスト失敗: ${name}`);
-        throw error;
-    }
-}
+const { runTest } = require('./helpers/test-utils');
 
 function socket(id) {
     const handlers = {};

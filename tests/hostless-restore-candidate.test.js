@@ -10,16 +10,7 @@ const {
     nextConfirmationPlayerIndex,
     candidateCollectionExpired,
 } = require('../server/hostlessRestoreCandidate');
-
-function runTest(name, fn) {
-    try {
-        fn();
-        console.log(`テスト成功: ${name}`);
-    } catch (error) {
-        console.error(`テスト失敗: ${name}`);
-        throw error;
-    }
-}
+const { runTest } = require('./helpers/test-utils');
 
 function candidate(playerIndex, overrides = {}) {
     return Object.assign({
