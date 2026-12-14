@@ -70,8 +70,19 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTab
     justify-content: center;
     letter-spacing: 0;
 }
+/* Japanese fallback fonts can measure 17px high at 12px. Borrow one pixel
+   from the lower border to keep the name, illustration and outer size fixed. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-card:has(.cardboard-effect) {
+    padding-bottom: 17px;
+    border-bottom-width: 1px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-effect {
+    height: 17px;
+    padding-inline: 1px;
+}
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTableViewport[data-table-mode="overview"] #cardboardSeats .cardboard-effect::before {
     font-size: 12px;
+    letter-spacing: -.4px;
     font-weight: 800;
 }
 
