@@ -402,6 +402,35 @@ async function expectRevealThenBuild(page, button, key, before) {
     expect(after.shopStock[name]).toBe(before.shopStock[name] - 1);
 }
 
+test('市場の固定見出しは選択カードに覆われず、隠れた詳細は再表示してから開く', async ({ page }) => {
+    await prepare(page, { width: 320, height: 568 });
+    await page.locator('#cardboardPurchaseMarket').click();
+    await page.locator('#cardboardMarketLandmarksTab').click();
+    const info = page.locator('#cardboardMarket .compact-market-landmarks .compact-market-detail').first();
+    await page.keyboard.press('Tab');
+    await info.focus();
+    await info.evaluate(button => {
+        const dialog = button.closest('dialog');
+        const header = dialog.querySelector('.cardboard-market-dialog-header');
+        dialog.scrollTop += button.getBoundingClientRect().top - header.getBoundingClientRect().top - 6;
+    });
+    const header = page.locator('.cardboard-market-dialog-header');
+    const bottom = await header.evaluate(element => element.getBoundingClientRect().bottom);
+    expect(await info.evaluate(button => button.getBoundingClientRect().bottom)).toBeLessThanOrEqual(bottom);
+    await expect(info).toBeFocused();
+    // Playwright click (even trial) scrolls the dialog and reveals the card.
+    expect(await info.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return Boolean(hit?.closest('#cardboardMarketClose'));
+    })).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#cardDetailModal')).toBeHidden();
+    expect(await info.evaluate(button => button.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#cardDetailModal')).toBeVisible();
+});
+
 for (const key of ['Enter', 'Space']) {
     test(`縦に溢れた市場で画面外の建設を防ぎ、押し直すと建設する ${key}`, async ({ page }) => {
         await prepare(page);

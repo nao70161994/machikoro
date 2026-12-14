@@ -104,7 +104,11 @@ const UiCompactMarket = (() => {
         // Use rendered coordinates throughout, including a scaled table or pinch zoom.
         const rect = button.getBoundingClientRect();
         const bounds = shelf.getBoundingClientRect();
-        const panel = shelf.closest('#cardboardMarketDialog, #cardboardTableViewport')?.getBoundingClientRect() || bounds;
+        const container = shelf.closest('#cardboardMarketDialog, #cardboardTableViewport');
+        const panel = container?.getBoundingClientRect() || bounds;
+        const header = container?.id === 'cardboardMarketDialog'
+            ? container.querySelector('.cardboard-market-dialog-header') : null;
+        const panelTop = Math.max(panel.top, header?.getBoundingClientRect().bottom ?? panel.top);
         const screen = globalThis.visualViewport;
         const left = screen?.offsetLeft || 0;
         const top = screen?.offsetTop || 0;
@@ -113,11 +117,11 @@ const UiCompactMarket = (() => {
         const visibleWidth = Math.min(rect.right, bounds.right, panel.right, left + width) -
             Math.max(rect.left, bounds.left, panel.left, left);
         const visibleHeight = Math.min(rect.bottom, bounds.bottom, panel.bottom, top + height) -
-            Math.max(rect.top, bounds.top, panel.top, top);
+            Math.max(rect.top, bounds.top, panelTop, top);
         // Reject a sliver, but allow a button larger than the available viewport.
         return visibleWidth > 0 && visibleHeight > 0 &&
             visibleWidth >= Math.min(rect.width, bounds.width, panel.width, width) / 2 &&
-            visibleHeight >= Math.min(rect.height, bounds.height, panel.height, height) / 2;
+            visibleHeight >= Math.min(rect.height, bounds.height, panel.bottom - panelTop, height) / 2;
     }
 
     function navigateShelf(event, reducedMotion) {
