@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('assert');
 const MainUiEventRuntime = require('../js/mainUiEventRuntime');
+const PwaShell = require('../js/pwaShell');
 const UiEventDelegation = require('../js/uiEventDelegation');
 const UiTabView = require('../js/uiTabView');
 const UiRangeControl = require('../js/uiRangeControl');
@@ -19,18 +20,24 @@ function createHarness() {
     };
     const effects = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) });
     const window = { location: { reload: () => calls.push(['reload']) } };
+    const controller = PwaShell.createInstallController({
+        document,
+        window,
+        ensureCurrentScreenFocus: () => calls.push(['ensureCurrentScreenFocus']),
+    });
+    const pwaEffects = {
+        pwaApplyUpdate: null,
+        shouldKeepPwaUpdateBannerVisible: () => false,
+        setPwaBannerVisible: controller.setBannerVisible,
+        maybeShowPwaInstallBanner: controller.maybeShowInstallBanner,
+    };
     const runtime = MainUiEventRuntime.createRuntime({
         delegation: UiEventDelegation,
         document,
-        ensureCurrentScreenFocus: () => calls.push(['ensureCurrentScreenFocus']),
         formatCpuSpeedLabel: value => `speed:${value}`,
         getWindow: () => window,
         rangeControl: UiRangeControl,
-        resolveEffect: name => name === 'pwaApplyUpdate'
-            ? null
-            : name === 'shouldKeepPwaUpdateBannerVisible'
-                ? () => false
-                : effects[name],
+        resolveEffect: name => Object.hasOwn(pwaEffects, name) ? pwaEffects[name] : effects[name],
         tabView: UiTabView,
     });
     const event = (dataset, extra = {}) => {

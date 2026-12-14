@@ -629,6 +629,25 @@ test('sunsetのPWA更新通知は対局中の画面を覆いすぎず操作可�
     }
 });
 
+test('PWA更新通知への切替とキーボードで閉じた後にタイトルへfocusを戻す', async ({ page }) => {
+    await prepare(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })));
+    const install = page.locator('[data-ui-action="pwaInstallPrompt"]');
+    const dismiss = page.locator('[data-ui-action="hidePwaUpdateBanner"]');
+    const heading = page.locator('#titleHeading');
+    await expect(install).toBeVisible();
+    await install.focus();
+    await expect(install).toBeFocused();
+    await page.evaluate(() => setPwaBannerVisible('pwaUpdateBanner', true));
+    await expect(install).toBeHidden();
+    await expect(dismiss).toBeVisible();
+    await expect(heading).toBeFocused();
+    await dismiss.press('Enter');
+    await expect(dismiss).toBeHidden();
+    await expect(install).toBeVisible();
+    await expect(heading).toBeFocused();
+});
+
 test('install案内はタイトルだけに表示しゲーム操作へ持ち込まない', async ({ page }) => {
     await prepare(page);
     await page.evaluate(() => {
