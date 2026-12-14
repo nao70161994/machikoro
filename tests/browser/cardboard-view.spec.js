@@ -576,6 +576,23 @@ for (const width of [320, 390, 1440]) {
     });
 }
 
+function measureSurfaces(elements) {
+    return elements.map(element => ({
+        background: getComputedStyle(element).backgroundColor,
+        color: getComputedStyle(element).color,
+        contrast: (() => {
+            const luminance = color => {
+                const channel = color.match(/[\d.]+/g).slice(0, 3).map(value => Number(value) / 255)
+                    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+                return channel[0] * 0.2126 + channel[1] * 0.7152 + channel[2] * 0.0722;
+            };
+            const foreground = luminance(getComputedStyle(element).color);
+            const background = luminance(getComputedStyle(element).backgroundColor);
+            return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+        })(),
+    }));
+}
+
 test('にぎわい広場の高コントラストは市場・所有カード・手番を識別できる', async ({ page }) => {
     await prepare(page, { width: 390, height: 844 });
     await expect(page.getByRole('region', { name: '出目と発動結果', includeHidden: true })).toHaveAttribute('aria-live', 'off');
@@ -591,20 +608,7 @@ test('にぎわい広場の高コントラストは市場・所有カード・�
         '#cardboardCenter', '#cardboardRoster .cardboard-roster-seat',
         '#cardboardSeats .cardboard-card', '#cardboardMarket .compact-market-item',
         '#cardboardActionSlot .buttons button',
-    ].join(',')).evaluateAll(elements => elements.map(element => ({
-        background: getComputedStyle(element).backgroundColor,
-        color: getComputedStyle(element).color,
-        contrast: (() => {
-            const luminance = color => {
-                const channel = color.match(/[\d.]+/g).slice(0, 3).map(value => Number(value) / 255)
-                    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-                return channel[0] * 0.2126 + channel[1] * 0.7152 + channel[2] * 0.0722;
-            };
-            const foreground = luminance(getComputedStyle(element).color);
-            const background = luminance(getComputedStyle(element).backgroundColor);
-            return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
-        })(),
-    })));
+    ].join(',')).evaluateAll(measureSurfaces);
     expect(surfaces.length).toBeGreaterThanOrEqual(5);
     expect(surfaces.every(surface => surface.background === 'rgb(0, 0, 0)')).toBe(true);
     expect(Math.min(...surfaces.map(surface => surface.contrast))).toBeGreaterThanOrEqual(7);
@@ -1031,6 +1035,11 @@ test('終盤の購入とUndoはReduced Motionで移動演出を作らない', { 
     await camera(page, 'market');
     await page.locator('#cardboardMarket .compact-market-expand').click();
     await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
+    const undo = page.locator('#cardboardMarketDialog .undo-btn');
+    await expect(undo).toBeVisible();
+    const [surface] = await undo.evaluateAll(measureSurfaces);
+    expect(surface.background).toMatch(/^rgb\(/);
+    expect(surface.contrast).toBeGreaterThanOrEqual(4.5);
     await page.locator('#cardboardMarketClose').click();
     await expect.poll(() => page.evaluate(() => window.__observedBuildCue)).toEqual({
         animation: 'none', outline: 'rgb(23, 102, 189)',
