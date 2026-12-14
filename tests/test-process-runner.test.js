@@ -8,11 +8,20 @@ const {
     runTestFiles,
     scheduleTests,
 } = require('./helpers/test-process-runner');
+const { validateTopics } = require('./helpers/test-suite');
 const { runTest } = require('./helpers/test-utils');
 
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
+
+runTest('テストスイートは分割後の登録漏れと重複、存在しないトピックを拒否する', () => {
+    const check = topics => validateTopics('demo', topics, ['join.js', 'leave.js']);
+    check(['leave', 'join']);
+    assert.throws(() => check(['join']), /unlisted topics leave.js/);
+    assert.throws(() => check(['join', 'join', 'leave']), /duplicate topic join/);
+    assert.throws(() => check(['join', 'leave', 'missing']), /missing or duplicate topic missing/);
+});
 
 runTest('test process runnerはallだけ既定2並列で明示値を検証する', () => {
     assert.strictEqual(resolveTestConcurrency('all', {}), 2);
