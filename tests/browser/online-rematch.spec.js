@@ -5,42 +5,75 @@ const { stubAds } = require('./helpers/title');
 
 test.use({ serviceWorkers: 'block', video: 'off', trace: 'off' });
 
+function launchServer(port = 0) {
+    return fork(require.resolve('./helpers/rematch-server'), [String(port)], {
+        env: { ...process.env, NTFY_TOPIC: '', NODE_ENV: 'test', CANONICAL_STATE_STORE: 'noop' },
+    });
+}
+
+async function compareWithServer(server, room, pages) {
+    const reply = once(server, 'message');
+    server.send(room.trim());
+    const [canonical] = await reply;
+    expect(canonical).toBeTruthy();
+    for (const page of pages) {
+        await expect.poll(() => page.evaluate(() => {
+            const { log, reviewSummary, ...state } = GameSnapshot.serializeGameState(
+                GameRuntimeState.runtime.snapshot().game, SHOP_STOCK);
+            return { state, seq: _onlineActionSequenceController.snapshot() };
+        })).toEqual(canonical);
+    }
+    return canonical;
+}
+
+async function resume(page, port) {
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.locator('[data-ui-action="reconnectOnline"]').click();
+    await expect(page.locator('#gameScreen')).toBeVisible();
+}
+
+async function prepareRoom(browser, pages, port, humanCount, withCpu = false) {
+    const count = humanCount + Number(withCpu);
+    for (let seat = 0; seat < humanCount; seat++) {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+        pages.push(page);
+        await stubAds(page);
+        await page.goto(`http://127.0.0.1:${port}/`);
+        await page.locator('#tabOnline').click();
+        await page.locator('#playerNameInput').fill(`街${seat + 1}`);
+    }
+    const [host] = pages;
+    if (count > 2) {
+        await host.locator('#onlineAdvancedSettings > summary').click();
+        for (let seat = 2; seat < count; seat++) {
+            await host.locator('[data-ui-action="changeOnlineCount"][data-delta="1"]').click();
+        }
+        if (withCpu) await host.locator('[data-ui-change="onlinePlayerType"][data-player-index="2"]').selectOption('normal');
+        await host.locator('#onlineAdvancedSettings > summary').click();
+    }
+    if (!withCpu) await host.evaluate(() => replaceEnabledLandmarkSelection(['駅']));
+    await host.locator('#onlineCreateSubmitButton').click();
+    const room = await host.locator('#onlineWaitingPanel .room-id-display').innerText();
+    const ready = '[data-ui-action="setOnlineLobbyReady"][data-ready="true"]';
+    for (const page of pages.slice(1)) {
+        await page.locator('#onlineTabJoin').click();
+        await page.locator('#roomIdInput').fill(room.trim());
+        await page.locator('#onlineJoinSubmitButton').click();
+        await page.locator(ready).click();
+    }
+    await host.locator(ready).click();
+    return room;
+}
+
 for (const count of [2, 4]) {
     test(`オンライン${count}人戦は提案中だけ断れて再提案後の全員同意で再戦する`, { tag: '@pr-browser' }, async ({ browser }, testInfo) => {
         test.setTimeout(120000);
-        const server = fork(require.resolve('./helpers/rematch-server'), [], {
-            env: { ...process.env, NTFY_TOPIC: '', NODE_ENV: 'test', CANONICAL_STATE_STORE: 'noop' },
-        });
+        let server = launchServer();
         const pages = [];
         try {
             const [port] = await once(server, 'message');
-            for (let seat = 0; seat < count; seat++) {
-                const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-                pages.push(page);
-                await stubAds(page);
-                await page.goto(`http://127.0.0.1:${port}/`);
-                await page.locator('#tabOnline').click();
-                await page.locator('#playerNameInput').fill(`街${seat + 1}`);
-            }
+            const room = await prepareRoom(browser, pages, port, count);
             const [host, guest] = pages;
-            if (count > 2) {
-                await host.locator('#onlineAdvancedSettings > summary').click();
-                for (let seat = 2; seat < count; seat++) {
-                    await host.locator('[data-ui-action="changeOnlineCount"][data-delta="1"]').click();
-                }
-                await host.locator('#onlineAdvancedSettings > summary').click();
-            }
-            await host.evaluate(() => replaceEnabledLandmarkSelection(['駅']));
-            await host.locator('#onlineCreateSubmitButton').click();
-            const room = await host.locator('#onlineWaitingPanel .room-id-display').innerText();
-            const ready = '[data-ui-action="setOnlineLobbyReady"][data-ready="true"]';
-            for (const page of pages.slice(1)) {
-                await page.locator('#onlineTabJoin').click();
-                await page.locator('#roomIdInput').fill(room.trim());
-                await page.locator('#onlineJoinSubmitButton').click();
-                await page.locator(ready).click();
-            }
-            await host.locator(ready).click();
             let active;
             for (const page of pages) {
                 await expect(page.locator('#gameScreen')).toBeVisible();
@@ -48,6 +81,36 @@ for (const count of [2, 4]) {
                     GameRuntimeState.runtime.snapshot().game.currentPlayerIndex)) active = page;
             }
             await active.locator('#btnRoll').click();
+            for (const page of pages) {
+                await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
+            }
+            const assignedSeats = () => Promise.all(pages.map(page => page.evaluate(() => onlineSessionSnapshot().myPlayerIndex)));
+            const originalSeats = await assignedSeats();
+            expect(new Set(originalSeats).size).toBe(count);
+            const rolled = await compareWithServer(server, room, pages);
+            expect(rolled.seq).toBe(1);
+            if (count === 2) {
+                const stopped = once(server, 'exit');
+                server.kill();
+                await stopped;
+                for (const page of pages) await page.goto('about:blank');
+                server = launchServer(port);
+                await once(server, 'message');
+                for (const page of pages) await resume(page, port);
+            } else {
+                await host.goto('about:blank');
+                const hostCount = async clients => (await Promise.all(clients.map(page =>
+                    page.evaluate(() => onlineSessionSnapshot().isRoomHost)))).filter(Boolean).length;
+                await expect.poll(() => hostCount(pages.slice(1))).toBe(1);
+                await resume(host, port);
+                await expect.poll(() => hostCount(pages)).toBe(1);
+                expect(await host.evaluate(() => onlineSessionSnapshot().isRoomHost)).toBe(false);
+            }
+            expect(await compareWithServer(server, room, pages)).toEqual(rolled);
+            expect(await assignedSeats()).toEqual(originalSeats);
+            const market = active.locator('#cardboardMarketDialog');
+            if (!await market.isVisible()) await active.locator('#cardboardPurchaseMarket').click();
+            await expect(market).toBeVisible();
             await active.locator('#cardboardMarketLandmarksTab').click();
             await active.locator('#cardboardMarketDialog [data-action="buildLandmark"][data-landmark-name="駅"]').click();
             if (await active.locator('#confirmModal').isVisible()) await active.locator('#confirmOkBtn').click();
@@ -87,3 +150,35 @@ for (const count of [2, 4]) {
         }
     });
 }
+
+test('オンラインの普通CPUから次の人間に手番が戻り正本と一致する', { tag: '@pr-browser' }, async ({ browser }) => {
+    const server = launchServer();
+    const pages = [];
+    try {
+        const [port] = await once(server, 'message');
+        const room = await prepareRoom(browser, pages, port, 2, true);
+        const owners = new Map();
+        for (const page of pages) {
+            await expect(page.locator('#gameScreen')).toBeVisible();
+            owners.set(await page.evaluate(() => onlineSessionSnapshot().myPlayerIndex), page);
+        }
+        expect(owners.size).toBe(2);
+        const cpu = [0, 1, 2].find(index => !owners.has(index));
+        for (let seat = 0; seat < cpu; seat++) {
+            const actor = owners.get(seat);
+            await actor.locator('#btnRoll').click();
+            await actor.locator('#cardboardMarketClose').click();
+            await actor.locator('#btnSkip').click();
+            await actor.locator('#confirmOkBtn').click();
+        }
+        const next = (cpu + 1) % 3;
+        await expect(owners.get(next).locator('#btnRoll')).toBeEnabled({ timeout: 20000 });
+        const result = await compareWithServer(server, room, pages);
+        expect(result.state.currentPlayerIndex).toBe(next);
+        expect(result.state.turnCount).toBe(cpu + 1);
+        expect(result.state.players).toHaveLength(3);
+    } finally {
+        server.kill();
+        for (const page of pages) await page.close();
+    }
+});
