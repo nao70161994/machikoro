@@ -117,17 +117,22 @@ function buildCoinChangeAnnouncement({
         .join('、');
 }
 
-function buildNextActionGuidance(facts = {}) {
+function buildNextActionGuidance(facts = {}, watching = false) {
     const phases = facts.phases || {};
+    const message = (action, status) => watching ? status : action;
     const labels = new Map([
-        [phases.ROLL, 'サイコロを振ってください'],
-        [phases.SELECT_DICE, '振るサイコロの個数を選んでください'],
-        [phases.REROLL_CONFIRM, '振り直すか、そのまま進むか選んでください'],
-        [phases.HARBOR_CHOICE, '港のボーナスを使うか選んでください'],
-        [phases.PENDING, facts.pendingIT ? 'ITベンチャーの積立を確認してください' : '追加効果の対象を選んでください'],
-        [phases.BUILD, facts.builtThisTurn ? '建設済みです。ターンを終了してください' : '施設を建設するか、ターンを終了してください'],
+        [phases.ROLL, message('サイコロを振ってください', 'サイコロ待ち')],
+        [phases.SELECT_DICE, message('振るサイコロの個数を選んでください', 'サイコロの個数を選択中')],
+        [phases.REROLL_CONFIRM, message('振り直すか、そのまま進むか選んでください', '振り直しを確認中')],
+        [phases.HARBOR_CHOICE, message('港のボーナスを使うか選んでください', '港のボーナスを選択中')],
+        [phases.PENDING, facts.pendingIT
+            ? message('ITベンチャーの積立を確認してください', 'ITベンチャーの積立を確認中')
+            : message('追加効果の対象を選んでください', '追加効果の対象を選択中')],
+        [phases.BUILD, facts.builtThisTurn
+            ? message('建設済みです。ターンを終了してください', '建設済み')
+            : message('施設を建設するか、ターンを終了してください', '建設を検討中')],
     ]);
-    return labels.get(facts.phase) || '画面の操作を選んでください';
+    return labels.get(facts.phase) || message('画面の操作を選んでください', '操作待ち');
 }
 
 function buildConnectionQualityView(facts = {}, now = Date.now()) {
@@ -198,15 +203,12 @@ function buildActivityStatusView(facts = {}) {
     if (!facts.isOnlineGame) {
         return Object.freeze({ visible: false, identity: 'local-human', kind: 'ready', label: '', detail: '', startedAt: 0 });
     }
-    const isOwnOnlineTurn = facts.isOnlineGame && facts.myPlayerIndex === facts.currentPlayerIndex;
-    const isHumanTurn = !facts.isOnlineGame || isOwnOnlineTurn;
-    const waitsForOwnPendingInput = facts.phase === facts.pendingPhase &&
-        (isOwnOnlineTurn || !facts.isOnlineGame);
-    const guidance = buildNextActionGuidance(facts);
-    const actorName = facts.currentName || (facts.isOnlineGame ? '相手' : 'プレイヤー');
-    const label = isHumanTurn
+    const ownTurn = facts.myPlayerIndex === facts.currentPlayerIndex;
+    const waitsForOwnPendingInput = ownTurn && facts.phase === facts.pendingPhase;
+    const guidance = buildNextActionGuidance(facts, !ownTurn);
+    const label = ownTurn
         ? `あなたの操作：${guidance}`
-        : `${actorName}の操作待ち：${guidance}`;
+        : `${facts.currentName || '相手'}の手番・${guidance}`;
     return Object.freeze({
         visible: true,
         identity: 'ready:' + facts.currentPlayerIndex + ':' + facts.phase,

@@ -143,7 +143,7 @@ runTest('ゲーム稼働状況は操作可能・CPU・通信待ちを区別す�
         ...base,
         isOnlineGame: true,
         myPlayerIndex: 1,
-    }).label, 'Aliceの操作待ち：サイコロを振ってください');
+    }).label, 'Aliceの手番・サイコロ待ち');
 });
 
 runTest('ゲーム稼働状況は全フェーズの次操作を具体的に案内する', () => {
@@ -159,7 +159,13 @@ runTest('ゲーム稼働状況は全フェーズの次操作を具体的に案�
         pending: '追加効果の対象を選んでください',
         build: '施設を建設するか、ターンを終了してください',
     };
+    const waiting = {
+        roll: 'サイコロ待ち', selectDice: 'サイコロの個数を選択中',
+        rerollConfirm: '振り直しを確認中', harborChoice: '港のボーナスを選択中',
+        pending: '追加効果の対象を選択中', build: '建設を検討中',
+    };
     for (const [phase, guidance] of Object.entries(expected)) {
+        assert.strictEqual(UiGameStatusView.buildNextActionGuidance({ phase, phases }, true), waiting[phase]);
         assert.strictEqual(UiGameStatusView.buildNextActionGuidance({ phase, phases }), guidance);
         assert.strictEqual(UiGameStatusView.buildActivityStatusView({
             hasGame: true,
@@ -185,7 +191,7 @@ runTest('ゲーム稼働状況は全フェーズの次操作を具体的に案�
         isCpuTurn: false,
         isOnlineGame: true,
         myPlayerIndex: 0,
-    }).label, 'Bobの操作待ち：施設を建設するか、ターンを終了してください');
+    }).label, 'Bobの手番・建設を検討中');
 });
 
 runTest('通信品質は接続・ACK待ち・遅延・再接続を既存状態から分類する', () => {

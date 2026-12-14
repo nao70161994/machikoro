@@ -209,16 +209,16 @@ runTest('main オンラインの案内は建設・取消・IT積立に合わせ�
     online.setSocket({ connected: true });
     for (const index of [0, 1]) {
         online.setCurrentPlayerIndex(index);
-        const prefix = index === 0 ? 'あなたの操作：' : 'Aliceの操作待ち：';
-        for (const [phase, builtThisTurn, pendingIT, expected] of [
-            ['build', false, false, '施設を建設するか、ターンを終了してください'],
-            ['build', true, false, '建設済みです。ターンを終了してください'],
-            ['build', false, false, '施設を建設するか、ターンを終了してください'],
-            ['pending', false, true, 'ITベンチャーの積立を確認してください'],
+        for (const [phase, builtThisTurn, pendingIT, expected, waiting] of [
+            ['build', false, false, '施設を建設するか、ターンを終了してください', '建設を検討中'],
+            ['build', true, false, '建設済みです。ターンを終了してください', '建設済み'],
+            ['build', false, false, '施設を建設するか、ターンを終了してください', '建設を検討中'],
+            ['pending', false, true, 'ITベンチャーの積立を確認してください', 'ITベンチャーの積立を確認中'],
         ]) {
             Object.assign(game, { phase, builtThisTurn, pendingIT });
             rt.__test.updateGameActivityStatus(1000);
-            assert.strictEqual(rt.__test.elements.gameActivityStatusLabel.textContent, prefix + expected);
+            assert.strictEqual(rt.__test.elements.gameActivityStatusLabel.textContent, index === 0
+                ? `あなたの操作：${expected}` : `Aliceの手番・${waiting}`);
         }
     }
 });
