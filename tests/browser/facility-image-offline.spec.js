@@ -91,6 +91,10 @@ test('対局中のSW更新をキーで適用してオフライン再読込後に
             render();
             saveGameState();
         });
+        const handoff = page.locator('#hotseatHandoffButton');
+        await expect(handoff).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(handoff).toBeHidden();
         const before = await snapshot();
         expect(before.turnCount).toBe(1);
         expect(before.currentPlayerIndex).toBe(1);
