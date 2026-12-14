@@ -4,17 +4,23 @@ const AppBackup = (() => {
     const settings = typeof module !== 'undefined' && module.exports
         ? require('./storageSettings')
         : globalThis.StorageSettings;
+    const tournament = typeof module !== 'undefined' && module.exports
+        ? require('./cpuTournament')
+        : globalThis.CpuTournament;
+    const presets = typeof module !== 'undefined' && module.exports
+        ? require('./gameSetupPresets')
+        : globalThis.GameSetupPresets;
     const SCHEMA_VERSION = 1;
     const MAX_TOTAL_CHARS = 2 * 1024 * 1024;
     const ALLOWED_KEYS = Object.freeze([
         'savedGame', 'savedGameV1', 'savedGameHistoryV1',
-        'gameStats', 'cpuTournamentHistoryV1',
+        'gameStats', tournament.HISTORY_KEY,
         ...settings.preferenceKeys,
-        'machikoroSetupPresetsV1',
+        presets.STORAGE_KEY,
     ]);
     const JSON_KEYS = new Set([
         'savedGame', 'savedGameV1', 'savedGameHistoryV1', 'gameStats',
-        'cpuTournamentHistoryV1', 'playerSettings', 'machikoroSetupPresetsV1',
+        tournament.HISTORY_KEY, 'playerSettings', presets.STORAGE_KEY,
     ]);
 
     function isPlainObject(value) {
@@ -40,13 +46,20 @@ const AppBackup = (() => {
 
     // Validate before asking to replace existing data. Game snapshots receive
     // additional rule-level validation in validateImportedBackup.
-    function validRecord(key, value) {
+    function validRecord(key, value, rawLength) {
         if (key === 'playerSettings') return settings.isPlayerSettingsList(value);
-        if (key === 'machikoroSetupPresetsV1') {
-            return Array.isArray(value) && value.every(preset => isPlainObject(preset) &&
-                (preset.playerSettings === undefined || settings.isPlayerSettingsList(preset.playerSettings)));
+        // Local readers salvage usable entries. A replacement must keep every entry.
+        if (key === presets.STORAGE_KEY) {
+            return rawLength <= presets.MAX_PRESET_CHARS && Array.isArray(value) &&
+                value.length <= presets.MAX_PRESETS && value.every(preset =>
+                    presets.normalizePreset(preset)?.id &&
+                    (preset.playerSettings === undefined || settings.isPlayerSettingsList(preset.playerSettings)));
         }
-        if (key === 'savedGameHistoryV1' || key === 'cpuTournamentHistoryV1') {
+        if (key === tournament.HISTORY_KEY) {
+            return Array.isArray(value) && value.length <= tournament.MAX_HISTORY &&
+                value.every(tournament.validHistoryRecord);
+        }
+        if (key === 'savedGameHistoryV1') {
             return Array.isArray(value) && value.every(isPlainObject);
         }
         return isPlainObject(value);
@@ -66,7 +79,7 @@ const AppBackup = (() => {
             if (total > MAX_TOTAL_CHARS) return null;
             if (JSON_KEYS.has(key)) {
                 try {
-                    if (!validRecord(key, JSON.parse(value))) return null;
+                    if (!validRecord(key, JSON.parse(value), value.length)) return null;
                 } catch (_) { return null; }
             }
             data[key] = value;

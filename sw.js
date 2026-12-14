@@ -2,7 +2,7 @@
  * Service Worker - オフラインキャッシュ
  * バージョンを上げるとキャッシュが更新される
  */
-const CACHE_NAME = 'machikoro-v403';
+const CACHE_NAME = 'machikoro-v404';
 
 const STATIC_ASSETS = [
   '/',
@@ -299,8 +299,8 @@ const STATIC_ASSETS = [
   '/js/pwaShell.js',
   '/js/appShellStartupRuntime.js',
   '/js/appDiagnostics.js',
-  '/js/appBackup.js',
   '/js/gameSetupPresets.js',
+  '/js/appBackup.js',
   '/js/actionUiRegistry.js',
   '/js/appShell.js',
   '/js/localPlayerSettings.js',

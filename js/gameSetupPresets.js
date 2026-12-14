@@ -6,6 +6,7 @@ const GameSetupPresets = (() => {
         : globalThis.StorageSettings;
     const STORAGE_KEY = 'machikoroSetupPresetsV1';
     const MAX_PRESETS = 8;
+    const MAX_PRESET_CHARS = 200000;
     const CPU_DIFFICULTIES = new Set(['weak', 'normal', 'strong', 'expert', 'rl']);
 
     function safeName(value) {
@@ -53,7 +54,7 @@ const GameSetupPresets = (() => {
     }
 
     function parse(raw) {
-        if (typeof raw !== 'string' || raw.length > 200000) return [];
+        if (typeof raw !== 'string' || raw.length > MAX_PRESET_CHARS) return [];
         try {
             const parsed = JSON.parse(raw);
             return Array.isArray(parsed) ? parsed.map(normalizePreset).filter(preset => preset && preset.id)
@@ -90,7 +91,9 @@ const GameSetupPresets = (() => {
         ).join('')}</ul>`;
     }
 
-    return Object.freeze({ MAX_PRESETS, STORAGE_KEY, buildListHtml, normalizePreset, parse, remove, upsert });
+    return Object.freeze({
+        MAX_PRESETS, MAX_PRESET_CHARS, STORAGE_KEY, buildListHtml, normalizePreset, parse, remove, upsert,
+    });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = GameSetupPresets;

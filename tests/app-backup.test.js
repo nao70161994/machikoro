@@ -3,6 +3,8 @@
 const assert = require('assert');
 const AppBackup = require('../js/appBackup');
 const ClientStorage = require('../js/clientStorage');
+const CpuTournament = require('../js/cpuTournament');
+const GameSetupPresets = require('../js/gameSetupPresets');
 const StorageSettings = require('../js/storageSettings');
 const { createStorage, runTest } = require('./helpers/test-utils');
 
@@ -86,16 +88,49 @@ runTest('backupは削除失敗を検出し、先に削除した保存値も復�
     assert.deepStrictEqual(AppBackup.readSnapshot(facade), before);
 });
 
+function assertRejectedBackup(data) {
+    assert.strictEqual(AppBackup.serializeEnvelope({ data }), null);
+    assert.strictEqual(AppBackup.parseEnvelope(JSON.stringify(AppBackup.buildEnvelope({ data }))), null);
+}
+
 runTest('backupは構造不正の設定と履歴を読み書き両方向で拒否する', () => {
     for (const data of [
         { playerSettings: '[{"type":"cpu","difficulty":"rl","rlModelId":{}}]' },
         { playerSettings: '[null]' }, { playerSettings: '{}' }, { playerSettings: '[[1]]' },
         { playerSettings: '[{"name":{}}]' }, { gameStats: '[]' },
         { cpuTournamentHistoryV1: '[42]' }, { savedGameHistoryV1: '{}' },
-        { machikoroSetupPresetsV1: '[{"playerSettings":[null]}]' },
+        { machikoroSetupPresetsV1: '[{"id":"old","name":"設定","playerSettings":[null]}]' },
     ]) {
-        assert.strictEqual(AppBackup.serializeEnvelope({ data }), null);
-        assert.strictEqual(AppBackup.parseEnvelope(JSON.stringify(AppBackup.buildEnvelope({ data }))), null);
+        assertRejectedBackup(data);
     }
     assert.ok(AppBackup.serializeEnvelope({ data: { playerSettings: '[{},{"type":"cpu"}]' } }));
+});
+
+runTest('大会履歴と旧形式のプリセットは上限まで復元でき、欠落する項目があれば全体を拒否する', () => {
+    const summary = CpuTournament.projectSummary(CpuTournament.createSummary());
+    const history = Array.from({ length: CpuTournament.MAX_HISTORY }, (_, i) =>
+        CpuTournament.historyRecord(summary, i));
+    const presets = Array.from({ length: GameSetupPresets.MAX_PRESETS }, (_, i) =>
+        ({ id: `old-${i}`, name: `設定${i}` }));
+    const data = {
+        cpuTournamentHistoryV1: JSON.stringify(history),
+        machikoroSetupPresetsV1: JSON.stringify(presets).padEnd(GameSetupPresets.MAX_PRESET_CHARS),
+    };
+    const envelope = AppBackup.parseEnvelope(AppBackup.serializeEnvelope({ data }));
+    assert.deepStrictEqual(envelope.data, data);
+    const { localStorage } = createStorage();
+    const storage = ClientStorage.createFacade({ getStorage: () => localStorage });
+    assert.strictEqual(AppBackup.replace(envelope, storage).applied, true);
+    assert.deepStrictEqual(CpuTournament.createHistoryRepository({ storage }).load(), history);
+    const restored = GameSetupPresets.parse(storage.get(GameSetupPresets.STORAGE_KEY));
+    assert.deepStrictEqual(restored.map(({ id, name }) => ({ id, name })), presets);
+
+    for (const records of [[{}], [history[0], { ...history[1], rankings: [] }], [...history, history[0]]]) {
+        assertRejectedBackup({ cpuTournamentHistoryV1: JSON.stringify(records) });
+    }
+    for (const records of [[{}], [presets[0], { id: 'old', name: ' ' }],
+        [{ id: 'bad id', name: '設定' }], [...presets, { id: 'extra', name: '追加' }]]) {
+        assertRejectedBackup({ machikoroSetupPresetsV1: JSON.stringify(records) });
+    }
+    assertRejectedBackup({ machikoroSetupPresetsV1: data.machikoroSetupPresetsV1 + ' ' });
 });
