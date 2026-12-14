@@ -190,3 +190,32 @@ runTest('大型施設とランドマークの不足額は小型市場と同じ�
     assert.ok(!renderLandmark(4, false, true).includes('class="card-shortage"'));
     assert.ok(UiCompactMarket.buildLandmarksHtml(options).includes('<span>あと1コイン</span>'));
 });
+
+runTest('市場は拡大縮小後の表示領域で上下左右の見切れを判定し、大きなボタンも操作できる', () => {
+    const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+    const shelf = {
+        scrollWidth: 300, clientWidth: 300,
+        getBoundingClientRect: () => box(50, 50, 150, 100),
+        closest: () => ({ getBoundingClientRect: () => box(25, 25, 200, 100) }),
+    };
+    function activate(rect, repeat = false) {
+        const calls = [];
+        const button = {
+            closest: selector => selector === 'button' ? button : shelf,
+            getBoundingClientRect: () => rect,
+            scrollIntoView: () => calls.push('scroll'),
+        };
+        UiCompactMarket.navigateShelf({
+            key: 'Enter', repeat, target: button, preventDefault: () => calls.push('prevent'),
+        });
+        return calls;
+    }
+    for (const rect of [
+        box(10, 60, 40, 40), box(200, 60, 40, 40),
+        box(60, 10, 40, 40), box(60, 150, 40, 40),
+        box(60, 125, 40, 20), box(199, 60, 40, 40),
+    ]) assert.deepStrictEqual(activate(rect), ['prevent', 'scroll']);
+    assert.deepStrictEqual(activate(box(60, 60, 40, 40), true), ['prevent']);
+    assert.deepStrictEqual(activate(box(60, 60, 40, 40)), []);
+    assert.deepStrictEqual(activate(box(0, 0, 350, 250)), []);
+});

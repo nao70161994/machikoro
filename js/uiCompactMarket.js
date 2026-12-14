@@ -99,23 +99,45 @@ const UiCompactMarket = (() => {
         const contextDescription = `在庫のある施設${total}種のうち${listing.count}種を一覧に表示。売切れ・対象外の施設とランドマークは含みません`;
         return `<section class="compact-market" aria-label="中央市場"><header class="compact-market-header"><h2>中央市場</h2><button type="button" class="compact-market-expand" data-action="expandMarket" aria-controls="cardboardMarketDialog" aria-haspopup="dialog" aria-expanded="false" aria-label="中央市場を大きく表示">市場</button>${options.undoBtn || ''}</header>${options.marketStatusHtml || ''}<details class="compact-market-filter-disclosure"><summary title="${options.escapeHtml(contextDescription)}" aria-label="絞込：${options.escapeHtml(context)}。${options.escapeHtml(contextDescription)}">絞込：${options.escapeHtml(context)}</summary><nav class="compact-market-filters" aria-label="施設の絞り込み">${filter}</nav></details><div class="compact-market-browse-guidance"${note ? '' : ' hidden'}>${note}</div><div class="compact-market-facilities" role="region" aria-label="中央市場の施設一覧" tabindex="0">${listing.html}</div><details class="compact-market-goal-disclosure"><summary>ランドマーク</summary><section class="compact-market-goals" aria-label="自分のランドマーク建設"><h3>ランドマーク</h3><div class="compact-market-landmarks">${buildLandmarksHtml(options)}</div></section></details></section>`;
     }
+
+    function canSeeMarketButton(button, shelf) {
+        // Use rendered coordinates throughout, including a scaled table or pinch zoom.
+        const rect = button.getBoundingClientRect();
+        const bounds = shelf.getBoundingClientRect();
+        const panel = shelf.closest('#cardboardMarketDialog, #cardboardTableViewport')?.getBoundingClientRect() || bounds;
+        const screen = globalThis.visualViewport;
+        const left = screen?.offsetLeft || 0;
+        const top = screen?.offsetTop || 0;
+        const width = screen?.width ?? globalThis.innerWidth ?? Infinity;
+        const height = screen?.height ?? globalThis.innerHeight ?? Infinity;
+        const visibleWidth = Math.min(rect.right, bounds.right, panel.right, left + width) -
+            Math.max(rect.left, bounds.left, panel.left, left);
+        const visibleHeight = Math.min(rect.bottom, bounds.bottom, panel.bottom, top + height) -
+            Math.max(rect.top, bounds.top, panel.top, top);
+        // Reject a sliver, but allow a button larger than the available viewport.
+        return visibleWidth > 0 && visibleHeight > 0 &&
+            visibleWidth >= Math.min(rect.width, bounds.width, panel.width, width) / 2 &&
+            visibleHeight >= Math.min(rect.height, bounds.height, panel.height, height) / 2;
+    }
+
     function navigateShelf(event, reducedMotion) {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const source = event.target;
-        const shelf = source.closest?.('.compact-market-facilities');
-        if (!shelf || shelf.scrollWidth <= shelf.clientWidth + 1) return;
+        const shelf = source.closest?.('.compact-market-facilities, .compact-market-landmarks');
+        if (!shelf) return;
         const button = source.closest('button');
         const activate = event.key === 'Enter' || event.key === ' ';
         if (activate && button) {
-            const bounds = shelf.getBoundingClientRect();
-            const rect = button.getBoundingClientRect();
-            if (rect.right <= bounds.left || rect.left >= bounds.right) {
+            if (event.repeat) {
                 event.preventDefault();
-                button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+            } else if (!canSeeMarketButton(button, shelf)) {
+                event.preventDefault();
+                button.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
             }
             return;
         }
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        if (!shelf.matches('.compact-market-facilities') || shelf.scrollWidth <= shelf.clientWidth + 1) return;
         event.preventDefault();
         const direction = event.key === 'ArrowRight' ? 1 : -1;
         if (button) {

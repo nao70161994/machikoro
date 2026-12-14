@@ -384,6 +384,37 @@ test('過去ログを閲覧中は追記後も位置とキーボードフォー�
     expect(Math.abs((await button.boundingBox()).y - top)).toBeLessThan(2);
 });
 
+async function expectRevealThenBuild(page, button, key, before) {
+    const name = await button.getAttribute('data-card-name');
+    await expect(button).toBeFocused();
+    await expect(button).not.toBeInViewport();
+    await page.keyboard.down(key);
+    await expect(button).toBeInViewport();
+    await page.keyboard.down(key); // Auto-repeat after the scroll must not buy the card.
+    await page.keyboard.up(key);
+    await expect(button).toBeFocused();
+    expect(await state(page)).toEqual(before);
+    await expect(page.locator('#cardboardMarketDialog')).toBeVisible();
+
+    await page.keyboard.press(key);
+    const after = await state(page);
+    expect(after.builtThisTurn).toBe(true);
+    expect(after.shopStock[name]).toBe(before.shopStock[name] - 1);
+}
+
+for (const key of ['Enter', 'Space']) {
+    test(`縦に溢れた市場で画面外の建設を防ぎ、押し直すと建設する ${key}`, async ({ page }) => {
+        await prepare(page);
+        await page.locator('#cardboardPurchaseMarket').click();
+        const shelf = page.locator('#cardboardMarketDialog .compact-market-facilities');
+        const before = await state(page);
+        const button = shelf.locator('.compact-market-buy:not(:disabled)').first();
+        await button.focus();
+        await shelf.evaluate(element => { element.scrollTop = element.scrollHeight; });
+        await expectRevealThenBuild(page, button, key, before);
+    });
+}
+
 test('横に溢れた市場で矢印は同種のボタンへ移動し画面外の建設を防ぐ', async ({ page }) => {
     await prepare(page);
     await page.locator('#cardboardPurchaseMarket').click();
@@ -402,9 +433,5 @@ test('横に溢れた市場で矢印は同種のボタンへ移動し画面外�
         await expect(buttons.nth(i)).toBeInViewport();
     }
     await shelf.evaluate(element => { element.scrollLeft = 0; });
-    await expect(buttons.nth(4)).not.toBeInViewport();
-    await page.keyboard.press('Enter');
-    await expect(buttons.nth(4)).toBeInViewport();
-    expect(await state(page)).toEqual(before);
-    await expect(page.locator('#cardboardMarketDialog')).toBeVisible();
+    await expectRevealThenBuild(page, buttons.nth(4), 'Enter', before);
 });
