@@ -264,7 +264,8 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
         await page.evaluate(() => {
             startGameNow(4, Array.from({ length: 4 }, (_, i) => ({ type: 'human', name: '街' + (i + 1) })));
         });
-        const rounds = 8;
+        const rounds = 24;
+        test.setTimeout(rounds * 6000);
         for (let round = 1; round <= rounds; round++) {
             await page.evaluate(() => acceptHotseatHandoff());
             await expect(page.locator('#cardboardSeats > .cardboard-player')).toHaveCount(4);
