@@ -245,6 +245,8 @@ npm run selfplay -- --games 10 --lite expert normal normal normal
 npm run tune-expert -- --games 8 --base-preset default --top 5 expert strong strong normal
 ```
 
+対戦編成は `scripts/expert-profiles.js` で定義します。`crowd` は対戦相手が strong 2席と normal 1席、`allStrong4` は strong 3席です。いずれも4人戦の調整値を使います。以前の `tune-expert` と `train-expert-crowd` で `allStrong4` を指定した記録には、末席が normal の結果が混じるため、比較する場合は編成を確認して再計測してください。
+
 人数別プロファイルでの探索:
 
 ```bash
@@ -257,7 +259,7 @@ npm run tune-expert -- --games 8 --profiles duel,crowd --top 3
 npm run tune-expert -- --games 8 --profiles duel,crowd --top 1 --propose-preset hybridDefault
 ```
 
-人数別の専用プリセット断片も同時に出力:
+`--emit-profile-presets` では人数別の専用プリセットも出力します。4人用の編成はすべて CPU が参照する `crowd` キーに対応するため、1つのマップには4人用の編成を1つだけ指定します。複数編成の勝率比較にはこのオプションを外してください。
 
 ```bash
 npm run tune-expert -- --games 8 --profiles duel,crowd --top 1 --propose-preset hybridDefault --emit-profile-presets

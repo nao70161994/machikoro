@@ -12,6 +12,7 @@ const {
     simulateGame,
     simulateGameLightweight,
     collectBuildDiagnostics,
+    rotatePlayers,
     runSeries,
     SERIES_SEED_POLICIES,
     seriesSeedForGame,
@@ -28,6 +29,15 @@ const {
     printPresetComparison,
     printDifficultyLadder,
 } = require(path.join(__dirname, '..', 'scripts', 'selfplay.js'));
+
+runTest('rotatePlayers は同じ難易度の複数席を含めて順に回し元の配列を保持する', () => {
+    const players = Object.freeze(['expert', 'strong', 'strong', 'normal']);
+    for (let offset = 0; offset <= players.length; offset++) {
+        const lineup = rotatePlayers(players, offset);
+        assert.deepStrictEqual(lineup, players.slice(offset).concat(players.slice(0, offset)));
+        assert.notStrictEqual(lineup, players);
+    }
+});
 
 runTest('最終ステップで決着した試合は通常版・軽量版とも枯渇扱いせず次の評価を続ける', () => {
     const players = ['weak', 'weak'];

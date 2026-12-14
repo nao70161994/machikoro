@@ -34,6 +34,28 @@ runTest('baseProfileTuning は crowdNormal でも crowd の既定 tuning を返�
     assert.strictEqual(typeof tuning.lookaheadWeight, 'number');
 });
 
+runTest('train-expert-crowd は allStrong4 と通常CPUの別名に4人戦の設定を使う', () => {
+    const runtime = loadRuntime();
+    const expected = baseProfileTuning(runtime, 'crowd');
+    for (const [profile, difficulty] of [['allStrong4', 'strong'], ['crowd-normal', 'normal'], ['crowdNormal', 'normal']]) {
+        const args = parseArgs(['--profile', profile, '--rounds', '0', '--games', '0']);
+        const result = trainExpertCrowd(args);
+        assert.strictEqual(result.profile, profile);
+        assert.strictEqual(result.best.profileKey, 'crowd');
+        assert.deepStrictEqual(result.best.tuning, expected);
+        assert.deepStrictEqual(result.players, ['expert', difficulty, difficulty, difficulty]);
+        assert.deepStrictEqual(result.players, result.best.players);
+    }
+});
+
+runTest('train-expert-crowd はプロファイル省略時だけ既定編成を使い明示した誤名を拒否する', () => {
+    assert.strictEqual(parseArgs([]).profile, 'crowdNormal');
+    for (const value of ['allStrong', ' ', undefined]) {
+        assert.throws(() => parseArgs(['--profile', value]), /unknown profile/);
+    }
+    assert.throws(() => evaluateTuning({ profile: 'typo' }), /unknown profile: typo/);
+});
+
 runTest('baseProfileTuning は trio の既定 tuning を返す', () => {
     const runtime = loadRuntime();
     const tuning = baseProfileTuning(runtime, 'trio');

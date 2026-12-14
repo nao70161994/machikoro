@@ -98,6 +98,48 @@ runTest('profilePlayers は既知プロファイルの並びを返す', () => {
     assert.deepStrictEqual(profilePlayers('crowdNormal'), ['expert', 'normal', 'normal', 'normal']);
 });
 
+runTest('調整・対強評価・敗因診断は allStrong4 と crowd を区別し毎回独立した編成を返す', () => {
+    const strong = require('../scripts/eval-expert-vs-strong.js');
+    const losses = require('../scripts/diagnose-expert-losses.js');
+    const profiles = ['duel', 'trio', 'crowd', 'allStrong4'];
+    assert.deepStrictEqual(strong.DEFAULT_PROFILES, profiles);
+    assert.deepStrictEqual(losses.DEFAULT_PROFILES, profiles);
+    for (const players of [profilePlayers, strong.profilePlayers, losses.profilePlayers]) {
+        const lineup = players('allStrong4');
+        assert.deepStrictEqual(lineup, ['expert', 'strong', 'strong', 'strong']);
+        lineup.pop();
+        assert.strictEqual(players('allStrong4').length, 4);
+        assert.deepStrictEqual(players('crowd'), ['expert', 'strong', 'strong', 'normal']);
+        assert.throws(() => players('allStrong'), /unknown profile: allStrong/);
+    }
+    for (const players of [strong.profilePlayers, losses.profilePlayers]) {
+        assert.throws(() => players('crowdNormal'), /unknown profile/);
+    }
+});
+
+runTest('tune-expert は別名・前後の空白を扱い、誤名・空欄を既定の4人戦に置換しない', () => {
+    const args = parseArgs(['--profiles', 'allStrong4, crowd-normal ']);
+    assert.deepStrictEqual(args.profiles, ['allStrong4', 'crowd-normal']);
+    assert.deepStrictEqual(profilePlayers('crowd-normal'), profilePlayers('crowdNormal'));
+    for (const value of ['crowd,typo', 'duel,,crowd', ' ', undefined]) {
+        assert.throws(() => parseArgs(['--profiles', value]), /unknown profile/);
+    }
+    assert.throws(() => tuneExpertProfiles({ profiles: ['typo'] }), /unknown profile: typo/);
+    withFakeRunSeries(() => {
+        const results = tuneExpertProfiles(args);
+        assert.deepStrictEqual(results[0].result.players, ['expert', 'strong', 'strong', 'strong']);
+        assert.deepStrictEqual(results[1].result.players, ['expert', 'normal', 'normal', 'normal']);
+    });
+});
+
+runTest('tuneExpert の既定編成は CLI・評価時の席数・結果表示で一致する', () => {
+    withFakeRunSeries(() => {
+        const result = tuneExpert({ games: 1 });
+        assert.deepStrictEqual(result.players, parseArgs([]).players);
+        assert.strictEqual(result.top[0].seatWins.length, result.players.length);
+    });
+});
+
 runTest('tuneExpert は候補を勝率順に返す', () => {
     withFakeRunSeries(() => {
         const result = tuneExpert({
@@ -243,6 +285,20 @@ runTest('formatProfilePresetMap は人数別 tuning のマップ文字列を返�
     ]);
     assert.ok(output.includes('duel: {"lookaheadWeight":0.77}'));
     assert.ok(output.includes('crowd: {"lateProgressBonus":9.2}'));
+});
+
+runTest('4人戦の提案はCPUが使うcrowdへ出力し重複時の上書きを防ぐ', () => {
+    const vm = require('node:vm');
+    const proposal = { tuning: { lateProgressBonus: 7 } };
+    for (const profile of ['crowdNormal', 'crowd-normal', 'allStrong4']) {
+        const map = formatProfilePresetMap([{ profile, proposal }]);
+        const preset = formatPresetObject('trial_' + profile, proposal.tuning);
+        assert.strictEqual(vm.runInNewContext('(' + map + ').crowd.lateProgressBonus'), 7);
+        assert.strictEqual(vm.runInNewContext('({' + preset + '})')[`trial_${profile}`].lateProgressBonus, 7);
+        assert.throws(() => formatProfilePresetMap([
+            { profile: 'crowd', proposal }, { profile, proposal },
+        ]), /same CPU tuning: crowd/);
+    }
 });
 
 runTest('enumerateProfileLeaderCombos は上位候補の組み合わせを列挙する', () => {
