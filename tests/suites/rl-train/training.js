@@ -530,3 +530,34 @@ runTest('rl encode: schema helper は既存 state dim と draft action schema �
     const result = spawnSync('python3', ['-c', code], { encoding: 'utf8' });
     assert.strictEqual(result.status, 0, result.stderr || result.stdout);
 });
+
+runTest('rl train: 学習・教材とトレースはエージェントと同じ入力次元を検査する', () => {
+    runPython(`
+import numpy as np
+from scripts.rl import curriculum, export_match_trace, train
+from scripts.rl.agent import RLAgent
+from scripts.rl.encode import STATE_DIM, STATE_DIM_4P
+from scripts.rl.game_env import MachikoroEnv
+
+encoders = [stage._encode_for_agent for stage in (train, curriculum, export_match_trace)]
+for dim, count in [(STATE_DIM, 2), (STATE_DIM_4P, 2), (STATE_DIM_4P, 4), (STATE_DIM_4P, 10)]:
+    agent = RLAgent(hidden=8, state_dim=dim)
+    env = MachikoroEnv(player_count=count)
+    expected = agent._encode_env(env)
+    assert expected.shape == (dim,)
+    for encode in encoders:
+        np.testing.assert_array_equal(encode(env, agent), expected)
+for dim, count in [(STATE_DIM, 3), (999, 2)]:
+    agent = RLAgent(hidden=8, state_dim=dim)
+    env = MachikoroEnv(player_count=count)
+    errors = []
+    for encode in [lambda env, a: a._encode_env(env)] + encoders:
+        try:
+            encode(env, agent)
+        except ValueError as error:
+            errors.append(str(error))
+        else:
+            raise AssertionError((dim, count))
+    assert len(set(errors)) == 1 and str(dim) in errors[0]
+`);
+});

@@ -5,6 +5,8 @@ const path = require('path');
 const GameEngine = require('../../../js/gameEngine');
 const {
     sanitizeRestoreActionLogEntry,
+    sanitizeRestoreActionLog,
+    validateActionPayloadForState,
     loadGameRuntime,
     findAcceptedClientAction,
     rememberAcceptedClientAction,
@@ -77,6 +79,21 @@ runTest('sanitizeRestoreActionLogEntry は復元action dataをcanonicalizeする
     }, 'ROOM01', 0);
 
     assert.deepStrictEqual(result.entry.data, { cardName: '麦畑' });
+});
+
+runTest('継承名を操作として扱わずsnapshot以降の混在履歴を安全に拒否する', () => {
+    for (const action of ['toString', '__proto__', 'constructor']) {
+        const entry = { action, data: {}, seq: 2 };
+        assert.deepStrictEqual(sanitizeRestoreActionLogEntry(entry, 'ROOM01', 2), { skip: true });
+        assert.deepStrictEqual(sanitizeRestoreActionLogEntry(entry, 'ROOM01', 0), { invalid: true });
+        assert.strictEqual(sanitizeRestoreActionLog([
+            { action: 'nextTurn', data: {}, seq: 1 }, entry,
+        ], 'ROOM01', null), null);
+        assert.deepStrictEqual(canonicalizeActionData(action, {}), {});
+        assert.strictEqual(validateActionPayloadForState(null, null, null, action, {}), false);
+    }
+    assert.deepStrictEqual(canonicalizeActionData(['buildCard'], { cardName: '麦畑' }), {});
+    assert.strictEqual(validateActionPayloadForState(null, null, null, { toString: 1 }, {}), false);
 });
 
 runTest('canonicalizeActionData は action log に余分なpayload keyを残さない', () => {

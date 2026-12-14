@@ -937,9 +937,7 @@ function _normalizeOnlineRoomId(roomId) {
 }
 
 function _isKnownOnlineGameAction(action) {
-    if (typeof action !== 'string') return false;
-    if (typeof GAME_ACTION_REGISTRY === 'undefined') return true;
-    return !!GAME_ACTION_REGISTRY[action];
+    return globalThis.GameActionContract.isKnownAction(action);
 }
 
 function _onlineRoomStorageKey(key, roomId = onlineSessionSnapshot().myRoomId) {
@@ -1625,20 +1623,6 @@ function _setLastAppliedOnlineActionSeq(seq) {
 
 function _serverOnlineActionSeq(gameStartPayload, stateSnapshot, actionLog) {
     return OnlineRestoreRank.serverActionSeq(gameStartPayload, stateSnapshot, actionLog);
-}
-
-function _isOnlineRestoreRankAction(entry) {
-    const actionRegistry = typeof GAME_ACTION_REGISTRY !== 'undefined'
-        ? GAME_ACTION_REGISTRY
-        : null;
-    return OnlineRestoreRank.isRankAction(entry, actionRegistry);
-}
-
-function _onlineRestoreReplaySeq(stateSnapshot, actionLog) {
-    const actionRegistry = typeof GAME_ACTION_REGISTRY !== 'undefined'
-        ? GAME_ACTION_REGISTRY
-        : null;
-    return OnlineRestoreRank.replaySeq(stateSnapshot, actionLog, actionRegistry);
 }
 
 function _onlineRestoreRank(gameStartPayload, stateSnapshot, actionLog) {

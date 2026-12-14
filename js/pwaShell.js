@@ -114,11 +114,15 @@ const PwaShell = (() => {
                     return;
                 }
             }
+            let hiddenBanner = visible ? null : banner;
+            if (visible && id === 'pwaUpdateBanner') {
+                hiddenBanner = documentRef.getElementById('pwaInstallBanner');
+            }
             const activeElement = documentRef.activeElement;
-            const restoreScreenFocus = !visible && !!(activeElement &&
-                (activeElement === banner || (typeof banner.contains === 'function' &&
-                    banner.contains(activeElement))));
-            banner.style.display = visible ? 'block' : 'none';
+            const restoreScreenFocus = hiddenBanner && activeElement &&
+                (activeElement === hiddenBanner || hiddenBanner.contains?.(activeElement));
+            if (hiddenBanner) hiddenBanner.style.display = 'none';
+            if (visible) banner.style.display = 'block';
             updateBannerBodyState();
             if (restoreScreenFocus && typeof ensureCurrentScreenFocus === 'function') {
                 ensureCurrentScreenFocus();

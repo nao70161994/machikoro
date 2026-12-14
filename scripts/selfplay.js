@@ -1685,6 +1685,7 @@ module.exports = {
     playCpuStep,
     simulateGame,
     simulateGameLightweight,
+    rotatePlayers,
     runSeries,
     SERIES_SEED_POLICIES,
     seriesSeedForGame,

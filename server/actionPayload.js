@@ -13,14 +13,14 @@ function makeActionPayload({ isPlainObject }) {
     }
 
     function canonicalizeActionData(action, data) {
-        if (!isPlainObject(data)) return {};
+        if (!GameActionContract.isKnownAction(action) || !isPlainObject(data)) return {};
         if (action === 'resolveBusiness' && data.skip === true) {
             return { skip: true };
         }
         if (action === 'resolveMover' && Number.isInteger(data.cardIndex)) {
             return { cardIndex: data.cardIndex, targetIndex: data.targetIndex };
         }
-        return pickCanonicalPayloadKeys(data, CANONICAL_ACTION_PAYLOAD_KEYS[action] || []);
+        return pickCanonicalPayloadKeys(data, CANONICAL_ACTION_PAYLOAD_KEYS[action]);
     }
 
     function normalizeClientActionId(clientActionId) {

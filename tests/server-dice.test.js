@@ -17,6 +17,9 @@ runTest('server dice は出目をserver authoritativeにするaction集合を固
     assert.ok(Object.isFrozen(dice.SERVER_AUTHORITATIVE_DICE_ACTIONS));
     assert.strictEqual(dice.isServerAuthoritativeDiceAction('rollDice'), true);
     assert.strictEqual(dice.isServerAuthoritativeDiceAction('nextTurn'), false);
+    for (const action of ['constructor', '__proto__', 'toString', ['rollDice']]) {
+        assert.strictEqual(dice.isServerAuthoritativeDiceAction(action), false);
+    }
 });
 
 runTest('server dice は固定roll列から既存canonical payloadを生成する', () => {

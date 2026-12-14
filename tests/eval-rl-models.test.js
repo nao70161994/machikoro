@@ -197,6 +197,10 @@ runTest('eval-rl-models は run 配下の汎用ファイル名を監査可能な
         'strategy-2p-commercial-engine-seed227-top3'
     );
     assert.strictEqual(modelIdForPath('models/rl_model/portfolio/seed71-top3.browser.json'), 'seed71-top3');
+    for (const rank of [1, 2, 9, 10, 19, 20, 100]) {
+        const file = browserPathForRunLabel('rank-sample', rank);
+        assert.strictEqual(modelIdForPath(file), rank === 1 ? 'rank-sample' : 'rank-sample-top' + rank);
+    }
 });
 
 runTest('eval-rl-models scoreSummaries は strong を重く見る', () => {

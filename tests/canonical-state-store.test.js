@@ -238,3 +238,19 @@ runTest('file canonical store はdurabilityと単一instanceの明示後だけ�
         fs.rmSync(directory, { recursive: true, force: true });
     }
 });
+
+runTest('永続化する承認済み操作は席とIDと任意の連番だけを引き継ぐ', () => {
+    const room = {
+        acceptedClientActions: {
+            first: { playerIndex: 0, clientActionId: 'a', seq: 2, data: { diceCount: 2 } },
+            legacy: { playerIndex: 1, clientActionId: 'a' },
+            invalid: { playerIndex: '0', clientActionId: 'b' },
+        },
+    };
+    const record = buildCanonicalStateRecord('TEST01', room);
+    room.acceptedClientActions.first.seq = 3;
+    assert.deepStrictEqual(record.acceptedClientActions, [
+        { playerIndex: 0, clientActionId: 'a', seq: 2 },
+        { playerIndex: 1, clientActionId: 'a' },
+    ]);
+});

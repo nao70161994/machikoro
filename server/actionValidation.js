@@ -172,9 +172,9 @@ function makeActionValidation({ gameRuntime }) {
 
     // Payload-only validator. Actor authority and phase/action allowance must be checked by the caller.
     function validateActionPayloadForState(room, game, shopStock, action, data, options = {}) {
+        if (!GameActionContract.validateCanonicalPayload(action, data, { allowLegacy: true })) return false;
         const validator = ACTION_PAYLOAD_VALIDATORS[action];
-        return GameActionContract.validateCanonicalPayload(action, data, { allowLegacy: true }) &&
-            typeof validator === 'function'
+        return typeof validator === 'function'
             ? validator(room, game, shopStock, data, options)
             : false;
     }

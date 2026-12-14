@@ -78,6 +78,11 @@ function createRuntime(options = {}) {
         navigator: { serviceWorker },
         window: windowRef,
     });
+    context.setPwaBannerVisible = context.PwaShell.createInstallController({
+        document: context.document,
+        window: windowRef,
+        ensureCurrentScreenFocus: options.ensureCurrentScreenFocus,
+    }).setBannerVisible;
     windowRef.window = windowRef;
     windowRef.location = context.location;
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/onlineRuntimeState.js'), 'utf8'), context);
@@ -248,10 +253,93 @@ runTest('待機室・参加要求・再接続中はタイトルでも更新を�
     }
 });
 
+async function detectVersionMismatch(runtime) {
+    runtime.context.fetch = async () => ({ ok: true, json: async () => ({ hash: 'new-version' }) });
+    assert.strictEqual(await runtime.context.window.__machikoroCheckVersionMismatch(), true);
+}
+
+runTest('版不一致でinstall案内から更新へ切替時に隠れたfocusだけを画面へ戻す', async () => {
+    for (const focusedInside of [true, false]) {
+        let restored = 0;
+        const runtime = createRuntime({ inGame: false, ensureCurrentScreenFocus: () => restored++ });
+        const { context, elements } = runtime;
+        context.setPwaBannerVisible('pwaInstallBanner', true);
+        const installButton = makeElement();
+        elements.pwaInstallBanner.contains = element => element === installButton;
+        context.document.activeElement = focusedInside ? installButton : makeElement();
+        await detectVersionMismatch(runtime);
+        assert.strictEqual(elements.pwaInstallBanner.style.display, 'none');
+        assert.strictEqual(elements.pwaUpdateBanner.style.display, 'block');
+        assert.ok(context.document.body.classList.contains('pwa-banner-open'));
+        assert.strictEqual(restored, focusedInside ? 1 : 0);
+    }
+});
+
+runTest('版不一致では自アプリのcacheとルートの専用SW登録だけを削除する', async () => {
+    const own = { scriptURL: 'https://example.test/sw.js' };
+    const other = { scriptURL: 'https://example.test/other.js' };
+    for (const [workers, shouldRemove] of [
+        [{ active: own }, true],
+        [{ waiting: own, installing: own }, true],
+        [{ active: own, waiting: other }, false],
+        [{ active: other }, false],
+        [{}, false],
+    ]) {
+        const runtime = createRuntime({ inGame: false });
+        const removed = [];
+        runtime.context.caches = {
+            keys: async () => ['foreign-cache', 'machikoro-v1'],
+            delete: async name => removed.push(name),
+        };
+        runtime.context.navigator.serviceWorker.getRegistrations = async () => [
+            { scope: 'https://example.test/sub/', active: own, unregister: () => removed.push('sub') },
+            { scope: 'https://example.test/', ...workers, unregister: () => removed.push('root') },
+        ];
+        await detectVersionMismatch(runtime);
+        runtime.applyUpdate();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepStrictEqual(removed.sort(), shouldRemove ? ['machikoro-v1', 'root'] : ['machikoro-v1']);
+        assert.strictEqual(runtime.reloadCount(), 1);
+    }
+});
+
+runTest('版不一致でcacheやSW操作が同期例外や拒否でも他の削除を試みて接続を再判定する', async () => {
+    for (const failAt of ['keys', 'getRegistrations', 'delete', 'unregister']) {
+        const runtime = createRuntime({ inGame: false });
+        const calls = [];
+        function attempt(method, result) {
+            calls.push(method);
+            if (method !== failAt) return Promise.resolve(result);
+            if (method === 'unregister') return Promise.reject(new Error(method));
+            throw new Error(method);
+        }
+        runtime.context.caches = {
+            keys: () => attempt('keys', ['machikoro-v1', 'machikoro-v2']),
+            delete: () => attempt('delete', true),
+        };
+        runtime.context.navigator.serviceWorker.getRegistrations = () => attempt('getRegistrations', [{
+            scope: 'https://example.test/',
+            active: { scriptURL: 'https://example.test/sw.js' },
+            unregister: () => attempt('unregister', true),
+        }]);
+        await detectVersionMismatch(runtime);
+        runtime.applyUpdate();
+        runtime.setCreatePending(true);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.strictEqual(calls.filter(name => name === 'delete').length, failAt === 'keys' ? 0 : 2);
+        assert.strictEqual(calls.includes('unregister'), failAt !== 'getRegistrations');
+        assert.strictEqual(runtime.reloadCount(), 0);
+        assert.strictEqual(runtime.testApi.snapshot().refreshingByServiceWorker, false);
+        assert.strictEqual(runtime.testApi.snapshot().controllerReloadPending, true);
+        runtime.setCreatePending(false);
+        runtime.testApi.refresh();
+        assert.strictEqual(runtime.reloadCount(), 1);
+    }
+});
+
 runTest('版不一致のキャッシュ更新中に開始した接続要求も再読み込み前に確認する', async () => {
     const runtime = createRuntime({ inGame: false });
-    runtime.context.fetch = async () => ({ ok: true, json: async () => ({ hash: 'new-version' }) });
-    await runtime.context.window.__machikoroCheckVersionMismatch();
+    await detectVersionMismatch(runtime);
     runtime.applyUpdate();
     runtime.setCreatePending(true);
     await new Promise(resolve => setImmediate(resolve));

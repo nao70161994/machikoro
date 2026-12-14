@@ -55,6 +55,10 @@ runTest('_normalizePendingOutboundAction は保存済みpending actionを最小�
     assert.strictEqual(rt._normalizePendingOutboundAction({ action: 'unknownAction', data: {}, roomId: 'ROOM01' }), null);
     assert.strictEqual(rt._isKnownOnlineGameAction('buildCard'), true);
     assert.strictEqual(rt._isKnownOnlineGameAction('unknownAction'), false);
+    for (const action of ['__proto__', 'constructor', 'toString', ['buildCard']]) {
+        assert.strictEqual(rt._isKnownOnlineGameAction(action), false);
+        assert.strictEqual(rt._normalizePendingOutboundAction({ action, data: {}, roomId: 'ROOM01' }), null);
+    }
 
     const normalizeForAssert = value => JSON.parse(JSON.stringify(value));
     assert.deepStrictEqual(normalizeForAssert(rt._normalizePendingOutboundAction({

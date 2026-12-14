@@ -62,6 +62,7 @@ from scripts.rl.js_eval_metrics import (
     _parse_js_eval_lineups, _validate_js_eval_opponents, _score_js_entries,
     validate_ranking_lineups, _format_js_eval_summary, summarize_js_entry,
 )
+from scripts.rl.model_files import MODEL_DIR
 from scripts.rl.network import SchemaVersionError
 from scripts.rl.rewards import (
     _player_asset_value, _landmark_asset_value, _reward_shaping_defaults,
@@ -84,13 +85,6 @@ from scripts.rl.training_metrics import (
     _extract_summary_run_context, _load_summary_excerpt, _write_metrics_summary,
 )
 from scripts.rl.training_options import build_parser, training_configs
-
-
-MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "models", "rl_model"
-)
-os.makedirs(MODEL_DIR, exist_ok=True)
 
 
 # Resolve injectable teachers and environments when each training stage starts.

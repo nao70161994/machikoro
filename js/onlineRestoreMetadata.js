@@ -20,6 +20,14 @@ const OnlineRestoreMetadata = (() => {
             : normalizedBase;
     }
 
+    function replayProgress(stateSnapshot, actionLog, isRankAction) {
+        const snapshotSeq = normalizeCounter(stateSnapshot?.actionSeq);
+        const replayedActionCount = Array.isArray(actionLog)
+            ? actionLog.reduce((count, entry) => isRankAction(entry) ? count + 1 : count, 0)
+            : 0;
+        return { snapshotSeq, replayedActionCount, logSeq: addProgress(snapshotSeq, replayedActionCount) };
+    }
+
     function incrementEpoch(value) {
         return addProgress(value, 1);
     }
@@ -29,6 +37,7 @@ const OnlineRestoreMetadata = (() => {
         isNonnegativeSafeInteger,
         normalizeCounter,
         addProgress,
+        replayProgress,
         incrementEpoch,
     });
 })();

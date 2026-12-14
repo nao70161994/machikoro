@@ -108,6 +108,15 @@ const ACTION_CONTRACT_CANONICAL_PAYLOAD_VARIANTS = Object.freeze(Object.fromEntr
     ACTION_CONTRACT_ENTRIES.map(entry => [entry.action, entry.canonicalPayloadVariants])
 ));
 
+/**
+ * @param {unknown} action
+ * @param {Readonly<Record<string, unknown>> | null} [registry]
+ */
+function isKnownGameAction(action, registry = ACTION_CONTRACT_REGISTRY) {
+    return typeof action === 'string' && !!registry &&
+        Object.prototype.hasOwnProperty.call(registry, action) && !!registry[action];
+}
+
 function isPlainActionData(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
 }
@@ -131,7 +140,7 @@ function isTunaDice(value) {
 }
 
 function hasCanonicalPayloadShape(action, data) {
-    if (!isPlainActionData(data)) return false;
+    if (!isKnownGameAction(action) || !isPlainActionData(data)) return false;
     const variants = ACTION_CONTRACT_CANONICAL_PAYLOAD_VARIANTS[action];
     if (!Array.isArray(variants)) return false;
     const keys = Object.keys(data).sort();
@@ -216,7 +225,7 @@ function actionSchemaVersionOf(value) {
  * @returns {GameActionEnvelope|null}
  */
 function createActionEnvelope(action, data = {}) {
-    if (!ACTION_CONTRACT_BY_ACTION[action] || !data ||
+    if (!isKnownGameAction(action) || !data ||
             typeof data !== 'object' || Array.isArray(data)) return null;
     return { schemaVersion: ACTION_SCHEMA_VERSION, action, data };
 }
@@ -229,7 +238,7 @@ function readActionEnvelope(value) {
     const schemaVersion = actionSchemaVersionOf(value);
     const supportedVersion = schemaVersion === ACTION_SCHEMA_LEGACY_VERSION ||
         schemaVersion === ACTION_SCHEMA_VERSION;
-    if (!supportedVersion || !value || !ACTION_CONTRACT_BY_ACTION[value.action] ||
+    if (!supportedVersion || !value || !isKnownGameAction(value.action) ||
             !value.data || typeof value.data !== 'object' || Array.isArray(value.data)) {
         return { ok: false, schemaVersion, action: null, data: null, legacy: false };
     }
@@ -289,6 +298,7 @@ const GameActionContract = Object.freeze({
     entries: ACTION_CONTRACT_ENTRIES,
     byAction: ACTION_CONTRACT_BY_ACTION,
     registry: ACTION_CONTRACT_REGISTRY,
+    isKnownAction: isKnownGameAction,
     canonicalPayloadKeys: ACTION_CONTRACT_CANONICAL_PAYLOAD_KEYS,
     canonicalPayloadVariants: ACTION_CONTRACT_CANONICAL_PAYLOAD_VARIANTS,
     payloadValueValidators: ACTION_CONTRACT_PAYLOAD_VALUE_VALIDATORS,

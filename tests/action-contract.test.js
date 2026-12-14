@@ -160,3 +160,17 @@ runTest('action schema境界はunknown version/actionとmalformed dataをfail cl
         assert.strictEqual(result.data, null, JSON.stringify(value));
     }
 });
+
+runTest('操作名には文字列の登録キーだけを受け付け、継承名と配列を除外する', () => {
+    for (const action of Object.keys(GameActionContract.registry)) {
+        assert.strictEqual(GameActionContract.isKnownAction(action), true);
+        const envelope = GameActionContract.createActionEnvelope(action);
+        assert.strictEqual(GameActionContract.readActionEnvelope(envelope).ok, true);
+    }
+    for (const action of ['constructor', '__proto__', 'toString', 'unknown', ['nextTurn'], null]) {
+        assert.strictEqual(GameActionContract.isKnownAction(action), false);
+        assert.strictEqual(GameActionContract.createActionEnvelope(action), null);
+        assert.strictEqual(GameActionContract.readActionEnvelope({ action, data: {} }).ok, false);
+        assert.strictEqual(GameActionContract.validateCanonicalPayload(action, {}), false);
+    }
+});

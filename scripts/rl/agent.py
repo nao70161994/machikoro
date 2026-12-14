@@ -2,7 +2,7 @@
 
 import numpy as np
 from .network import PolicyValueNet
-from .encode import encode_state, encode_state_v2, STATE_DIM, STATE_DIM_4P
+from .encode import encode_for_agent, STATE_DIM
 from .game_env import NUM_ACTIONS, ACT_BC_BASE, ACT_BC_SIZE, ACT_PASS
 from .action_selection import (
     business_distribution, business_gradients, gate_probabilities, select_training_action,
@@ -45,16 +45,7 @@ class RLAgent:
         self.rare_pending_loss_weight = 1.0
 
     def _encode_env(self, env) -> np.ndarray:
-        player_count = len(getattr(env, "players", []))
-        if self.state_dim == STATE_DIM_4P:
-            return encode_state_v2(env)
-        if self.state_dim == STATE_DIM:
-            if player_count > 2:
-                raise ValueError(
-                    f"2-player RLAgent state_dim={STATE_DIM} cannot encode {player_count} players"
-                )
-            return encode_state(env)
-        raise ValueError(f"unsupported RLAgent state_dim: {self.state_dim}")
+        return encode_for_agent(env, self)
 
     def select_action(self, env, epsilon: float = 0.0) -> int:
         state = self._encode_env(env)

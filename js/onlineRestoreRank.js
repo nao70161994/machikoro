@@ -1,6 +1,11 @@
 'use strict';
 
-const onlineRankRestoreMetadata = /** @type {any} */ (globalThis).OnlineRestoreMetadata;
+const onlineRankRestoreMetadata = typeof module !== 'undefined' && module.exports
+    ? require('./onlineRestoreMetadata')
+    : /** @type {any} */ (globalThis).OnlineRestoreMetadata;
+const onlineRankActionContract = typeof module !== 'undefined' && module.exports
+    ? require('./actionContract')
+    : globalThis.GameActionContract;
 
 const LOCAL_HOST_RESTORE_OFFER_REASONS = Object.freeze({
     NOT_ORIGINAL_HOST_BUNDLE: 'not-original-host-bundle',
@@ -86,18 +91,13 @@ const OnlineRestoreRank = Object.freeze({
     },
 
     isRankAction(entry, actionRegistry) {
-        return !!(entry &&
-            typeof entry.action === 'string' &&
-            actionRegistry &&
-            actionRegistry[entry.action]);
+        return !!actionRegistry && onlineRankActionContract.isKnownAction(entry?.action, actionRegistry);
     },
 
     replaySeq(stateSnapshot, actionLog, actionRegistry) {
-        const snapshotSeq = onlineRankRestoreMetadata.normalizeCounter(stateSnapshot?.actionSeq);
-        const replayedActionCount = Array.isArray(actionLog)
-            ? actionLog.filter(entry => OnlineRestoreRank.isRankAction(entry, actionRegistry)).length
-            : 0;
-        return onlineRankRestoreMetadata.addProgress(snapshotSeq, replayedActionCount);
+        return onlineRankRestoreMetadata.replayProgress(
+            stateSnapshot, actionLog, entry => OnlineRestoreRank.isRankAction(entry, actionRegistry)
+        ).logSeq;
     },
 
     build(gameStartPayload, stateSnapshot, actionLog, actionRegistry) {

@@ -621,3 +621,30 @@ with tempfile.TemporaryDirectory() as directory:
     assert cp._ranked_checkpoint_source(path) == path
 `);
 });
+
+runTest('rl train: numpy書き込み中断で直前の重みを置換せず仮ファイルも残さない', () => {
+    runPython(`
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from scripts.rl.agent import RLAgent
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "new" / "model"
+    agent = RLAgent(hidden=8)
+    agent.save(str(path))
+    original = path.with_suffix(".npz").read_bytes()
+    def interrupt(stream, **values):
+        stream.write(b"partial")
+        raise OSError("interrupted")
+    with patch("scripts.rl.network.np.savez", interrupt):
+        try:
+            agent.save(str(path))
+        except OSError as error:
+            assert str(error) == "interrupted"
+        else:
+            raise AssertionError("save should fail")
+    assert list(path.parent.iterdir()) == [path.with_suffix(".npz")]
+    assert path.with_suffix(".npz").read_bytes() == original
+`);
+});

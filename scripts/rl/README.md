@@ -13,6 +13,8 @@ Termuxでの開発・学習は `python3 -m pip install -r scripts/rl/requirement
 - `train.py` は学習ループ、`js_eval_metrics.py` はJS CPU対戦のログ、CSV、候補選択で共通の集計を担当します。
 - `heuristic.py` はJS oracleとPython代替方策を切り替えます。代替方策の建設選択と購入評価は `heuristic_build.py` にまとめています。
 
+学習・教材・評価・トレースは `encode_for_agent` で同じ入力次元を使う。145次元のモデルは2人戦専用で、353次元のモデルは混合学習で2人戦にも使える。未対応の次元や人数の不一致は推論前にエラーとする。モデルの出力先は実際の保存時に作成する。
+
 ## ゴール監査
 
 改善ゴールの要件と証拠パスは、リポジトリ直下の
@@ -29,6 +31,7 @@ Termuxでの開発・学習は `python3 -m pip install -r scripts/rl/requirement
 | `cards.py` | カード・ランドマーク定義（基本 + プラス + シャープ、計 38 枚） |
 | `game_env.py` | 学習用ゲームエンジン（2〜10人、全フェーズ・全カード効果実装） |
 | `encode.py` | 局面ベクトル化・行動マスク生成 |
+| `model_files.py` | 保存先の作成と一時ファイルを使った単一ファイルの置換 |
 | `network.py` | numpy 製 MLP（Layer + PolicyValueNet） |
 | `agent.py` | GAE Actor-Critic エージェント |
 | `train.py` | 学習、評価、保存の進行管理、従来の呼び出し口 |

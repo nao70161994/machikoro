@@ -3,14 +3,13 @@
 
 import argparse
 import json
-import os
 import random
 
 import numpy as np
 
 from .agent import RLAgent
 from .cards import CARD_NAMES, LANDMARK_ORDER, NUM_CARDS
-from .encode import STATE_DIM_4P, action_mask, encode_state, encode_state_v2
+from .encode import action_mask, encode_for_agent as _encode_for_agent
 from .export_debug_fixture import PENDING_ACTION_BY_FIELD
 from .js_cpu_oracle import env_to_js_state
 from .game_env import (
@@ -64,12 +63,6 @@ def _infer_state_dim(model_path):
     checkpoint_path = _normalize_model_path(model_path) + ".npz"
     with np.load(checkpoint_path) as data:
         return int(data["shared_0_W"].shape[0])
-
-
-def _encode_for_agent(env, agent):
-    if getattr(agent, "state_dim", 145) == STATE_DIM_4P:
-        return encode_state_v2(env)
-    return encode_state(env)
 
 
 def _action_label(action):

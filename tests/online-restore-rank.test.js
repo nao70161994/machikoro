@@ -1,5 +1,5 @@
 const assert = require('assert');
-global.OnlineRestoreMetadata = require('../js/onlineRestoreMetadata');
+const GameActionContract = require('../js/actionContract');
 const { OnlineRestoreRank } = require('../js/onlineRestoreRank');
 const { runTest } = require('./helpers/test-utils');
 
@@ -29,6 +29,30 @@ runTest('online restore rank は既知actionだけをsnapshot進捗へ加算す�
     assert.strictEqual(OnlineRestoreRank.isRankAction(actionLog[1], ACTIONS), false);
     assert.strictEqual(OnlineRestoreRank.isRankAction(actionLog[0], null), false);
     assert.strictEqual(OnlineRestoreRank.replaySeq({ actionSeq: 7 }, actionLog, ACTIONS), 9);
+});
+
+runTest('復元順位はサーバーとクライアントで操作定義の所有キーだけを数える', () => {
+    const { restorePayloadRankDetails, canReplaceRestoredRoom } = require('../server/restoreRank');
+    const start = { hostPlayerIndex: 0, hostEpoch: 1, actionSeq: 999 };
+    const snapshot = { actionSeq: 5 };
+    const room = { restored: true, hostPlayerIndex: 0, gameStartPayload: start, stateSnapshot: snapshot };
+    const invalid = ['unknown', 'toString', 'constructor', '__proto__', ['rollDice']].map(action => ({ action }));
+    const known = Object.keys(GameActionContract.registry).map(action => ({ action }));
+    for (const actions of [[], known]) {
+        const log = [...invalid, ...actions];
+        const server = restorePayloadRankDetails(start, snapshot, log);
+        const client = OnlineRestoreRank.build(start, snapshot, log, GameActionContract.registry);
+        assert.strictEqual(server.replayedActionCount, actions.length);
+        assert.strictEqual(server.actionSeq, 5 + actions.length);
+        assert.strictEqual(client.actionSeq, server.actionSeq);
+        assert.strictEqual(canReplaceRestoredRoom(room, 0, start, snapshot, log), actions.length > 0);
+    }
+    const custom = Object.assign(Object.create(ACTIONS), { customAction: {} });
+    assert.strictEqual(OnlineRestoreRank.replaySeq(snapshot, [
+        { action: 'rollDice' }, { action: 'customAction' },
+    ], custom), 6);
+    assert.strictEqual(OnlineRestoreRank.isRankAction({ action: 'rollDice' }, custom), false);
+    assert.strictEqual(OnlineRestoreRank.isRankAction({ action: 'customAction' }, custom), true);
 });
 
 runTest('online restore rank はhostEpochとreplay可能進捗だけで順位を作る', () => {

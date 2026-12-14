@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { spawn } = require('child_process');
 const path = require('path');
+const twa = require('../../scripts/twa-emulator-smoke');
 
 const MOBILE_CONTEXT = Object.freeze({
     viewport: { width: 390, height: 844 },
@@ -564,6 +565,16 @@ test('320pxから480pxで開始CTAが設定やfocusを隠さずPWAの上に届�
     await expectCtaDoesNotObscure('#onlineCreateSubmitButton', '#onlineCpuSpeed', 390, 500, 'static');
 });
 
+test('TWAのクイック対戦で市場の建設と取り消しを経て次の手番に戻れる', async ({ page }) => {
+    await prepare(page);
+    await page.locator('.setup-quick-play').click();
+    const { buildBaseline, selectedCard, built } = await twa.exerciseMarket(page);
+    expect(selectedCard.cost).toBeGreaterThan(0);
+    expect(built.coins).toBe(buildBaseline.coins - selectedCard.cost);
+    await twa.finishTurn(page);
+    await expect(page.locator('#btnRoll')).toBeEnabled();
+});
+
 test('sunsetのPWA更新通知は対局中の画面を覆いすぎず操作可能なまま表示する', async ({ page }, testInfo) => {
     await prepare(page);
     await selectDesignTheme(page, 'sunset');
@@ -627,6 +638,25 @@ test('sunsetのPWA更新通知は対局中の画面を覆いすぎず操作可�
             });
         }
     }
+});
+
+test('PWA更新通知への切替とキーボードで閉じた後にタイトルへfocusを戻す', async ({ page }) => {
+    await prepare(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })));
+    const install = page.locator('[data-ui-action="pwaInstallPrompt"]');
+    const dismiss = page.locator('[data-ui-action="hidePwaUpdateBanner"]');
+    const heading = page.locator('#titleHeading');
+    await expect(install).toBeVisible();
+    await install.focus();
+    await expect(install).toBeFocused();
+    await page.evaluate(() => setPwaBannerVisible('pwaUpdateBanner', true));
+    await expect(install).toBeHidden();
+    await expect(dismiss).toBeVisible();
+    await expect(heading).toBeFocused();
+    await dismiss.press('Enter');
+    await expect(dismiss).toBeHidden();
+    await expect(install).toBeVisible();
+    await expect(heading).toBeFocused();
 });
 
 test('install案内はタイトルだけに表示しゲーム操作へ持ち込まない', async ({ page }) => {

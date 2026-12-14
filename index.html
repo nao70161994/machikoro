@@ -1015,8 +1015,6 @@
           return (_versionMismatchDetected || !!_waitingSW || _controllerReloadPending) && OnlineRuntimeState.hasActiveFlow();
         }
         function _showPwaUpdateBanner(message, options = {}) {
-          const installBanner = document.getElementById('pwaInstallBanner');
-          if (installBanner) installBanner.style.display = 'none';
           const banner = document.getElementById('pwaUpdateBanner');
           const btn = document.getElementById('pwaUpdateBtn');
           const msg = document.getElementById('pwaUpdateMsg');
@@ -1035,8 +1033,7 @@
             btn.disabled = true;
             btn.style.opacity = '0.4';
           }
-          banner.style.display = 'block';
-          if (document.body && document.body.classList) document.body.classList.add('pwa-banner-open');
+          setPwaBannerVisible('pwaUpdateBanner', true);
         }
         function refreshPwaUpdateState() {
           if (_waitingSW) {
@@ -1060,17 +1057,28 @@
           }
           return false;
         }
+        async function _clearAppCaches() {
+          if (typeof caches === 'undefined' || !caches.keys) return;
+          const names = await caches.keys();
+          await Promise.allSettled(names.filter(name => name.startsWith('machikoro-')).map(async name => caches.delete(name)));
+        }
+        async function _unregisterAppWorker() {
+          if (!navigator.serviceWorker?.getRegistrations) return;
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          const scope = new URL('/', location.href).href;
+          const script = new URL('/sw.js', location.href).href;
+          const registration = registrations.find(reg => reg.scope === scope);
+          if (!registration) return;
+          // Keep the registration if another app is taking over this scope.
+          const workers = [registration.installing, registration.waiting, registration.active].filter(Boolean);
+          if (workers.length && workers.every(worker => worker.scriptURL === script)) {
+            await registration.unregister();
+          }
+        }
         function _forceVersionReload() {
           if (refreshingByServiceWorker) return false;
           refreshingByServiceWorker = true;
-          const tasks = [];
-          if (typeof caches !== 'undefined' && caches.keys) {
-            tasks.push(caches.keys().then(keys => Promise.all(keys.filter(key => /^machikoro-/.test(key)).map(key => caches.delete(key)))));
-          }
-          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-            tasks.push(navigator.serviceWorker.getRegistrations().then(registrations => Promise.all(registrations.map(reg => reg.unregister()))));
-          }
-          Promise.allSettled(tasks).finally(() => {
+          Promise.allSettled([_clearAppCaches(), _unregisterAppWorker()]).finally(() => {
             refreshingByServiceWorker = false;
             _reloadAfterUpdate();
           });
