@@ -10835,7 +10835,7 @@ html[data-design="cardboard"] #cardboardControls .plaza-guide-disclosure > summa
 html[data-design="cardboard"] #cardboardControls .plaza-guide-disclosure > summary::before { content: "ガイド"; font-size: 11px; }
 html[data-design="cardboard"] #cardboardControls .plaza-guide-disclosure[open] { position: absolute; top: 48px; right: 0; width: min(320px, calc(100vw - 24px)); max-height: 55dvh; padding: 0 8px 8px; background: #fffdf5; color: var(--cardboard-ink); border-radius: 7px; box-shadow: 0 5px 24px #18344755; overflow: auto; z-index: 7; }
 html[data-design="cardboard"] #cardboardControls .plaza-guide-disclosure[open] :is(.tutorial-title, .tutorial-body) {
-    background-color: inherit;
+    background-color: #fffdf5;
     color: #17394a;
 }
 html[data-design="cardboard"] #cardboardControls .plaza-guide-disclosure[open] .tutorial-title {

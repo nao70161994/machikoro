@@ -2731,6 +2731,7 @@ test('駅のガイドで出目と相手の赤い施設を確認して選択に�
     for (const level of ['beginner', 'advanced']) {
         await page.evaluate(value => onChangeTutorialLevel(value), level);
         if (!await guide.evaluate(element => element.open)) await guide.locator('summary').click();
+        await expect(guide).toHaveJSProperty('open', true);
         await expect(guide).toContainText('相手の赤い施設');
         await expect(guide).toContainText('2〜12');
         for (const highContrast of [false, true]) {
@@ -2738,7 +2739,7 @@ test('駅のガイドで出目と相手の赤い施設を確認して選択に�
             const surfaces = await guide.locator('.tutorial-title, .tutorial-body, .tutorial-tag').evaluateAll(measureSurfaces);
             expect(surfaces.length).toBeGreaterThanOrEqual(4);
             for (const surface of surfaces) {
-                expect(surface.background).not.toBe('rgba(0, 0, 0, 0)');
+                expect(surface.background, JSON.stringify(surface)).not.toBe('rgba(0, 0, 0, 0)');
                 expect(surface.contrast, JSON.stringify(surface)).toBeGreaterThanOrEqual(highContrast ? 7 : 4.5);
             }
             await page.screenshot({ path: testInfo.outputPath(`station-${level}${highContrast ? '-contrast' : ''}.png`), scale: 'css' });
