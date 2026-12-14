@@ -14,7 +14,7 @@ process.on('message', roomId => {
     const mirror = room?.canonicalMirror;
     if (!mirror) return process.send(null);
     const { log, reviewSummary, ...state } = serializeGameState(mirror.game, mirror.shopStock);
-    process.send({ state, seq: room.canonicalMirrorActionSeq });
+    process.send({ state, seq: room.actionSeq });
 });
 server.listen(Number(process.argv[2] || 0), '127.0.0.1', () => process.send(server.address().port));
 process.on('disconnect', () => process.exit(0));

@@ -77,6 +77,7 @@ for (const count of [2, 4]) {
                 await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
             }
             const rolled = await compareWithServer(server, room, pages);
+            expect(rolled.seq).toBe(1);
             if (count === 2) {
                 const stopped = once(server, 'exit');
                 server.kill();
