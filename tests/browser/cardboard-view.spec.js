@@ -419,7 +419,8 @@ test('4人戦の施設発動は全体盤面と補助カード詳細の同じ街�
     await expect(page.locator('#cardboardDiceReceipt .plaza-receipt-player-net[data-seat-label="席4・"]')).toContainText('+1');
     await expect.poll(() => page.evaluate(() => window.coinHighlights)).toContainEqual(['coin-glint', '::before']);
     expect(await page.evaluate(() => window.rolledFacilityArt === document.querySelector('#cardboardSeats [data-player-index="3"] .cardboard-card .cardboard-art svg'))).toBe(true);
-    await page.locator('#cardboardEventDetails').evaluate(element => { element.open = false; });
+    await page.locator('#cardboardEventDetails > summary').click();
+    await expect(page.locator('#cardboardEventDetails')).not.toHaveAttribute('open', '');
     await focusSeat(page, 3);
     await page.screenshot({path:testInfo.outputPath('art-stable-roll.png')});
     await expect(page.locator('#cardboardSeats [data-player-index="3"]')).toContainText('カフェ');
@@ -431,6 +432,27 @@ test('4人戦の施設発動は全体盤面と補助カード詳細の同じ街�
     expect(await page.evaluate(() => window.unchangedFacilityArt === document.querySelector('#cardboardSeats [data-player-index="3"] .cardboard-card .cardboard-art svg'))).toBe(true);
     await expect(activated).toHaveCount(1);
     await expect(page.locator('#cardboardSeats [data-player-index="3"]')).toContainText('カフェ');
+});
+
+test('縦画面で収支を閉じた後に市場が盤面の操作を遮らない', async ({ page }) => {
+    const start = Date.UTC(2026, 0, 1);
+    await page.clock.install({ time: start });
+    await prepare(page, { width: 320, height: 844 }, 4, false);
+    await page.clock.pauseAt(start + 300000);
+    await page.evaluate(() => {
+        GameRuntimeState.runtime.snapshot().game.rollDice(3);
+        render();
+        acceptHotseatHandoff();
+    });
+    await page.locator('#cardboardEventDetails > summary').click();
+    // WebKit touch may return focus to body after closing the disclosure.
+    await page.evaluate(() => document.activeElement.blur());
+    await page.clock.fastForward(1600);
+    await expect(page.locator('#cardboardMarketDialog')).toBeHidden();
+    await focusSeat(page, 3);
+    await expect(page.locator('#cardboardRoster [data-cardboard-player-index="3"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#cardboardPurchaseMarket').click();
+    await expect(page.locator('#cardboardMarketDialog')).toBeVisible();
 });
 
 test('10人の所有カードを保持して全席へカメラを移動できる', async ({ page }, testInfo) => {

@@ -1120,6 +1120,11 @@ const CardBoardField = (() => {
         initialized = true;
         globalThis.matchMedia('(min-width: 601px) and (max-height: 500px)').addEventListener('change', arrangeCompactStatus);
         ensureTable();
+        // Touch and roster redraws can leave focus on body. Respect a board
+        // interaction even when it leaves no focused control or open panel.
+        for (const type of ['pointerdown', 'keydown', 'click']) {
+            node('cardboardBoard').addEventListener(type, cancelPortraitMarket, true);
+        }
         node('cardboardBoard').addEventListener('scroll', event => {
             if (/** @type {HTMLElement} */ (event.target).classList?.contains('compact-market-facilities')) updateMarketOverflow();
         }, true);
