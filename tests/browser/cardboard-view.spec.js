@@ -2733,8 +2733,58 @@ test('駅のガイドで出目と相手の赤い施設を確認して選択に�
         if (!await guide.evaluate(element => element.open)) await guide.locator('summary').click();
         await expect(guide).toContainText('相手の赤い施設');
         await expect(guide).toContainText('2〜12');
-        await page.screenshot({ path: testInfo.outputPath(`station-${level}.png`) });
+        for (const highContrast of [false, true]) {
+            await page.evaluate(enabled => document.body.classList.toggle('accessibility-high-contrast', enabled), highContrast);
+            const surfaces = await guide.locator('.tutorial-title, .tutorial-body, .tutorial-tag').evaluateAll(measureSurfaces);
+            expect(surfaces.length).toBeGreaterThanOrEqual(4);
+            for (const surface of surfaces) {
+                expect(surface.background).not.toBe('rgba(0, 0, 0, 0)');
+                expect(surface.contrast, JSON.stringify(surface)).toBeGreaterThanOrEqual(highContrast ? 7 : 4.5);
+            }
+            await page.screenshot({ path: testInfo.outputPath(`station-${level}${highContrast ? '-contrast' : ''}.png`), scale: 'css' });
+        }
+        await page.evaluate(() => document.body.classList.remove('accessibility-high-contrast'));
         await guide.locator('summary').click();
         await expect(page.locator('#diceChoose button:enabled').first()).toBeInViewport();
     }
 });
+
+for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 },
+    { width: 844, height: 390 }, { width: 1440, height: 936 }]) {
+    test(`勝利まで残り1棟で建設済みの名称と状態を別の行で読める ${viewport.width}px`, { tag: '@pr-card-table' }, async ({ page }, testInfo) => {
+        await prepare(page, viewport);
+        await page.evaluate(() => {
+            const game = GameRuntimeState.runtime.snapshot().game;
+            const names = [...getEnabledLandmarkSelection()];
+            game.players.forEach((player, seat) => {
+                for (const name of names) player.landmarks[name] = name !== (seat ? names[0] : names.at(-1));
+            });
+            render();
+        });
+        await focusSeat(page, 0);
+        const built = page.locator('#cardboardSeats .cardboard-player .cardboard-landmark-built');
+        await expect(built).toHaveCount(20);
+        const result = await built.evaluateAll(tiles => tiles.map(tile => {
+            const label = tile.querySelector('.cardboard-name');
+            const status = tile.querySelector('.cardboard-landmark-status');
+            const top = node => {
+                let y = 0;
+                for (; node; node = node.offsetParent) y += node.offsetTop;
+                return y;
+            };
+            return {
+                name: label.textContent, status: status.textContent,
+                overflow: Math.max(label.scrollHeight - label.clientHeight, label.scrollWidth - label.clientWidth,
+                    top(label) + label.scrollHeight - top(status), top(status) + status.scrollHeight - top(tile) - tile.offsetHeight),
+            };
+        }));
+        expect(new Set(result.map(item => item.name)).size).toBe(6);
+        expect(result.filter(item => item.status !== '建設済' || item.overflow > 1)).toEqual([]);
+        const mall = page.locator('#cardboardSeats [data-player-index="0"] .cardboard-landmark[data-landmark-name="ショッピングモール"]');
+        await mall.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: testInfo.outputPath(`reach-${viewport.width}.png`), scale: 'css' });
+        await mall.press('Enter');
+        await expect(page.locator('#cardDetailModal')).toBeVisible();
+        await expect(page.locator('#cardDetailTitle')).toContainText('ショッピングモール');
+    });
+}
