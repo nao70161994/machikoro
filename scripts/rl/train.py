@@ -38,7 +38,11 @@ from scripts.rl.js_eval_metrics import (
     _parse_js_eval_lineups, _validate_js_eval_opponents, _score_js_entries, validate_ranking_lineups,
     _format_js_eval_summary, summarize_js_entry,
 )
-from scripts.rl.network import SchemaVersionError, softmax
+from scripts.rl.network import SchemaVersionError
+from scripts.rl.action_selection import (
+    _select_action, _greedy_action, select_training_action,
+    business_distribution, business_gradients, gate_probabilities,
+)
 from scripts.rl.cards import (
     NUM_CARDS, CARD_NAMES, CARD_INDEX, CARD_DEF, LANDMARK_ORDER, LANDMARK_COSTS,
     BLUE, GREEN, RED, PURPLE, FISHERY, HARBOR, HARBOR_RED, TUNA, LM_HARBOR,
@@ -53,6 +57,11 @@ from scripts.rl.rewards import (
     _compute_shaped_reward,
     _accrue_interturn_rewards,
     _compute_terminal_reward,
+)
+from scripts.rl.target_selection import (
+    _apply_pending_target_choice, _pending_target_kind,
+    _target_slot_mask, _train_target_imitation_step,
+    masked_probabilities,
 )
 from scripts.rl.export_model import export_checkpoint
 
@@ -85,224 +94,25 @@ def _encode_for_agent(env: MachikoroEnv, agent: RLAgent) -> np.ndarray:
     return encode_state(env)
 
 
-def _pending_target_kind(env: MachikoroEnv):
-    if env.phase != "pending" or len(env.players) <= 2:
-        return None
-    field = env._next_pending_field()
-    if field == "pendingTV":
-        return "tv"
-    if field == "pendingBusiness":
-        return "bc"
-    if field == "pendingMover":
-        return "mover"
-    return None
+def _new_episode():
+    return {
+        "states": [], "actions": [], "masks": [], "values": [], "rewards": [],
+        "target_kinds": [], "target_slots": [], "target_masks": [], "exchanges": [],
+        "log_probs": [],
+    }
 
 
-def _target_slot_mask(env: MachikoroEnv, target_slots: int, kind: str) -> np.ndarray:
-    mask = np.zeros(int(target_slots or 0), dtype=np.float32)
-    slots = env._target_opponent_slots()
-    for slot_index, player_index in enumerate(slots[:len(mask)]):
-        player = env.players[player_index]
-        if kind == "tv":
-            if player.coins > 0:
-                mask[slot_index] = 1.0
-        elif kind == "bc":
-            for name in CARD_NAMES:
-                if CARD_DEF[name].color == "purple":
-                    continue
-                if player.cards.get(name, 0) > 0:
-                    mask[slot_index] = 1.0
-                    break
-        elif kind == "mover":
-            mask[slot_index] = 1.0
-    return mask
-
-
-def _apply_pending_target_choice(env: MachikoroEnv, net, state: np.ndarray, epsilon: float = 0.0, greedy: bool = False):
-    env.set_pending_target_index(None)
-    kind = _pending_target_kind(env)
-    if kind is None:
-        return
-    target_slots = int(getattr(net, "target_slots", 0) or 0)
-    if target_slots <= 0:
-        return
-    target_head = {
-        "tv": getattr(net, "tv_target_head", None),
-        "bc": getattr(net, "bc_target_head", None),
-        "mover": getattr(net, "mover_target_head", None),
-    }.get(kind)
-    if target_head is None:
-        return
-    target_mask = _target_slot_mask(env, target_slots, kind)
-    valid = np.where(target_mask > 0)[0]
-    if len(valid) == 0:
-        return
-    try:
-        target_probs, _, target_logits = net.forward_target_details(state, kind)
-    except (AttributeError, ValueError):
-        return
-    if not greedy and epsilon > 0 and random.random() < epsilon:
-        env.set_pending_target_slot(int(random.choice(valid)))
-        return
-    masked = _normalize_masked_probs(target_probs, target_mask)
-    if greedy:
-        slot_index = _argmax_masked_logits(target_logits, target_mask) if masked.sum() <= 1e-12 else int(np.argmax(masked))
-    else:
-        slot_index = _sample_masked_logits(target_logits, target_mask) if masked.sum() <= 1e-12 else int(np.random.choice(len(masked), p=masked))
-    if slot_index is None:
-        return
-    env.set_pending_target_slot(int(slot_index))
-
-
-def _capture_pending_target(env: MachikoroEnv, net):
-    kind = _pending_target_kind(env)
-    target_slots = int(getattr(net, "target_slots", 0) or 0)
-    if kind is None or target_slots <= 0:
-        return None, None, np.zeros(target_slots, dtype=np.float32)
-    target_mask = _target_slot_mask(env, target_slots, kind)
-    if env.pending_target_index is None:
-        return kind, None, target_mask
-    slots = env._target_opponent_slots()
-    try:
-        slot_index = slots.index(env.pending_target_index)
-    except ValueError:
-        slot_index = None
-    return kind, slot_index, target_mask
-
-
-def _normalize_masked_probs(probs, mask):
-    masked = np.asarray(probs, dtype=np.float64) * np.asarray(mask, dtype=np.float64)
-    total = masked.sum()
-    if total <= 1e-12:
-        valid = np.where(np.asarray(mask) > 0)[0]
-        if len(valid) == 0:
-            return np.zeros_like(masked, dtype=np.float64)
-        normalized = np.zeros_like(masked, dtype=np.float64)
-        normalized[valid] = 1.0 / len(valid)
-        return normalized
-    normalized = masked / total
-    normalized = np.clip(normalized, 0.0, 1.0)
-    final_total = normalized.sum()
-    if final_total <= 1e-12:
-        valid = np.where(np.asarray(mask) > 0)[0]
-        normalized = np.zeros_like(masked, dtype=np.float64)
-        normalized[valid] = 1.0 / max(len(valid), 1)
-        return normalized
-    normalized /= final_total
-    return normalized
-
-
-def _argmax_masked_logits(logits, mask):
-    valid = np.where(np.asarray(mask) > 0)[0]
-    if len(valid) == 0:
-        return None
-    best = valid[0]
-    best_score = float(logits[best])
-    for index in valid[1:]:
-        score = float(logits[index])
-        if score > best_score:
-            best = index
-            best_score = score
-    return int(best)
-
-
-def _sample_masked_logits(logits, mask):
-    valid = np.where(np.asarray(mask) > 0)[0]
-    if len(valid) == 0:
-        return None
-    masked_logits = np.asarray(logits, dtype=np.float64)[valid]
-    masked_logits = masked_logits - np.max(masked_logits)
-    probs = np.exp(masked_logits)
-    total = probs.sum()
-    if total <= 1e-12:
-        return int(valid[0])
-    probs = probs / total
-    return int(np.random.choice(valid, p=probs))
-
-
-def _select_action(net, state, mask, epsilon):
-    """BC フェーズを factored head で処理し、(action, value) を返す"""
-    valid = np.where(mask > 0)[0]
-    bc_available = bool(mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].any())
-
-    if bc_available:
-        gate_enabled = int(getattr(net, "bc_skip_gate_version", 0)) > 0
-        if gate_enabled:
-            policy, bc_give_p, bc_take_p, value, policy_logits, bc_give_logits, bc_take_logits = net.forward_bc_gate_details(state)
-        else:
-            bc_give_p, bc_take_p, value, bc_give_logits, bc_take_logits = net.forward_bc_details(state)
-        if epsilon > 0 and random.random() < epsilon:
-            return int(random.choice(valid)), value
-        bc_joint  = mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].reshape(NUM_CARDS, NUM_CARDS)
-        give_mask = (bc_joint.sum(axis=1) > 0).astype(np.float32)
-        take_mask = (bc_joint.sum(axis=0) > 0).astype(np.float32)
-        give_p = _normalize_masked_probs(bc_give_p, give_mask)
-        take_p = _normalize_masked_probs(bc_take_p, take_mask)
-        if give_p.sum() <= 1e-12:
-            give_idx = _sample_masked_logits(bc_give_logits, give_mask)
-        else:
-            give_idx = int(np.random.choice(NUM_CARDS, p=give_p))
-        if take_p.sum() <= 1e-12:
-            take_idx = _sample_masked_logits(bc_take_logits, take_mask)
-        else:
-            take_idx = int(np.random.choice(NUM_CARDS, p=take_p))
-        action = ACT_BC_BASE + give_idx * NUM_CARDS + take_idx
-        if mask[action] == 0:
-            fallback = _sample_masked_logits(np.zeros_like(mask), mask)
-            action = int(fallback if fallback is not None else random.choice(valid))
-        if gate_enabled and mask[ACT_PASS] > 0:
-            gate_p = softmax(np.asarray([
-                policy_logits[ACT_PASS],
-                policy_logits[action],
-            ], dtype=np.float32))
-            action = ACT_PASS if int(np.random.choice(2, p=gate_p)) == 0 else action
-        return action, value
-    else:
-        policy, value, logits = net.forward_details(state)
-        if epsilon > 0 and random.random() < epsilon:
-            return int(random.choice(valid)), value
-        masked_p = policy * mask
-        s = masked_p.sum()
-        if s < 1e-9:
-            fallback = _sample_masked_logits(logits, mask)
-            return int(fallback if fallback is not None else random.choice(valid)), value
-        masked_p = masked_p / s
-        return int(np.random.choice(NUM_ACTIONS, p=masked_p)), value
-
-
-def _greedy_action(net, state, mask):
-    """greedy 評価用（BC も factored head を使う）"""
-    valid = np.where(mask > 0)[0]
-    bc_available = bool(mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].any())
-
-    if bc_available:
-        gate_enabled = int(getattr(net, "bc_skip_gate_version", 0)) > 0
-        if gate_enabled:
-            _, bc_give_p, bc_take_p, _, policy_logits, bc_give_logits, bc_take_logits = net.forward_bc_gate_details(state)
-        else:
-            bc_give_p, bc_take_p, _, bc_give_logits, bc_take_logits = net.forward_bc_details(state)
-        bc_joint  = mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].reshape(NUM_CARDS, NUM_CARDS)
-        give_mask = (bc_joint.sum(axis=1) > 0).astype(np.float32)
-        take_mask = (bc_joint.sum(axis=0) > 0).astype(np.float32)
-        give_p = _normalize_masked_probs(bc_give_p, give_mask)
-        take_p = _normalize_masked_probs(bc_take_p, take_mask)
-        give_idx = _argmax_masked_logits(bc_give_logits, give_mask) if give_p.sum() <= 1e-12 else int(np.argmax(give_p))
-        take_idx = _argmax_masked_logits(bc_take_logits, take_mask) if take_p.sum() <= 1e-12 else int(np.argmax(take_p))
-        action = ACT_BC_BASE + give_idx * NUM_CARDS + take_idx
-        if mask[action] == 0:
-            fallback = _argmax_masked_logits(np.zeros_like(mask), mask)
-            return int(fallback if fallback is not None else random.choice(valid))
-        if gate_enabled and mask[ACT_PASS] > 0 and policy_logits[ACT_PASS] >= policy_logits[action]:
-            return ACT_PASS
-        return action
-    else:
-        policy, _, logits = net.forward_details(state)
-        masked = policy * mask
-        s = masked.sum()
-        if s < 1e-9:
-            fallback = _argmax_masked_logits(logits, mask)
-            return int(fallback if fallback is not None else random.choice(valid))
-        return int(np.argmax(masked / s))
+def _record_episode_step(episode, state, decision, reward):
+    episode["states"].append(state)
+    episode["actions"].append(decision.action)
+    episode["exchanges"].append(decision.exchange)
+    episode["masks"].append(decision.mask)
+    episode["target_kinds"].append(decision.target_kind)
+    episode["target_slots"].append(decision.target_slot)
+    episode["target_masks"].append(decision.target_mask)
+    episode["values"].append(float(decision.value))
+    episode["log_probs"].append(decision.log_prob)
+    episode["rewards"].append(reward)
 
 
 def play_vs_random(agent: RLAgent, epsilon: float = 0.1,
@@ -321,15 +131,7 @@ def play_vs_random(agent: RLAgent, epsilon: float = 0.1,
     env = MachikoroEnv()
     agent_player = random.randint(0, 1)
 
-    ep_states  = []
-    ep_actions = []
-    ep_masks   = []
-    ep_target_kinds = []
-    ep_target_slots = []
-    ep_target_masks = []
-    ep_values  = []
-    ep_rewards = []
-
+    episode = _new_episode()
     for _ in range(max_steps):
         if env.done:
             break
@@ -337,25 +139,14 @@ def play_vs_random(agent: RLAgent, epsilon: float = 0.1,
         if env.current == agent_player:
             # ── エージェントのターン ──
             state = _encode_for_agent(env, agent)
-            _apply_pending_target_choice(env, agent.net, state, epsilon=epsilon, greedy=False)
-            target_kind, target_slot, target_mask = _capture_pending_target(env, agent.net)
-            mask  = action_mask(env)
-            valid = np.where(mask > 0)[0]
-
-            action, value = _select_action(agent.net, state, mask, epsilon)
+            decision = select_training_action(env, agent.net, state, epsilon)
+            action = decision.action
 
             lm_before = env.players[agent_player].built_lm_count()
             env.step(action)
             lm_after = env.players[agent_player].built_lm_count()
 
-            ep_states.append(state)
-            ep_actions.append(action)
-            ep_masks.append(mask)
-            ep_target_kinds.append(target_kind)
-            ep_target_slots.append(target_slot)
-            ep_target_masks.append(target_mask)
-            ep_values.append(float(value))
-            ep_rewards.append(0.2 * (lm_after - lm_before))
+            _record_episode_step(episode, state, decision, 0.2 * (lm_after - lm_before))
 
         else:
             # ── 相手のターン ──
@@ -368,36 +159,11 @@ def play_vs_random(agent: RLAgent, epsilon: float = 0.1,
             else:
                 env.step(random.choice(env.valid_actions()))
 
-    if not ep_states:
+    if not episode["states"]:
         return {}
 
-    # 終端報酬
-    if env.winner == agent_player:
-        ep_rewards[-1] += 1.0
-    elif env.winner is None:
-        ep_rewards[-1] -= 1.0
-    else:
-        ep_rewards[-1] -= 1.0
-
-    # next_value を計算（GAE 用）
-    # ep_values[i+1] は次にエージェントが行動する局面の価値（収集時に計算済み）
-    # ランダムプレイヤーのターンを挟んでいるが、エージェント視点では「次のステップ」
-    T = len(ep_states)
-    next_values = ep_values[1:] + [0.0]  # 最終ステップは v_next=0
-    dones = [False] * (T - 1) + [True]
-
-    # バッファに積む
-    for i in range(T):
-        agent.states.append(ep_states[i])
-        agent.actions.append(ep_actions[i])
-        agent.masks.append(ep_masks[i])
-        agent.target_kinds.append(ep_target_kinds[i])
-        agent.target_slots.append(ep_target_slots[i])
-        agent.target_masks.append(ep_target_masks[i])
-        agent.values.append(ep_values[i])
-        agent.rewards.append(ep_rewards[i])
-        agent.next_values.append(next_values[i])
-        agent.dones.append(dones[i])
+    episode["rewards"][-1] += 1.0 if env.winner == agent_player else -1.0
+    _append_episode_to_agent(agent, episode)
 
     return {
         "winner": env.winner,
@@ -406,32 +172,22 @@ def play_vs_random(agent: RLAgent, epsilon: float = 0.1,
     }
 
 
-def _append_episode_to_agent(agent: RLAgent, ep_states, ep_actions, ep_masks, ep_values, ep_rewards,
-                             ep_target_kinds=None, ep_target_slots=None, ep_target_masks=None):
-    if not ep_states:
+def _append_episode_to_agent(agent: RLAgent, episode):
+    """Append complete episodes, preserving the bootstrap boundary on replay."""
+    steps = len(episode["states"])
+    if not steps:
         return
-    T = len(ep_states)
-    next_values = ep_values[1:] + [0.0]
-    dones = [False] * (T - 1) + [True]
-    if ep_target_kinds is None:
-        ep_target_kinds = [None] * T
-    if ep_target_slots is None:
-        ep_target_slots = [None] * T
-    if ep_target_masks is None:
-        zero_mask = np.zeros(int(getattr(agent.net, "target_slots", 0) or 0), dtype=np.float32)
-        ep_target_masks = [zero_mask.copy() for _ in range(T)]
-
-    for i in range(T):
-        agent.states.append(ep_states[i])
-        agent.actions.append(ep_actions[i])
-        agent.masks.append(ep_masks[i])
-        agent.target_kinds.append(ep_target_kinds[i])
-        agent.target_slots.append(ep_target_slots[i])
-        agent.target_masks.append(ep_target_masks[i])
-        agent.values.append(ep_values[i])
-        agent.rewards.append(ep_rewards[i])
-        agent.next_values.append(next_values[i])
-        agent.dones.append(dones[i])
+    for field in ("states", "actions", "masks", "values", "rewards"):
+        getattr(agent, field).extend(episode[field])
+    for field in ("target_kinds", "target_slots", "exchanges", "log_probs"):
+        getattr(agent, field).extend(episode.get(field, [None] * steps))
+    if "target_masks" in episode:
+        agent.target_masks.extend(episode["target_masks"])
+    else:
+        slots = int(getattr(agent.net, "target_slots", 0) or 0)
+        agent.target_masks.extend(np.zeros(slots, dtype=np.float32) for _ in range(steps))
+    agent.next_values.extend(episode["values"][1:] + [0.0])
+    agent.dones.extend([False] * (steps - 1) + [True])
 
 
 def _replay_losing_episode(agent: RLAgent, episodes, winner, probability: float,
@@ -448,12 +204,7 @@ def _replay_losing_episode(agent: RLAgent, episodes, winner, probability: float,
     if draw >= probability:
         return {"episodes": 0, "steps": 0}
     episode = random.choice(candidates) if len(candidates) > 1 else candidates[0]
-    _append_episode_to_agent(
-        agent,
-        episode["states"], episode["actions"], episode["masks"], episode["values"],
-        episode["rewards"], episode.get("target_kinds"), episode.get("target_slots"),
-        episode.get("target_masks"),
-    )
+    _append_episode_to_agent(agent, episode)
     return {"episodes": 1, "steps": len(episode["states"])}
 
 
@@ -568,14 +319,7 @@ def play_training_game(agent: RLAgent, epsilon: float = 0.1, opponent=None, max_
         )
 
     if both_sides:
-        episodes = [
-            {
-                "states": [], "actions": [], "masks": [],
-                "target_kinds": [], "target_slots": [], "target_masks": [],
-                "values": [], "rewards": []
-            }
-            for _ in env.players
-        ]
+        episodes = [_new_episode() for _ in env.players]
         for step_i in range(max_steps):
             maybe_print_debug_step(step_i)
             if env.done:
@@ -583,22 +327,14 @@ def play_training_game(agent: RLAgent, epsilon: float = 0.1, opponent=None, max_
 
             player = env.current
             state = _encode_for_agent(env, agent)
-            _apply_pending_target_choice(env, agent.net, state, epsilon=epsilon, greedy=False)
-            target_kind, target_slot, target_mask = _capture_pending_target(env, agent.net)
-            mask = action_mask(env)
-            action, value = _select_action(agent.net, state, mask, epsilon)
+            decision = select_training_action(env, agent.net, state, epsilon)
+            action = decision.action
 
             before_env = copy.deepcopy(env)
             env.step(action)
 
-            episodes[player]["states"].append(state)
-            episodes[player]["actions"].append(action)
-            episodes[player]["masks"].append(mask)
-            episodes[player]["target_kinds"].append(target_kind)
-            episodes[player]["target_slots"].append(target_slot)
-            episodes[player]["target_masks"].append(target_mask)
-            episodes[player]["values"].append(float(value))
-            episodes[player]["rewards"].append(_compute_shaped_reward(before_env, env, player, reward_config, action=action))
+            reward = _compute_shaped_reward(before_env, env, player, reward_config, action=action)
+            _record_episode_step(episodes[player], state, decision, reward)
             _accrue_interturn_rewards(
                 [episode["rewards"] for episode in episodes],
                 before_env,
@@ -613,17 +349,7 @@ def play_training_game(agent: RLAgent, epsilon: float = 0.1, opponent=None, max_
                 continue
             episode["rewards"][-1] += _compute_terminal_reward(env, player, terminal_config)
             recorded_steps += len(episode["states"])
-            _append_episode_to_agent(
-                agent,
-                episode["states"],
-                episode["actions"],
-                episode["masks"],
-                episode["values"],
-                episode["rewards"],
-                episode["target_kinds"],
-                episode["target_slots"],
-                episode["target_masks"],
-            )
+            _append_episode_to_agent(agent, episode)
 
         replay = _replay_losing_episode(
             agent,
@@ -646,15 +372,7 @@ def play_training_game(agent: RLAgent, epsilon: float = 0.1, opponent=None, max_
             "loss_replay_steps": replay["steps"],
         }
 
-    ep_states = []
-    ep_actions = []
-    ep_masks = []
-    ep_target_kinds = []
-    ep_target_slots = []
-    ep_target_masks = []
-    ep_values = []
-    ep_rewards = []
-
+    episode = _new_episode()
     for step_i in range(max_steps):
         maybe_print_debug_step(step_i)
         if env.done:
@@ -662,28 +380,20 @@ def play_training_game(agent: RLAgent, epsilon: float = 0.1, opponent=None, max_
 
         if env.current == agent_player:
             state = _encode_for_agent(env, agent)
-            _apply_pending_target_choice(env, agent.net, state, epsilon=epsilon, greedy=False)
-            target_kind, target_slot, target_mask = _capture_pending_target(env, agent.net)
-            mask = action_mask(env)
-            action, value = _select_action(agent.net, state, mask, epsilon)
+            decision = select_training_action(env, agent.net, state, epsilon)
+            action = decision.action
 
             before_env = copy.deepcopy(env)
             env.step(action)
 
-            ep_states.append(state)
-            ep_actions.append(action)
-            ep_masks.append(mask)
-            ep_target_kinds.append(target_kind)
-            ep_target_slots.append(target_slot)
-            ep_target_masks.append(target_mask)
-            ep_values.append(float(value))
-            ep_rewards.append(_compute_shaped_reward(before_env, env, agent_player, reward_config, action=action))
+            reward = _compute_shaped_reward(before_env, env, agent_player, reward_config, action=action)
+            _record_episode_step(episode, state, decision, reward)
         else:
             before_env = copy.deepcopy(env)
             active_player = env.current
             env.step(_opponent_action(env, opponent))
             reward_lists = [
-                ep_rewards if player == agent_player else []
+                episode["rewards"] if player == agent_player else []
                 for player in range(len(env.players))
             ]
             _accrue_interturn_rewards(
@@ -694,24 +404,14 @@ def play_training_game(agent: RLAgent, epsilon: float = 0.1, opponent=None, max_
                 reward_config,
             )
 
-    if not ep_states:
+    if not episode["states"]:
         return {}
 
-    ep_rewards[-1] += _compute_terminal_reward(env, agent_player, terminal_config)
-
-    _append_episode_to_agent(
-        agent,
-        ep_states, ep_actions, ep_masks, ep_values, ep_rewards,
-        ep_target_kinds, ep_target_slots, ep_target_masks,
-    )
+    episode["rewards"][-1] += _compute_terminal_reward(env, agent_player, terminal_config)
+    _append_episode_to_agent(agent, episode)
     replay = _replay_losing_episode(
         agent,
-        [(agent_player, {
-            "states": ep_states, "actions": ep_actions, "masks": ep_masks,
-            "values": ep_values, "rewards": ep_rewards,
-            "target_kinds": ep_target_kinds, "target_slots": ep_target_slots,
-            "target_masks": ep_target_masks,
-        })],
+        [(agent_player, episode)],
         env.winner,
         loss_episode_replay_probability,
     )
@@ -735,45 +435,12 @@ def _train_imitation_step(agent: RLAgent, state, mask, action) -> dict:
     bc_available = bool(mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].any())
     gate_enabled = int(getattr(agent.net, "bc_skip_gate_version", 0)) > 0
     if bc_available and (is_bc or (gate_enabled and action == ACT_PASS)):
-        bc_joint = mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].reshape(NUM_CARDS, NUM_CARDS)
-        give_mask = (bc_joint.sum(axis=1) > 0).astype(np.float32)
-        take_mask = (bc_joint.sum(axis=0) > 0).astype(np.float32)
-        if gate_enabled:
-            policy, bc_give_p, bc_take_p, _, policy_logits, _, _ = agent.net.forward_bc_gate_details(state)
-        else:
-            bc_give_p, bc_take_p, _, _, _ = agent.net.forward_bc_details(state)
-            policy = np.zeros(NUM_ACTIONS, dtype=np.float32)
-        give_p = _normalize_masked_probs(bc_give_p, give_mask)
-        take_p = _normalize_masked_probs(bc_take_p, take_mask)
-        if is_bc:
-            give_idx = (action - ACT_BC_BASE) // NUM_CARDS
-            take_idx = (action - ACT_BC_BASE) % NUM_CARDS
-            exchange_action = action
-        else:
-            scores = np.outer(give_p, take_p).reshape(-1)
-            scores *= mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE]
-            combo = int(np.argmax(scores))
-            give_idx, take_idx = divmod(combo, NUM_CARDS)
-            exchange_action = ACT_BC_BASE + combo
-        if give_mask[give_idx] <= 0 or take_mask[take_idx] <= 0:
-            return {"trained": False, "loss": 0.0}
-
-        d_give = np.zeros(NUM_CARDS, dtype=np.float32)
-        d_take = np.zeros(NUM_CARDS, dtype=np.float32)
-        loss = 0.0
-        if is_bc:
-            d_give = give_p.astype(np.float32)
-            d_take = take_p.astype(np.float32)
-            d_give[give_idx] -= 1.0
-            d_take[take_idx] -= 1.0
-            d_give *= give_mask
-            d_take *= take_mask
-            loss = -np.log(give_p[give_idx] + 1e-9) - np.log(take_p[take_idx] + 1e-9)
-        if gate_enabled:
-            gate_p = softmax(np.asarray([
-                policy_logits[ACT_PASS],
-                policy_logits[exchange_action],
-            ], dtype=np.float32))
+        joint, _, policy_logits = business_distribution(agent.net, state, mask)
+        exchange_action = action if is_bc else ACT_BC_BASE + int(joint.argmax())
+        d_give, d_take = business_gradients(joint, action)
+        loss = -np.log(joint.flat[action - ACT_BC_BASE] + 1e-9) if is_bc else 0.0
+        if policy_logits is not None:
+            gate_p = gate_probabilities(policy_logits, exchange_action)
             d_policy = np.zeros(NUM_ACTIONS, dtype=np.float32)
             d_policy[ACT_PASS] = gate_p[0]
             d_policy[exchange_action] = gate_p[1]
@@ -785,41 +452,13 @@ def _train_imitation_step(agent: RLAgent, state, mask, action) -> dict:
             agent.net.backward_bc(d_give, d_take, 0.0)
         return {"trained": True, "loss": float(loss)}
 
-    policy, _, _ = agent.net.forward_details(state)
-    masked = _normalize_masked_probs(policy, mask)
+    _, _, logits = agent.net.forward_details(state)
+    masked = masked_probabilities(logits, mask)
     d_policy = masked.astype(np.float32)
     d_policy[action] -= 1.0
     d_policy *= mask
     agent.net.backward(d_policy, 0.0)
     return {"trained": True, "loss": float(-np.log(masked[action] + 1e-9))}
-
-
-def _train_target_imitation_step(agent: RLAgent, state, kind: str,
-                                 target_slot: int, target_mask) -> dict:
-    target_mask = np.asarray(target_mask, dtype=np.float32)
-    valid = np.where(target_mask > 0)[0]
-    if (
-        kind not in ("tv", "bc", "mover")
-        or target_slot is None
-        or int(target_slot) not in valid
-        or len(valid) <= 1
-    ):
-        return {"trained": False, "correct": False, "loss": 0.0}
-    try:
-        probs, _, _ = agent.net.forward_target_details(state, kind)
-    except (AttributeError, ValueError):
-        return {"trained": False, "correct": False, "loss": 0.0}
-    masked = _normalize_masked_probs(probs, target_mask)
-    selected = int(target_slot)
-    d_target = masked.astype(np.float32)
-    d_target[selected] -= 1.0
-    d_target *= target_mask
-    agent.net.backward_target(kind, d_target)
-    return {
-        "trained": True,
-        "correct": int(np.argmax(masked)) == selected,
-        "loss": float(-np.log(masked[selected] + 1e-9)),
-    }
 
 
 def _replace_curriculum_cards(env: MachikoroEnv, player_index: int,
@@ -836,14 +475,17 @@ def _replace_curriculum_cards(env: MachikoroEnv, player_index: int,
 
 def _configure_pending_curriculum_env(sample_index: int, player_count: int):
     env = MachikoroEnv(player_count=player_count)
-    env.current = sample_index % player_count
+    kinds = (("businessExchange", "businessSkip") if player_count == 2
+             else ("tv", "businessExchange", "businessSkip", "mover"))
+    variant, kind_index = divmod(sample_index, len(kinds))
+    kind = kinds[kind_index]
+    # Rotate seats between cycles even when the number of kinds equals the player count.
+    env.current = (variant + kind_index) % player_count
     opponents = [index for index in range(player_count) if index != env.current]
     random.shuffle(opponents)
     for rank, player_index in enumerate(opponents):
         env.players[player_index].coins = 3 + rank * 3 + random.randint(0, 1)
 
-    kinds = ("tv", "businessExchange", "businessSkip", "mover")
-    kind = kinds[sample_index % len(kinds)]
     env.phase = PHASE_PENDING
     if kind == "tv":
         env.pending_tv = 1
@@ -854,7 +496,7 @@ def _configure_pending_curriculum_env(sample_index: int, player_count: int):
         if kind == "businessExchange":
             highest = env._target_opponent_slots()[0]
             premium_cards = ("鉱山", "サンマ漁船", "マグロ漁船")
-            target_card = premium_cards[(sample_index // len(kinds)) % len(premium_cards)]
+            target_card = premium_cards[variant % len(premium_cards)]
             _replace_curriculum_cards(env, env.current, ("麦畑", "パン屋", "食品倉庫"))
             for player_index in opponents:
                 _replace_curriculum_cards(env, player_index, ("麦畑", "パン屋", "改装屋"))
@@ -875,7 +517,7 @@ def _configure_pending_curriculum_env(sample_index: int, player_count: int):
         _replace_curriculum_cards(env, env.current, ("食品倉庫", "麦畑", "パン屋", "貸金業"))
         for player_index in opponents:
             _replace_curriculum_cards(env, player_index, ("麦畑", "パン屋"))
-        if (sample_index // len(kinds)) % 3 == 2:
+        if variant % 3 == 2:
             # Keep the teacher action (麦畑 or パン屋) legal while still
             # exposing a dormant card in the state for the target head.
             env.players[env.current].dormant["食品倉庫"] = 1
@@ -893,14 +535,14 @@ def _configure_pending_curriculum_env(sample_index: int, player_count: int):
     if kind == "tv":
         action = ACT_TV_TARGET
     elif kind == "businessExchange":
-        give_name = "パン屋" if (sample_index // len(kinds)) % 2 == 0 else "麦畑"
+        give_name = "パン屋" if variant % 2 == 0 else "麦畑"
         give_index = CARD_INDEX[give_name]
         take_index = CARD_INDEX[target_card]
         action = ACT_BC_BASE + give_index * NUM_CARDS + take_index
     elif kind == "businessSkip":
         action = ACT_PASS
     else:
-        give_name = "麦畑" if (sample_index // len(kinds)) % 2 == 0 else "パン屋"
+        give_name = "麦畑" if variant % 2 == 0 else "パン屋"
         action = ACT_MOVER_BASE + CARD_INDEX[give_name]
     return env, kind, target_index, action
 
@@ -944,13 +586,11 @@ def run_pending_curriculum(agent: RLAgent, samples: int,
         for sample_index in range(samples):
             if max_count <= 2:
                 player_count = 2
-                curriculum_index = 1 if sample_index % 2 == 0 else 2
             else:
                 multiplayer_counts = [count for count in curriculum_counts if count >= 3]
                 player_count = random.choice(multiplayer_counts)
-                curriculum_index = sample_index
             env, curriculum_kind, target_index, action = _configure_pending_curriculum_env(
-                curriculum_index, player_count
+                sample_index, player_count
             )
             kind_counts[curriculum_kind] = kind_counts.get(curriculum_kind, 0) + 1
             state = _encode_for_agent(env, agent)
@@ -1439,14 +1079,19 @@ def _valid_checkpoint_score(entry):
     return type(game) is int and game >= 0 and type(score) in (int, float) and math.isfinite(score)
 
 
-def _load_ranked_checkpoints(base_path, top_k):
-    entries = []
+def _last_candidate_game(base_path):
     game_offset = 0
     candidate_prefix = base_path + ".candidate-"
     for filename in glob.glob(glob.escape(candidate_prefix) + "*.npz"):
         suffix = filename[len(candidate_prefix):-4]
         if suffix.isdecimal():
             game_offset = max(game_offset, int(suffix))
+    return game_offset
+
+
+def _load_ranked_checkpoints(base_path, top_k):
+    entries = []
+    game_offset = _last_candidate_game(base_path)
     ranking_path = base_path + ".ranking.json"
     if os.path.isfile(ranking_path):
         with open(ranking_path, encoding="utf-8") as fh:
@@ -1549,6 +1194,29 @@ def _export_browser_checkpoint(src_model_path, dst_browser_path):
             os.remove(temporary_path)
 
 
+def _save_final_checkpoint(agent, model_path, top_checkpoints, *, restore_best):
+    # Always persist the final in-memory model.  In particular, a
+    # curriculum-only run (--games 0) has no episode buffer to flush but is a
+    # valid way to build upgraded target/Business heads.
+    agent.save(model_path)
+
+    if not restore_best:
+        return
+    if top_checkpoints:
+        # Restore the ranked source, not an old published file at the same path.
+        best = top_checkpoints[0]
+        source = best["path"]
+        if _checkpoint_digest(source + ".npz") != best["checkpointSha256"]:
+            raise ValueError(f"Invalid saved checkpoint source: {source}.npz")
+        # Evaluation must use the original heads without warm-start upgrades.
+        agent.net.load(source)
+        _copy_checkpoint(source, model_path)
+        print(f"best checkpointを最終モデルへ復元: {source}.npz")
+    else:
+        print("評価済み候補がないため最終モデルを保持します")
+    _export_browser_checkpoint(model_path, model_path + ".browser.json")
+
+
 def _checkpoint_digest(path):
     with open(path, "rb") as fh:
         digest = hashlib.sha256()
@@ -1575,6 +1243,7 @@ def _publish_checkpoint_ranking(base_path, entries, summary_path, run_index, con
             if (
                 isinstance(published, dict)
                 and published.get("rank") == rank
+                and published.get("runLabel") == entry.get("runLabel")
                 and published.get("sourceCheckpointPath") == entry["path"] + ".npz"
                 and published.get("score") == entry["score"]
                 and published.get("checkpointSha256") == entry["checkpointSha256"]
@@ -1787,7 +1456,7 @@ def eval_vs_js_cpu(model_path, opponents, games=10, max_steps=5000, lineups=None
         return []
     _validate_js_eval_opponents(opponents, lineups)
     browser_path = model_path + ".browser.json"
-    export_checkpoint(model_path + ".npz", browser_path, fmt="json")
+    _export_browser_checkpoint(model_path, browser_path)
     command = [
         "node",
         os.path.join("scripts", "eval-rl-vs-js.js"),
@@ -2038,24 +1707,11 @@ def main():
 
     model_path = _resolve_run_model_path(args.run_label, args.model_path)
     checkpoint_path = model_path + ".npz"
-    top_checkpoints = []
-    checkpoint_game_offset = 0
-    ranking_outputs = (args.summary_output, args.summary_run_index_csv, args.summary_config_index_csv)
-    if (args.load or args.load_checkpoint) and args.best_checkpoint:
-        try:
-            top_checkpoints, checkpoint_game_offset = _load_ranked_checkpoints(
-                args.best_checkpoint, max(1, args.best_checkpoint_top_k)
-            )
-            if top_checkpoints:
-                _commit_checkpoint_ranking(args.best_checkpoint, top_checkpoints)
-                _publish_checkpoint_ranking(args.best_checkpoint, top_checkpoints, *ranking_outputs)
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            parser.error(f"継続学習の best checkpoint を確認できません: {exc}")
-
+    loaded = False
     if args.load_checkpoint:
         try:
             source_path = _ranked_checkpoint_source(args.load_checkpoint)
-            _, _, loaded_checkpoint_path = _load_agent_checkpoint(agent, source_path, require_exists=True)
+            loaded, _, loaded_checkpoint_path = _load_agent_checkpoint(agent, source_path, require_exists=True)
             print(f"モデル読み込み: {loaded_checkpoint_path}")
         except (SchemaVersionError, ValueError, KeyError, OSError, TypeError) as exc:
             print(
@@ -2075,6 +1731,23 @@ def main():
                 f"新規学習を開始するには手動で削除してください: rm {checkpoint_path}"
             )
             sys.exit(1)
+
+    top_checkpoints = []
+    checkpoint_game_offset = 0
+    ranking_outputs = (args.summary_output, args.summary_run_index_csv, args.summary_config_index_csv)
+    if loaded and args.best_checkpoint:
+        try:
+            top_checkpoints, checkpoint_game_offset = _load_ranked_checkpoints(
+                args.best_checkpoint, max(1, args.best_checkpoint_top_k)
+            )
+            if top_checkpoints:
+                _commit_checkpoint_ranking(args.best_checkpoint, top_checkpoints)
+                _publish_checkpoint_ranking(args.best_checkpoint, top_checkpoints, *ranking_outputs)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            parser.error(f"継続学習の best checkpoint を確認できません: {exc}")
+    elif args.best_checkpoint:
+        # Reusing a directory must not replace candidates still referenced by the old ranking.
+        checkpoint_game_offset = _last_candidate_game(args.best_checkpoint)
 
     configured_target_heads = _set_target_head_learning_rate(agent, args.target_head_lr)
     if configured_target_heads > 0:
@@ -2468,16 +2141,8 @@ def main():
     # 末尾の未学習データをフラッシュ
     if len(agent.rewards) > 0:
         agent.train()
-    # Always persist the final in-memory model.  In particular, a
-    # curriculum-only run (--games 0) has no episode buffer to flush but is a
-    # valid way to build upgraded target/Business heads.
-    agent.save(model_path)
-
-    if args.restore_best_at_end and args.best_checkpoint and os.path.exists(args.best_checkpoint + ".npz"):
-        _copy_checkpoint(args.best_checkpoint, model_path)
-        agent.load(model_path)
-        export_checkpoint(model_path + ".npz", model_path + ".browser.json", fmt="json")
-        print(f"best checkpointを最終モデルへ復元: {args.best_checkpoint}.npz")
+    _save_final_checkpoint(agent, model_path, top_checkpoints,
+                           restore_best=args.restore_best_at_end and bool(args.best_checkpoint))
 
     print(f"\n学習完了。モデル保存先: {model_path}.npz")
     print(
@@ -2540,7 +2205,7 @@ def main():
                 },
             )
             print(f"metrics集計を書き出しました: {args.summary_output}")
-            if args.best_checkpoint:
+            if top_checkpoints and top_checkpoints[0].get("runLabel") == args.run_label:
                 meta_path = args.best_checkpoint + ".meta.json"
                 if os.path.exists(meta_path):
                     with open(meta_path, "r", encoding="utf-8") as fh:

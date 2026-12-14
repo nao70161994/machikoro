@@ -23,7 +23,12 @@ function loadCPURuntime() {
     return context;
 }
 
+function makeFullShopStock(cards) {
+    return Object.fromEntries(cards.map(card => [card.name, 6]));
+}
+
 module.exports = {
+    makeFullShopStock,
     loadGameRuntime,
     loadCPURuntime,
 };

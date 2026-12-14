@@ -109,11 +109,14 @@ runTest('app shell observation runtimeはbuild候補とregistry不足を注入�
         },
         getGameRuntimeSnapshot: () => ({ game, cpuPlayers: [] }),
         resolveDependency: name => ({
-            cards: [{ name: '麦畑', color: 'blue', cost: 1 }],
-            shopStock: { 麦畑: 1 },
+            buildableCard: player => player === current,
+            buildableLandmark: () => false,
         })[name] || null,
     });
     assert.strictEqual(runtime.hasBuildableCardCandidate(), true);
+    assert.strictEqual(runtime.hasBuildableLandmarkCandidate(), false);
+    game.builtThisTurn = true;
+    assert.strictEqual(runtime.hasBuildableCardCandidate(), false);
     const snapshot = { phase: 'build', allowedActions: ['futureAction'], ui: {} };
     assert.deepStrictEqual(runtime.validateUiInteractability(snapshot), [{ action: 'futureAction' }]);
     assert.ok(Object.isFrozen(runtime));

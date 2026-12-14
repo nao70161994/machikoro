@@ -4,6 +4,8 @@ const path = require('path');
 const os = require('os');
 const fs = require('fs');
 const { runTest } = require('./helpers/test-utils');
+const { loadGameRuntime } = require('./helpers/runtime-loaders');
+const { runPython } = require('./helpers/rl-python');
 
 runTest('rl train: Python代替CPUは評価対象の席を除いて相手を選ぶ', () => {
     runPython(`
@@ -150,19 +152,6 @@ runTest('rl train: 最終評価は長時間無出力にせず段階を表示す�
     assert.ok(source.includes('最終評価進捗: random完了'));
     assert.ok(source.includes('最終評価進捗: JS CPU評価開始'));
 });
-const { loadGameRuntime } = require('./helpers/runtime-loaders');
-
-function runPython(code) {
-    const result = spawnSync('python3', ['-c', code], {
-        cwd: path.join(__dirname, '..'),
-        encoding: 'utf8',
-    });
-    if (result.status !== 0) {
-        throw new Error(result.stderr || result.stdout || 'python command failed');
-    }
-    return result.stdout.trim();
-}
-
 
 runTest('rl parity report: ワイナリー集約結果はJSと差分がない', () => {
     const output = runPython(`
@@ -183,6 +172,26 @@ print(json.dumps(build_report(), ensure_ascii=False))
     assert.strictEqual(dormantCase.js.gain, 6);
     assert.strictEqual(dormantCase.pythonApprox.gain, 6);
     assert.strictEqual(dormantCase.gainDiff, 0);
+});
+
+runTest('rl parity report: Pythonの実際の収入処理に差分があれば不一致を報告する', () => {
+    const report = JSON.parse(runPython(`
+import json
+from unittest.mock import patch
+from scripts.rl.game_env import MachikoroEnv
+from scripts.rl.parity_report import build_report
+
+process_income = MachikoroEnv._process_income
+def altered_income(env):
+    process_income(env)
+    if env.players[0].cards["ブドウ園"] == 2:
+        env.players[0].coins += 1
+with patch.object(MachikoroEnv, "_process_income", altered_income):
+    print(json.dumps(build_report()))
+`));
+    assert.strictEqual(report.knownApproximationCount, 1);
+    assert.strictEqual(report.knownApproximations.find(entry => entry.grapes === 2).gainDiff, 1);
+    assert.match(report.notes[0], /differs/);
 });
 
 runTest('rl train: CLI help は train-batch-size を含む', () => {
@@ -257,10 +266,10 @@ runTest('rl train: CLI help は2〜10人ランダム化の人数範囲オプシ�
 runTest('rl train: masked probs は有効手だけで合計1に正規化される', () => {
     const output = runPython(`
 import numpy as np
-from scripts.rl.train import _normalize_masked_probs
-probs = np.array([0.1, 0.2, 0.7], dtype=np.float32)
+from scripts.rl.target_selection import masked_probabilities
+logits = np.log(np.array([0.1, 0.2, 0.7], dtype=np.float32))
 mask = np.array([1, 0, 1], dtype=np.float32)
-result = _normalize_masked_probs(probs, mask)
+result = masked_probabilities(logits, mask)
 print(result.tolist())
 print(float(result.sum()))
 `);
@@ -446,17 +455,18 @@ from scripts.rl.train import _replay_losing_episode
 def agent():
     return SimpleNamespace(
         states=[], actions=[], masks=[], values=[], rewards=[], next_values=[], dones=[],
-        target_kinds=[], target_slots=[], target_masks=[], net=SimpleNamespace(target_slots=0),
+        target_kinds=[], target_slots=[], target_masks=[], exchanges=[], log_probs=[], net=SimpleNamespace(target_slots=0),
     )
 
 episode = {
     "states": ["s0", "s1"], "actions": [1, 2], "masks": [[1], [1]],
     "values": [0.2, 0.1], "rewards": [0.0, -1.0],
     "target_kinds": [None, None], "target_slots": [None, None],
-    "target_masks": [[], []],
+    "target_masks": [[], []], "exchanges": [None, 9], "log_probs": [-0.5, -1.0],
 }
 loser = agent()
 replayed = _replay_losing_episode(loser, [(0, episode)], winner=1, probability=0.25, random_value=0.1)
+assert loser.exchanges == [None, 9] and loser.log_probs == [-0.5, -1.0]
 winner = agent()
 winner_result = _replay_losing_episode(winner, [(1, episode)], winner=1, probability=1.0, random_value=0.0)
 draw = agent()
@@ -564,54 +574,6 @@ print(len(agent.states[0]) if agent.states else 0)
     assert.strictEqual(lines[1], 'True');
     assert.strictEqual(lines[2], '16');
     assert.strictEqual(Number(lines[3]), Number(lines[0]));
-});
-
-runTest('rl train: 4人戦の target opponent は脅威度最大の相手を選ぶ', () => {
-    const output = runPython(`
-from scripts.rl.game_env import MachikoroEnv
-
-env = MachikoroEnv(player_count=4)
-env.current = 0
-env.players[1].coins = 12
-env.players[1].cards["麦畑"] += 1
-env.players[2].coins = 1
-env.players[2].cards["鉱山"] += 2
-env.players[2].landmarks["駅"] = True
-env.players[2].landmarks["空港"] = True
-env.players[3].coins = 15
-env.players[3].cards["パン屋"] += 1
-print(env._target_opponent_index())
-`);
-    assert.strictEqual(output, '2');
-});
-
-runTest('rl train: 4人戦 state encoding の相手枠は脅威度順で並ぶ', () => {
-    const output = runPython(`
-import json
-from scripts.rl.game_env import MachikoroEnv
-from scripts.rl.encode import encode_state_v2, PLAYER_FEATURE_DIM_V2
-
-env = MachikoroEnv(player_count=4)
-env.current = 0
-env.players[1].coins = 12
-env.players[1].cards["麦畑"] += 1
-env.players[2].coins = 1
-env.players[2].cards["鉱山"] += 2
-env.players[2].landmarks["駅"] = True
-env.players[2].landmarks["空港"] = True
-env.players[3].coins = 15
-env.players[3].cards["パン屋"] += 1
-
-vec = encode_state_v2(env)
-base = PLAYER_FEATURE_DIM_V2
-coins = [
-    round(float(vec[base + 0]) * 50),
-    round(float(vec[base * 2 + 0]) * 50),
-    round(float(vec[base * 3 + 0]) * 50),
-]
-print(json.dumps(coins, ensure_ascii=False))
-`);
-    assert.deepStrictEqual(JSON.parse(output), [1, 15, 12]);
 });
 
 runTest('rl train: 4人用 RLAgent は target slots を保持できる', () => {
@@ -834,27 +796,6 @@ print(env._next_pending_field())
 `);
     const lines = output.split('\n');
     assert.deepStrictEqual(lines, ['False', 'True', '0', '1', 'pendingTV']);
-});
-
-runTest('rl train: target head kind は pending queue 先頭fieldを使う', () => {
-    const output = runPython(`
-from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING
-from scripts.rl.train import _pending_target_kind
-
-env = MachikoroEnv(player_count=4)
-env.phase = PHASE_PENDING
-env.pending_tv = 1
-env.pending_biz = 1
-env.pending_mover = 1
-env.pending_action_queue = ["pendingBusiness", "pendingTV", "pendingMover"]
-print(env._pending_target_kind())
-print(_pending_target_kind(env))
-env.pending_biz = 0
-print(env._pending_target_kind())
-print(_pending_target_kind(env))
-`);
-    const lines = output.split('\n');
-    assert.deepStrictEqual(lines, ['business', 'bc', 'tv', 'tv']);
 });
 
 runTest('rl train: JS CPU oracle state は pending queue を渡す', () => {
@@ -1109,7 +1050,7 @@ print(_resolve_run_model_path("ignored", "custom/output.npz"))
 
     const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'rl', 'train.py'), 'utf8');
     assert.ok(source.includes('model_path = _resolve_run_model_path(args.run_label, args.model_path)'));
-    assert.ok(source.includes('export_checkpoint(model_path + ".npz", model_path + ".browser.json", fmt="json")'));
+    assert.ok(source.includes('_export_browser_checkpoint(model_path, model_path + ".browser.json")'));
     assert.ok(!source.includes('model_path = os.path.join(MODEL_DIR, "model")'));
 });
 
@@ -1297,102 +1238,6 @@ print(os.path.exists(destination + ".tmp"))
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
-});
-
-runTest('rl train: pending target choice は TV target head で相手を切り替えられる', () => {
-    const output = runPython(`
-import numpy as np
-from scripts.rl.agent import RLAgent
-from scripts.rl.network import PolicyValueNet
-from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING
-from scripts.rl.train import _apply_pending_target_choice, _encode_for_agent
-
-env = MachikoroEnv(player_count=4)
-env.current = 0
-env.phase = PHASE_PENDING
-env.pending_tv = 1
-env.players[1].coins = 20
-env.players[2].coins = 9
-env.players[2].landmarks["駅"] = True
-env.players[2].landmarks["港"] = True
-env.players[3].coins = 1
-
-agent = RLAgent(hidden=8, lr=0.0001, state_dim=353)
-agent.net = PolicyValueNet(state_dim=353, num_actions=1580, hidden=8, lr=0.0001, target_slots=3)
-agent.net.tv_target_head.W[:] = 0
-agent.net.tv_target_head.b[:] = np.array([-2.0, 5.0, -3.0], dtype=np.float32)
-
-state = _encode_for_agent(env, agent)
-_apply_pending_target_choice(env, agent.net, state, epsilon=0.0, greedy=True)
-print(env._target_opponent_slots())
-print(env.pending_target_index)
-`);
-    const lines = output.split('\n');
-    assert.deepStrictEqual(JSON.parse(lines[0]), [2, 1, 3]);
-    assert.strictEqual(lines[1], '1');
-});
-
-runTest('rl train: target slots は脅威度同点時に席順を維持する', () => {
-    const output = runPython(`
-from scripts.rl.game_env import MachikoroEnv
-
-env = MachikoroEnv(player_count=5)
-env.current = 0
-for player in env.players:
-    player.coins = 0
-print(env._target_opponent_slots())
-
-env.players[3].coins = 5
-print(env._target_opponent_slots())
-`);
-    const lines = output.split('\n');
-    assert.deepStrictEqual(JSON.parse(lines[0]), [1, 2, 3, 4]);
-    assert.deepStrictEqual(JSON.parse(lines[1]), [3, 1, 2, 4]);
-});
-
-runTest('rl train: pending business mask はtarget head選択後に選択相手へ絞る', () => {
-    const output = runPython(`
-import numpy as np
-from scripts.rl.agent import RLAgent
-from scripts.rl.network import PolicyValueNet
-from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING, ACT_BC_BASE
-from scripts.rl.cards import CARD_INDEX, NUM_CARDS
-from scripts.rl.encode import action_mask
-from scripts.rl.train import _apply_pending_target_choice, _encode_for_agent
-
-env = MachikoroEnv(player_count=4)
-env.current = 0
-env.phase = PHASE_PENDING
-env.pending_biz = 1
-env.players[0].cards["麦畑"] += 1
-env.players[1].coins = 20
-env.players[1].cards["鉱山"] += 1
-env.players[2].coins = 12
-env.players[2].landmarks["駅"] = True
-env.players[2].cards["パン屋"] += 1
-env.players[3].coins = 1
-
-agent = RLAgent(hidden=8, lr=0.0001, state_dim=353)
-agent.net = PolicyValueNet(state_dim=353, num_actions=1580, hidden=8, lr=0.0001, target_slots=3)
-agent.net.bc_target_head.W[:] = 0
-agent.net.bc_target_head.b[:] = np.array([-3.0, 4.0, -2.0], dtype=np.float32)
-
-state = _encode_for_agent(env, agent)
-_apply_pending_target_choice(env, agent.net, state, epsilon=0.0, greedy=True)
-mask = action_mask(env)
-give_idx = CARD_INDEX["麦畑"]
-take_bread = ACT_BC_BASE + give_idx * NUM_CARDS + CARD_INDEX["パン屋"]
-take_mine = ACT_BC_BASE + give_idx * NUM_CARDS + CARD_INDEX["鉱山"]
-print(env._target_opponent_slots())
-print(env.pending_target_index)
-print(int(mask[take_bread]))
-print(int(mask[take_mine]))
-`);
-    const lines = output.split('\n');
-    assert.deepStrictEqual(JSON.parse(lines[0]), [1, 2, 3]);
-    assert.strictEqual(lines[1], '2');
-    assert.strictEqual(lines[2], '1');
-    assert.strictEqual(lines[3], '0');
 });
 
 runTest('rl train: pending business は休業中カードだけでも合法手になる', () => {
@@ -2002,108 +1847,6 @@ print(env3.pending_biz)
     assert.strictEqual(lines[2], '1');
 });
 
-runTest('rl train: テレビ局は明示された0コインの相手を維持し、未指定・無効時だけ残高のある相手を優先する', () => {
-    runPython(`
-from scripts.rl.game_env import MachikoroEnv, ACT_TV_TARGET, PHASE_PENDING, PHASE_BUILD, LM_STATION
-from scripts.rl.train import _target_slot_mask
-from scripts.rl.export_match_trace import _trace_entry
-
-env = MachikoroEnv(player_count=3)
-env.phase = PHASE_PENDING
-env.pending_tv = 1
-env._append_pending("pendingTV")
-env.players[1].coins = 0
-env.players[1].landmarks[LM_STATION] = True
-env.players[2].coins = 1
-assert _target_slot_mask(env, 3, "tv").tolist() == [0, 1, 0]
-for target in (None, 0, -1, 3):
-    env.set_pending_target_index(target)
-    assert env._pending_target_index() == 2
-
-env.set_pending_target_index(1)
-entry = _trace_entry(env, "normal", ACT_TV_TARGET, include_state=False)
-assert entry["chosenAction"]["targetIndex"] == 1
-env.step(ACT_TV_TARGET)
-assert [player.coins for player in env.players] == [3, 0, 1]
-assert env.pending_tv == 0 and env.phase == PHASE_BUILD
-`);
-});
-
-runTest('rl train: テレビ局で相手全員の残高が0ならJSのRLCPUと同じ脅威度順を使う', () => {
-    runPython(`
-from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING, LM_STATION
-
-env = MachikoroEnv(player_count=3)
-env.phase = PHASE_PENDING
-env.pending_tv = 1
-env.players[1].coins = env.players[2].coins = 0
-assert env._pending_target_index() == 1
-env.players[2].landmarks[LM_STATION] = True
-assert env._pending_target_index() == 2
-env.set_pending_target_index(1)
-assert env._pending_target_index() == 1
-`);
-});
-
-runTest('rl train: pending target fallback はTV/Businessの合法対象を優先する', () => {
-    const output = runPython(`
-from scripts.rl.game_env import MachikoroEnv
-
-env = MachikoroEnv(player_count=3)
-env.current = 0
-env.pending_tv = 1
-env.players[1].coins = 0
-env.players[2].coins = 4
-print(env._pending_target_index())
-
-env2 = MachikoroEnv(player_count=3)
-env2.current = 0
-env2.pending_biz = 1
-for name in list(env2.players[1].cards.keys()):
-    env2.players[1].cards[name] = 0
-    env2.players[1].dormant[name] = 0
-env2.players[2].cards["カフェ"] = 1
-print(env2._pending_target_index())
-`);
-    const lines = output.split('\n');
-    assert.strictEqual(lines[0], '2');
-    assert.strictEqual(lines[1], '2');
-});
-
-runTest('rl train: train は TV target head を更新できる', () => {
-    const output = runPython(`
-import numpy as np
-from scripts.rl.agent import RLAgent
-
-agent = RLAgent(hidden=8, lr=0.001, state_dim=353, target_slots=3)
-before = agent.net.tv_target_head.b.copy()
-state = np.zeros(353, dtype=np.float32)
-mask = np.zeros(1580, dtype=np.float32)
-mask[0] = 1.0
-mask[1] = 1.0
-for action, reward, slot in ((0, 1.0, 1), (1, -1.0, 2)):
-    agent.states.append(state.copy())
-    agent.actions.append(action)
-    agent.masks.append(mask.copy())
-    agent.target_kinds.append("tv")
-    agent.target_slots.append(slot)
-    agent.target_masks.append(np.array([1.0, 1.0, 1.0], dtype=np.float32))
-    agent.values.append(0.0)
-    agent.rewards.append(reward)
-    agent.next_values.append(0.0)
-    agent.dones.append(True)
-stats = agent.train()
-after = agent.net.tv_target_head.b
-print(np.any(np.abs(after - before) > 1e-12))
-print("policy_loss" in stats and "value_loss" in stats)
-print(stats["target_pending_rate"] > 0 and stats["target_update_rate"] > 0 and stats["tv_target_rate"] > 0)
-`);
-    const lines = output.split('\n');
-    assert.strictEqual(lines[0], 'True');
-    assert.strictEqual(lines[1], 'True');
-    assert.strictEqual(lines[2], 'True');
-});
-
 runTest('rl train: target oversampling は4人target遷移だけを増やす', () => {
     const output = runPython(`
 import numpy as np
@@ -2243,47 +1986,6 @@ agent.target_masks.append(np.ones(3, dtype=np.float32))
 print(_has_rare_pending_transition(agent, 0))
 `);
     assert.strictEqual(output, 'False');
-});
-
-runTest('rl train: train は BC target head を give/take と同時に更新できる', () => {
-    const output = runPython(`
-import numpy as np
-from scripts.rl.agent import RLAgent
-from scripts.rl.game_env import ACT_BC_BASE
-from scripts.rl.cards import NUM_CARDS
-
-agent = RLAgent(hidden=8, lr=0.001, state_dim=353, target_slots=3)
-before = agent.net.bc_target_head.b.copy()
-state = np.zeros(353, dtype=np.float32)
-mask = np.zeros(1580, dtype=np.float32)
-action = ACT_BC_BASE + 0 * NUM_CARDS + 1
-mask[action] = 1.0
-mask[ACT_BC_BASE + 0 * NUM_CARDS + 2] = 1.0
-mask[ACT_BC_BASE + 2 * NUM_CARDS + 1] = 1.0
-for chosen_action, reward, slot in (
-    (action, 1.0, 2),
-    (ACT_BC_BASE + 2 * NUM_CARDS + 1, -1.0, 1),
-):
-    agent.states.append(state.copy())
-    agent.actions.append(chosen_action)
-    agent.masks.append(mask.copy())
-    agent.target_kinds.append("bc")
-    agent.target_slots.append(slot)
-    agent.target_masks.append(np.array([1.0, 1.0, 1.0], dtype=np.float32))
-    agent.values.append(0.0)
-    agent.rewards.append(reward)
-    agent.next_values.append(0.0)
-    agent.dones.append(True)
-stats = agent.train()
-after = agent.net.bc_target_head.b
-print(np.any(np.abs(after - before) > 1e-12))
-print("policy_loss" in stats and "value_loss" in stats)
-print(stats["target_pending_rate"] > 0 and stats["target_update_rate"] > 0 and stats["bc_target_rate"] > 0 and stats["bc_action_rate"] > 0)
-`);
-    const lines = output.split('\n');
-    assert.strictEqual(lines[0], 'True');
-    assert.strictEqual(lines[1], 'True');
-    assert.strictEqual(lines[2], 'True');
 });
 
 runTest('rl train: build stats を集計して整形できる', () => {
@@ -2818,13 +2520,13 @@ print(json.dumps({
     assert.deepStrictEqual(result.rates, [0.000001, 0.000001, 0.000001]);
 });
 
-runTest('rl train: masked probs はゼロ和でも有効手に一様分布を返す', () => {
+runTest('rl train: masked probs は非合法手が高得点でも同点の有効手に一様分布を返す', () => {
     const output = runPython(`
 import numpy as np
-from scripts.rl.train import _normalize_masked_probs
-probs = np.array([0.0, 0.0, 0.0, 0.0], dtype=np.float32)
+from scripts.rl.target_selection import masked_probabilities
+logits = np.array([1000.0, 0.0, 1000.0, 0.0], dtype=np.float32)
 mask = np.array([0, 1, 0, 1], dtype=np.float32)
-result = _normalize_masked_probs(probs, mask)
+result = masked_probabilities(logits, mask)
 print(result.tolist())
 print(float(result.sum()))
 `);
@@ -3326,4 +3028,166 @@ for mall in (False, True):
 print(json.dumps(amounts))
 `);
     assert.deepStrictEqual(JSON.parse(actual), expected);
+});
+
+runTest('rl train: 評価なしの新規学習は以前のbestとメタ情報を使わず、明示再開だけ順位を継承する', () => {
+    runPython(`
+import json
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from scripts.rl import train
+
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "best")
+    model = str(Path(directory) / "model")
+    old = train.RLAgent(hidden=4)
+    old.net.policy_head.b[0] = 99
+    source = train._candidate_checkpoint_path(base, 1)
+    old.save(source)
+    entries = [{"game": 1, "score": 1.0, "path": source, "runLabel": "older",
+                "checkpointSha256": train._checkpoint_digest(source + ".npz")}]
+    train._commit_checkpoint_ranking(base, entries)
+    train._publish_checkpoint_ranking(base, entries, None, None, None)
+    previous = {p: p.read_bytes() for p in Path(directory).glob("best*")}
+
+    def train_model(*extra):
+        args = ["train", "--games", "0", "--initial-eval-games", "0",
+                "--final-eval-random-games", "0", "--final-eval-heuristic-games", "0",
+                "--final-eval-pool-games", "0", "--js-eval-games", "0", "--hidden", "4",
+                "--run-label", "new", "--model-path", model, "--best-checkpoint", base,
+                "--restore-best-at-end", "--metrics-csv", model + ".csv",
+                "--summary-output", model + ".json", *extra]
+        with patch.object(sys, "argv", args), patch.object(train, "_write_metrics_summary"):
+            train.main()
+        check = train.RLAgent(hidden=4)
+        check.load(model)
+        exported = json.loads(Path(model + ".browser.json").read_text())
+        assert exported["layers"]["policyHead"]["bias"] == check.net.policy_head.b.tolist()
+        return check.net.policy_head.b[0]
+
+    for extra in [("--load",), ("--pending-curriculum-samples", "4"),
+                  ("--games", "1", "--max-steps", "2", "--eval-every", "0")]:
+        assert train_model(*extra) != 99
+        assert all(p.read_bytes() == data for p, data in previous.items())
+    assert train_model("--load") == 99
+    assert train_model("--load-checkpoint", base) == 99
+    assert Path(base + ".meta.json").read_bytes() == previous[Path(base + ".meta.json")]
+    assert train_model("--games", "1", "--max-steps", "2", "--eval-every", "1",
+                       "--eval-max-steps", "2", "--eval-random-games", "1",
+                       "--eval-heuristic-games", "1", "--eval-pool-games", "0") != 99
+    assert train._checkpoint_digest(source + ".npz") == entries[0]["checkpointSha256"]
+    assert json.loads(Path(base + ".meta.json").read_text())["runLabel"] == "new"
+`);
+});
+
+runTest('rl train: 部分的なtarget headを持つモデルの再開は既存の重みとAdam状態を保存する', () => {
+    runPython(`
+import tempfile
+from pathlib import Path
+import numpy as np
+from scripts.rl.agent import RLAgent
+from scripts.rl.encode import STATE_DIM_4P
+
+def agent(slots):
+    return RLAgent(hidden=4, state_dim=STATE_DIM_4P, target_slots=slots)
+
+with tempfile.TemporaryDirectory() as directory:
+    base = str(Path(directory) / "model")
+    heads = ["tv_target_head", "bc_target_head", "mover_target_head"]
+    for mask in range(1, 7):
+        old = agent(3)
+        for index, name in enumerate(heads):
+            head = getattr(old.net, name)
+            if mask & (1 << index):
+                head.b[:] = [9, 6, 3]
+                head.t = 17
+                head.mW.fill(0.25)
+                head.vb.fill(0.5)
+            else:
+                setattr(old.net, name, None)
+        old.save(base)
+        current = agent(3)
+        current.load(base)
+        current.save(base)
+        check = agent(0)
+        check.load(base)
+        for name in heads:
+            source = getattr(old.net, name)
+            loaded = getattr(check.net, name)
+            assert loaded is not None
+            if source is None:
+                assert loaded.t == 0
+                continue
+            for key in ("W", "b", "mW", "vW", "mb", "vb", "t"):
+                np.testing.assert_array_equal(getattr(loaded, key), getattr(source, key))
+`);
+});
+
+runTest('rl train: 2人の交換教材は両席で交換・見送りを扱い、渡す2種と受け取る3種を組み合わせる', () => {
+    runPython(`
+from itertools import product
+from unittest.mock import patch
+from scripts.rl import train
+from scripts.rl.cards import CARD_NAMES, NUM_CARDS
+from scripts.rl.game_env import ACT_BC_BASE, ACT_PASS
+
+seats = {"businessExchange": set(), "businessSkip": set()}
+pairs = set()
+configure = train._configure_pending_curriculum_env
+def record(index, count):
+    env, kind, target, action = configure(index, count)
+    seats[kind].add(env.current)
+    assert env.current != target and action in env.valid_actions()
+    if kind == "businessExchange":
+        give, take = divmod(action - ACT_BC_BASE, NUM_CARDS)
+        pairs.add((CARD_NAMES[give], CARD_NAMES[take]))
+    else:
+        assert action == ACT_PASS
+    return env, kind, target, action
+
+with patch.object(train, "_configure_pending_curriculum_env", record):
+    stats = train.run_pending_curriculum(train.RLAgent(hidden=4), 12, (2, 2))
+assert stats["actionTrained"] == 12
+assert all(values == {0, 1} for values in seats.values())
+assert pairs == set(product(("パン屋", "麦畑"), ("鉱山", "サンマ漁船", "マグロ漁船")))
+`);
+});
+
+runTest('rl train: 最終復元は破損した候補を拒否し、部分的なtarget headを評価時に追加しない', () => {
+    runPython(`
+import json
+import tempfile
+from pathlib import Path
+from scripts.rl import train
+from scripts.rl.encode import STATE_DIM_4P
+
+with tempfile.TemporaryDirectory() as directory:
+    model = str(Path(directory) / "model")
+    source = str(Path(directory) / "candidate")
+    best = train.RLAgent(hidden=4, state_dim=STATE_DIM_4P, target_slots=3)
+    best.net.tv_target_head = None
+    best.net.policy_head.b[0] = 7
+    best.save(source)
+    agent = train.RLAgent(hidden=4, state_dim=STATE_DIM_4P, target_slots=3)
+    agent.net.policy_head.b[0] = 5
+    entry = {"path": source, "checkpointSha256": "invalid"}
+    try:
+        train._save_final_checkpoint(agent, model, [entry], restore_best=True)
+    except ValueError as error:
+        assert "Invalid saved checkpoint source" in str(error)
+    else:
+        raise AssertionError("invalid digest accepted")
+    check = train.RLAgent(hidden=4, state_dim=STATE_DIM_4P)
+    check.load(model)
+    assert check.net.policy_head.b[0] == 5
+    entry["checkpointSha256"] = train._checkpoint_digest(source + ".npz")
+    train._save_final_checkpoint(agent, model, [entry], restore_best=True)
+    assert train._checkpoint_digest(model + ".npz") == entry["checkpointSha256"]
+    assert agent.net.tv_target_head is None
+    assert agent.net.policy_head.b[0] == 7
+    heads = json.loads(Path(model + ".browser.json").read_text())["layers"]
+    assert "tvTargetHead" not in heads and "businessTargetHead" in heads and "moverTargetHead" in heads
+`);
 });

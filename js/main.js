@@ -310,8 +310,13 @@ function validateImportedBackup(envelope) {
 }
 
 function exportAppBackup() {
+    const data = AppBackup.readSnapshot(mainClientStorageFacade);
+    if (!data) {
+        setAppBackupStatus('保存データを読み込めないため、書き出せませんでした。');
+        return false;
+    }
     const text = AppBackup.serializeEnvelope({
-        data: AppBackup.collect(key => safeMainStorageGet(key, null)),
+        data,
         createdAt: new Date().toISOString(),
         clientVersion: typeof window !== 'undefined' ? window.MACHIKORO_CLIENT_VERSION : '',
     });
@@ -347,16 +352,12 @@ async function importAppBackup(file) {
         return false;
     }
     showConfirm('現在のローカル保存・設定・統計をバックアップ内容で置き換えますか？', () => {
-        const before = Object.fromEntries(AppBackup.ALLOWED_KEYS.map(key =>
-            [key, safeMainStorageGet(key, null)]));
-        for (const key of AppBackup.ALLOWED_KEYS) safeMainStorageRemove(key);
-        const applied = AppBackup.apply(envelope, (key, value) => safeMainStorageSet(key, value));
-        if (!applied) {
-            for (const [key, value] of Object.entries(before)) {
-                if (typeof value === 'string') safeMainStorageSet(key, value);
-                else safeMainStorageRemove(key);
-            }
-            setAppBackupStatus('容量不足などにより復元できませんでした。');
+        const result = AppBackup.replace(envelope, mainClientStorageFacade);
+        if (!result.applied) {
+            setAppBackupStatus(result.restored
+                ? '復元できませんでした。元のデータは変更されていません。空き容量と保存設定を確認してください。'
+                : '復元に失敗し、元のデータをすべて戻せたか確認できません。保存データを確認してください。');
+            if (input) input.value = '';
             return;
         }
         setAppBackupStatus('復元しました。画面を再読み込みします。');

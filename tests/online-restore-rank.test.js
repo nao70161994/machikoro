@@ -128,10 +128,10 @@ runTest('online restore rank は元host bundle再提示のauthority順をpureに
             expected: { offer: true, bundle: originalBundle, reason: reasons.OFFER_NEWER_BUNDLE },
         },
         {
-            name: '新epochでhost移譲を上回る', bundle: originalBundle, original: 0, serverHost: 1,
+            name: '新epochでも現host本人以外は提案しない', bundle: originalBundle, original: 0, serverHost: 1,
             localRank: { hostEpoch: 3, actionSeq: 1 },
             serverRank: { hostEpoch: 2, actionSeq: 99 },
-            expected: { offer: true, bundle: originalBundle, reason: reasons.OFFER_NEWER_BUNDLE },
+            expected: { offer: false, bundle: null, reason: reasons.SERVER_HOST_AUTHORITY },
         },
     ];
     for (const testCase of cases) {

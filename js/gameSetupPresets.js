@@ -1,6 +1,9 @@
 'use strict';
 
 const GameSetupPresets = (() => {
+    const settings = typeof module !== 'undefined' && module.exports
+        ? require('./storageSettings')
+        : globalThis.StorageSettings;
     const STORAGE_KEY = 'machikoroSetupPresetsV1';
     const MAX_PRESETS = 8;
     const CPU_DIFFICULTIES = new Set(['weak', 'normal', 'strong', 'expert', 'rl']);
@@ -18,6 +21,7 @@ const GameSetupPresets = (() => {
             return Object.freeze({
                 type,
                 difficulty,
+                ...settings.manualModelSelection(setting),
                 name: setting && typeof setting.name === 'string' && setting.name.trim()
                     ? setting.name.trim().slice(0, 12) : `プレイヤー${index + 1}`,
             });

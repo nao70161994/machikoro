@@ -21,12 +21,9 @@ const appShellComposition = AppShellComposition.create({
     resumeGame: () => typeof resumeGame === 'function' ? resumeGame : null,
     scheduleCpu: () => typeof scheduleCPU === 'function' ? scheduleCPU : null,
     updateResumeButton: () => typeof updateResumeButton === 'function' ? updateResumeButton : null,
-    cards: () => typeof CARDS !== 'undefined' ? CARDS : null,
-    cardFilter: () => typeof cardFilter !== 'undefined' ? cardFilter : '',
-    enabledLandmarks: () => typeof enabledLandmarks !== 'undefined' ? enabledLandmarks : null,
+    buildableCard: () => typeof uiHasBuildableCardCandidate === 'function' ? uiHasBuildableCardCandidate : null,
+    buildableLandmark: () => typeof uiHasBuildableLandmarkCandidate === 'function' ? uiHasBuildableLandmarkCandidate : null,
     gameManager: () => typeof GameManager !== 'undefined' ? GameManager : null,
-    playerClass: () => typeof Player !== 'undefined' ? Player : null,
-    shopStock: () => typeof SHOP_STOCK !== 'undefined' ? SHOP_STOCK : null,
     onlineRetryPolicy: () => typeof OnlineRetryPolicy !== 'undefined' ? OnlineRetryPolicy : null,
     document: () => typeof document !== 'undefined' ? document : null,
     navigator: () => typeof navigator !== 'undefined' ? navigator : null,
@@ -43,13 +40,6 @@ function appShellGameRuntimeSnapshot() {
 
 function appShellOnlineRuntimeSnapshot() {
     return OnlineRuntimeState.runtime.snapshot();
-}
-function appShellHasActiveOnlineContext(snapshot = appShellOnlineRuntimeSnapshot()) {
-    let lobbyRequestPending = false;
-    try {
-        lobbyRequestPending = typeof _isOnlineFlowActive === 'function' && _isOnlineFlowActive();
-    } catch (_) {}
-    return OnlineRuntimeState.hasActiveContext(snapshot, { lobbyRequestPending });
 }
 
 // ===== クライアントエラー通知 =====
@@ -506,7 +496,7 @@ const appShellCrashRuntime = AppShellCrashRuntime.createRuntime({
     policy: CrashScreen,
     readSavedGame: () => {
         const online = appShellOnlineRuntimeSnapshot();
-        return appShellHasActiveOnlineContext(online)
+        return OnlineRuntimeState.hasActiveFlow(online)
             ? null
             : safeAppShellStorageGet('savedGame');
     },

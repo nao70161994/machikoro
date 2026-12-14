@@ -303,11 +303,15 @@ function summarizeTraceState(runtimeOrGame, gameOrShopStock, maybeShopStock) {
         pendingIT: !!game.pendingIT,
         usedReroll: !!game.usedReroll,
         builtThisTurn: !!game.builtThisTurn,
+        hadAmusementParkAtRoll: !!game.hadAmusementParkAtRoll,
+        enabledLandmarks: Array.from(game.enabledLandmarks || []),
         shopStock: shopStock ? Object.fromEntries(Object.entries(shopStock).filter(([, count]) => count !== 6)) : {},
         players: game.players.map(player => ({
             coins: player.coins,
             itVentureCoins: player.itVentureCoins || 0,
             landmarks: Object.fromEntries(Object.entries(player.landmarks).filter(([, built]) => built).map(([name]) => [name, true])),
+            cardOrder: player.cards.map(card => card.name),
+            cardDormantOrder: player.cards.map(card => player.dormantCards.includes(card)),
             cards: player.cards.reduce((counts, card) => {
                 counts[card.name] = (counts[card.name] || 0) + 1;
                 return counts;
@@ -1307,6 +1311,7 @@ function simulateGame(options = {}) {
             result.finalState = null;
         }
         result.traceEntries = Array.isArray(options.traceEntries) ? options.traceEntries.slice() : null;
+        if (result.traceEntries) result.finalTraceState = summarizeTraceState(runtime, game, shopStock);
         result.buildStats = options.buildStats ? options.buildStats.map(stats => ({
             total: stats.total,
             pass: stats.pass,

@@ -141,17 +141,17 @@ const LocalGameStartRuntime = (() => {
 
         function renderPlayerSettings() {
             const setup = setupSnapshot();
+            const current = portfolio();
+            const players = playerSettings.normalizeSettings(setup.playerSettings, setup.selectedCount);
             const normalized = setupRuntime.setPlayerSettings(
-                playerSettings.normalizeSettings(setup.playerSettings, setup.selectedCount)
+                current?.normalizeSetupModels?.(players, setup.selectedCount) ?? players
             );
             const target = document.getElementById('playerSettings');
             if (target) {
                 target.innerHTML = playerSettings.buildSettingsHtml(
                     normalized.playerSettings,
                     normalized.selectedCount,
-                    portfolio() && typeof portfolio().eligibleModels === 'function'
-                        ? portfolio().eligibleModels(normalized.selectedCount)
-                        : []
+                    current?.eligibleModels?.(normalized.selectedCount) ?? []
                 );
             }
             updateReadinessUi();

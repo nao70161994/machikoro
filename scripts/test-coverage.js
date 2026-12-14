@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { fileURLToPath } = require('node:url');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -6,7 +7,7 @@ const { spawnSync } = require('child_process');
 function toFilePath(url) {
     if (!url) return null;
     if (url.startsWith('file://')) {
-        return decodeURIComponent(url.replace('file://', ''));
+        return fileURLToPath(url);
     }
     if (path.isAbsolute(url)) return url;
     return null;
@@ -30,38 +31,76 @@ function collectCoverageFiles(dir) {
     return result;
 }
 
+function* readScripts(files) {
+    // Keep only one process report in memory at a time.
+    for (const file of files) {
+        const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+        yield* report.result;
+    }
+}
+
+function rangeKey(range) {
+    return range.startOffset + ':' + range.endOffset;
+}
+
+// V8 omits a block when its count matches its parent. In that case use
+// the nearest enclosing block from the same function in the other report.
+function covered(ranges, block) {
+    let parent;
+    for (const range of ranges) {
+        if (range.startOffset <= block.startOffset && range.endOffset >= block.endOffset &&
+                (!parent || range.endOffset - range.startOffset < parent.endOffset - parent.startOffset)) {
+            parent = range;
+        }
+    }
+    return !!parent && parent.count > 0;
+}
+
+function mergeFunction(blocks, ranges) {
+    const previous = [...blocks.values()];
+    for (const block of ranges) {
+        const key = rangeKey(block);
+        if (!blocks.has(key)) {
+            blocks.set(key, { ...block, count: block.count || Number(covered(previous, block)) });
+        }
+    }
+    for (const block of previous) {
+        if (!block.count && covered(ranges, block)) block.count = 1;
+    }
+}
+
 function summarizeScripts(resultSets, repoRoot) {
-    const summaries = new Map();
+    const files = new Map();
     for (const script of resultSets) {
         const filePath = toFilePath(script.url);
         if (!filePath) continue;
-        if (!filePath.startsWith(repoRoot)) continue;
-        const relPath = path.relative(repoRoot, filePath);
-        if (!/^((js|scripts)\/|server\.js$)/.test(relPath)) continue;
-        if (!summaries.has(relPath)) {
-            summaries.set(relPath, { functionsHit: 0, functionsTotal: 0, rangesHit: 0, rangesTotal: 0 });
-        }
-        const target = summaries.get(relPath);
+        const file = path.relative(repoRoot, filePath).split(path.sep).join('/');
+        if (!/^((js|server|scripts)\/|server\.js$)/.test(file)) continue;
+        if (!files.has(file)) files.set(file, new Map());
+        const functions = files.get(file);
         for (const fn of script.functions || []) {
-            if (fn.functionName === '(empty)') continue;
-            target.functionsTotal++;
-            if ((fn.ranges || []).some(range => range.count > 0)) target.functionsHit++;
-            for (const range of fn.ranges || []) {
-                target.rangesTotal++;
-                if (range.count > 0) target.rangesHit++;
-            }
+            if (fn.functionName === '(empty)' || !fn.ranges?.length) continue;
+            const key = rangeKey(fn.ranges[0]);
+            if (!functions.has(key)) functions.set(key, new Map());
+            mergeFunction(functions.get(key), fn.ranges);
         }
     }
-    return [...summaries.entries()]
-        .map(([file, stats]) => ({
-            file,
-            functionPct: formatPct(stats.functionsHit, stats.functionsTotal),
-            rangePct: formatPct(stats.rangesHit, stats.rangesTotal),
-            functionsHit: stats.functionsHit,
-            functionsTotal: stats.functionsTotal,
-            rangesHit: stats.rangesHit,
-            rangesTotal: stats.rangesTotal,
-        }))
+    return [...files.entries()]
+        .map(([file, functions]) => {
+            let functionsHit = 0;
+            let rangesHit = 0;
+            let rangesTotal = 0;
+            for (const [key, blocks] of functions) {
+                if (blocks.get(key).count > 0) functionsHit++;
+                rangesTotal += blocks.size;
+                for (const block of blocks.values()) if (block.count > 0) rangesHit++;
+            }
+            return {
+                file, functionsHit, functionsTotal: functions.size, rangesHit, rangesTotal,
+                functionPct: formatPct(functionsHit, functions.size),
+                rangePct: formatPct(rangesHit, rangesTotal),
+            };
+        })
         .sort((a, b) =>
             filePriority(a.file) - filePriority(b.file) ||
             Number(a.functionPct) - Number(b.functionPct) ||
@@ -71,7 +110,7 @@ function summarizeScripts(resultSets, repoRoot) {
 
 function filePriority(file) {
     if (file.startsWith('js/')) return 0;
-    if (file === 'server.js') return 1;
+    if (file === 'server.js' || file.startsWith('server/')) return 1;
     return 2;
 }
 
@@ -93,15 +132,7 @@ function main() {
         }
 
         const files = collectCoverageFiles(coverageDir);
-        const results = files.flatMap(file => {
-            try {
-                const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-                return parsed.result || [];
-            } catch (error) {
-                return [];
-            }
-        });
-        const summary = summarizeScripts(results, repoRoot);
+        const summary = summarizeScripts(readScripts(files), repoRoot);
 
         console.log('\n[coverage]');
         for (const entry of summary) {
@@ -118,4 +149,5 @@ function main() {
     }
 }
 
-main();
+if (require.main === module) main();
+module.exports = { summarizeScripts };

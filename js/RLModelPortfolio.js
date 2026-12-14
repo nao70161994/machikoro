@@ -52,6 +52,19 @@ const RLModelPortfolio = (() => {
             (Array.isArray(model.aliases) && model.aliases.includes(modelId))) || null;
     }
 
+    // Setup is editable. A count change can invalidate both a manual choice
+    // and a previously assigned automatic model. Saved games keep strict IDs.
+    function normalizeSetupModels(settings, playerCount) {
+        return settings.map(setting => {
+            if (setting.type !== 'cpu' || setting.difficulty !== 'rl') return setting;
+            const model = modelById(setting.rlModelId, playerCount);
+            if (!model || model.productionActive === false) {
+                return { ...setting, rlModelId: null, rlModelSelection: 'auto' };
+            }
+            return { ...setting, rlModelId: model.id };
+        });
+    }
+
     function assignModelIds(settings, playerCount) {
         const source = Array.from(settings || []).slice(0, Math.max(0, Number(playerCount) || 0));
         const eligible = eligibleModels(playerCount);
@@ -495,6 +508,7 @@ const RLModelPortfolio = (() => {
         modelDiagnostics,
         eligibleLoadState,
         modelLoadState,
+        normalizeSetupModels,
         preloadEligibleModels,
         preloadModelsSequentially,
         preloadSelectedModels,

@@ -1,3 +1,4 @@
+declare var CardBoardOwnerLabels: typeof import("../js/cardBoardOwnerLabels");
 declare var CardTableLayout: typeof import("../js/cardTableLayout");
 declare var CardBoardActivationTags: typeof import("../js/cardBoardActivationTags");
 declare var UiDiceDisplay: typeof import("../js/uiDiceDisplay");
@@ -25,7 +26,7 @@ declare var PlazaTownLayout: typeof import("../js/plazaTownLayout");
 declare var PlazaField: typeof import("../js/plazaField");
 declare var DesignTheme: typeof import("../js/designTheme");
 declare var GameSnapshot: typeof import("../js/gameSnapshot");
-declare var MarketSupply: typeof import("../js/marketSupply").MarketSupply;
+declare var MarketSupply: typeof import("../js/marketSupply");
 declare var decrementMarketShopStock: (game: unknown, shopStock: Record<string, number>, cardRef: unknown) => boolean;
 declare var PendingActionQueue: typeof import("../js/pendingActionQueue").PendingActionQueue;
 declare var GameTurnPolicy: typeof import("../js/gameTurnPolicy");
@@ -86,6 +87,8 @@ declare var OnlineGameEngineRuntime: typeof import("../js/onlineGameEngineRuntim
 
 // Browser-global publication names for the explicitly checked compatibility modules.
 interface Window {
+    readonly onlineCreateRoomPending?: boolean;
+    readonly onlineJoinRoomPending?: boolean;
     AppShellComposition: typeof import("../js/appShellComposition");
     GameActionContract: typeof import("../js/actionContract");
     RLModelCatalog: unknown;

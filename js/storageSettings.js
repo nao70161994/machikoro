@@ -6,15 +6,39 @@ function normalizePlayerCount(value) {
     return Math.min(10, Math.max(2, count));
 }
 
+function isPlayerSettingsList(value, { allowInvalidModel = false } = {}) {
+    const keys = ['type', 'difficulty', 'name'];
+    if (!allowInvalidModel) keys.push('rlModelId', 'modelId', 'rlModelSelection');
+    return Array.isArray(value) && value.every(setting =>
+        setting !== null && typeof setting === 'object' && !Array.isArray(setting) &&
+        keys.every(key => setting[key] == null || typeof setting[key] === 'string'));
+}
+
+// Persist the selected strategy, never an automatic assignment from a previous game.
+function manualModelSelection(setting) {
+    if (setting?.type !== 'cpu' || setting.difficulty !== 'rl' ||
+            setting.rlModelSelection !== 'manual') return {};
+    const id = setting.rlModelId || setting.modelId;
+    return typeof id === 'string' && id.trim()
+        ? { rlModelId: id.trim(), rlModelSelection: 'manual' } : {};
+}
+
 function normalizePlayerSettings(value, selectedCount, normalizeName) {
     if (!value) return null;
+    // Ignore only the damaged preference when reading legacy local data.
+    let players;
+    try { players = JSON.parse(value); } catch (_) { return null; }
+    // Older saves may contain unusable model IDs. manualModelSelection drops
+    // just that choice. Imported backups must pass the stricter default.
+    if (!isPlayerSettingsList(players, { allowInvalidModel: true })) return null;
     const nameNormalizer = typeof normalizeName === 'function'
         ? normalizeName
         : ((name, index) => String(name || '').trim() || `プレイヤー${index + 1}`);
-    return JSON.parse(value).slice(0, selectedCount).map((setting, index) => ({
+    return players.slice(0, selectedCount).map((setting, index) => ({
         type: setting.type === 'cpu' ? 'cpu' : 'human',
         difficulty: setting.difficulty || 'normal',
         name: nameNormalizer(setting.name, index),
+        ...manualModelSelection(setting),
     }));
 }
 
@@ -120,8 +144,22 @@ function normalizeStoredSettings(values, normalizeName) {
     });
 }
 
+// Only local preferences belong in a portable backup. Keep the list explicit
+// so adding a storage field never implicitly exports credentials or room data.
+const preferenceKeys = Object.freeze([
+    'selectedCount', 'playerSettings', 'cpuSpeed',
+    'tutorialEnabled', 'tutorialLevel',
+    'accessibilityFontScale', 'accessibilityReducedMotion',
+    'accessibilityHighContrast', 'accessibilityHaptics', 'soundVolume',
+    'hapticTurnEnabled', 'hapticDiceEnabled', 'hapticBuildEnabled', 'hapticWinEnabled',
+    'soundDiceEnabled', 'soundCoinEnabled', 'soundBuildEnabled', 'soundWinEnabled', 'musicEnabled',
+]);
+
 const StorageSettings = Object.freeze({
+    preferenceKeys,
+    manualModelSelection,
     normalizePlayerCount,
+    isPlayerSettingsList,
     normalizePlayerSettings,
     normalizeTutorialEnabled,
     normalizeTutorialLevel,

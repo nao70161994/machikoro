@@ -760,3 +760,19 @@ runTest('再戦の未受理操作は保存後も同じ世代にだけ復元す�
     }
     assert.strictEqual(OnlinePayload.normalizePendingOutboundAction({ ...entry, gameGeneration: -1 }, options), null);
 });
+
+runTest('統合履歴は選択元の各要素・順序・保存可否の一致を検証する', () => {
+    const stored = [{ seq: 1 }, { seq: 2 }];
+    const residual = [{ seq: 3 }];
+    const args = [{ actionSeq: 2 }, null, stored, residual];
+    const merged = OnlinePayload.planRejoinActionLogPersistence(...args);
+    const select = legacy => OnlinePayload.selectRejoinActionLogPersistencePlan(
+        ...args, legacy, { authorityEnabled: true }
+    );
+    assert.strictEqual(select(merged).source, 'pure-plan');
+    assert.strictEqual(select({ ...merged, persistBundle: false }).matched, false);
+    assert.strictEqual(select({ ...merged, actionLog: [...merged.actionLog].reverse() }).matched, false);
+    assert.strictEqual(select({
+        ...merged, actionLog: [...stored, { ...residual[0] }],
+    }).matched, false);
+});

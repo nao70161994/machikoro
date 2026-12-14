@@ -184,12 +184,21 @@ const OnlineRuntimeState = (() => {
         );
     }
 
+    // Lobby requests precede a room ID. Read online.js's live projections
+    // here so local recovery and PWA updates use the same session boundary.
+    function hasActiveFlow(snapshot = runtime.snapshot()) {
+        return hasActiveContext(snapshot, {
+            lobbyRequestPending: browserRoot?.onlineCreateRoomPending === true ||
+                browserRoot?.onlineJoinRoomPending === true,
+        });
+    }
+
     const runtime = createController();
     const root = typeof globalThis !== 'undefined' ? globalThis : null;
     const browserRoot = typeof window !== 'undefined' ? window : null;
     if (root) runtime.bindGlobals(root, { writable: !browserRoot || browserRoot !== root });
 
-    return Object.freeze({ defaults, fields, createController, hasActiveContext, runtime });
+    return Object.freeze({ defaults, fields, createController, hasActiveContext, hasActiveFlow, runtime });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = OnlineRuntimeState;

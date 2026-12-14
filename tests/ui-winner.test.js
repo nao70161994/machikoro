@@ -1,5 +1,6 @@
 'use strict';
 
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const UiWinner = require('../js/uiWinner');
 const { runTest } = require('./helpers/test-utils');
@@ -379,17 +380,20 @@ runTest('所持コイン最下位でもランドマークを完成させた勝�
     assert.ok(!labels.some(text => text === '1位' || text === '2位'));
 });
 
-runTest('新版の結果画面は次の操作を詳細集計より先に置き、従来版の順序を保つ', () => {
+runTest('再戦は振り返りより先に置き、通常版では共有前・折り畳み版では操作後に詳細を出す', () => {
     const winner = { name: 'Alice', coins: 0, cards: [], landmarks: {} };
-    const options = { winner, players: [winner], turnCount: 1, escapeHtml, canRematch: true };
+    const options = {
+        winner, players: [winner], turnCount: 1, escapeHtml, canRematch: true,
+        logEntries: [{ type: 'build' }], logTypes: { BUILD: 'build' },
+    };
     const classic = UiWinner.buildWinnerScreenHtml(options);
     const sunset = UiWinner.buildWinnerScreenHtml({ ...options, compactReview: true });
-    assert.ok(classic.indexOf('winner-review') < classic.indexOf('winnerRematchButton'));
+    assertOrder(classic, 'winnerRematchButton', 'id="winnerReviewTitle"', 'winner-share-actions');
     assert.ok(!classic.includes('<details'));
     assert.ok(classic.includes('<div class="winner-share-actions">'));
-    assert.ok(classic.indexOf('shareGameResult">結果を共有') < classic.indexOf('shareGameResultImage">画像を保存・共有'));
-    assert.ok(classic.indexOf('winnerRestartButton') > classic.indexOf('winner-share-actions'));
-    assert.ok(sunset.indexOf('winnerRestartButton') < sunset.indexOf('<details'));
+    assertOrder(classic, 'shareGameResult">結果を共有', 'shareGameResultImage">画像を保存・共有');
+    assertOrder(classic, 'winner-share-actions', 'winnerRestartButton');
+    assertOrder(sunset, 'winnerRematchButton', 'winnerRestartButton', '<details', 'id="winnerReviewTitle"');
     assert.ok(sunset.includes('<summary>対戦の詳しい記録</summary>'));
     assert.ok(!sunset.includes('<details open'));
 });
@@ -410,8 +414,8 @@ runTest('カード盤面の勝利画面は再戦を折り畳みコレクショ�
         townHtml: '<section id="finalCollection">所有カード</section>' };
     const cardboard = UiWinner.buildWinnerScreenHtml({ ...options, designTheme: 'cardboard' });
     const plaza = UiWinner.buildWinnerScreenHtml({ ...options, designTheme: 'plaza' });
-    assert.ok(cardboard.indexOf('id="winnerRematchButton"') < cardboard.indexOf('id="finalCollection"'));
-    assert.ok(plaza.indexOf('id="finalCollection"') < plaza.indexOf('id="winnerRematchButton"'));
+    assertOrder(cardboard, 'id="winnerRematchButton"', 'id="finalCollection"');
+    assertOrder(plaza, 'id="finalCollection"', 'id="winnerRematchButton"');
     assert.ok(cardboard.includes('<details class="winner-collection-details">'));
 });
 
@@ -423,13 +427,13 @@ runTest('にぎわいの結果は勝者を先に示し有効な目標進捗と�
     const html = UiWinner.buildWinnerStatsRows(players, winner, escapeHtml, {
         designTheme: 'cardboard', enabledLandmarks: new Set(['駅', '港']),
     });
-    assert(html.indexOf('&lt;勝者&gt;') < html.indexOf('相手'));
+    assertOrder(html, '&lt;勝者&gt;', '相手');
     assert(html.includes('目標 2/2 · 施設 2枚'));
     assert(html.includes('目標 1/2 · 施設 0枚'));
     assert(!html.includes('目標 2/3'));
     assert.strictEqual(JSON.stringify(players), before);
     const classic = UiWinner.buildWinnerStatsRows(players, winner, escapeHtml, { designTheme: 'classic' });
-    assert(classic.indexOf('相手') < classic.indexOf('&lt;勝者&gt;'));
+    assertOrder(classic, '相手', '&lt;勝者&gt;');
     assert(classic.includes('目標 2/3'));
     assert(!classic.includes('施設 2枚'));
 });
@@ -446,7 +450,7 @@ runTest('勝利画面は有効な最後のランドマークを対戦結果よ�
         ],
     });
     assert(html.includes('勝利を決めたランドマーク <strong>港</strong>'));
-    assert(html.indexOf('winner-decisive-landmark') < html.indexOf('winner-stats'));
+    assertOrder(html, 'winner-decisive-landmark', 'winner-stats');
 });
 
 runTest('勝者の顔は元の席を保持し、あと1棟の相手と有効目標を示す', () => {

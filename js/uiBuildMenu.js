@@ -822,27 +822,106 @@ const UiBuildMenu = (() => {
             : '<p class="build-filter-empty">この条件に表示できる施設はありません</p>';
     }
 
+    function visibleCardCandidate(options, card) {
+        const { cardFilter, enabledCards, shopStock, current, canBuildCardAction, getShopStockCount } = options;
+        if (!enabledCards.has(card.name)) return null;
+        const stock = getShopStockCount(shopStock, card);
+        if (stock <= 0) return null;
+        const canBuildThis = canBuildCard({ card, stock, current, canBuildCardAction });
+        return cardMatchesFilter(card, cardFilter, canBuildThis) ? { stock, canBuildThis } : null;
+    }
+
     function buildVisibleCardButtonsHtml(options) {
-        const { cards, cardFilter, enabledCards, shopStock, current, canBuildCardAction, compareCardsForDisplay, getShopStockCount, renderBuildCardButton } = options;
+        const { cards, compareCardsForDisplay, renderBuildCardButton } = options;
         const highlightedNames = new Set(options.highlightedCardNames || []);
         const sortedCards = [...cards].sort(compareCardsForDisplay);
         return sortedCards.map(card => {
-            if (!enabledCards.has(card.name)) return "";
-            const stock = getShopStockCount(shopStock, card);
-            if (stock <= 0) return "";
-            const canBuildThis = canBuildCard({ card, stock, current, canBuildCardAction });
-            if (!cardMatchesFilter(card, cardFilter, canBuildThis)) return "";
-            return renderBuildCardButton(card, stock, canBuildThis, highlightedNames.has(card.name), current?.coins);
+            const candidate = visibleCardCandidate(options, card);
+            if (!candidate) return "";
+            return renderBuildCardButton(card, candidate.stock, candidate.canBuildThis,
+                highlightedNames.has(card.name), options.current?.coins);
         }).join("");
     }
 
+    function visibleLandmarkCandidate(options, name, built) {
+        if (!options.enabledLandmarks.has(name)) return null;
+        const cost = options.landmarkCost(name);
+        return { cost, canBuildThis: options.canBuildLandmarkAction && !built && options.currentCoins >= cost };
+    }
+
     function buildLandmarkButtonsHtml(options) {
-        const { landmarks, enabledLandmarks, currentCoins, canBuildLandmarkAction, landmarkCost, renderLandmarkBuildButton } = options;
-        return Object.entries(landmarks).filter(([name]) => enabledLandmarks.has(name)).map(([name, built]) => {
-            const cost = landmarkCost(name);
-            const canBuildThis = canBuildLandmarkAction && !built && currentCoins >= cost;
-            return renderLandmarkBuildButton(name, built, cost, canBuildThis, currentCoins);
+        return Object.entries(options.landmarks).map(([name, built]) => {
+            const candidate = visibleLandmarkCandidate(options, name, built);
+            if (!candidate) return "";
+            return options.renderLandmarkBuildButton(name, built, candidate.cost, candidate.canBuildThis, options.currentCoins);
         }).join("");
+    }
+
+    function createMarketController(dependencies) {
+        const { filter, cards, getShopStock, getShopStockCount, getEnabledCards,
+            getEnabledLandmarks, landmarkCost, buildPhase } = dependencies;
+
+        function cardOptions(current, canBuildCardAction) {
+            return {
+                cards, current, canBuildCardAction, getShopStockCount,
+                cardFilter: filter.get(), enabledCards: getEnabledCards(), shopStock: getShopStock(),
+            };
+        }
+
+        function landmarkOptions(current, canBuildLandmarkAction) {
+            return {
+                landmarks: current.landmarks, currentCoins: current.coins, canBuildLandmarkAction,
+                enabledLandmarks: getEnabledLandmarks(), landmarkCost,
+            };
+        }
+
+        // Watchdog checks only allowed actions. These queries must not change
+        // the filter, consume refill highlights or inspect the rendered DOM.
+        function hasBuildableCard(current) {
+            const options = cardOptions(current, true);
+            return cards.some(card => visibleCardCandidate(options, card)?.canBuildThis);
+        }
+
+        function hasBuildableLandmark(current) {
+            const options = landmarkOptions(current, true);
+            return Object.entries(options.landmarks).some(([name, built]) =>
+                visibleLandmarkCandidate(options, name, built)?.canBuildThis);
+        }
+
+        function prepareActions(game, compactViewport) {
+            const { phase, pendingRenovation, builtThisTurn } = game;
+            const state = { phase, buildPhase, pendingRenovation, builtThisTurn };
+            const open = isBuildGateOpen(state);
+            const actions = buildActionState({
+                ...state,
+                isHumanTurn: open && dependencies.isHumanTurn(),
+                allowedActions: open ? dependencies.allowedActions() : [],
+            });
+            if (compactViewport && actions.canBuildCardAction) filter.setAutomatic('affordable');
+            return actions;
+        }
+
+        function buildHtml(game, current, canBuildCardAction, canBuildLandmarkAction, presentation) {
+            const options = {
+                ...presentation,
+                ...cardOptions(current, canBuildCardAction),
+                ...landmarkOptions(current, canBuildLandmarkAction),
+            };
+            options.filterBtnsHtml = buildCardFilterBarHtml(options.cardFilter);
+            options.marketStatusHtml = buildMarketStatusHtml(game?.marketSupply, options.shopStock, game?.players);
+            if (presentation.renderCompact) {
+                options.activeDiceValue = game?.phase === buildPhase && game.builtThisTurn !== true
+                    ? game.lastDiceResult : null;
+                return presentation.renderCompact(options);
+            }
+            return buildBuildMenuHtml({
+                ...options,
+                cardHtml: buildVisibleCardButtonsHtml(options) || buildCardEmptyStateHtml(options.cardFilter),
+                landmarkHtml: buildLandmarkButtonsHtml(options),
+            });
+        }
+
+        return Object.freeze({ hasBuildableCard, hasBuildableLandmark, prepareActions, buildHtml });
     }
 
     function buildBuildMenuHtml(options) {
@@ -890,7 +969,7 @@ const UiBuildMenu = (() => {
         return `<section class="market-rule-status${warningClass}" aria-label="公式10種類市場の状態"><div><span class="market-status-emoji" aria-hidden="true">🏪</span><svg class="market-status-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#market"></use></svg> 公式10種類市場：公開${visibleTypes}種類・山札${deckCount}枚 ${warning}</div>${gaugeHtml}${historyHtml}</section>`;
     }
 
-    return Object.freeze({ bindBuildMenuPointerCapture, patchPresentationChildren, updateBuildMenuHtml, prepareLocalFacilityArt, refreshFacilityArtReferences, FACILITY_ART_READY_EVENT, renderTownHtml, shouldAnimateTownLot, townDevelopmentStage, renderFacilityArt, renderTableFacilityArt, renderLandmarkBadgeIcon, renderCoinMark, cardFilterTransition, createFilterController, safeCardColorName, isBuildGateOpen, buildActionState, buildShortcutView, applyBuildShortcutView, focusAndScrollToBuildMenu, undoBuildActionState, buildUndoBuildButtonHtml, renderBuildCardButton, renderLandmarkBuildButton, cardFilterButtonView, buildCardFilterBarHtml, cardFilterFocusPlan, canRestoreCardFilterFocus, buildActionIdentity, buildActionFocusPlan, createActionFocusController, applyBuildActionFocusPlan, canBuildCard, cardMatchesFilter, buildCardEmptyStateHtml, buildVisibleCardButtonsHtml, buildLandmarkButtonsHtml, buildBuildMenuHtml, buildMarketStatusHtml });
+    return Object.freeze({ bindBuildMenuPointerCapture, patchPresentationChildren, updateBuildMenuHtml, prepareLocalFacilityArt, refreshFacilityArtReferences, FACILITY_ART_READY_EVENT, renderTownHtml, shouldAnimateTownLot, townDevelopmentStage, renderFacilityArt, renderTableFacilityArt, renderLandmarkBadgeIcon, renderCoinMark, cardFilterTransition, createFilterController, safeCardColorName, isBuildGateOpen, buildActionState, buildShortcutView, applyBuildShortcutView, focusAndScrollToBuildMenu, undoBuildActionState, buildUndoBuildButtonHtml, renderBuildCardButton, renderLandmarkBuildButton, cardFilterButtonView, buildCardFilterBarHtml, cardFilterFocusPlan, canRestoreCardFilterFocus, buildActionIdentity, buildActionFocusPlan, createActionFocusController, applyBuildActionFocusPlan, canBuildCard, cardMatchesFilter, createMarketController, buildCardEmptyStateHtml, buildVisibleCardButtonsHtml, buildLandmarkButtonsHtml, buildBuildMenuHtml, buildMarketStatusHtml });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = UiBuildMenu;

@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const UiCardDetail = require('../js/uiCardDetail');
 const { runTest } = require('./helpers/test-utils');
@@ -19,7 +20,7 @@ runTest('sunsetのカード詳細は共通施設アートを名称と効果よ�
             '<svg data-facility="' + name + '" data-landmark="' + landmark + '" data-category="' + category + '"></svg>',
     };
     const sunset = UiCardDetail.buildCardDetailContent({ ...options, useSunsetIcons: true });
-    assert.ok(sunset.html.indexOf('card-detail-art card-color-blue') < sunset.html.indexOf('card-detail-section'));
+    assertOrder(sunset.html, 'card-detail-art card-color-blue', 'card-detail-section');
     assert.ok(sunset.html.includes('data-facility="パン屋" data-landmark="false" data-category="商店"'));
     assert.ok(sunset.html.includes('card-detail-coin'));
     assert.ok(sunset.html.includes('card-detail-dice'));

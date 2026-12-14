@@ -11,9 +11,11 @@
 - `js/online.js`: socket client、online game start、action replay、local restore bundle、pending action resend。
 - `js/storage.js`: online session resume entrypoint、resume button、local save / undo helper。
 - `js/main.js`: human action gate、CPU scheduling gate、online action send boundary。
-- `tests/online.test.js`: client online flow、rejoin、pending action、snapshot compaction。
+- `tests/online.test.js` はクライアントの通信、起動、アクション同期を確認する。
+- `tests/online-restore-bundle.test.js` は再参加、未確定の操作、履歴保存、圧縮、書き込み失敗後の復旧を確認する。両ファイルは `tests/helpers/online-runtime.js` のブラウザ環境を使う。
 - `tests/online-integration.test.js`: browser-global integration style online checks。
-- `tests/server.test.js`: server room lifecycle、validation、mirror replay、restore replacement。
+- `tests/server.test.js` はルームの管理、操作検証、ミラーの再生を確認する。
+- `tests/server-restore.test.js` は復元の署名検証、置換条件、履歴の圧縮を確認する。両ファイルは `tests/helpers/server-runtime.js` でルームの初期化と後片付けを行う。
 
 ## Current authority model
 
@@ -130,7 +132,9 @@ After server restart の `recreateRoom` payload は client 由来の復元材料
 
 ## Restore rank
 
-Restore freshness is ordered by:
+既存ルームの置換候補を提示できるのは、サーバーが通知した現ホストと保存データのホストがともに自分で、対戦世代が一致する場合に限る。別の参加者がホストなら、手元の `hostEpoch` が高くても受け取った `rejoinData` を適用する。サーバーの署名・本人確認と置換可否の検証は引き続き必須。
+
+同じ対戦世代の新旧判定は次の順で行う。
 
 1. `hostEpoch`
 2. maximum known `actionSeq`

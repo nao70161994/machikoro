@@ -29,6 +29,7 @@ function createOnlineStorageFacade(options = {}) {
         ? options.maxRestoreActionSeq
         : maxRestoreActionSeq;
     const storageMissing = Symbol('onlineStorageMissing');
+    const unsavedIncompleteRooms = new Set();
 
     function currentRoomId(roomId) {
         return typeof roomId === 'undefined' ? getCurrentRoomId() : roomId;
@@ -114,6 +115,74 @@ function createOnlineStorageFacade(options = {}) {
         refreshRestoreRoomIndex(roomId);
     }
 
+    function isRestoreBundleIncomplete(roomId = getCurrentRoomId()) {
+        if (unsavedIncompleteRooms.has(normalizeRoomId(roomId))) return true;
+        const status = readRoomStorageJson(storageKeys.restoreBundleStatus, null, roomId);
+        return status?.schemaVersion === 1 && status.status === 'incomplete';
+    }
+
+    function incompleteStatus(observedSeq, completeThroughSeq) {
+        return {
+            schemaVersion: 1, status: 'incomplete',
+            observedSeq: Number.isSafeInteger(observedSeq) ? observedSeq : 0,
+            completeThroughSeq: Number.isSafeInteger(completeThroughSeq) ? completeThroughSeq : 0,
+        };
+    }
+
+    function markRestoreBundleIncomplete(observedSeq, completeThroughSeq, roomId = getCurrentRoomId()) {
+        const status = incompleteStatus(observedSeq, completeThroughSeq);
+        // A quota failure may also prevent saving the marker. Stop appending
+        // to this room even when neither durable copy can be updated.
+        const id = normalizeRoomId(roomId);
+        try {
+            writeRestoreStorageJson(storageKeys.restoreBundleStatus, status, roomId);
+        } catch (_) {
+            unsavedIncompleteRooms.add(id);
+        }
+    }
+
+    function clearRestoreBundleIncomplete(roomId = getCurrentRoomId()) {
+        removeRestoreStorageItem(storageKeys.restoreBundleStatus, roomId);
+        unsavedIncompleteRooms.delete(normalizeRoomId(roomId));
+    }
+
+    function readActionLogForRejoin(incoming, roomId = getCurrentRoomId()) {
+        if (isRestoreBundleIncomplete(roomId)) return [];
+        const stored = readRoomStorageJson(storageKeys.gameStart, null, roomId);
+        if (!stored || (stored.gameGeneration ?? 0) !== (incoming.gameGeneration ?? 0)) return [];
+        return readRoomStorageJson(storageKeys.actionLog, [], roomId);
+    }
+
+    function writeRestoreBundlePart(key, value, roomId = getCurrentRoomId()) {
+        if (key === storageKeys.gameStart) {
+            const previous = readRoomStorageJson(key, null, roomId);
+            if (previous && (previous.gameGeneration ?? 0) !== (value.gameGeneration ?? 0)) {
+                // A rematch reuses sequence numbers. Persist the marker before
+                // replacing the start, even if the page closes between writes.
+                writeRestoreStorageJson(storageKeys.restoreBundleStatus, incompleteStatus(value.actionSeq, 0), roomId);
+            }
+        }
+        writeRestoreStorageJson(key, value, roomId);
+    }
+
+    function patchGameStart(patch, roomId = getCurrentRoomId()) {
+        try {
+            if (isRestoreBundleIncomplete(roomId)) return;
+            const payload = readRoomStorageJson(storageKeys.gameStart, null, roomId);
+            if (!payload) return;
+            writeRestoreStorageJson(storageKeys.gameStart, Object.assign(payload, patch), roomId);
+        } catch (_) {}
+    }
+
+    function clearRestoreBundle(clearPending, roomId = getCurrentRoomId()) {
+        for (const key of [storageKeys.gameStart, storageKeys.actionLog, storageKeys.stateSnapshot, storageKeys.restoreAudit]) {
+            removeRestoreStorageItem(key, roomId);
+        }
+        clearRestoreBundleIncomplete(roomId);
+        clearPending(roomId);
+        removeRestoreRoomIndexEntry(roomId);
+    }
+
     function writeSessionStorageJson(value, roomId = getCurrentRoomId()) {
         const scopedKey = roomStorageKey(sessionKey, roomId);
         if (scopedKey !== sessionKey) writeStorageJson(scopedKey, value);
@@ -142,7 +211,42 @@ function createOnlineStorageFacade(options = {}) {
         refreshRestoreRoomIndex(roomId);
     }
 
-    function persistHostState(runtimeSession, hostPlayerIndex, hostEpoch, restoreMetadata) {
+    // Reissued reconnect hashes and host changes affect the signed start.
+    // Publish neither half of an interrupted update as a restore candidate.
+    function persistRestoreIdentity(notice, roomId = getCurrentRoomId(), host = null) {
+        if (isRestoreBundleIncomplete(roomId)) return;
+        const signed = notice.restoreAudit?.signed === true;
+        const hashes = notice.reconnectTokenHashes;
+        if (!host && !signed && !Array.isArray(hashes)) return;
+        const start = host ? host.start : readRoomStorageJson(storageKeys.gameStart, null, roomId);
+        if (!start || (notice.gameGeneration !== undefined &&
+                notice.gameGeneration !== (start.gameGeneration ?? 0))) return;
+        const snapshotSeq = notice.snapshotSeq;
+        if (signed) {
+            const snapshot = readRoomStorageJson(storageKeys.stateSnapshot, null, roomId);
+            if (!Number.isSafeInteger(snapshotSeq) || snapshot?.actionSeq !== snapshotSeq) {
+                markRestoreBundleIncomplete(snapshotSeq, 0, roomId);
+                return;
+            }
+        } else if (readRoomStorageJson(storageKeys.restoreAudit, null, roomId)?.signed) {
+            markRestoreBundleIncomplete(start.actionSeq, 0, roomId);
+            return;
+        }
+        if (Array.isArray(hashes)) start.reconnectTokenHashes = hashes;
+        const write = host && !host.mirror ? writeRoomStorageJson : writeRestoreStorageJson;
+        try {
+            if (signed) write(storageKeys.restoreBundleStatus, incompleteStatus(snapshotSeq, 0), roomId);
+            write(storageKeys.gameStart, start, roomId);
+            if (signed) {
+                write(storageKeys.restoreAudit, notice.restoreAudit, roomId);
+                clearRestoreBundleIncomplete(roomId);
+            }
+        } catch (_) {
+            markRestoreBundleIncomplete(snapshotSeq ?? start.actionSeq, 0, roomId);
+        }
+    }
+
+    function persistHostState(runtimeSession, hostPlayerIndex, hostEpoch, restoreMetadata, notice = {}) {
         const roomId = normalizeRoomId(runtimeSession.myRoomId);
         if (!roomId) return;
         const common = readStorageJson(sessionKey, null);
@@ -160,23 +264,14 @@ function createOnlineStorageFacade(options = {}) {
                 // Session/index quota errors must not prevent the independent epoch update.
             }
         }
-        try {
-            const status = read(storageKeys.restoreBundleStatus);
-            if (status?.schemaVersion === 1 && status.status === 'incomplete') return;
-            const gameStartPayload = read(storageKeys.gameStart);
-            if (gameStartPayload) {
-                const mirrorStart = ownsCommon || (!common &&
-                    JSON.stringify(gameStartPayload) === JSON.stringify(readStorageJson(storageKeys.gameStart, null)));
-                if (Number.isInteger(hostPlayerIndex)) {
-                    gameStartPayload.hostPlayerIndex = hostPlayerIndex;
-                }
-                gameStartPayload.hostEpoch = restoreMetadata.isNonnegativeSafeInteger(hostEpoch)
-                    ? hostEpoch
-                    : restoreMetadata.incrementEpoch(gameStartPayload.hostEpoch);
-                if (mirrorStart) writeRestoreStorageJson(storageKeys.gameStart, gameStartPayload, roomId);
-                else writeRoomStorageJson(storageKeys.gameStart, gameStartPayload, roomId);
-            }
-        } catch (_) {}
+        const start = read(storageKeys.gameStart);
+        if (!start) return;
+        const mirror = ownsCommon || (!common &&
+            JSON.stringify(start) === JSON.stringify(readStorageJson(storageKeys.gameStart, null)));
+        if (Number.isInteger(hostPlayerIndex)) start.hostPlayerIndex = hostPlayerIndex;
+        start.hostEpoch = restoreMetadata.isNonnegativeSafeInteger(hostEpoch)
+            ? hostEpoch : restoreMetadata.incrementEpoch(start.hostEpoch);
+        persistRestoreIdentity(notice, roomId, { start, mirror });
     }
 
     function removeSessionStorageItem(roomId = getCurrentRoomId()) {
@@ -302,8 +397,16 @@ function createOnlineStorageFacade(options = {}) {
         removeRoomStorageItem,
         writeRestoreStorageJson,
         removeRestoreStorageItem,
+        isRestoreBundleIncomplete,
+        markRestoreBundleIncomplete,
+        clearRestoreBundleIncomplete,
+        readActionLogForRejoin,
+        writeRestoreBundlePart,
+        patchGameStart,
+        clearRestoreBundle,
         writeSessionStorageJson,
         persistHostState,
+        persistRestoreIdentity,
         removeSessionStorageItem,
         normalizeRestoreRoomIndexEntry,
         readRestoreRoomIndex,

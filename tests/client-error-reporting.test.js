@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const { makeClientErrorReporting } = require('../server/clientErrorReporting');
 const {
@@ -153,7 +154,7 @@ runTest('server client error reporting はstale判定とfreeze要約の本文順
     assert.ok(message.startsWith('UI_LOCK_SUMMARY\n'));
     assert.ok(message.includes('actions=buildCard'));
     assert.ok(message.includes('recovery=failed'));
-    assert.ok(message.indexOf('UI_LOCK_SUMMARY') < message.indexOf('classification=stale-client'));
+    assertOrder(message, 'UI_LOCK_SUMMARY', 'classification=stale-client');
 });
 
 runTest('server client error auth はsame-originと設定originを正規化する', () => {

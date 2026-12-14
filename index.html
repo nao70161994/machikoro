@@ -887,6 +887,7 @@
     <script src="js/plazaField.js"></script>
     <script src="js/uiInputPolicy.js"></script>
     <script src="js/uiBuildMenu.js"></script>
+    <script src="js/uiBuildMenuRuntime.js"></script>
     <script src="js/uiCompactMarket.js"></script>
     <script src="js/uiCardBoard.js"></script>
     <script src="js/cardBoardTransfers.js"></script>
@@ -895,6 +896,7 @@
     <script src="js/cardTableLayout.js"></script>
     <script src="js/cardTableCamera.js"></script>
     <script src="js/uiDiceDisplay.js"></script>
+    <script src="js/cardBoardOwnerLabels.js"></script>
     <script src="js/cardBoardField.js"></script>
     <script src="js/uiPendingMenu.js"></script>
     <script src="js/uiPendingEffects.js"></script>
@@ -999,18 +1001,15 @@
         let _serverVersionHash = '';
         let _versionMismatchDetected = false;
         let _versionMismatchReported = false;
-        function _isOnlineFlowActive() {
-          if (typeof isOnlineGame !== 'undefined' && isOnlineGame) return true;
-          if (typeof isReconnectingOnline !== 'undefined' && isReconnectingOnline) return true;
-          if (typeof myRoomId !== 'undefined' && !!myRoomId) return true;
-          if (typeof onlineCreateRoomPending !== 'undefined' && onlineCreateRoomPending) return true;
-          return typeof onlineJoinRoomPending !== 'undefined' && onlineJoinRoomPending;
-        }
-        function _isOnlineGameActive() {
-          return typeof isOnlineGame !== 'undefined' && isOnlineGame;
+        function _canApplyPwaUpdate(requestedByUser = false) {
+          return PwaShell.canApplyUpdate({
+            onlineFlowActive: OnlineRuntimeState.hasActiveFlow(),
+            inGame: _isInGame(),
+            requestedByUser,
+          });
         }
         function shouldKeepPwaUpdateBannerVisible() {
-          return (_versionMismatchDetected || !!_waitingSW || _controllerReloadPending) && _isOnlineFlowActive();
+          return (_versionMismatchDetected || !!_waitingSW || _controllerReloadPending) && OnlineRuntimeState.hasActiveFlow();
         }
         function _showPwaUpdateBanner(message, options = {}) {
           const installBanner = document.getElementById('pwaInstallBanner');
@@ -1026,7 +1025,7 @@
           if (options.versionMismatch) btn.dataset.versionMismatch = '1';
           else delete btn.dataset.versionMismatch;
           if (dismiss) dismiss.style.display = shouldKeepPwaUpdateBannerVisible() ? 'none' : '';
-          if (_isOnlineFlowActive()) {
+          if (OnlineRuntimeState.hasActiveFlow()) {
             msg.textContent = options.versionMismatch
               ? '古いバージョンです（オンラインゲーム終了後に再起動してください）'
               : '新バージョンあり（ゲーム終了後に再起動してください）';
@@ -1038,7 +1037,7 @@
         }
         function refreshPwaUpdateState() {
           if (_waitingSW) {
-            if (!_isInGame() && !_isOnlineFlowActive()) {
+            if (_canApplyPwaUpdate()) {
               _waitingSW.postMessage({ type: 'SKIP_WAITING' });
               return true;
             }
@@ -1046,7 +1045,7 @@
             return false;
           }
           if (_controllerReloadPending) {
-            if (!_isInGame() && !_isOnlineFlowActive()) {
+            if (_canApplyPwaUpdate()) {
               _controllerReloadPending = false;
               return _reloadOnce();
             }
@@ -1068,7 +1067,10 @@
           if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
             tasks.push(navigator.serviceWorker.getRegistrations().then(registrations => Promise.all(registrations.map(reg => reg.unregister()))));
           }
-          Promise.allSettled(tasks).finally(() => location.reload());
+          Promise.allSettled(tasks).finally(() => {
+            refreshingByServiceWorker = false;
+            _reloadAfterUpdate();
+          });
           return true;
         }
         function _reportVersionMismatch(serverHash) {
@@ -1165,19 +1167,24 @@
           location.reload();
           return true;
         }
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (!hadServiceWorkerController) {
-            hadServiceWorkerController = true;
-            return;
-          }
-          _waitingSW = null;
-          if ((_isInGame() || _isOnlineFlowActive()) && !updateRequestedByUser) {
+        function _reloadAfterUpdate() {
+          const allowed = _canApplyPwaUpdate(updateRequestedByUser);
+          updateRequestedByUser = false;
+          if (!allowed) {
             _controllerReloadPending = true;
             _showPwaUpdateBanner();
             return;
           }
           _controllerReloadPending = false;
           _reloadOnce();
+        }
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadServiceWorkerController) {
+            hadServiceWorkerController = true;
+            return;
+          }
+          _waitingSW = null;
+          if (!refreshingByServiceWorker) _reloadAfterUpdate();
         });
         window.addEventListener('load', () => {
           checkOnlineDelivery();
@@ -1197,7 +1204,7 @@
           }).catch(() => {});
         });
         window.pwaApplyUpdate = () => {
-          if (_isOnlineFlowActive()) {
+          if (!_canApplyPwaUpdate(true)) {
             _showPwaUpdateBanner(_versionMismatchDetected ? '古いバージョンです（オンラインゲーム終了後に再起動してください）' : undefined, { versionMismatch: _versionMismatchDetected });
             return;
           }

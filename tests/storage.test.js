@@ -45,11 +45,11 @@ function loadStorageRuntime(options = {}) {
             },
         },
         window: {
+            onlineJoinRoomPending: options.onlineFlowActive === true,
             MACHIKORO_CLIENT_VERSION: 'storage-build',
             MACHIKORO_LOCAL_SAVE_SCHEMA_WRITE_ENABLED:
                 options.localSaveSchemaWriteEnabled === true,
         },
-        _isOnlineFlowActive: () => options.onlineFlowActive === true,
         elements,
         alerts,
         GameManager: class GameManager {
@@ -1792,6 +1792,61 @@ runTest('saved reconnect waits for transport retry without changing stored ident
     assert.strictEqual(rt.rejoinRequests[0].reconnectToken, 'token-1');
 });
 
+function preparePendingReconnect() {
+    const rt = loadStorageRuntime();
+    const session = { roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' };
+    rt.localStorage.setItem('onlineSession', JSON.stringify(session));
+    const setReconnect = rt.setOnlineReconnectLegacyFlag;
+    rt.setOnlineReconnectLegacyFlag = value => {
+        rt.OnlineRuntimeState.runtime.setReconnecting(value);
+        return setReconnect(value);
+    };
+    const waits = [];
+    rt.ensureOnlineSocketReady = () => new Promise((resolve, reject) => waits.push({ resolve, reject }));
+    rt.reconnectOnline();
+    assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), true);
+    return { rt, session, waits };
+}
+
+runTest('再接続待ちに保存が変更・削除されたら、読込成功・失敗のどちらでも現在の待機を終了する', async () => {
+    for (const deleted of [false, true]) for (const outcome of ['loaded', 'failed', 'rejected']) {
+        const { rt, session, waits } = preparePendingReconnect();
+        const replacement = deleted ? null : JSON.stringify({ ...session, reconnectToken: 'token-2' });
+        if (deleted) rt.localStorage.removeItem('onlineSession');
+        else rt.localStorage.setItem('onlineSession', replacement);
+        let sockets = 0;
+        let refreshes = 0;
+        rt.initSocket = () => { sockets++; };
+        rt.refreshPwaUpdateState = () => { refreshes++; };
+        if (outcome === 'rejected') waits[0].reject(new Error('unavailable'));
+        else waits[0].resolve(outcome === 'loaded');
+        await new Promise(resolve => setImmediate(resolve));
+        assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), false);
+        assert.strictEqual(rt.cancelPendingOnlineReconnectTransport(), false);
+        assert.strictEqual(rt.rejoinRequests.length, 0);
+        assert.strictEqual(sockets, 0);
+        assert.strictEqual(refreshes, 1);
+        assert.strictEqual(rt.localStorage.getItem('onlineSession'), replacement);
+        assert.strictEqual(rt.elements.onlineResumeSection.style.display, deleted ? 'none' : 'block');
+        assert.match(rt.elements.onlineStatus.textContent, /再接続を中止/);
+    }
+});
+
+runTest('古い再接続待ちの失敗は、新しい再接続の待機も要求も取り消さない', async () => {
+    const { rt, session, waits } = preparePendingReconnect();
+    rt.localStorage.setItem('onlineSession', JSON.stringify({ ...session, reconnectToken: 'token-2' }));
+    rt.reconnectOnline();
+    waits[0].reject(new Error('unavailable'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), true);
+    assert.strictEqual(rt.rejoinRequests.length, 0);
+    rt.ensureOnlineSocketReady = () => true;
+    waits[1].resolve(true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(rt.rejoinRequests.length, 1);
+    assert.strictEqual(rt.rejoinRequests[0].reconnectToken, 'token-2');
+});
+
 runTest('cancelled saved reconnect ignores late transport completion', async () => {
     const rt = loadStorageRuntime();
     rt.localStorage.setItem('onlineSession', JSON.stringify({ roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' }));
@@ -1812,9 +1867,7 @@ runTest('cancelled saved reconnect ignores late transport completion', async () 
 });
 
 runTest('saved rejoin and create/join transport waits are mutually cancelled by the last valid entry', async () => {
-    const LobbyRuntime = require('../js/onlineLobbyRequestRuntime');
-    const LobbyState = require('../js/onlineLobbyRequestState');
-    const PlayerSettings = require('../js/onlinePlayerSettings');
+    const { createLobbyHarness } = require('./helpers/online-lobby-runtime');
     for (const action of ['showCreate', 'join']) for (const last of ['lobby', 'rejoin']) {
         const rt = loadStorageRuntime();
         rt.localStorage.setItem('onlineSession', JSON.stringify({ roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' }));
@@ -1829,25 +1882,15 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
             return setReconnect(value);
         };
         const sent = [];
-        const settings = [{ type: 'human' }, { type: 'human' }];
-        const ids = { playerName: 'name', roomId: 'room', cpuSpeed: 'speed', createButton: 'create', joinButton: 'join', rlStatus: 'rl' };
-        const setup = { selectedCount: 2, playerSettings: settings, cpuSpeed: 1500 };
-        const lobby = LobbyRuntime.createRuntime({
-            normalizePlayerName: rt.OnlinePayloadApi.normalizePlayerName,
-            getSession: () => ({}), confirmLeave() {}, leaveWaitingRoom() {}, completeLeave() {},
-            controller: LobbyState.createController(), ids, playerSettings: PlayerSettings,
-            setupRuntime: { snapshot: () => setup, setCpuSpeed: () => setup, replaceSettings() {} },
+        const { runtime: lobby } = createLobbyHarness({
+            playerName: 'Guest',
+            roomId: 'ABC123',
             ensureSocketReady: ensureReady,
+        }, {
             cancelPendingReconnect: () => rt.cancelPendingOnlineReconnectTransport(),
             initSocket: () => ready,
-            inputValue: id => ({ name: 'Guest', room: 'ABC123', speed: '1500' }[id] || ''),
-            createRoom: () => sent.push('create'), joinRoom: () => sent.push('join'),
-            freezeSettings: values => values.map(value => ({ ...value })),
-            getCapabilities: () => ({}), getClientVersion: () => 'test', getModelPortfolio: () => null,
-            getSelection: () => ({ enabledCards: new Set(['麦畑']), enabledLandmarks: new Set(['駅']), marketRule: 'normal' }),
-            withCapabilities: payload => payload, requestTimeoutMs: 15000,
-            setTimer: () => 1, clearTimer() {}, applyButtonView() {}, schedulePwaRefresh() {},
-            setHost() {}, setPlayerName() {}, setStatusText() {}, setText() {}, showNotice() {}, warn() {},
+            createRoom: () => sent.push('create'),
+            joinRoom: () => sent.push('join'),
         });
         rt.finishOnlineLobbyRequest = () => lobby.finish();
         if (last === 'lobby') {
@@ -1887,5 +1930,30 @@ runTest('旧保存に施設選択がない場合は全施設と在庫を復元�
         const saved = JSON.parse(rt.localStorage.getItem('savedGame'));
         assert.strictEqual(rt.isValidSavedGameState(saved), true);
         assert.strictEqual(rt.resumeGame({ generationIndex: 0 }), true);
+    }
+});
+
+runTest('再接続情報の一時的な読取失敗・未保存・破損直後の別タブ更新で正常な保存を消さない', () => {
+    for (const initial of ['error', null, '{broken']) {
+        const rt = loadStorageRuntime();
+        const session = JSON.stringify({
+            roomId: 'ROOM01', playerIndex: 0, playerName: 'Alice', reconnectToken: 'token-a',
+        });
+        rt.localStorage.setItem('onlineSession', session);
+        rt.localStorage.setItem('onlineActionLog', '[]');
+        const read = rt.localStorage.getItem.bind(rt.localStorage);
+        let first = true;
+        rt.localStorage.getItem = key => {
+            if (key !== 'onlineSession' || !first) return read(key);
+            first = false;
+            if (initial === 'error') throw new Error('storage unavailable');
+            return initial;
+        };
+        rt.reconnectOnline();
+        assert.strictEqual(read('onlineSession'), session);
+        assert.strictEqual(read('onlineActionLog'), '[]');
+        assert.deepStrictEqual(rt.emits, []);
+        rt.reconnectOnline();
+        assert.strictEqual(rt.emits[0].name, 'rejoinRoom');
     }
 });

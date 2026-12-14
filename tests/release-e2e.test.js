@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -193,7 +194,7 @@ function loadUiModalRuntime() {
     elements.rulesModal.focus = () => { elements.rulesModal.focused = true; context.document.activeElement = elements.rulesModal; };
     context.global = context;
     vm.createContext(context);
-    loadScriptsWithStringMarket(context, ['js/Card.js', 'js/Player.js', 'js/gameSelectionState.js', 'js/gameRuntimeState.js', 'js/onlineRuntimeState.js', 'js/clientStorage.js', 'js/uiScreenFocus.js', 'js/uiLogDisplay.js', 'js/uiLogHighlightEffects.js', 'js/uiCardOrder.js', 'js/uiPlayerDisplay.js', 'js/uiCardSelect.js', 'js/uiCardSelectEffects.js', 'js/uiInputPolicy.js', 'js/uiBuildMenu.js', 'js/uiPendingMenu.js', 'js/uiPendingEffects.js', 'js/uiTutorialSettings.js', 'js/uiTutorial.js', 'js/uiDiceChoice.js', 'js/uiDiceDisplay.js', 'js/uiTurnAnnouncer.js', 'js/uiModalPolicy.js', 'js/uiModalOpen.js', 'js/uiModalClose.js', 'js/uiModalDomEffects.js', 'js/uiModalRuntime.js', 'js/uiWinner.js', 'js/uiWinnerEffects.js', 'js/uiGameStatusView.js', 'js/uiGameStatusEffects.js', 'js/uiTabView.js', 'js/uiTabEffects.js', 'js/uiRuntimeSnapshot.js', 'js/uiRenderRuntime.js', 'js/uiTurnPrivacy.js', 'js/ui.js']);
+    loadScriptsWithStringMarket(context, ['js/Card.js', 'js/Player.js', 'js/gameSelectionState.js', 'js/gameRuntimeState.js', 'js/onlineRuntimeState.js', 'js/clientStorage.js', 'js/uiScreenFocus.js', 'js/uiLogDisplay.js', 'js/uiLogHighlightEffects.js', 'js/uiCardOrder.js', 'js/uiPlayerDisplay.js', 'js/uiCardSelect.js', 'js/uiCardSelectEffects.js', 'js/uiInputPolicy.js', 'js/uiMarketTarget.js', 'js/uiBuildMenu.js', 'js/uiBuildMenuRuntime.js', 'js/uiPendingMenu.js', 'js/uiPendingEffects.js', 'js/uiTutorialSettings.js', 'js/uiTutorial.js', 'js/uiDiceChoice.js', 'js/uiDiceDisplay.js', 'js/uiTurnAnnouncer.js', 'js/uiModalPolicy.js', 'js/uiModalOpen.js', 'js/uiModalClose.js', 'js/uiModalDomEffects.js', 'js/uiModalRuntime.js', 'js/uiWinner.js', 'js/uiWinnerEffects.js', 'js/uiGameStatusView.js', 'js/uiGameStatusEffects.js', 'js/uiTabView.js', 'js/uiTabEffects.js', 'js/uiRuntimeSnapshot.js', 'js/uiRenderRuntime.js', 'js/uiTurnPrivacy.js', 'js/ui.js']);
     return { context, elements, opener, first, last };
 }
 
@@ -515,9 +516,7 @@ runTest('release workflow と checklist は static safety gate と nightly gate 
 
     assert.ok(workflow.includes('npm run test:static'));
     assert.ok(workflow.includes('npm run test:pwa'));
-    assert.ok(workflow.indexOf('npm run test:static') < workflow.indexOf('npm test'));
-    assert.ok(workflow.indexOf('npm test') < workflow.indexOf('npm run test:pwa'));
-    assert.ok(workflow.indexOf('npm run test:pwa') < workflow.indexOf('npm run test:release'));
+    assertOrder(workflow, 'npm run test:static', 'npm test', 'npm run test:pwa', 'npm run test:release');
     assert.ok(nightlyWorkflow.includes('schedule:'));
     assert.ok(nightlyWorkflow.includes('npm run test:release'));
     assert.ok(nightlyWorkflow.includes('npm run test:pwa'));
@@ -543,7 +542,7 @@ runTest('release workflow と checklist は static safety gate と nightly gate 
     assert.ok(operations.includes('stale-client'));
     assert.ok(apkWorkflow.includes('npm run test:static'));
     assert.ok(apkWorkflow.includes('npm test'));
-    assert.ok(apkWorkflow.indexOf('npm run test:static') < apkWorkflow.indexOf('npm test'));
+    assertOrder(apkWorkflow, 'npm run test:static', 'npm test');
     assert.ok(apkWorkflow.includes('BUBBLEWRAP_KEYSTORE_PASSWORD'));
     assert.ok(apkWorkflow.includes('BUBBLEWRAP_KEY_PASSWORD'));
     assert.ok(twaSmokeScript.includes('BUBBLEWRAP_KEYSTORE_PASSWORD'));

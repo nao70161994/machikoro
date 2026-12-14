@@ -1,6 +1,12 @@
 'use strict';
 
 const PwaShell = (() => {
+    // A local player can request an update during play, but a pending online
+    // request always takes precedence, even if it began after SKIP_WAITING.
+    function canApplyUpdate({ onlineFlowActive, inGame, requestedByUser }) {
+        return !onlineFlowActive && (!inGame || requestedByUser === true);
+    }
+
     function createInstallController(dependencies) {
         const documentRef = dependencies.document;
         const windowRef = dependencies.window;
@@ -204,7 +210,7 @@ const PwaShell = (() => {
         });
     }
 
-    return Object.freeze({ createInstallController });
+    return Object.freeze({ canApplyUpdate, createInstallController });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = PwaShell;

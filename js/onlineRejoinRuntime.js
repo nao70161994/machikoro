@@ -4,6 +4,7 @@ const OnlineRejoinRuntime = (() => {
     const STATUS = Object.freeze({
         SNAPSHOT_SCHEMA_UNSUPPORTED: '復元データのSnapshot schema versionに対応していません。再接続してください。',
         GAME_SCHEMA_UNSUPPORTED: '復元データのschema versionに対応していません。アプリを更新してください。',
+        OFFER_FAILED: '復元データを送信できませんでした。再接続して再試行します。',
         MODEL_LOADING: '深層学習AIモデルを読み込んでいます。',
         MODEL_FAILED: '深層学習AIモデルを読み込めませんでした。再接続して再試行します。',
     });
@@ -49,7 +50,12 @@ const OnlineRejoinRuntime = (() => {
             }
             dependencies.setSchema(gameStartPayload.gameSchema);
             const prepared = dependencies.preparationRuntime.prepare(value);
-            if (!prepared.ready) return false;
+            if (!prepared.ready) {
+                if (prepared.reason === 'local-bundle-send-failed') {
+                    dependencies.abortRestore(prepared.restoreGeneration, STATUS.OFFER_FAILED);
+                }
+                return false;
+            }
             const activate = () => activatePrepared(prepared);
             const preload = dependencies.preloadModels(
                 prepared.playerNames.length,

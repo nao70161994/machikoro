@@ -11,7 +11,8 @@ import numpy as np
 from .agent import RLAgent
 from .cards import CARD_NAMES, LANDMARK_ORDER, NUM_CARDS
 from .encode import STATE_DIM_4P, action_mask, encode_state, encode_state_v2
-from .export_debug_fixture import _serialize_env_setup
+from .export_debug_fixture import PENDING_ACTION_BY_FIELD
+from .js_cpu_oracle import env_to_js_state
 from .game_env import (
     ACT_BC_BASE,
     ACT_BC_SIZE,
@@ -35,8 +36,18 @@ from .game_env import (
 )
 from .heuristic import heuristic_action
 from .js_eval_metrics import validate_rl_lineup
-from .train import _apply_pending_target_choice
-from .train import _greedy_action
+from .target_selection import _apply_pending_target_choice
+from .action_selection import _greedy_action
+
+
+def _serialize_env_setup(env):
+    """Preserve historical trace keys while sharing the full JS oracle state."""
+    state = env_to_js_state(env)
+    state["current"] = state.pop("currentPlayerIndex")
+    state["lastDice"] = state.pop("lastDiceResult")
+    for entry in state["pendingActions"]:
+        entry["action"] = PENDING_ACTION_BY_FIELD[entry["field"]]
+    return state
 
 
 def _normalize_model_path(path_text):

@@ -1,17 +1,15 @@
 'use strict';
 
 const AppBackup = (() => {
+    const settings = typeof module !== 'undefined' && module.exports
+        ? require('./storageSettings')
+        : globalThis.StorageSettings;
     const SCHEMA_VERSION = 1;
     const MAX_TOTAL_CHARS = 2 * 1024 * 1024;
     const ALLOWED_KEYS = Object.freeze([
         'savedGame', 'savedGameV1', 'savedGameHistoryV1',
         'gameStats', 'cpuTournamentHistoryV1',
-        'selectedCount', 'playerSettings', 'cpuSpeed',
-        'tutorialEnabled', 'tutorialLevel',
-        'accessibilityFontScale', 'accessibilityReducedMotion',
-        'accessibilityHighContrast', 'accessibilityHaptics', 'soundVolume',
-        'hapticTurnEnabled', 'hapticDiceEnabled', 'hapticBuildEnabled', 'hapticWinEnabled',
-        'soundDiceEnabled', 'soundCoinEnabled', 'soundBuildEnabled', 'soundWinEnabled',
+        ...settings.preferenceKeys,
         'machikoroSetupPresetsV1',
     ]);
     const JSON_KEYS = new Set([
@@ -40,6 +38,20 @@ const AppBackup = (() => {
         });
     }
 
+    // Validate before asking to replace existing data. Game snapshots receive
+    // additional rule-level validation in validateImportedBackup.
+    function validRecord(key, value) {
+        if (key === 'playerSettings') return settings.isPlayerSettingsList(value);
+        if (key === 'machikoroSetupPresetsV1') {
+            return Array.isArray(value) && value.every(preset => isPlainObject(preset) &&
+                (preset.playerSettings === undefined || settings.isPlayerSettingsList(preset.playerSettings)));
+        }
+        if (key === 'savedGameHistoryV1' || key === 'cpuTournamentHistoryV1') {
+            return Array.isArray(value) && value.every(isPlainObject);
+        }
+        return isPlainObject(value);
+    }
+
     function parseEnvelope(text) {
         if (typeof text !== 'string' || text.length === 0 || text.length > MAX_TOTAL_CHARS) return null;
         let parsed;
@@ -53,7 +65,9 @@ const AppBackup = (() => {
             total += value.length;
             if (total > MAX_TOTAL_CHARS) return null;
             if (JSON_KEYS.has(key)) {
-                try { JSON.parse(value); } catch (_) { return null; }
+                try {
+                    if (!validRecord(key, JSON.parse(value))) return null;
+                } catch (_) { return null; }
             }
             data[key] = value;
         }
@@ -86,18 +100,47 @@ const AppBackup = (() => {
         return parseEnvelope(text) ? text : null;
     }
 
-    function apply(envelope, write) {
-        if (!envelope || !isPlainObject(envelope.data) || typeof write !== 'function') return false;
-        for (const [key, value] of Object.entries(envelope.data)) {
-            if (!ALLOWED_KEYS.includes(key) || typeof value !== 'string' || write(key, value) !== true) {
-                return false;
+    // Preserve the difference between a missing key and a denied storage read.
+    // A partial snapshot is unsafe both for export and for rollback.
+    function readSnapshot(storage) {
+        return storage.access(source => collect(key => source.getItem(key)), null);
+    }
+
+    function writeValue(storage, key, value) {
+        return value === undefined ? storage.remove(key) : storage.set(key, value);
+    }
+
+    function restoreChanges(storage, before, changed) {
+        // Undo the successful writes in reverse. This frees space used by the
+        // import before restoring old saves that were removed to make room.
+        for (const key of changed.reverse()) writeValue(storage, key, before[key]);
+        const restored = readSnapshot(storage);
+        return restored !== null && ALLOWED_KEYS.every(key => restored[key] === before[key]);
+    }
+
+    // Accept only a parsed, validated envelope. The caller owns confirmation.
+    function replace(envelope, storage) {
+        const before = readSnapshot(storage);
+        if (!before) return { applied: false, restored: true };
+        const data = envelope.data;
+        const changed = [];
+        // Write removals and smaller values first, then growing values. Avoid
+        // touching unchanged keys and never remove a key just to overwrite it.
+        const size = value => typeof value === 'string' ? value.length : 0;
+        const delta = key => size(data[key]) - size(before[key]);
+        const keys = ALLOWED_KEYS.filter(key => before[key] !== data[key])
+            .sort((left, right) => delta(left) - delta(right));
+        for (const key of keys) {
+            if (!writeValue(storage, key, data[key])) {
+                return { applied: false, restored: restoreChanges(storage, before, changed) };
             }
+            changed.push(key);
         }
-        return true;
+        return { applied: true };
     }
 
     return Object.freeze({ ALLOWED_KEYS, JSON_KEYS, MAX_TOTAL_CHARS, SCHEMA_VERSION,
-        apply, buildEnvelope, collect, parseEnvelope, serializeEnvelope });
+        buildEnvelope, collect, parseEnvelope, readSnapshot, replace, serializeEnvelope });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = AppBackup;

@@ -308,6 +308,8 @@ function renderOnlinePlayerSettings() {
         replaceSettings: settings => onlineSetupStateController.replaceSettings(settings),
         setHtml: html => onlineDomEffects.setHtml(OnlineDomEffects.ids.playerSettings, html),
         getEligibleModels: count => onlineEligibleRlModels(count),
+        normalizeSetupModels: typeof RLModelPortfolio !== 'undefined'
+            ? RLModelPortfolio?.normalizeSetupModels : undefined,
         updateReadiness: () => updateOnlineRlModelReadinessUi(),
     });
 }
@@ -973,20 +975,8 @@ function _readOnlineRoomStorageJson(key, fallback = null, roomId = onlineSession
     return onlineStorage.readRoomStorageJson(key, fallback, roomId);
 }
 
-function _normalizeOnlineRestoreRoomIndexEntry(entry) {
-    return onlineStorage.normalizeRestoreRoomIndexEntry(entry);
-}
-
 function _readOnlineRestoreRoomIndex() {
     return onlineStorage.readRestoreRoomIndex();
-}
-
-function _writeOnlineRestoreRoomIndex(entries) {
-    return onlineStorage.writeRestoreRoomIndex(entries);
-}
-
-function _readOnlineScopedStorageJson(key, roomId, fallback = null) {
-    return onlineStorage.readScopedStorageJson(key, roomId, fallback);
 }
 
 function _buildOnlineRestoreRoomIndexEntry(roomId, now = Date.now()) {
@@ -995,10 +985,6 @@ function _buildOnlineRestoreRoomIndexEntry(roomId, now = Date.now()) {
 
 function _refreshOnlineRestoreRoomIndex(roomId = onlineSessionSnapshot().myRoomId, now = Date.now()) {
     return onlineStorage.refreshRestoreRoomIndex(roomId, now);
-}
-
-function _removeOnlineRestoreRoomIndexEntry(roomId = onlineSessionSnapshot().myRoomId) {
-    return onlineStorage.removeRestoreRoomIndexEntry(roomId);
 }
 
 function _pruneOnlineRestoreRoomIndex() {
@@ -1012,42 +998,15 @@ function clearCurrentOnlineRoomStorage() {
 }
 
 function _clearOnlineRestoreBundle() {
-    const roomIdBeforeClear = onlineSessionSnapshot().myRoomId;
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.gameStart);
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.actionLog);
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.stateSnapshot);
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.restoreAudit);
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.restoreBundleStatus);
-    _clearPendingOutboundAction();
-    _removeOnlineRestoreRoomIndexEntry(roomIdBeforeClear);
-}
-
-function _readOnlineRestoreBundleStatus() {
-    return _readOnlineRoomStorageJson(ONLINE_STORAGE_KEYS.restoreBundleStatus, null);
+    onlineStorage.clearRestoreBundle(_clearPendingOutboundAction);
 }
 
 function _isOnlineRestoreBundleIncomplete() {
-    const status = _readOnlineRestoreBundleStatus();
-    return !!status && status.schemaVersion === 1 && status.status === 'incomplete';
-}
-
-function _markOnlineRestoreBundleIncomplete(prepared, storedActionLog) {
-    const completeThroughSeq = Array.isArray(storedActionLog)
-        ? storedActionLog.reduce((highest, entry) =>
-            Number.isInteger(entry && entry.seq) ? Math.max(highest, entry.seq) : highest, 0)
-        : 0;
-    _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.restoreBundleStatus, {
-        schemaVersion: 1,
-        status: 'incomplete',
-        observedSeq: Number.isInteger(prepared && prepared.restoredThroughSeq)
-            ? prepared.restoredThroughSeq
-            : 0,
-        completeThroughSeq,
-    });
+    return onlineStorage.isRestoreBundleIncomplete();
 }
 
 function _clearOnlineRestoreBundleIncomplete() {
-    _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.restoreBundleStatus);
+    onlineStorage.clearRestoreBundleIncomplete();
 }
 
 function _readOnlineStateSnapshot() {
@@ -1766,7 +1725,8 @@ function _onlineHostChangedEffectAuthoritySelection(planSelection) {
     });
 }
 
-function _runOnlineHostChangedEffectsLegacy(newHostPlayerIndex, hostEpoch) {
+function _runOnlineHostChangedEffectsLegacy(notice) {
+    const { newHostPlayerIndex } = notice;
     if (_setOnlineHostState(newHostPlayerIndex)) {
         const currentGame = onlineGameRuntimeSnapshot().game;
         currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `👑 あなたがホストになりました`);
@@ -1775,17 +1735,18 @@ function _runOnlineHostChangedEffectsLegacy(newHostPlayerIndex, hostEpoch) {
     } else {
         onlineClientEffects.invalidateCpuSchedule();
     }
-    _persistOnlineHostState(newHostPlayerIndex, hostEpoch);
+    _persistOnlineHostState(notice);
     return true;
 }
 
-function _runOnlineHostChangedEffects(newHostPlayerIndex, hostEpoch) {
+function _runOnlineHostChangedEffects(notice) {
+    const { newHostPlayerIndex } = notice;
     const planSelection = _onlineHostChangedPlanSelection(newHostPlayerIndex);
     _onlineDiagnosticSelections.onlineHostChangedPlanSelection = planSelection;
     const effectSelection = _onlineHostChangedEffectAuthoritySelection(planSelection);
     _onlineDiagnosticSelections.onlineHostChangedEffectSelection = effectSelection;
     if (effectSelection.source !== 'executor') {
-        return _runOnlineHostChangedEffectsLegacy(newHostPlayerIndex, hostEpoch);
+        return _runOnlineHostChangedEffectsLegacy(notice);
     }
     return OnlineHostChanged.execute(planSelection.plan, {
         setHostState: isHost => { onlineComposition.sessionState.setHost(isHost); },
@@ -1796,7 +1757,7 @@ function _runOnlineHostChangedEffects(newHostPlayerIndex, hostEpoch) {
         render: () => onlineClientEffects.render(),
         scheduleCpu: () => onlineClientEffects.scheduleCpu(),
         invalidateCpuSchedule: () => { onlineClientEffects.invalidateCpuSchedule(); },
-        persistHostState: () => _persistOnlineHostState(newHostPlayerIndex, hostEpoch),
+        persistHostState: () => _persistOnlineHostState(notice),
     }).result;
 }
 
@@ -1911,46 +1872,17 @@ function resetOnlineState({ preservePendingAction = false } = {}) {
     });
 }
 
-function _saveActionLog(action, data, options = {}) {
-    try {
-        if (_isOnlineRestoreBundleIncomplete()) return;
-        const gameState = onlineGameRuntimeSnapshot();
-        const log = _readOnlineActionLog();
-        const hasExplicitSeq = Number.isInteger(options.seq);
-        const seq = hasExplicitSeq ? options.seq : _nextOnlineActionSeq(log);
-        const plan = OnlineActionLog.planAppend({
-            log,
-            action,
-            data,
-            seq,
-            hasExplicitSeq,
-            actionLogLimit: ONLINE_ACTION_LOG_LIMIT,
-            hasGame: !!gameState.game,
-            options,
-        });
-        OnlineActionLog.executeAppend(plan, {
-            patchGameStart(actionSeq) {
-                _writeOnlineGameStartPatch({ actionSeq });
-            },
-            buildCompactionSnapshot() {
-                // A signed base may be the only replay source for the pruned prefix.
-                return _readOnlineRestoreAudit() ? null : buildOnlineSnapshot();
-            },
-            writeStateSnapshot(snapshot) {
-                _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.stateSnapshot, snapshot);
-            },
-            removeRestoreAudit() {
-                _removeOnlineRestoreStorageItem(ONLINE_STORAGE_KEYS.restoreAudit);
-            },
-            writeRestoreAudit(restoreAudit) {
-                _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.restoreAudit, restoreAudit);
-            },
-            writeActionLog(nextLog) {
-                _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.actionLog, nextLog);
-            },
-        });
-    } catch(e) {}
-}
+const _saveActionLog = OnlineActionLog.createWriter({
+    storage: onlineStorage,
+    keys: ONLINE_STORAGE_KEYS,
+    actionLogLimit: ONLINE_ACTION_LOG_LIMIT,
+    readActionLog: _readOnlineActionLog,
+    readRestoreAudit: _readOnlineRestoreAudit,
+    nextActionSeq: _nextOnlineActionSeq,
+    patchGameStart: _writeOnlineGameStartPatch,
+    hasGame: () => !!onlineGameRuntimeSnapshot().game,
+    buildSnapshot: buildOnlineSnapshot,
+});
 
 function _normalizeOnlineActionLog(value) {
     return OnlinePayload.normalizeActionLog(value);
@@ -1993,13 +1925,7 @@ function _readOnlineGameStartPayload() {
 }
 
 function _writeOnlineGameStartPatch(patch) {
-    try {
-        if (_isOnlineRestoreBundleIncomplete()) return;
-        const payload = _readOnlineGameStartPayload();
-        if (!payload) return;
-        Object.assign(payload, patch);
-        _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.gameStart, payload);
-    } catch (e) {}
+    onlineStorage.patchGameStart(patch);
 }
 
 function _currentOnlineActionSeq(log = null) {
@@ -2520,9 +2446,9 @@ function _setOnlineHostState(hostPlayerIndex) {
     ).isRoomHost;
 }
 
-function _persistOnlineHostState(hostPlayerIndex, hostEpoch) {
-    onlineStorage.persistHostState(onlineSessionSnapshot(), hostPlayerIndex, hostEpoch,
-        /** @type {any} */ (globalThis).OnlineRestoreMetadata);
+function _persistOnlineHostState(notice) {
+    onlineStorage.persistHostState(onlineSessionSnapshot(), notice.newHostPlayerIndex, notice.hostEpoch,
+        /** @type {any} */ (globalThis).OnlineRestoreMetadata, notice);
 }
 
 const onlineInboundActionRuntime = OnlineInboundActionRuntime.createRuntime({
@@ -2634,25 +2560,12 @@ function initSocket() {
     const handleGameAction = onlineInboundActionRuntime.handleGameAction;
     const handleActionAccepted = onlineInboundActionRuntime.handleActionAccepted;
 
-    function refreshRestoreSignature(notice) {
-        if (notice.gameGeneration !== (onlineSessionSnapshot().gameGeneration ?? 0) ||
-                _isOnlineRestoreBundleIncomplete()) return;
-        if (Array.isArray(notice.reconnectTokenHashes)) {
-            _writeOnlineGameStartPatch({ reconnectTokenHashes: notice.reconnectTokenHashes });
-        }
-        if (!notice.restoreAudit?.signed || !Number.isSafeInteger(notice.snapshotSeq) ||
-                _readOnlineStateSnapshot()?.actionSeq !== notice.snapshotSeq) return;
-        try {
-            _writeOnlineRestoreStorageJson(ONLINE_STORAGE_KEYS.restoreAudit, notice.restoreAudit);
-        } catch (_) {
-            // A quota error must not prevent the live host transition.
-        }
-    }
-
     const handlePlayerRejoined = notice => {
         if (_queueOnlineEventDuringRestore('playerRejoined', notice)) return;
         const { playerIndex, playerName } = notice;
-        refreshRestoreSignature(notice);
+        if (notice.gameGeneration === (onlineSessionSnapshot().gameGeneration ?? 0)) {
+            onlineStorage.persistRestoreIdentity(notice);
+        }
         if (playerIndex !== onlineSessionSnapshot().myOriginalPlayerIndex) {
             const currentGame = onlineGameRuntimeSnapshot().game;
             currentGame && currentGame.addLog(LOG_TYPES.SYSTEM, `🔌 ${playerName}が再接続しました`);
@@ -2662,9 +2575,9 @@ function initSocket() {
 
     const handleHostChanged = notice => {
         if (_queueOnlineEventDuringRestore('hostChanged', notice)) return;
-        const result = _runOnlineHostChangedEffects(notice.newHostPlayerIndex, notice.hostEpoch);
-        refreshRestoreSignature(notice);
-        return result;
+        if (notice.gameGeneration !== undefined &&
+                notice.gameGeneration !== (onlineSessionSnapshot().gameGeneration ?? 0)) return;
+        return _runOnlineHostChangedEffects(notice);
     };
     const onlineLobbyStartRuntime = OnlineLobbyStartRuntime.createRuntime({
         abortRestore: (generation, message) => _abortOnlineRestore(generation, message),
@@ -2675,7 +2588,8 @@ function initSocket() {
         clearHostlessState: () => _hostlessRestoreState.clear(),
         clearPending: () => _clearPendingOutboundAction(),
         clearRejoinRetry: () => _clearRejoinRetry(),
-        clearRestoreBundleIncomplete: () => _clearOnlineRestoreBundleIncomplete(),
+        clearRestoreBundleIncomplete: _clearOnlineRestoreBundleIncomplete,
+        markRestoreBundleIncomplete: onlineStorage.markRestoreBundleIncomplete,
         clearRestoreEventQueue: () => _clearOnlineRestoreEventQueue(),
         clearRestoreQuarantine: () => _clearOnlineRestoreQuarantine(),
         console,
@@ -2735,7 +2649,7 @@ function initSocket() {
         setStatusText: message => onlineDomEffects.setStatusText(message),
         showGame: () => onlineDomEffects.showGame(),
         startRestore: () => _startOnlineRestore(),
-        writeRestoreJson: (key, value) => _writeOnlineRestoreStorageJson(key, value),
+        writeRestoreJson: onlineStorage.writeRestoreBundlePart,
     });
     const onlineRejoinPreparationRuntime = OnlineRejoinPreparationRuntime.createRuntime({
         applyHostPayload: (payload, hostPlayerIndex, hostEpoch) =>
@@ -2751,6 +2665,7 @@ function initSocket() {
         clearPending: () => _clearPendingOutboundAction(),
         clearQuarantine: () => _clearOnlineRestoreQuarantine(),
         clearRetry: () => _clearRejoinRetry(),
+        clearRetryTimer: () => _clearOnlineRejoinTimer(),
         getDefaultCards: () => CARDS.map(card => card.name),
         getDefaultLandmarks: () => Player.landmarkNames(),
         getOriginalPlayerIndex: () => onlineSessionSnapshot().myOriginalPlayerIndex,
@@ -2767,8 +2682,7 @@ function initSocket() {
             _onlineRestoreLifecycleController.isQuarantined(),
         isRestoreOfferPlanAuthorityEnabled: () =>
             isLocalHostRestoreOfferPlanAuthorityEnabled(),
-        markRestoreBundleIncomplete: (prepared, storedActionLog) =>
-            _markOnlineRestoreBundleIncomplete(prepared, storedActionLog),
+        markRestoreBundleIncomplete: onlineStorage.markRestoreBundleIncomplete,
         normalizeActionLog: value => _normalizeOnlineActionLog(value),
         observeReconnect: event => _observeOnlineReconnectEvent(event),
         payload: OnlinePayload,
@@ -2779,11 +2693,7 @@ function initSocket() {
             ),
         pendingMatchesAccepted: (reference, pending) =>
             _acceptedClientActionMatchesPending(reference, pending),
-        readActionLog: incoming => {
-            const stored = _readOnlineGameStartPayload();
-            return (stored?.gameGeneration ?? 0) === (incoming.gameGeneration ?? 0)
-                ? _readOnlineActionLog() : [];
-        },
+        readActionLog: incoming => _normalizeOnlineActionLog(onlineStorage.readActionLogForRejoin(incoming)),
         readLocalBundle: () => _readLocalRestoreBundle(),
         readPending: () => _readPendingOutboundAction(),
         readRestoreQueue: () => _readOnlineRestoreEventQueue(),
@@ -2829,7 +2739,7 @@ function initSocket() {
         startRestore: () => _startOnlineRestore(),
         storageKeys: ONLINE_STORAGE_KEYS,
         supportsResetUiLocks: () => onlineClientEffects.supportsResetUiLocks(),
-        writeRestoreJson: (key, value) => _writeOnlineRestoreStorageJson(key, value),
+        writeRestoreJson: onlineStorage.writeRestoreBundlePart,
     });
     const onlineRejoinActivationRuntime = OnlineRejoinActivationRuntime.createRuntime({
         abortRestore: (generation, message) => _abortOnlineRestore(generation, message),
@@ -3451,7 +3361,8 @@ function getOnlineRestoreRequestRuntime() {
         encodeRecreateRoomPayload: payload => encodeOnlineRecreateRoomPayload(payload),
         getSession: () => onlineSessionSnapshot(),
         isHostlessRestorePending: () => _hostlessRestoreState.isPending(),
-        isRestoreBundleIncomplete: () => _isOnlineRestoreBundleIncomplete(),
+        isRestoreBundleIncomplete: _isOnlineRestoreBundleIncomplete,
+        markRestoreBundleIncomplete: onlineStorage.markRestoreBundleIncomplete,
         readActionLog: () => _readOnlineActionLog(),
         readGameStartPayload: () => _readOnlineGameStartPayload(),
         readRestoreAudit: () => _readOnlineRestoreAudit(),

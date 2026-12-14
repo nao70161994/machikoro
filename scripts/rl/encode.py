@@ -6,7 +6,7 @@ from .game_env import (
     PHASE_ROLL, PHASE_SELECT_DICE, PHASE_REROLL, PHASE_HARBOR,
     PHASE_PENDING, PHASE_BUILD, PHASE_ORDER, PHASE_INDEX,
 )
-from .cards import CARD_NAMES, LANDMARK_ORDER, NUM_CARDS, NUM_LANDMARKS, CARD_DEF, LANDMARK_COSTS
+from .cards import CARD_NAMES, LANDMARK_ORDER, NUM_CARDS, NUM_LANDMARKS
 
 # 状態ベクトルの次元数
 STATE_DIM = (
@@ -64,13 +64,6 @@ def state_schema_for_dim(state_dim: int) -> str:
     return STATE_SCHEMA_CUSTOM
 
 
-def _player_threat_score(player) -> float:
-    score = float(player.coins)
-    score += sum(LANDMARK_COSTS[n] * 2 for n in LANDMARK_ORDER if player.landmarks[n])
-    score += sum(player.active(n) * CARD_DEF[n].cost for n in CARD_NAMES)
-    return score
-
-
 def _append_player_features(vec, player):
     vec.append(min(player.coins / 50.0, 1.0))
     vec.extend([float(player.landmarks[n]) for n in LANDMARK_ORDER])
@@ -85,11 +78,7 @@ def encode_state_v2(env: MachikoroEnv) -> np.ndarray:
     自分 + 脅威度順の相手枠を固定長で並べ、空き枠はゼロ埋めする。
     """
     me = env.players[env.current]
-    opponents = [
-        player for index, player in enumerate(env.players)
-        if index != env.current
-    ]
-    opponents.sort(key=_player_threat_score, reverse=True)
+    opponents = [env.players[index] for index in env._target_opponent_slots()]
 
     vec = []
     _append_player_features(vec, me)

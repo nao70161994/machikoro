@@ -76,6 +76,7 @@ function exportJsMatchTrace(options = {}) {
         exhausted: result.exhausted,
         trace: traceEntries,
         finalState: result.finalState,
+        finalTraceState: result.finalTraceState,
         buildStats: result.buildStats,
         modelInfo: result.rlModel,
     };

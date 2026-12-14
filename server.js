@@ -700,6 +700,10 @@ const {
             if (audit?.signed) {
                 payload.restoreAudit = audit;
                 payload.snapshotSeq = room.stateSnapshot.actionSeq;
+                // Host election can follow token renewal before playerRejoined is delivered.
+                if (Array.isArray(room.gameStartPayload.reconnectTokenHashes)) {
+                    payload.reconnectTokenHashes = room.gameStartPayload.reconnectTokenHashes.slice();
+                }
                 payload.gameGeneration = room.gameGeneration ?? 0;
             }
         }

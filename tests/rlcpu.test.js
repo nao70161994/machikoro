@@ -1,13 +1,15 @@
 const assert = require('assert');
 const { spawnSync } = require('child_process');
 const vm = require('vm');
-const { runTest, loadScript, loadScripts } = require('./helpers/test-utils');
+const { runTest, loadScripts } = require('./helpers/test-utils');
+
+const { loadCPURuntime } = require('./helpers/runtime-loaders');
+const { runPython } = require('./helpers/rl-python');
 
 function loadRLRuntime() {
-    const context = { console, Math: Object.create(Math) };
-    vm.createContext(context);
-    loadScripts(context, ['js/Card.js', 'js/Player.js', 'js/actionContract.js', 'js/pendingActionQueue.js', 'js/gameTurnPolicy.js', 'js/gameDicePolicy.js', 'js/gameCardActivationPolicy.js', 'js/gameBuildPolicy.js', 'js/gameCoinTransaction.js', 'js/gamePendingTransition.js', 'js/gamePendingResolutionPolicy.js', 'js/GameManager.js', 'js/RLCPU.js']);
-    vm.runInContext('this.RLCPU = RLCPU; this.GameManager = GameManager; this.LANDMARK_NAMES = LANDMARK_NAMES; this.GAME_PHASES = GAME_PHASES; this.createCardByName = createCardByName; this.CARDS = CARDS; this.Player = Player;', context);
+    const context = loadCPURuntime();
+    loadScripts(context, ['js/marketSupply.js', 'js/RLCPU.js']);
+    vm.runInContext('this.RLCPU = RLCPU;', context);
     return context;
 }
 
@@ -1397,4 +1399,143 @@ runTest('RLCPU: online build はローカル適用せず sendAction へ送る', 
     sent.length = 0;
     assert.strictEqual(cpu.build(game, shopStock), false);
     assert.strictEqual(sent.length, 1);
+});
+
+runTest('RLCPU: テレビ局の対象外スコア・同点・残高なしでPythonと対象席が一致する', () => {
+    const context = loadRLRuntime();
+    const { RLCPU, GameManager, GAME_PHASES, LANDMARK_NAMES } = context;
+    const cases = [
+        { logits: [30, 0, 1], coins: [0, 10, 5], expected: 3 },
+        { logits: [1000, 0, 1], coins: [0, 10, 5], expected: 3 },
+        { logits: [1000, 1, 1], coins: [0, 10, 5], expected: 2 },
+        { logits: [0, 1, 1000], coins: [0, 0, 0], expected: 1 },
+    ];
+    const python = JSON.parse(runPython(`
+import json
+import numpy as np
+from scripts.rl.encode import encode_state_v2, STATE_DIM_4P
+from scripts.rl.game_env import MachikoroEnv, PHASE_PENDING, NUM_ACTIONS, LM_AIRPORT
+from scripts.rl.network import PolicyValueNet
+from scripts.rl.target_selection import _apply_pending_target_choice
+
+net = PolicyValueNet(state_dim=STATE_DIM_4P, num_actions=NUM_ACTIONS, hidden=2, target_slots=3)
+net.tv_target_head.W[:] = 0
+seats = []
+for case in ${JSON.stringify(cases)}:
+    env = MachikoroEnv(player_count=4)
+    env.phase = PHASE_PENDING
+    env.pending_tv = 1
+    env.players[1].landmarks[LM_AIRPORT] = True
+    for player, coins in zip(env.players[1:], case["coins"]):
+        player.coins = coins
+    net.tv_target_head.b[:] = np.asarray(case["logits"])
+    _apply_pending_target_choice(env, net, encode_state_v2(env), greedy=True)
+    seats.append(env._pending_target_index())
+print(json.dumps(seats))
+`));
+    assert.deepStrictEqual(python, cases.map(entry => entry.expected));
+    cases.forEach(({ logits, coins }, index) => {
+        const cpu = new RLCPU(buildTargetHeadModel(context, 353, { tv: logits }));
+        const game = new GameManager(4);
+        game.phase = GAME_PHASES.PENDING;
+        game.pendingTV = 1;
+        game.players[1].landmarks[LANDMARK_NAMES.AIRPORT] = true;
+        coins.forEach((count, i) => { game.players[i + 1].coins = count; });
+        assert.strictEqual(cpu.chooseTVTarget(game), python[index]);
+    });
+});
+
+runTest('RLCPU: 在庫表の欠損は購入不可で、見送りと推論例外を区別する', () => {
+    const context = loadRLRuntime();
+    const { RLCPU, GameManager, GAME_PHASES } = context;
+    const cpu = new RLCPU(buildParityModel(context));
+    const game = new GameManager(2);
+    game.phase = GAME_PHASES.BUILD;
+    game.currentPlayer().coins = 1;
+    const stock = {};
+    assert.strictEqual(cpu.actionMask(game, stock).filter(Boolean).length, 1);
+    assert.strictEqual(cpu.chooseBuildAction(game, stock), null);
+    assert.strictEqual(cpu.build(game, stock), null);
+    cpu._chooseForGame = () => { throw new Error('inference failed'); };
+    assert.throws(() => cpu.chooseBuildAction(game, stock), /inference failed/);
+    assert.strictEqual(game.builtThisTurn, false);
+});
+
+runTest('RLCPU: 建設の提案は盤面を変えず、通常CPUと同じ経路で10種市場を1回だけ補充する', () => {
+    const context = loadRLRuntime();
+    const { RLCPU, GameManager, GAME_PHASES, CPU, CARDS } = context;
+    const model = buildParityModel(context);
+    const index = CARDS.findIndex(card => card.name === '森林');
+    model.layers.policyHead.bias[RLCPU.ACTIONS.BUY_CARD_BASE + index] = 10;
+    const cpu = new RLCPU(model);
+    const game = new GameManager(2);
+    game.phase = GAME_PHASES.BUILD;
+    const stock = { 森林: 1, 牧場: 0 };
+    game.marketSupply = { mode: 'ten-type', targetTypeCount: 1, deck: ['牧場'] };
+    const originalCoins = game.currentPlayer().coins;
+    const proposal = cpu.chooseBuildAction(game, stock);
+    assert.strictEqual(proposal.action, 'buildCard');
+    assert.strictEqual(proposal.data.cardName, '森林');
+    assert.ok(Object.isFrozen(proposal));
+    assert.strictEqual(game.currentPlayer().coins, originalCoins);
+    assert.strictEqual(stock.森林, 1);
+    for (const actor of [cpu, new CPU('normal')]) {
+        assert.strictEqual(actor.executeBuildAction(proposal, game, {}), false);
+    }
+    assert.strictEqual(cpu.executeBuildAction(proposal, game, stock), true);
+    assert.strictEqual(cpu.executeBuildAction(proposal, game, stock), null);
+    assert.strictEqual(game.currentPlayer().countCard('森林'), 1);
+    assert.deepStrictEqual(stock, { 森林: 0, 牧場: 1 });
+    assert.strictEqual(game.marketSupply.refillSequence, 1);
+});
+
+runTest('RLCPU: 合法な交換の順位と見送りを JS/Python で揃え、非合法な高得点に影響されない', () => {
+    const context = loadRLRuntime();
+    const { BC_BASE, PASS } = context.RLCPU.ACTIONS;
+    const results = [];
+    for (const gap of [0, 40, 1000]) {
+        for (const gate of [0, 1]) {
+            for (const skip of [-4, 0, 4]) {
+                const model = buildParityModel(context);
+                model.businessSkipGateVersion = gate;
+                model.layers.businessGiveHead.bias[1] = 2;
+                model.layers.businessGiveHead.bias[2] = gap;
+                model.layers.businessTakeHead.bias[2] = gap;
+                model.layers.policyHead.bias[PASS] = skip;
+                const cpu = new context.RLCPU(model);
+                const mask = new Array(model.numActions).fill(0);
+                const preferred = BC_BASE + model.numCards;
+                mask[BC_BASE] = mask[preferred] = mask[PASS] = 1;
+                const decision = cpu.chooseBusinessAction(new Array(model.stateDim).fill(0), mask);
+                assert.strictEqual(decision.action, gate && skip >= 0 ? PASS : preferred);
+                const margin = gate ? Math.abs(skip) : 2;
+                assert.ok(Math.abs(decision.confidence - 1 / (1 + Math.exp(-margin))) < 1e-6);
+                results.push(decision.action);
+            }
+        }
+    }
+    const output = runPython(`
+import json
+import numpy as np
+from scripts.rl.agent import RLAgent
+from scripts.rl.cards import NUM_CARDS
+from scripts.rl.game_env import ACT_BC_BASE, ACT_PASS, NUM_ACTIONS
+from scripts.rl.train import _greedy_action
+
+net = RLAgent(hidden=4).net
+state = np.zeros(145, dtype=np.float32)
+mask = np.zeros(NUM_ACTIONS)
+mask[[ACT_BC_BASE, ACT_BC_BASE + NUM_CARDS, ACT_PASS]] = 1
+results = []
+for gap in (0, 40, 1000):
+    for gate in (0, 1):
+        for skip in (-4, 0, 4):
+            net.bc_skip_gate_version = gate
+            net.bc_give_head.b[1:3] = [2, gap]
+            net.bc_take_head.b[2] = gap
+            net.policy_head.b[ACT_PASS] = skip
+            results.append(_greedy_action(net, state, mask))
+print(json.dumps(results))
+`);
+    assert.deepStrictEqual(JSON.parse(output), results);
 });
