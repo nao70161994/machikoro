@@ -558,7 +558,7 @@ js=weak=25%(f50%/s0%/d0%)/0@122.5 normal=0%(f0%/s0%/d0%)/0@72.0 strong=25%(f0%/s
 
 3人以上の lineup 評価では `STATE_DIM = 353` の多人数モデルだけを使う。`STATE_DIM = 145` の2人用モデルを多人数 lineup に混ぜると比較対象がずれるため、JS評価 / build pass 診断は2人用モデルを検出した時点でエラーにする。
 
-### 4人 trace 比較
+### 2〜10人の trace 比較
 
 4人用モデルは Python 学習環境と JS 実戦環境のズレが致命的になりやすい。固定ダイス列で同じ lineup を走らせ、最初の差分を検出する。
 
@@ -573,6 +573,8 @@ npm run compare-rl-match-trace -- \
 ```
 
 `trace matched: steps=30` なら、その範囲では状態・合法手・選択手・ロール消費に加え、記録終了時の勝者・ターン数・未決着の判定が一致している。`--lineup` は `rl,weak,normal,strong` などに差し替えられる。指定する場合は2〜10席のうち1席以上を `rl` とし、空席や未知のCPU名は指定できない。
+
+2人用モデルでは `--lineup rl,weak` で弱CPUと比較できる。`--js-cpu-oracle` 付きの対戦記録では、Python 側でも弱CPUを含むすべての相手を JS CPU に任せる。対局ごとに `--seed` から初期化した JS の乱数列を全CPU席で共有し、固定のダイス列とは別に消費する。oracle が停止した場合は比較も停止する。学習時の弱CPUは従来どおり Python で合法手から一様に選ぶ。
 
 ### JS CPU との比較評価
 

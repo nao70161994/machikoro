@@ -10,6 +10,7 @@ const {
     normalizeState,
     normalizeTraceEntry,
     compareTraceEntries,
+    compareMatchTrace,
     printComparison,
 } = require(path.join(__dirname, '..', 'scripts', 'compare-rl-match-trace.js'));
 const {
@@ -241,4 +242,38 @@ print(json.dumps(_serialize_env_setup(env)))
     assert.strictEqual(compareTraceEntries(pyResult, { trace: [], finalTraceState: js }), null);
     const finalTraceState = { ...js, builtThisTurn: false };
     assert.strictEqual(compareTraceEntries(pyResult, { trace: [], finalTraceState }).reason, 'final state mismatch');
+});
+
+runTest('compare rl match trace: oracle は弱CPUを含む全席で同じ乱数列を使い、対局ごとに初期化する', () => {
+    const fs = require('fs');
+    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rl-weak-trace-'));
+    try {
+        runPython(`
+import numpy as np
+from scripts.rl.agent import RLAgent
+from scripts.rl.export_model import export_checkpoint
+np.random.seed(103)
+for dim in (145, 353):
+    base = r"${dir}/" + str(dim)
+    RLAgent(hidden=4, state_dim=dim).save(base)
+    export_checkpoint(base + ".npz", base + ".browser.json")
+`);
+        function compare(seed, lineup, dim) {
+            const base = path.join(dir, String(dim));
+            const result = compareMatchTrace(parseArgs([
+                '--python-model', base, '--js-model', base + '.browser.json',
+                '--lineup', lineup, '--seed', String(seed), '--max-steps', '20', '--js-cpu-oracle',
+            ]));
+            assert.strictEqual(result.mismatch, null);
+            const builds = result.pythonTrace.trace.filter(entry =>
+                entry.actorDifficulty === 'weak' && entry.before.phase === 'build');
+            assert.ok(builds.length >= 2);
+            return builds.map(entry => entry.chosenAction.action);
+        }
+        const initial = compare(1, 'rl,weak', 145);
+        compare(0, 'rl,weak,normal,weak', 353);
+        assert.deepStrictEqual(compare(1, 'rl,weak', 145), initial);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });

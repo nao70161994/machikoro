@@ -2,7 +2,9 @@
 """Export one Python-side RL match trace as JSON for JS divergence checks."""
 
 import argparse
+from contextlib import closing, nullcontext
 import json
+import os
 import random
 
 import numpy as np
@@ -11,7 +13,7 @@ from .agent import RLAgent
 from .cards import CARD_NAMES, LANDMARK_ORDER, NUM_CARDS
 from .encode import action_mask, encode_for_agent as _encode_for_agent
 from .export_debug_fixture import PENDING_ACTION_BY_FIELD
-from .js_cpu_oracle import env_to_js_state
+from .js_cpu_oracle import JsCpuOracle, env_to_js_state
 from .game_env import (
     ACT_BC_BASE,
     ACT_BC_SIZE,
@@ -163,29 +165,12 @@ def export_match_trace(model_path, opponent="strong", seed=1, max_steps=5000, rl
             return int(roll_queue.pop(0))
         env._roll = _roll
 
-    trace = []
-    roll_cursor = 0
-    for _ in range(max_steps):
-        if env.done:
-            break
-        actor_difficulty = players[env.current]
-        if actor_difficulty == "rl":
-            state = _encode_for_agent(env, agent)
-            _apply_pending_target_choice(env, agent.net, state, epsilon=0.0, greedy=True)
-            mask = action_mask(env)
-            action = _greedy_action(agent.net, state, mask)
-            entry = _trace_entry(env, "rl", action, include_state=True, roll_cursor=roll_cursor, agent=agent)
-        else:
-            action = int(heuristic_action(env, actor_difficulty))
-            entry = _trace_entry(env, actor_difficulty, action, include_state=False, roll_cursor=roll_cursor)
-        roll_start = len(roll_queue) if roll_queue is not None else None
-        env.step(action)
-        if roll_start is not None:
-            used_count = max(0, roll_start - len(roll_queue))
-            entry["rollsUsed"] = list((rolls or [])[roll_cursor:roll_cursor + used_count])
-            roll_cursor += used_count
-        entry["after"] = _serialize_env_setup(env)
-        trace.append(entry)
+    # Selfplay shares one RNG across CPU seats. The training heuristic instead
+    # samples weak actions in Python and can fall back if the oracle fails.
+    use_oracle = os.environ.get("MACHIKORO_RL_JS_CPU_ORACLE") == "1" and any(p != "rl" for p in players)
+    with closing(JsCpuOracle(trace_seed=seed)) if use_oracle else nullcontext() as oracle:
+        choose_cpu_action = oracle.action if oracle is not None else heuristic_action
+        trace = _play_trace(env, players, agent, max_steps, rolls, roll_queue, choose_cpu_action)
 
     return {
         "source": "python",
@@ -202,6 +187,33 @@ def export_match_trace(model_path, opponent="strong", seed=1, max_steps=5000, rl
         "trace": trace,
         "finalState": _serialize_env_setup(env),
     }
+
+
+def _play_trace(env, players, agent, max_steps, rolls, roll_queue, choose_cpu_action):
+    trace = []
+    roll_cursor = 0
+    for _ in range(max_steps):
+        if env.done:
+            break
+        actor_difficulty = players[env.current]
+        if actor_difficulty == "rl":
+            state = _encode_for_agent(env, agent)
+            _apply_pending_target_choice(env, agent.net, state, epsilon=0.0, greedy=True)
+            mask = action_mask(env)
+            action = _greedy_action(agent.net, state, mask)
+            entry = _trace_entry(env, "rl", action, include_state=True, roll_cursor=roll_cursor, agent=agent)
+        else:
+            action = int(choose_cpu_action(env, actor_difficulty))
+            entry = _trace_entry(env, actor_difficulty, action, include_state=False, roll_cursor=roll_cursor)
+        roll_start = len(roll_queue) if roll_queue is not None else None
+        env.step(action)
+        if roll_start is not None:
+            used_count = max(0, roll_start - len(roll_queue))
+            entry["rollsUsed"] = list((rolls or [])[roll_cursor:roll_cursor + used_count])
+            roll_cursor += used_count
+        entry["after"] = _serialize_env_setup(env)
+        trace.append(entry)
+    return trace
 
 
 def parse_args(argv=None):
