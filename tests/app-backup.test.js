@@ -88,6 +88,7 @@ runTest('backupは削除失敗を検出し、先に削除した保存値も復�
 
 runTest('backupは構造不正の設定と履歴を読み書き両方向で拒否する', () => {
     for (const data of [
+        { playerSettings: '[{"type":"cpu","difficulty":"rl","rlModelId":{}}]' },
         { playerSettings: '[null]' }, { playerSettings: '{}' }, { playerSettings: '[[1]]' },
         { playerSettings: '[{"name":{}}]' }, { gameStats: '[]' },
         { cpuTournamentHistoryV1: '[42]' }, { savedGameHistoryV1: '{}' },
