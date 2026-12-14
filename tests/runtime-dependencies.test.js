@@ -34,13 +34,21 @@ const prerequisites = {
     'js/GameManager.js': [
         'js/Card.js',
         'js/Player.js',
+        'js/actionContract.js',
+        'js/gameBuildPolicy.js',
         'js/gamePendingResolutionPolicy.js',
+        'js/gameTurnPolicy.js',
         'js/pendingActionQueue.js',
     ],
     'js/Player.js': ['js/Card.js'],
     'js/RLCPU.js': ['js/CPU.js', 'js/cpuBuildExecution.js', 'js/cpuLegalMoves.js', 'js/cpuSimulation.js'],
     'js/RLModelPortfolio.js': ['js/rlModelCatalog.js'],
+    'js/actionUiRegistry.js': ['js/actionContract.js'],
     'js/appBackup.js': ['js/storageSettings.js'],
+    'js/cpuActionProposal.js': ['js/actionContract.js'],
+    'js/cpuPendingDecision.js': ['js/cpuEvaluation.js'],
+    'js/cpuRollDecision.js': ['js/cpuActionProposal.js', 'js/cpuProfile.js'],
+    'js/cpuTurnStrategy.js': ['js/cpuActionProposal.js'],
     'js/gameSetupPresets.js': ['js/storageSettings.js'],
     'js/appShell.js': [
         'js/actionUiRegistry.js',
@@ -54,10 +62,12 @@ const prerequisites = {
         'js/appShellUiLockRuntime.js',
         'js/clientCheckpoint.js',
         'js/clientEventRuntime.js',
+        'js/clientReporting.js',
         'js/clientReportingTransport.js',
         'js/clientRuntimeSnapshot.js',
         'js/crashScreen.js',
         'js/crashScreenEffects.js',
+        'js/lifecycleNotify.js',
         'js/lifecycleRuntime.js',
         'js/lifecycleTransport.js',
         'js/onlineRuntimeState.js',
@@ -68,6 +78,7 @@ const prerequisites = {
         'js/uiDomSnapshot.js',
         'js/uiRecoveryEffects.js',
         'js/uiTabEffects.js',
+        'js/uiTabView.js',
         'js/uiWatchdog.js',
         'js/uiWatchdogAsyncRecovery.js',
         'js/uiWatchdogMonitor.js',
@@ -75,25 +86,26 @@ const prerequisites = {
         'js/uiWatchdogReporting.js',
         'js/uiWatchdogRuntime.js',
     ],
-    'js/appShellObservationRuntime.js': ['js/uiWatchdogRecoveryRuntime.js'],
+    'js/appShellObservationRuntime.js': ['js/uiMarketTarget.js', 'js/uiWatchdogRecoveryRuntime.js'],
     'js/appShellStorage.js': ['js/clientStorage.js'],
     'js/cardBoardFeedback.js': ['js/actionContract.js', 'js/dicePresentation.js', 'js/uiCardBoard.js'],
     'js/cardBoardOwnerLabels.js': ['js/cardTableLayout.js', 'js/uiPlayerDisplay.js'],
     'js/cardBoardField.js': [
-        'js/cardBoardOwnerLabels.js',
         'js/cardBoardFeedback.js',
+        'js/cardBoardOwnerLabels.js',
         'js/cardBoardTransfers.js',
         'js/cardTableCamera.js',
+        'js/cardTableLayout.js',
         'js/uiDiceDisplay.js',
     ],
     'js/cardTableCamera.js': ['js/cardTableLayout.js'],
     'js/clientEventRuntime.js': ['js/lifecycleTransport.js'],
     'js/clientReportingTransport.js': ['js/clientReporting.js'],
-    'js/cpuBuildExecution.js': ['js/cpuActionProposal.js'],
+    'js/cpuBuildExecution.js': ['js/cpuActionProposal.js', 'js/gameEngine.js'],
     'js/cpuBuildProposalCollector.js': ['js/cpuBuildExecution.js'],
-    'js/cpuBuildStrategy.js': ['js/cpuBuildProposalCollector.js'],
+    'js/cpuBuildStrategy.js': ['js/cpuBuildExecution.js', 'js/cpuBuildProposalCollector.js', 'js/cpuProfile.js'],
     'js/cpuEvaluation.js': ['js/cpuProfile.js'],
-    'js/cpuPendingResolution.js': ['js/cpuEvaluationCache.js'],
+    'js/cpuPendingResolution.js': ['js/cpuActionProposal.js', 'js/cpuEvaluationCache.js'],
     'js/cpuPhaseHandlers.js': ['js/cpuTurnStrategy.js'],
     'js/cpuSelection.js': ['js/cpuProfile.js'],
     'js/cpuTurnSchedulerRuntime.js': ['js/cpuSchedulerState.js'],
@@ -116,8 +128,9 @@ const prerequisites = {
     ],
     'js/gameSchemaRecreateWire.js': ['js/gameSchemaWire.js', 'js/recreateRoomPayload.js'],
     'js/gameSchemaWire.js': ['js/gameSchemaCodec.js'],
-    'js/gameSelectionState.js': ['js/Player.js'],
+    'js/gameSelectionState.js': ['js/Card.js', 'js/Player.js'],
     'js/gameSetupState.js': ['js/gameSelectionState.js'],
+    'js/gameSnapshot.js': ['js/marketSupply.js'],
     'js/gameTurnPolicy.js': ['js/pendingActionQueue.js'],
     'js/lifecycleRuntime.js': ['js/lifecycleNotify.js'],
     'js/localGameInitializer.js': ['js/localGameStartRuntime.js'],
@@ -128,33 +141,51 @@ const prerequisites = {
     'js/localResumeView.js': ['js/uiPlayerDisplay.js'],
     'js/localSaveRepository.js': ['js/gameSnapshot.js'],
     'js/main.js': [
+        'js/Card.js',
+        'js/GameManager.js',
+        'js/Player.js',
         'js/appBackup.js',
         'js/appDiagnostics.js',
         'js/appShell.js',
         'js/autoSkipPolicy.js',
         'js/citySkyline.js',
         'js/clientStorage.js',
+        'js/cpuActionProposal.js',
+        'js/cpuPendingResolution.js',
         'js/cpuPhaseHandlers.js',
+        'js/cpuSchedulerState.js',
         'js/cpuTournament.js',
         'js/cpuTurnSchedulerRuntime.js',
+        'js/delayedHumanActionPolicy.js',
+        'js/gameEngineClientShadow.js',
         'js/gameEngineDeterminism.js',
+        'js/gameEngineRuntimeAdapter.js',
+        'js/gameRuntimeState.js',
         'js/gameSetupPresets.js',
         'js/gameSetupState.js',
+        'js/gameSnapshot.js',
+        'js/localActionPolicy.js',
         'js/localGameEngineRuntime.js',
         'js/localGameInitializer.js',
         'js/localGameRestartRuntime.js',
+        'js/localGameStart.js',
         'js/localGameStartRuntime.js',
         'js/localPlayerSettings.js',
         'js/mainAutoSkipRuntime.js',
         'js/mainHumanActionRuntime.js',
         'js/mainUiEventRuntime.js',
+        'js/marketSupply.js',
         'js/onlineRuntimeState.js',
         'js/pageActivationPolicy.js',
         'js/pageActivationRuntime.js',
         'js/stats.js',
+        'js/ui.js',
         'js/uiDiceDisplay.js',
+        'js/uiEventDelegation.js',
         'js/uiGameStatusView.js',
         'js/uiPlayerCount.js',
+        'js/uiRangeControl.js',
+        'js/uiTabView.js',
         'js/uiTutorialSettings.js',
         'js/uiWinner.js',
     ],
@@ -178,9 +209,11 @@ const prerequisites = {
         'js/onlineActionSequence.js',
         'js/onlineActionTimeout.js',
         'js/onlineAppErrorRuntime.js',
+        'js/onlineClientEffects.js',
         'js/onlineComposition.js',
         'js/onlineDecodeFailure.js',
         'js/onlineDiagnosticState.js',
+        'js/onlineDomEffects.js',
         'js/onlineEffectAuthority.js',
         'js/onlineGameEngineRuntime.js',
         'js/onlineHostlessRestoreState.js',
@@ -209,6 +242,7 @@ const prerequisites = {
         'js/onlineRetryPolicy.js',
         'js/onlineRoomShare.js',
         'js/onlineRuntimeFlags.js',
+        'js/onlineRuntimeState.js',
         'js/onlineSchemaTransport.js',
         'js/onlineSessionLifecycle.js',
         'js/onlineSetupState.js',
@@ -254,6 +288,8 @@ const prerequisites = {
         'js/cardBoardFeedback.js',
         'js/dicePresentation.js',
         'js/gameCoinTransaction.js',
+        'js/gameSnapshot.js',
+        'js/marketSupply.js',
         'js/snapshotInventoryValidation.js',
         'js/ui.js',
     ],
@@ -268,6 +304,7 @@ const prerequisites = {
         'js/localResumeView.js',
         'js/localSaveRepository.js',
         'js/localSaveRuntime.js',
+        'js/online.js',
         'js/onlineRuntimeState.js',
         'js/savedGameValidation.js',
         'js/storageSettings.js',
@@ -277,8 +314,12 @@ const prerequisites = {
         'js/undoPreview.js',
     ],
     'js/ui.js': [
+        'js/Card.js',
+        'js/GameManager.js',
+        'js/Player.js',
         'js/cardBoardField.js',
         'js/clientStorage.js',
+        'js/cpuSimulation.js',
         'js/gameSelectionState.js',
         'js/gameSetupState.js',
         'js/onlineRuntimeState.js',
@@ -298,6 +339,7 @@ const prerequisites = {
         'js/uiLogDisplay.js',
         'js/uiLogHighlightEffects.js',
         'js/uiMarketTarget.js',
+        'js/uiModalClose.js',
         'js/uiModalDomEffects.js',
         'js/uiModalOpen.js',
         'js/uiModalPolicy.js',
@@ -320,6 +362,7 @@ const prerequisites = {
     'js/uiCardBoard.js': ['js/uiCompactMarket.js'],
     'js/uiBuildMenuRuntime.js': ['js/uiBuildMenu.js', 'js/uiMarketTarget.js'],
     'js/uiCompactMarket.js': ['js/uiBuildMenu.js'],
+    'js/uiCpuTournament.js': ['js/cpuTournament.js'],
     'js/uiDiceDisplay.js': ['js/cardBoardActivationTags.js'],
     'js/uiGameStatusEffects.js': ['js/uiGameStatusView.js'],
     'js/uiIncomePreview.js': ['js/cpuSimulation.js'],
@@ -329,10 +372,10 @@ const prerequisites = {
     'js/uiModalClose.js': ['js/uiModalOpen.js'],
     'js/uiModalDomEffects.js': ['js/uiModalClose.js'],
     'js/uiModalRuntime.js': ['js/uiModalDomEffects.js'],
-    'js/uiPlazaEvents.js': ['js/uiTurnReceipt.js'],
+    'js/uiPlazaEvents.js': ['js/uiTurnEvents.js', 'js/uiTurnReceipt.js'],
     'js/uiRecoveryEffects.js': ['js/uiDomSnapshot.js'],
     'js/uiTabEffects.js': ['js/uiTabView.js'],
-    'js/uiTurnEvents.js': ['js/dicePresentation.js'],
+    'js/uiTurnEvents.js': ['js/dicePresentation.js', 'js/gameCoinTransaction.js'],
     'js/uiTurnReceipt.js': ['js/uiTurnEvents.js'],
     'js/uiWatchdogRecoveryRuntime.js': ['js/uiMarketTarget.js'],
     'js/uiWinnerEffects.js': ['js/uiWinner.js'],
@@ -351,49 +394,77 @@ runTest('index.html は全モジュールを一度だけ依存順に読み込む
     }
 });
 
-// Examine calls made while each script initializes. Calls inside callbacks or
-// method bodies can legally use globals published later by another script.
-function startupCalls(file) {
+// Read initializers and immediately invoked functions. Deferred callbacks may
+// reference scripts loaded later. A member read can fail before any call occurs.
+function startupReferences(file, text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')) {
     const ts = require('typescript');
-    const source = ts.createSourceFile(file, fs.readFileSync(path.join(__dirname, '..', file), 'utf8'),
-        ts.ScriptTarget.Latest);
-    const definitions = new Set();
-    const calls = new Set();
-    function visit(node) {
-        if (ts.isFunctionLike(node)) return;
-        if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-            let receiver = node.expression;
-            while (ts.isPropertyAccessExpression(receiver)) receiver = receiver.expression;
-            if (ts.isIdentifier(receiver)) calls.add(receiver.text);
-        }
-        ts.forEachChild(node, visit);
-    }
-    for (const statement of source.statements) {
-        if (ts.isVariableStatement(statement)) {
-            for (const declaration of statement.declarationList.declarations) {
-                if (ts.isIdentifier(declaration.name)) definitions.add(declaration.name.text);
-                if (declaration.initializer) visit(declaration.initializer);
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const references = new Set();
+
+    function declarations(statements) {
+        const names = new Set();
+        for (const statement of statements) {
+            if (ts.isVariableStatement(statement)) {
+                for (const declaration of statement.declarationList.declarations) {
+                    if (ts.isIdentifier(declaration.name)) names.add(declaration.name.text);
+                }
+            } else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
+                if (statement.name) names.add(statement.name.text);
             }
-        } else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
-            if (statement.name) definitions.add(statement.name.text);
-        } else if (ts.isExpressionStatement(statement)) {
-            visit(statement);
         }
+        return names;
     }
-    return { definitions, calls };
+
+    function visit(node, locals) {
+        if (ts.isFunctionLike(node)) return;
+        if (ts.isBlock(node)) locals = new Set([...locals, ...declarations(node.statements)]);
+        if (ts.isCallExpression(node)) {
+            let callee = node.expression;
+            while (ts.isParenthesizedExpression(callee)) callee = callee.expression;
+            if (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee)) {
+                const args = callee.parameters.map(parameter => parameter.name.text);
+                visit(callee.body, new Set([...locals, ...args]));
+            }
+        }
+        if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+            const owner = node.expression;
+            if (ts.isIdentifier(owner) && ['globalThis', 'window'].includes(owner.text) && !locals.has(owner.text)) {
+                const key = ts.isPropertyAccessExpression(node) ? node.name : node.argumentExpression;
+                if (key && (ts.isPropertyAccessExpression(node) || ts.isStringLiteral(key))) references.add(key.text);
+            }
+        }
+        if (ts.isIdentifier(node) && !locals.has(node.text)) {
+            const parent = node.parent;
+            if (parent.name !== node || ts.isShorthandPropertyAssignment(parent)) references.add(node.text);
+        }
+        ts.forEachChild(node, child => visit(child, locals));
+    }
+    const definitions = declarations(source.statements);
+    visit(source, definitions);
+    return { definitions, references };
 }
 
-runTest('起動時に直接呼び出す別スクリプトの関数とモジュールを依存表に登録する', () => {
+runTest('起動時の直接参照はグローバルの別名や即時実行を含み遅延処理とローカル名を除く', () => {
+    const { references } = startupReferences('sample.js', `
+        const alias = globalThis.Provider.reasonCodes;
+        const value = (() => { const local = Direct.field; return { label: local, key: window['Inline'] }; })();
+        const deferred = () => Deferred.call();
+    `);
+    assert.deepStrictEqual([...references].filter(name => !['globalThis', 'window'].includes(name)).sort(),
+        ['Direct', 'Inline', 'Provider']);
+});
+
+runTest('起動時に直接参照する別スクリプトの変数とモジュールを依存表に登録する', () => {
     const providers = new Map();
     const consumers = new Map();
     for (const file of browserMaintenanceFiles) {
-        const { definitions, calls } = startupCalls(file);
+        const { definitions, references } = startupReferences(file);
         for (const name of definitions) providers.set(name, file);
-        consumers.set(file, calls);
+        consumers.set(file, references);
     }
     const missing = [];
-    for (const [consumer, calls] of consumers) {
-        for (const name of calls) {
+    for (const [consumer, references] of consumers) {
+        for (const name of references) {
             const dependency = providers.get(name);
             if (dependency && dependency !== consumer && !prerequisites[consumer]?.includes(dependency)) {
                 missing.push(`${consumer} needs ${dependency} (${name})`);
