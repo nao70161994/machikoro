@@ -337,3 +337,22 @@ runTest('待機席の本文とtitleを同期し、最後の期限到達または
         global.clearTimeout = original.clearTimeout;
     }
 });
+
+runTest('投票が終了したら辞退操作を閉じ、フォーカスを再戦ボタンへ戻す', () => {
+    const decline = { hidden: true };
+    const doc = {
+        activeElement: decline,
+        getElementById(id) { return this[id]; },
+        winnerDeclineButton: decline,
+        winnerRematchButton: { focus() { doc.activeElement = this; } },
+        winnerRematchStatus: { textContent: '' },
+    };
+    const runtime = OnlineDomEffects.createRuntime({ getDocument: () => doc });
+    assert.strictEqual(runtime.canDeclineRematch(), false);
+    runtime.setRematchStatusText('1/2', true);
+    runtime.setRematchStatusText('送信中');
+    assert.strictEqual(runtime.canDeclineRematch(), true);
+    runtime.setRematchStatusText('終了', false);
+    assert.strictEqual(runtime.canDeclineRematch(), false);
+    assert.strictEqual(doc.activeElement, doc.winnerRematchButton);
+});

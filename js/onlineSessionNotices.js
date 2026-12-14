@@ -54,11 +54,17 @@ const OnlineSessionNotices = (() => {
 
         function rematchStatus(payload) {
             if (getSession().socket !== socket) return;
-            if (!payload || payload.state === 'cancelled') {
-                setRematchStatus('オンライン再戦は成立しませんでした。');
+            if (payload?.state === 'voting') {
+                setRematchStatus(`再戦の同意を待っています（${payload.votes}/${payload.required}）。提案から60秒以内に全員の同意が必要です。`, true);
                 return;
             }
-            setRematchStatus(`再戦の同意を待っています（${payload.votes}/${payload.required}）`);
+            const reasons = new Map([
+                ['timeout', '時間切れです。もう一度再戦を提案できます。'],
+                ['rejected', '今回の再戦は見送りになりました。'],
+                ['player-disconnected', '参加者の接続が切れたため、再戦の提案は終了しました。'],
+                ['start-failed', '再戦を開始できませんでした。もう一度お試しください。'],
+            ]);
+            setRematchStatus(reasons.get(payload?.reason) || 'オンライン再戦は成立しませんでした。', false);
         }
 
         function rematchIdentity(payload, acknowledge) {
