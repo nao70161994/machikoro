@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const vm = require('vm');
 const { makeElement, runTest } = require('./helpers/test-utils');
@@ -1696,9 +1697,7 @@ runTest('buildPendingMenuHtml は pending 種別ごとのHTML生成と先頭pend
     assert.ok(allHtml.includes('data-action="resolveMover"'));
     assert.ok(allHtml.includes('data-action="resolveRenovation"'));
     assert.ok(allHtml.includes('data-action="resolveIT"'));
-    assert.ok(allHtml.indexOf('data-action="resolveCleaning"') < allHtml.indexOf('data-action="resolveMover"'));
-    assert.ok(allHtml.indexOf('data-action="resolveMover"') < allHtml.indexOf('data-action="resolveRenovation"'));
-    assert.ok(allHtml.indexOf('data-action="resolveRenovation"') < allHtml.indexOf('data-action="resolveIT"'));
+    assertOrder(allHtml, 'data-action="resolveCleaning"', 'data-action="resolveMover"', 'data-action="resolveRenovation"', 'data-action="resolveIT"');
 
     const moverOnlyHtml = context.buildPendingMenuHtml(
         context.game,
@@ -1787,10 +1786,8 @@ runTest('renderPlayers は所持カードを色順と出目順で表示する', 
     context.renderPlayers();
 
     const html = elements.players.innerHTML;
-    assert.ok(html.indexOf('麦畑×1') < html.indexOf('森林×1'));
-    assert.ok(html.indexOf('森林×1') < html.indexOf('パン屋×1'));
-    assert.ok(html.indexOf('パン屋×1') < html.indexOf('カフェ×1'));
-    assert.ok(html.indexOf('カフェ×1') < html.indexOf('高級フレンチ×1'));
+    assertOrder(html, '麦畑×1', '森林×1', 'パン屋×1');
+    assertOrder(html, 'パン屋×1', 'カフェ×1', '高級フレンチ×1');
 });
 
 
@@ -1992,10 +1989,9 @@ runTest('renderCardSelectModal はカード選択を表示順でソートする'
     context.renderCardSelectModal();
 
     const basic = elements.cardListBasic.innerHTML;
-    assert.ok(basic.indexOf('麦畑') < basic.indexOf('牧場'));
-    assert.ok(basic.indexOf('牧場') < basic.indexOf('森林'));
-    assert.ok(basic.indexOf('リンゴ園') < basic.indexOf('パン屋'));
-    assert.ok(basic.indexOf('ファミレス') < basic.indexOf('スタジアム'));
+    assertOrder(basic, '麦畑', '牧場', '森林');
+    assertOrder(basic, 'リンゴ園', 'パン屋');
+    assertOrder(basic, 'ファミレス', 'スタジアム');
     assert.ok(basic.includes('data-action="toggleCard"'));
     assert.ok(!basic.includes('onclick="toggleCard'));
 });

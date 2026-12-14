@@ -1,4 +1,5 @@
 process.env.RESTORE_AUDIT_SECRET = process.env.RESTORE_AUDIT_SECRET || 'test-restore-audit-secret';
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -502,7 +503,7 @@ runTest('ntfy freeze summary は本文先頭にUI lock原因を短く出す', ()
     assert.ok(message.includes('reason=action-child-not-clickable'));
     assert.ok(message.includes('recovery=success'));
     assert.ok(message.includes('staleClient=false'));
-    assert.ok(message.indexOf('UI_LOCK_SUMMARY') < message.indexOf('classification=known-pattern'));
+    assertOrder(message, 'UI_LOCK_SUMMARY', 'classification=known-pattern');
     assert.ok(!message.includes('room=ROOM42'));
 });
 
@@ -1955,7 +1956,7 @@ runTest('injectIndexBuildHash はクライアントversionをheadへ注入する
     const injected = injectIndexBuildHash(html, 'abc123');
 
     assert.ok(injected.includes('window.MACHIKORO_CLIENT_VERSION="abc123";'));
-    assert.ok(injected.indexOf('window.MACHIKORO_CLIENT_VERSION') < injected.indexOf('</head>'));
+    assertOrder(injected, 'window.MACHIKORO_CLIENT_VERSION', '</head>');
 });
 
 runTest('/api/version は static metadata adapter経由でstale cacheを避ける', () => {

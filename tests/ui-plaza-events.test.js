@@ -1,4 +1,5 @@
 'use strict';
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const { runTest } = require('./helpers/test-utils');
 const UiLogDisplay = require('../js/uiLogDisplay');
@@ -145,7 +146,7 @@ runTest('重要ランドマークと追加手番は通常末尾4件から押し�
         ...Array.from({ length: 10 }, () => entry('gain', '🌾 あなたの街の森林発動 → +1コイン'))]);
     assert.deepStrictEqual(receipt.important.map(event => event.kind), ['landmark', 'extra-turn']);
     const html = UiPlazaEvents.buildReceiptHtml(receipt, escape);
-    assert.ok(html.indexOf('駅を建設') < html.indexOf('<p class="plaza-receipt-dice">'));
+    assertOrder(html, '駅を建設', '<p class="plaza-receipt-dice">');
 });
 
 runTest('重複名は断定せず原文へ戻し「の」を含む前方一致名も正しく分ける', () => {

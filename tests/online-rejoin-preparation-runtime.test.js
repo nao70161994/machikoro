@@ -1,4 +1,5 @@
 'use strict';
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -179,10 +180,10 @@ runTest('online rejoin preparation runtimeはqueue引継ぎから復元context�
         [{ type: 'gameAction', payload: { seq: 4 }, generation: 5 }]
     );
     const names = harness.calls.map(call => call[0]);
-    assert.ok(names.indexOf('startRestore') < names.indexOf('observeReconnect'));
-    assert.ok(names.indexOf('clearQuarantine') < names.indexOf('replaceRestoreQueue'));
-    assert.ok(names.indexOf('normalizeActionLog') < names.indexOf('readLocalBundle'));
-    assert.ok(names.indexOf('applyHostPayload') < names.indexOf('readPending'));
+    assertOrder(names, 'startRestore', 'observeReconnect');
+    assertOrder(names, 'clearQuarantine', 'replaceRestoreQueue');
+    assertOrder(names, 'normalizeActionLog', 'readLocalBundle');
+    assertOrder(names, 'applyHostPayload', 'readPending');
     assert.strictEqual(
         harness.diagnostics.pendingReconciliationPlanSelection.source,
         'pure-plan'
@@ -245,9 +246,7 @@ runTest('online rejoin preparation runtimeはlegacy persistenceとstorage失敗�
     harness.calls.length = 0;
     assert.doesNotThrow(() => harness.runtime.persist(prepared));
     const names = harness.calls.map(call => call[0]);
-    assert.ok(names.indexOf('setHostState') < names.indexOf('writeRestoreJson'));
-    assert.ok(names.indexOf('writeRestoreJson') < names.indexOf('saveSession'));
-    assert.ok(names.indexOf('saveSession') < names.indexOf('invalidateCpuSchedule'));
+    assertOrder(names, 'setHostState', 'writeRestoreJson', 'saveSession', 'invalidateCpuSchedule');
 });
 
 runTest('online rejoin preparation runtimeは署名なしsnapshotで長いlocal logを保持する', () => {

@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const { makeElement, runTest } = require('./helpers/test-utils');
 const { loadIntegrationRuntime } = require('./helpers/integration-runtime');
@@ -1092,7 +1093,7 @@ runTest('integration: 10人Business Center pendingは2段階と相手別交換�
     rt.render();
 
     const html = rt.__test.elements.pendingMenu.innerHTML;
-    assert.ok(html.indexOf('1. 渡す自分の施設') < html.indexOf('2. 受け取る相手の施設'));
+    assertOrder(html, '1. 渡す自分の施設', '2. 受け取る相手の施設');
     assert.strictEqual((html.match(/class="bc-target-group"/g) || []).length, 9);
     assert.strictEqual((html.match(/data-action="resolveBusiness"/g) || []).length, 9);
     assert.strictEqual((html.match(/data-action="skipBusiness"/g) || []).length, 1);

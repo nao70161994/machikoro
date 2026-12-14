@@ -43,3 +43,13 @@ runTest('runTest は fire-and-forget 呼出しも登録順に逐次実行する'
     const result = spawnSync(process.execPath, ['-e', script], { cwd: process.cwd(), encoding: 'utf8' });
     assert.strictEqual(result.status, 0, result.stderr || result.stdout);
 });
+
+runTest('順序検査は前後の要素の欠落と逆転を検出する', () => {
+    const { assertOrder } = require('./helpers/assert-order');
+    for (const source of ['abc', ['a', 'b', 'c']]) {
+        assertOrder(source, 'a', 'b', 'c');
+        assert.throws(() => assertOrder(source, 'x', 'c'), /Missing item/);
+        assert.throws(() => assertOrder(source, 'a', 'x'), /Missing item/);
+        assert.throws(() => assertOrder(source, 'b', 'a'), /Expected order/);
+    }
+});

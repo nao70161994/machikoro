@@ -1,4 +1,5 @@
 'use strict';
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -117,12 +118,9 @@ runTest('online rejoin activation runtimeはreplay・active化・pending再送�
         'getRestoreGeneration', 'persistRejoinBundle', 'showGame',
         'recordDiagnostic', 'recordDiagnostic',
     ]);
-    assert.ok(names.indexOf('initGame') < names.indexOf('restoreSnapshot'));
-    assert.ok(names.indexOf('restoreSnapshot') < names.indexOf('applyAction'));
-    assert.ok(names.indexOf('applyAction') < names.indexOf('resetReconnectCompletion'));
-    assert.ok(names.indexOf('flushRestoreEvents') < names.indexOf('getPending'));
-    assert.ok(names.indexOf('setActionFlight') < names.indexOf('emitAction'));
-    assert.ok(names.indexOf('emitAction') < names.indexOf('focusGame'));
+    assertOrder(names, 'initGame', 'restoreSnapshot', 'applyAction', 'resetReconnectCompletion');
+    assertOrder(names, 'flushRestoreEvents', 'getPending');
+    assertOrder(names, 'setActionFlight', 'emitAction', 'focusGame');
     assert.deepStrictEqual(harness.calls.find(call => call[0] === 'emitAction'), [
         'emitAction', harness.input.pendingBeforeRejoin, harness.socket,
     ]);
@@ -148,7 +146,7 @@ runTest('online rejoin activation runtimeはlegacy fallbackでも同じ主要eff
         harness.calls.filter(call => call[0] === 'setReplaying'),
         [['setReplaying', true], ['setReplaying', false]]
     );
-    assert.ok(names.indexOf('observeReconnect') < names.indexOf('initGame'));
+    assertOrder(names, 'observeReconnect', 'initGame');
     assert.strictEqual(names.filter(name => name === 'emitAction').length, 1);
 });
 

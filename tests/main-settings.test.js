@@ -1,5 +1,6 @@
 'use strict';
 
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -36,7 +37,7 @@ runTest('index.html は秘密情報を含めない動作診断の表示・コピ
     assert.ok(html.includes('class="game-diagnostics-copy"'));
     assert.ok(html.includes('問題報告用の対局診断をコピー'));
     assert.ok(html.includes('ルームID、再接続情報、プレイヤー名は含みません'));
-    assert.ok(html.indexOf('js/appDiagnostics.js') < html.indexOf('js/main.js'));
+    assertOrder(html, 'js/appDiagnostics.js', 'js/main.js');
 });
 
 runTest('main 動作診断は実runtime状態を表示し同じ安全な文面をコピーする', async () => {

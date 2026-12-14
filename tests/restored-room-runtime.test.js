@@ -1,5 +1,6 @@
 'use strict';
 
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const makeRestoredRoomRuntime = require('../server/restoredRoomRuntime');
 const makeNewRoomRestoreRuntime = require('../server/newRoomRestoreRuntime');
@@ -114,8 +115,8 @@ runTest('restored room runtimeは明示authority時だけ既存executorへ委譲
     assert.deepStrictEqual(result, { ok: true, roomId: 'ROOM02' });
     assert.ok(calls.some(call => Array.isArray(call) && call[0] === 'execute-activation'));
     assert.ok(calls.some(call => Array.isArray(call) && call[0] === 'execute-delivery'));
-    assert.ok(calls.indexOf('persist') < calls.indexOf('install'));
-    assert.ok(calls.indexOf('persist') < calls.indexOf('emit'));
+    assertOrder(calls, 'persist', 'install');
+    assertOrder(calls, 'persist', 'emit');
 });
 
 runTest('restored room runtimeは保存失敗時に部屋を変更せず再試行できる', () => {

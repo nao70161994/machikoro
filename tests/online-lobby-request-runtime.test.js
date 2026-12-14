@@ -1,4 +1,5 @@
 'use strict';
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -39,9 +40,7 @@ runTest('online lobby request runtimeは部屋作成payloadとeffect順を固定
         capabilities: { actionVersions: [0, 1] },
     });
     const names = calls.map(call => call[0]);
-    assert.ok(names.indexOf('setPlayerName') < names.indexOf('cpuSpeed'));
-    assert.ok(names.indexOf('cpuSpeed') < names.indexOf('setHost'));
-    assert.ok(names.indexOf('setHost') < names.indexOf('createRoom'));
+    assertOrder(names, 'setPlayerName', 'cpuSpeed', 'setHost', 'createRoom');
     assert.strictEqual(runtime.showCreate(), false);
     assert.strictEqual(calls.filter(call => call[0] === 'createRoom').length, 1);
 });
@@ -58,8 +57,7 @@ runTest('online lobby request runtimeは参加入力を正規化してhost解除
         capabilities: { actionVersions: [0, 1] },
     });
     const names = calls.map(call => call[0]);
-    assert.ok(names.indexOf('setPlayerName') < names.indexOf('setHost'));
-    assert.ok(names.indexOf('setHost') < names.indexOf('joinRoom'));
+    assertOrder(names, 'setPlayerName', 'setHost', 'joinRoom');
 });
 
 runTest('作成と参加は再接続時にもサーバーに登録された名前と一致する', () => {

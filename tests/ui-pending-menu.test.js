@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const UiPendingMenu = require('../js/uiPendingMenu');
 const { runTest } = require('./helpers/test-utils');
@@ -158,7 +159,7 @@ runTest('ui pending menu はBusiness Centerを渡す施設・受け取る施設�
     assert.ok(receiveHeading > giveHeading);
     assert.ok(html.includes('交換に出す施設を1つ選んでください。'));
     assert.ok(html.includes('欲しい施設を選び、その相手の交換ボタンを押してください。'));
-    assert.strictEqual(html.indexOf('data-action="selectBusinessCard"') < html.indexOf('data-action="resolveBusiness"'), true);
+    assertOrder(html, 'data-action="selectBusinessCard"', 'data-action="resolveBusiness"');
     assert.ok(html.includes('role="group" aria-labelledby="businessGiveHeading"'));
     assert.ok(html.includes('role="group" aria-labelledby="businessTargetLabel_1"'));
     assert.ok(html.includes('&lt;Bob&gt;の施設：'));

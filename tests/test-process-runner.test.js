@@ -1,5 +1,6 @@
 'use strict';
 
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const {
     parseConcurrency,
@@ -66,8 +67,7 @@ runTest('test process runnerは並列完了しても出力を宣言順にし全�
     });
 
     const text = stdout.join('');
-    assert.ok(text.indexOf('[test] slow.test.js') < text.indexOf('[test] fast.test.js'));
-    assert.ok(text.indexOf('[test] fast.test.js') < text.indexOf('[test] fail.test.js'));
+    assertOrder(text, '[test] slow.test.js', '[test] fast.test.js', '[test] fail.test.js');
     assert.strictEqual(stderr.join(''), 'fail.test.js:stderr\n');
     assert.strictEqual(result.failed, true);
     assert.strictEqual(result.results.length, 3);

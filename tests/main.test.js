@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -2134,7 +2135,8 @@ runTest('ゲーム内容設定は作成画面に限定し現在の選択概要�
     assert.ok(html.includes('使用カード・市場ルール'));
     assert.ok(onlineCreate.includes('<details id="onlineAdvancedSettings" class="online-advanced-settings">'));
     assert.ok(onlineCreate.includes('id="onlineSetupCountSummary">2人</span>'));
-    assert.ok(onlineCreate.indexOf('</details>\n                    <div class="setup-action-footer">') > onlineCreate.indexOf('<details id="onlineAdvancedSettings"'), 'room creation remains visible outside collapsed optional settings');
+    assertOrder(onlineCreate, '<details id="onlineAdvancedSettings"',
+        '</details>\n                    <div class="setup-action-footer">');
 });
 
 runTest('主要画面とPWA install案内は重複告知しないlandmarkを持つ', () => {
@@ -2161,7 +2163,7 @@ runTest('onlineStatus はライブリージョンとして宣言されている'
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     assert.ok(html.includes('id="onlineStatus" class="online-status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"'));
     assert.ok(html.includes('<div id="onlineWaitingPanel"></div>'));
-    assert.ok(html.indexOf('id="onlineStatus"') < html.indexOf('id="onlineWaitingPanel"'));
+    assertOrder(html, 'id="onlineStatus"', 'id="onlineWaitingPanel"');
     assert.ok(html.includes('id="onlineGameStatus" class="online-game-status" role="status" aria-live="polite" aria-atomic="true"'));
     assert.ok(html.includes('id="gameActivityStatus" class="game-activity-status is-ready"'));
     assert.ok(html.includes('id="gameActivityStatusLabel" role="status" aria-live="polite" aria-atomic="true"'));
@@ -2290,8 +2292,7 @@ runTest('狭幅の開始CTAは人数選択に重ならずPWAとfocusを避ける
     assert.ok(css.includes('@media (max-width: 480px) {') && css.includes('.setup-action-footer {'));
     assert.ok(css.includes('position: sticky;'));
     assert.ok(css.includes('width: 100%;'));
-    assert.ok(html.indexOf('class="player-select"') < html.indexOf('class="setup-action-footer"'));
-    assert.ok(html.indexOf('class="setup-action-footer"') < html.indexOf('class="setting-section play-flow-settings"'));
+    assertOrder(html, 'class="player-select"', 'class="setup-action-footer"', 'class="setting-section play-flow-settings"');
     assert.ok(css.includes('bottom: var(--setup-cta-bottom);'));
     assert.ok(css.includes('body.pwa-banner-open .setup-action-footer { bottom: var(--setup-cta-pwa-bottom); }'));
     assert.ok(css.includes('body.pwa-banner-open .setup-action-footer {\n        position: fixed;'));
@@ -2837,7 +2838,7 @@ runTest('PWA と TWA の更新検知に必要な安全弁がある', () => {
     assert.strictEqual((css.match(/padding: max\(16px, env\(safe-area-inset-top, 0px\)\) max\(16px, env\(safe-area-inset-right, 0px\)\) max\(16px, env\(safe-area-inset-bottom, 0px\)\) max\(16px, env\(safe-area-inset-left, 0px\)\);/g) || []).length, 2);
     assert.ok(css.includes('padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));'));
     assert.ok(css.includes('body.pwa-banner-open #gameScreen'));
-    assert.ok(css.indexOf('max-height: min(calc(100vh - 24px), 70vh);') < css.indexOf('max-height: min(calc(100dvh - 24px), 70dvh);'));
+    assertOrder(css, 'max-height: min(calc(100vh - 24px), 70vh);', 'max-height: min(calc(100dvh - 24px), 70dvh);');
     assert.ok(css.includes('calc(12px + env(safe-area-inset-bottom, 0px))'));
     assert.ok(css.includes('z-index: var(--z-modal);'));
     assert.ok(css.includes('.confirm-modal-content'));
@@ -3176,8 +3177,8 @@ runTest('AdSense 審査コードはhead内に1回だけ読み込まれる', () =
 
     assert.strictEqual(matches.length, 1);
     assert.ok(head.includes(matches[0]));
-    assert.ok(head.indexOf('rel="apple-touch-icon"') < head.indexOf(matches[0]));
-    assert.ok(html.indexOf(matches[0]) < html.indexOf('</head>'));
+    assertOrder(head, 'rel="apple-touch-icon"', matches[0]);
+    assertOrder(html, matches[0], '</head>');
     assert.strictEqual(getAttrValue(matches[0], 'async'), '');
     assert.strictEqual(getAttrValue(matches[0], 'crossorigin'), 'anonymous');
     const externalScriptSrcs = scriptTags
