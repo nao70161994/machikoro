@@ -1219,10 +1219,20 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSea
     min-height: 48px;
 }
 
+/* The live tile has 40px below its art and gap. Keep two lines of
+   landmark text and the construction status in separate rows. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark-copy {
+    width: 100%;
+    text-align: center;
+}
+
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark .cardboard-name {
     display: block;
-    padding: 2px;
+    flex: none;
+    max-height: none;
+    padding: 0 2px;
     font-size: 12px;
+    line-height: 14px;
     white-space: normal;
     color: inherit;
 }
