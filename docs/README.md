@@ -20,12 +20,14 @@
 
 ## 依存関係を変更する
 
-- [依存順テスト](../tests/runtime-dependencies.test.js) の `prerequisites` は利用側のファイルをキーに、先に読み込む必要があるファイルを列挙します。起動時に変数の初期化や式文から直接呼ぶ関数・モジュールは、登録漏れも構文木で検査します。関数内や動的な参照に必要な順序は個別に確認して追加します。実際の順序は HTML から取得し、テスト用ランタイムの順序は別の表で確認します。
+- [依存順テスト](../tests/runtime-dependencies.test.js) の `prerequisites` は利用側のファイルをキーに、先に読み込む必要があるファイルを列挙します。起動時に直接参照する変数や関数、即時実行関数内の参照は構文木でも検査します。後から呼ぶコールバックや動的な参照に必要な順序は個別に確認して追加します。実際の順序は HTML から取得し、テスト用ランタイムの順序は別の表で確認します。
 - 画面固有のグローバル変数は `types/checkjs-*-globals.d.ts` の該当する宣言に追加します。[ESLint 設定](../eslint.config.js) はトップレベルの値宣言を読み取ります。DOM API や型検査対象の通常スクリプトが直接定義する名前だけは、必要な範囲に応じて設定側で管理します。`Window` のプロパティは単独の変数としては登録されません。
 - ロビーの要求を模擬するテストは [createLobbyHarness](../tests/helpers/online-lobby-runtime.js) で入力と差し替える処理を指定します。復元テストの実行環境は [クライアント](../tests/helpers/online-runtime.js) と [サーバー](../tests/helpers/server-runtime.js) に分けています。
 
 ## 検証範囲を選ぶ
 
+- HTML、CSS、記録した呼び出しの順序は [assertOrder](../tests/helpers/assert-order.js) にテキストまたは配列と、出現すべき要素を順に渡します。各要素の初出位置を比較し、欠落も検出します。
+- `npm run test:coverage` は全テストのV8記録をファイル・関数・範囲の位置で統合します。`js/`、`server.js`、`server/`、`scripts/` のうち記録に現れたファイルが対象です。読み込まれなかったファイルやPythonは集計に含みません。
 - `npm test` は unit グループです。単独の `npm run test:pwa` と `npm run test:online` はそれぞれ全対象を実行します。CI 内で unit が成功済みのジョブだけが `--after-unit` を渡して重複を除きます。
 - `npm run test:all` は登録済み Node テスト全体を各ファイル一度ずつ実行します。負荷試験の内部では複数局を繰り返します。`node tests/run-all.js all --list` で範囲を確認できます。
 - `npm run test:batch` は静的検査と上記全体を実行します。Playwright は別途 [ブラウザ試験](AUTOMATED_RELEASE_TEST.md) に従って実行します。
@@ -36,3 +38,4 @@
 
 [2026年12月13日の保守性レビュー対応記録](reviews/maintenance-2026-12-13.md) に、12件の成立条件、修正箇所と回帰テストをまとめています。
 [保守性の再レビュー対応記録](reviews/maintenance-followup-2026-12-13.md) に、追加の11件とテスト分割の検証結果をまとめています。
+[2026年12月14日の全体レビュー対応記録](reviews/maintenance-2026-12-14.md) に、保存・学習・検査に関する追加12件をまとめています。
