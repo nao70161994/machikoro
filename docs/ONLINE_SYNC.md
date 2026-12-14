@@ -8,7 +8,12 @@
 主な対象ファイル:
 
 - `server.js`: room lifecycle、Socket.IO event、action validation、mirror replay、snapshot compaction、server restart restore。
-- `js/online.js`: socket client、online game start、action replay、local restore bundle、pending action resend。
+- `js/online.js` は対戦開始、再参加、保存、再送に必要な処理を組み立て、`initSocket` から接続ごとに登録する。
+- `js/onlineSocketRegistry.js` はイベント名と登録順を管理し、交換済みソケットからの通知を入口で除外する。初回開始と再参加のキューは通常受信と同じ4つのハンドラを使う。
+- `js/onlineConnectionLifecycleRuntime.js` は接続、切断、ホスト移譲の判断と副作用の順序を管理する。切断時は進行中の復元を中止し、CPUの予約を無効化する。
+- `js/onlineReconnectRuntime.js` は試行回数とタイマーを保持する。再参加の要求時は接続状態の更新後にも送信可否を判定する。未接続で待機する間は回数を消費しない。
+- `js/onlineSessionNotices.js` は再参加、ホスト移譲、再戦、応援の通知を受ける。再戦では部屋と元の席を照合し、過去の世代を除外する。同世代の再送は受理し、セッション保存に成功した場合に限って応答する。
+- `js/onlineRejoinPreparationRuntime.js` は復元が重なったとき、前のキューから新たに受けたスナップショットより古い署名通知と過去のホスト世代を除外する。通常受信で署名対象の手数が保存内容と一致しない場合は、`js/onlineStorage.js` がその部屋の保存を不完全として扱う。
 - `js/storage.js`: online session resume entrypoint、resume button、local save / undo helper。
 - `js/main.js`: human action gate、CPU scheduling gate、online action send boundary。
 - `tests/online.test.js` はクライアントの通信、起動、アクション同期を確認する。
