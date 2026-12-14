@@ -1431,6 +1431,19 @@ html[data-design="cardboard"] .compact-market-landmark .compact-market-art { fle
 html[data-design="cardboard"] .compact-market-landmark .compact-market-detail { top: 0; }
 html[data-design="cardboard"] .compact-market-built { background: #f8df83; }
 html[data-design="cardboard"] .compact-market-refilled { outline: 2px solid #d59924; }
-html[data-design="cardboard"] #cardboardChoiceJump { position: fixed; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 6; min-height: 44px; margin: 0; padding: 6px 11px; border: 2px solid #fffdf5; border-radius: 9px; background: #1766bd; color: #fff; box-shadow: 0 3px 12px #18344740; }
+/* Use the hint row so the shortcut never covers a choice in the action panel. */
+html[data-design="cardboard"] #cardboardChoiceJump {
+    grid-area: hint;
+    align-self: center;
+    justify-self: end;
+    width: 7rem;
+    max-width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px;
+    border: 2px solid #fffdf5;
+    border-radius: 9px;
+    background: #1766bd;
+    color: #fff;
+}
 html[data-design="cardboard"] #cardboardChoiceJump[hidden] { display: none; }
-html[data-design="cardboard"] body.pwa-banner-open #cardboardChoiceJump { top: 8px; bottom: auto; }

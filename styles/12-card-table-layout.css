@@ -733,6 +733,10 @@ html[data-design="cardboard"] #cardboardViewHint {
     color: #294e48;
     font: 11px/16px system-ui, sans-serif;
 }
+html[data-design="cardboard"] #cardboardChoiceJump:not([hidden]) ~ #cardboardViewHint {
+    align-self: center;
+    margin-inline-end: calc(7rem + 6px);
+}
 html[data-design="cardboard"] #cardboardViewHint > strong {
     flex: 0 1 40%;
     min-width: 0;

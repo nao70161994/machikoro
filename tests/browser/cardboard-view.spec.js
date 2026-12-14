@@ -1225,6 +1225,10 @@ test(`にぎわい広場の勝利カードコレクション ${viewport.width}px
     await expect(page.locator('.winner-title')).toBeFocused();
     const rematchBottom = await page.locator('#winnerRematchButton').evaluate(element => element.getBoundingClientRect().bottom);
     expect(rematchBottom).toBeLessThan(viewport.height);
+    if (viewport.width === 1440) {
+        const center = geometry.title.x + geometry.title.width / 2;
+        expect(Math.abs(center - geometry.viewportWidth / 2)).toBeLessThan(20);
+    }
     await expect(page.locator('.cardboard-winner-collection')).toBeHidden();
     await page.getByText('勝者の施設を見る', { exact: true }).click();
     await expect(page.locator('.cardboard-winner-collection')).toBeVisible();
