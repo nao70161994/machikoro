@@ -11350,11 +11350,11 @@ html[data-design="cardboard"] #gameScreen > #gameLogContainer { position: fixed;
 html[data-design="cardboard"] #gameLogContainer:not(.cardboard-panel-open) { display: none; }
 html[data-design="cardboard"] body.pwa-banner-open #gameScreen > #gameLogContainer { bottom: var(--cardboard-receipt-bottom, calc(128px + env(safe-area-inset-bottom, 0px))); max-height: calc(100dvh - 180px); }
 html[data-design="cardboard"] #gameScreen :is(button, select, summary):focus-visible { outline: 3px solid #075b9e; outline-offset: 2px; }
-html[data-design="cardboard"] #cardboardMarketDialog { position: fixed; inset: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); width: auto; height: auto; max-width: 1200px; max-height: 900px; margin: auto; padding: 10px; border: 2px solid #577866; border-radius: 14px; box-sizing: border-box; overflow: auto; background: #fffdf5; color: var(--cardboard-ink); box-shadow: 0 12px 40px #10251f80; }
+html[data-design="cardboard"] #cardboardMarketDialog { position: fixed; inset: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); width: auto; height: auto; max-width: 1200px; max-height: 900px; margin: auto; padding: 10px; border: 2px solid #577866; border-radius: 14px; box-sizing: border-box; overflow: auto; scroll-padding-top: 62px; background: #fffdf5; color: var(--cardboard-ink); box-shadow: 0 12px 40px #10251f80; }
 /* Keep the shared table visible under the modal without re-filtering its
    rotated SVG cards on every market frame (notably expensive in WebKit). */
 html[data-design="cardboard"] #cardboardMarketDialog::backdrop { background: #071820c9; }
-html[data-design="cardboard"] .cardboard-market-dialog-header { position: sticky; top: -10px; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: 48px; margin: -10px -10px 8px; padding: 6px 10px; border-bottom: 1px solid #b7a36d; background: #fffdf5; }
+html[data-design="cardboard"] .cardboard-market-dialog-header { position: sticky; top: -10px; z-index: 5; display: flex; align-items: center; gap: 8px; min-height: 48px; margin: -10px -10px 8px; padding: 6px 10px; border-bottom: 1px solid #b7a36d; background: #fffdf5; }
 html[data-design="cardboard"] .cardboard-market-dialog-header h2 { flex: 1; margin: 0; font-size: 18px; }
 html[data-design="cardboard"] #cardboardMarketClose { width: auto; min-width: 110px; min-height: 44px; margin: 0; padding: 6px 10px; border: 1px solid #7c6c43; background: #fff8df; color: var(--cardboard-ink); }
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; min-height: 0; }
@@ -11399,7 +11399,18 @@ html[data-design="cardboard"] .compact-market-header .compact-market-expand {
     font-weight: 800;
     cursor: pointer;
 }
-html[data-design="cardboard"] .compact-market-header .undo-btn { flex: 0 0 auto; width: auto; min-width: 44px; min-height: 44px; margin: 0; }
+html[data-design="cardboard"] .compact-market-header .undo-btn {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    color: #85213a;
+    background: #fff0e8;
+    border-color: #a53b50;
+    font-weight: 700;
+}
+html[data-design="cardboard"] .compact-market-header .undo-btn:active { background: #ffd4c5; }
 html[data-design="cardboard"] .compact-market-header .compact-market-expand:hover { background: #f2d992; }
 html[data-design="cardboard"] .compact-market-filters { display: flex; gap: 4px; min-width: 0; margin: 3px 0; overflow-x: auto; }
 html[data-design="cardboard"] .compact-market-filters button { flex: 0 0 auto; min-height: 44px; margin: 0; padding: 4px 7px; border-radius: 6px; color: var(--cardboard-ink); background: #fffdf5; font-size: 11px; }
@@ -11468,9 +11479,22 @@ html[data-design="cardboard"] .compact-market-landmark .compact-market-art { fle
 html[data-design="cardboard"] .compact-market-landmark .compact-market-detail { top: 0; }
 html[data-design="cardboard"] .compact-market-built { background: #f8df83; }
 html[data-design="cardboard"] .compact-market-refilled { outline: 2px solid #d59924; }
-html[data-design="cardboard"] #cardboardChoiceJump { position: fixed; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 6; min-height: 44px; margin: 0; padding: 6px 11px; border: 2px solid #fffdf5; border-radius: 9px; background: #1766bd; color: #fff; box-shadow: 0 3px 12px #18344740; }
+/* Use the hint row so the shortcut never covers a choice in the action panel. */
+html[data-design="cardboard"] #cardboardChoiceJump {
+    grid-area: hint;
+    align-self: center;
+    justify-self: end;
+    width: 7rem;
+    max-width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px;
+    border: 2px solid #fffdf5;
+    border-radius: 9px;
+    background: #1766bd;
+    color: #fff;
+}
 html[data-design="cardboard"] #cardboardChoiceJump[hidden] { display: none; }
-html[data-design="cardboard"] body.pwa-banner-open #cardboardChoiceJump { top: 8px; bottom: auto; }
 
 /* Only the existing rolling interval raises the die into a visual stage.
    The stage ignores pointers and stays above the bottom operation controls. */
@@ -13849,6 +13873,10 @@ html[data-design="cardboard"] #cardboardViewHint {
     color: #294e48;
     font: 11px/16px system-ui, sans-serif;
 }
+html[data-design="cardboard"] #cardboardChoiceJump:not([hidden]) ~ #cardboardViewHint {
+    align-self: center;
+    margin-inline-end: calc(7rem + 6px);
+}
 html[data-design="cardboard"] #cardboardViewHint > strong {
     flex: 0 1 40%;
     min-width: 0;
@@ -15662,6 +15690,16 @@ html[data-design="cardboard"] #status .cardboard-winner-collection:focus-visible
     }
 }
 @media (min-width: 1100px) and (min-height: 700px) {
+    /* Reserve the second column only while its collection is open. */
+    html[data-design="cardboard"] body.game-finished #status .winner-screen:has(> .winner-collection-details:not([open])) {
+        max-width: 720px;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "summary" "town" "review";
+        gap: 12px;
+    }
+    html[data-design="cardboard"] #status .winner-screen:has(> .winner-collection-details:not([open])) .winner-card-summary {
+        position: static;
+    }
     html[data-design="cardboard"] #status .cardboard-winner-collection .cardboard-cards {
         grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
     }

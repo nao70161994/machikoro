@@ -37,6 +37,36 @@ runTest('手番の実収支はroll開始から建設込みで追跡し途中復�
     assert.strictEqual(context.captureTurnCoinBalance(game, session, false).net, 0);
 });
 
+runTest('電波塔から港へ選択が続いても収支は確定後にだけ手番外の分まで表示する', () => {
+    const { GameManager, GAME_PHASES, createCardByName } = loadGameRuntime();
+    const { context, elements } = loadUiRuntime({ globals: {
+        GAME_PHASES,
+        GameCoinTransaction: require('../../../js/gameCoinTransaction'),
+        UiTurnEvents: require('../../../js/uiTurnEvents'),
+        UiTurnReceipt: require('../../../js/uiTurnReceipt'),
+    } });
+    const game = context.game = new GameManager(2);
+    elements.plazaDiceReceipt = makeElement({ querySelector: () => null, contains: () => false });
+    const names = vm.runInContext('LANDMARK_NAMES', context);
+    for (const landmark of [names.STATION, names.RADIO_TOWER, names.HARBOR]) game.currentPlayer().landmarks[landmark] = true;
+    game.players.forEach(player => { player.cards = [createCardByName('リンゴ園')]; });
+    context.renderLog();
+    game.rollDice();
+    game.selectDiceCount(true, 5, 5);
+    context.renderLog();
+    assert.match(elements.plazaDiceReceipt.innerHTML, /収支未確定（振り直し確認中）/u);
+    assert.doesNotMatch(elements.plazaRecentEvents.innerHTML, /この手番/u);
+    game.skipReroll();
+    context.renderLog();
+    assert.match(elements.plazaDiceReceipt.innerHTML, /収支未確定（港の選択中）/u);
+    assert.doesNotMatch(elements.plazaRecentEvents.innerHTML, /この手番/u);
+    game.resolveHarbor(false);
+    context.renderLog();
+    assert.doesNotMatch(elements.plazaDiceReceipt.innerHTML, /収支未確定/u);
+    assert.match(elements.plazaDiceReceipt.innerHTML, /data-seat-label="席2・"[^>]*>[^<]*[+]3</u);
+    assert.match(elements.plazaRecentEvents.innerHTML, /この手番: [+]3コイン/u);
+});
+
 runTest('広場の赤送金は受取施設と両者のHUD財布を強調し同名と復元を推測しない', () => {
     const { context, elements } = loadUiRuntime();
     context.document.documentElement = { dataset: { design: 'plaza' } };

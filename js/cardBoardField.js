@@ -787,6 +787,12 @@ const CardBoardField = (() => {
         }, 1200);
     }
 
+    function cancelPendingTransfer() {
+        if (transferFrame !== null) globalThis.cancelAnimationFrame(transferFrame);
+        transferFrame = null;
+        transferSequence++;
+    }
+
     function clearFeedback() {
         cancelPortraitMarket();
         marketReturnView = null;
@@ -800,9 +806,7 @@ const CardBoardField = (() => {
         node('cardboardEventDetails')?.classList.remove('cardboard-preview-playing');
         node('cardboardDiceConfirmation')?.remove();
         pendingBuildCues = [];
-        if (transferFrame !== null) globalThis.cancelAnimationFrame(transferFrame);
-        transferFrame = null;
-        transferSequence++;
+        cancelPendingTransfer();
         transfers?.clear();
         const announcer = node('turnStatusAnnouncer');
         if (resultAnnouncement && announcer?.textContent === resultAnnouncement) announcer.textContent = '';
@@ -1447,6 +1451,7 @@ const CardBoardField = (() => {
         const game = facts?.game;
         if (!result || result.game !== game || result.session !== session || result.turn !== game.turnCount ||
                 result.actor !== game.currentPlayerIndex || facts.replaying || !mounted || !enabled() || document.hidden) return;
+        cancelPendingTransfer();
         activationTags?.clear();
         transfers?.clear();
         const viewport = node('cardboardTableViewport');
@@ -1493,7 +1498,57 @@ const CardBoardField = (() => {
         else begin();
     }
 
-    function updateCurrentResult(events, game, selfIndex) {
+    function showDiceConfirmation({ values: dice, base }) {
+        node('cardboardDiceConfirmation')?.remove();
+        const confirmation = document.createElement('span');
+        confirmation.id = 'cardboardDiceConfirmation';
+        confirmation.className = 'cardboard-dice-confirmation';
+        confirmation.setAttribute('aria-hidden', 'true');
+        const total = document.createElement('span');
+        total.className = 'cardboard-confirmation-total';
+        total.textContent = dice.length === 1 ? `出目 ${dice[0]}` : `${dice.join(' + ')} = ${base}`;
+        if (typeof UiDiceDisplay !== 'undefined') {
+            const faces = document.createElement('span');
+            faces.className = 'cardboard-confirmation-faces';
+            faces.innerHTML = dice.map(value => UiDiceDisplay.buildFaceHtml(value, { decorative: true })).join('');
+            confirmation.appendChild(faces);
+        }
+        confirmation.appendChild(total);
+        node('cardboardBoard').appendChild(confirmation);
+    }
+
+    function queueResultFeedback(game, actor, events, resolved, newRoll) {
+        cancelPendingTransfer();
+        const sequence = transferSequence;
+        const capturedSession = session;
+        const turn = game.turnCount;
+        const rerolled = game.usedReroll === true;
+        const isCurrent = () => sequence === transferSequence && mounted && enabled() && !document.hidden &&
+            !facts?.replaying && session === capturedSession && facts?.game === game && game.turnCount === turn &&
+            game.currentPlayerIndex === actor && (game.usedReroll === true) === rerolled &&
+            node('gameScreen')?.style.display !== 'none';
+        const play = () => {
+            if (!isCurrent()) return;
+            transferFrame = null;
+            transfers?.play({ container: node('cardboardBoard'), overlayRoot: document.body, summaryContainer: node('cardboardDiceReceipt'),
+                events, simultaneous: true, delayMs: 0, speedScale: effectScale(),
+                reducedMotion: effectSpeed() === 'minimal' });
+        };
+        // Camera layout is queued earlier in draw. Let the browser paint that
+        // layout and the dice before starting the native coin animation clock.
+        transferFrame = globalThis.requestAnimationFrame(() => {
+            if (!isCurrent()) return;
+            transferFrame = null;
+            if (resolved) facts.onDiceResult?.();
+            if (newRoll && resolved && events?.dice?.values?.length) showDiceConfirmation(events.dice);
+            activationTags?.clear();
+            if (resolved && events?.activations?.length && effectSpeed() !== 'minimal' && !reducedMotionEnabled()) {
+                transferFrame = globalThis.requestAnimationFrame(play);
+            } else play();
+        });
+    }
+
+    function updateCurrentResult(events, game, selfIndex, pendingIncome) {
         const result = node('cardboardCurrentResult');
         if (!result) return;
         const construction = events.important?.find(event => ['build', 'landmark'].includes(event.kind));
@@ -1518,7 +1573,8 @@ const CardBoardField = (() => {
         const parts = [];
         if (events.dice) parts.push(`出目 ${events.dice.harbor ? `${events.dice.base}→${events.dice.effective}（港+2）` : events.dice.effective ?? events.dice.base}${events.dice.rerolled ? '（振り直し）' : ''}`);
         if (count) parts.push(`施設${count}回：${names.slice(0, 3).join('・')}${names.length > 3 ? `ほか${names.length - 3}種類` : ''}`);
-        if (events.dice) {
+        if (pendingIncome) parts.push(pendingIncome);
+        else if (events.dice) {
             const changes = (events.balances || []).flatMap(entry => {
                 const change = entry.income - entry.payment;
                 const player = game.players[entry.index];
@@ -1533,7 +1589,7 @@ const CardBoardField = (() => {
         result.textContent = parts.join(' · ');
         result.hidden = !events.dice && !constructionName;
         result.dataset.kind = constructionName ? 'build' : events.dice ? 'roll' : 'idle';
-        result.dataset.net = String(net);
+        result.dataset.net = pendingIncome ? '' : String(net);
         result.dataset.largeIncome = String(net >= 5);
         const details = node('cardboardEventDetails');
         const summary = details?.querySelector('summary');
@@ -1546,7 +1602,7 @@ const CardBoardField = (() => {
         details.dataset.forecast = String(Boolean(facts.rollForecast) && !hasResult);
         details.dataset.hasResult = String(hasResult);
         details.dataset.largeIncome = String(net >= 5);
-        summary.dataset.net = String(net);
+        summary.dataset.net = result.dataset.net;
         summary.dataset.largeIncome = String(net >= 5);
         if (!hasResult) {
             details.dataset.activationPreview = 'false';
@@ -1558,7 +1614,7 @@ const CardBoardField = (() => {
         const headingText = constructionName
             ? construction.kind === 'landmark' ? '目標完成' : '建設完了'
             : `${events.dice.harbor ? `港${events.dice.base}→${events.dice.effective}` : `出目${events.dice.effective ?? events.dice.base}`}`;
-        const detailText = constructionName || `施設${count}回・${events.incomplete ? '確認分' : '収支'}`;
+        const detailText = pendingIncome ? '収支未確定' : constructionName || `施設${count}回・${events.incomplete ? '確認分' : '収支'}`;
         let heading = summary.querySelector('.cardboard-result-heading');
         let detail = summary.querySelector('.cardboard-result-detail');
         if (!heading || !detail) {
@@ -1655,7 +1711,8 @@ const CardBoardField = (() => {
         if (!validIndex(selectedIndex)) selectedIndex = selfIndex ?? currentIndex;
         const newRoll = feedback?.refresh(facts) === true;
         const events = turnEventsFor(game, facts.display);
-        updateCurrentResult(events, game, selfIndex);
+        const pendingIncome = UiTurnReceipt.pendingIncomeLabel(game.phase, GAME_PHASES);
+        updateCurrentResult(events, game, selfIndex, pendingIncome);
         replayResult = { events, game, session, turn: game.turnCount, actor: currentIndex };
         const freshResultLogs = feedback?.takeResultLogs() || [];
         const freshEvents = freshResultLogs.length ? UiTurnEvents.project(freshResultLogs, {
@@ -1823,7 +1880,7 @@ const CardBoardField = (() => {
         // construction event on redraw, Undo, restore, or theme changes.
         const replayHtml = events.dice && events.activations?.some(event => event.facility)
             ? '<button type="button" data-cardboard-replay-result>発動を順に確認</button>' : '';
-        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true }));
+        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true, pendingIncome }));
         const nextDisclosure = receipt.querySelector('details');
         if (nextDisclosure) nextDisclosure.open = Boolean(open && receiptSession === session && previousDice === dice);
         receipt.scrollTop = freshResultLogs.length || previousDice !== dice ? 0 : previousReceiptScroll;
@@ -1860,10 +1917,10 @@ const CardBoardField = (() => {
                     ? CardBoardTransfers.project(freshEvents) : []).filter(route => route.amount > 0);
                 const routes = transferRoutes.slice(0, 3).map(route => route.text);
                 announceResult.textContent = [
-                    freshEvents.actorName ? `${freshEvents.actorName}の結果` : '',
+                    freshEvents.actorName ? `${freshEvents.actorName}の${pendingIncome ? '手番' : '結果'}` : '',
                     diceText,
-                    facilityCount ? `施設発動${facilityCount}回${facilityNames.length ? `：${facilityNames.join('、')}` : ''}`
-                        : legacyFacilityRecords.length ? `施設の発動記録${legacyFacilityRecords.length}件` : '施設発動なし',
+                    pendingIncome || (facilityCount ? `施設発動${facilityCount}回${facilityNames.length ? `：${facilityNames.join('、')}` : ''}`
+                        : legacyFacilityRecords.length ? `施設の発動記録${legacyFacilityRecords.length}件` : '施設発動なし'),
                     ...routes,
                     transferRoutes.length > routes.length ? `ほか${transferRoutes.length - routes.length}件のコイン移動は画面の収支欄で確認` : '',
                     freshEvents.omittedActivations ? `ほか${freshEvents.omittedActivations}件は内訳で確認` : '',
@@ -1871,49 +1928,7 @@ const CardBoardField = (() => {
                 ].filter(Boolean).join('。');
                 resultAnnouncement = announceResult.textContent;
             }
-            // Camera layout is queued earlier in this draw. Read the flight
-            // endpoints after that layout, without replaying the result on redraw.
-            if (transferFrame !== null) globalThis.cancelAnimationFrame(transferFrame);
-            const sequence = ++transferSequence;
-            const capturedSession = session;
-            const capturedTurn = game.turnCount;
-            const capturedActor = currentIndex;
-            const capturedReroll = game.usedReroll === true;
-            transferFrame = globalThis.requestAnimationFrame(() => {
-                transferFrame = null;
-                if (sequence !== transferSequence || !mounted || !enabled() || document.hidden ||
-                        facts?.replaying || session !== capturedSession || facts?.game?.turnCount !== capturedTurn ||
-                        facts?.game?.currentPlayerIndex !== capturedActor || (facts?.game?.usedReroll === true) !== capturedReroll ||
-                        node('gameScreen')?.style.display === 'none') return;
-                if (freshDiceResolution) {
-                    // The turn greeting has served its purpose once the dice
-                    // resolve. Give the result and real facilities the stage.
-                    facts.onDiceResult?.();
-                }
-                if (newRoll && freshDiceResolution && freshEvents?.dice?.values?.length) {
-                    node('cardboardDiceConfirmation')?.remove();
-                    const dice = freshEvents.dice.values;
-                    const confirmation = document.createElement('span');
-                    confirmation.id = 'cardboardDiceConfirmation';
-                    confirmation.className = 'cardboard-dice-confirmation';
-                    confirmation.setAttribute('aria-hidden', 'true');
-                    const total = document.createElement('span');
-                    total.className = 'cardboard-confirmation-total';
-                    total.textContent = dice.length === 1 ? `出目 ${dice[0]}` : `${dice.join(' + ')} = ${freshEvents.dice.base}`;
-                    if (typeof UiDiceDisplay !== 'undefined') {
-                        const faces = document.createElement('span');
-                        faces.className = 'cardboard-confirmation-faces';
-                        faces.innerHTML = dice.map(value => UiDiceDisplay.buildFaceHtml(value, { decorative: true })).join('');
-                        confirmation.appendChild(faces);
-                    }
-                    confirmation.appendChild(total);
-                    node('cardboardBoard').appendChild(confirmation);
-                }
-                activationTags?.clear();
-                transfers?.play({ container: node('cardboardBoard'), overlayRoot: document.body, summaryContainer: node('cardboardDiceReceipt'),
-                    events: freshEvents, simultaneous: true, delayMs: 0, speedScale: effectScale(),
-                    reducedMotion: effectSpeed() === 'minimal' });
-            });
+            queueResultFeedback(game, currentIndex, freshEvents, freshDiceResolution, newRoll);
         }
         if (newRoll) {
             if (feedbackTimer !== null) clearTimeout(feedbackTimer);

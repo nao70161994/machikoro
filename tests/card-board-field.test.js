@@ -471,11 +471,44 @@ runTest('建設通知は320pxの購入施設と名前を避け市場の空間を
     assert.deepStrictEqual({ ...pc }, { left: 1138, top: 792 }, '空いているPC右下は従来位置を維持する');
 });
 
-runTest('明示した結果確認だけが逐次字幕と既定送金を呼びsession離脱後は再生しない', () => {
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../js/cardBoardField.js'), 'utf8');
+function loadResultFeedback(context) {
+    const source = require('fs').readFileSync(require.resolve('../js/cardBoardField'), 'utf8');
+    const cancel = source.indexOf('    function cancelPendingTransfer()');
+    const clear = source.indexOf('    function clearFeedback()', cancel);
     const start = source.indexOf('    function validateResultReplay()');
     const end = source.indexOf('    function updateCurrentResult(', start);
-    assert.ok(start >= 0 && end > start);
+    assert.ok(cancel >= 0 && clear > cancel && start >= 0 && end > start);
+    context.transferFrame = null;
+    context.transferSequence = 0;
+    require('vm').runInNewContext(source.slice(cancel, clear) + source.slice(start, end), context);
+}
+
+runTest('出目表示後の自動送金は同じ対戦・手番の確定結果だけを再生する', () => {
+    for (const change of [null, game => { game.turnCount++; }, game => { game.currentPlayerIndex++; },
+        game => { game.usedReroll = true; }, (_, context) => { context.session = 'two'; },
+        (_, context) => { context.facts.replaying = true; }, (_, context) => { context.document.hidden = true; }]) {
+        const game = { turnCount: 3, currentPlayerIndex: 0 };
+        const frames = [];
+        const calls = [];
+        const context = {
+            session: 'one', mounted: true, enabled: () => true, document: { hidden: false },
+            facts: { game, onDiceResult: () => calls.push('dice') }, node: () => null,
+            requestAnimationFrame: callback => frames.push(callback),
+            effectSpeed: () => 'standard', effectScale: () => 1, reducedMotionEnabled: () => false,
+            activationTags: { clear() {} }, transfers: { play: options => calls.push(options.simultaneous) },
+        };
+        loadResultFeedback(context);
+        context.queueResultFeedback(game, 0, { activations: [{}] }, true, false);
+        frames.shift()();
+        assert.deepStrictEqual(calls, ['dice']);
+        change?.(game, context);
+        frames.shift()();
+        assert.deepStrictEqual(calls, change ? ['dice'] : ['dice', true]);
+        assert.strictEqual(frames.length, 0);
+    }
+});
+
+runTest('明示した結果確認だけが逐次字幕と既定送金を呼びsession離脱後は再生しない', () => {
     const classes = new Set();
     const calls = [];
     const game = { turnCount: 3, currentPlayerIndex: 0, players: [], log: [], phase: 'build' };
@@ -488,7 +521,7 @@ runTest('明示した結果確認だけが逐次字幕と既定送金を呼びse
         effectSpeed: () => speed, effectScale: () => speed === 'fast' ? 0.5 : 1,
         activationTags: { clear() {}, play: options => calls.push(['tags', options]) },
         transfers: { clear() {}, play: options => calls.push(['transfers', options]) } };
-    require('vm').runInNewContext(source.slice(start, end), context);
+    loadResultFeedback(context);
     context.playResultReplay();
     assert.deepStrictEqual(calls.map(call => call[0]), ['tags', 'transfers']);
     assert.strictEqual(calls[1][1].simultaneous, undefined, '明示確認は並列autoへ混ぜない');
@@ -513,9 +546,6 @@ runTest('明示した結果確認だけが逐次字幕と既定送金を呼びse
 });
 
 runTest('明示再生の共通guardは不変再描画を保持しphase・reroll・ログ変更で字幕と送金を同時取消する', () => {
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../js/cardBoardField.js'), 'utf8');
-    const start = source.indexOf('    function validateResultReplay()');
-    const end = source.indexOf('    function updateCurrentResult(', start);
     for (const change of [game => { game.phase = 'roll'; }, game => { game.usedReroll = true; },
         game => { game.log = [...game.log]; }, game => { game.log[game.log.length - 1] = {}; },
         game => { game.log.push({}); }, game => { game.turnCount++; }]) {
@@ -528,7 +558,7 @@ runTest('明示再生の共通guardは不変再描画を保持しphase・reroll�
             node: () => ({ classList: { add() {}, remove() { removed++; } }, offsetWidth: 1 }),
             activationTags: { clear() { tagClears++; }, play(options) { context.tagCurrent = options.isCurrent; } },
             transfers: { clear() { transferClears++; }, play() {} } };
-        require('vm').runInNewContext(source.slice(start, end), context);
+        loadResultFeedback(context);
         context.playResultReplay();
         const baseline = [tagClears, transferClears, removed];
         // Rendering may replace the projection object without changing the game.

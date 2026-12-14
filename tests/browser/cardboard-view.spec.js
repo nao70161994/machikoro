@@ -394,6 +394,29 @@ for (const width of [390, 1440]) test(`12の出目では建設候補を市場内
     expect(geometry.inViewport).toBe(true);
 });
 
+test('出目の描画直後に発動確認を始めたら自動送金で上書きしない', async ({ page }) => {
+    await prepare(page, { width: 844, height: 390 });
+    const result = await page.evaluate(async () => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        const modes = () => Array.from(document.querySelectorAll('.cardboard-transfer[data-mode]'),
+            coin => coin.dataset.mode);
+        game.rollDice(1);
+        render();
+        await frame();
+        const dice = document.querySelector('#cardboardDiceConfirmation')?.textContent;
+        const before = modes();
+        document.querySelector('[data-cardboard-replay-result]').click();
+        const manual = modes();
+        await frame();
+        return { dice, before, manual, after: modes() };
+    });
+    expect(result.dice).toContain('出目 1');
+    expect(result.before).toEqual([]);
+    expect(result.manual).toContain('timeline');
+    expect(result.after).toEqual(result.manual);
+});
+
 test('4人戦の施設発動は全体盤面と補助カード詳細の同じ街で確認できる', async ({ page }, testInfo) => {
     await prepare(page, { width: 320, height: 844 }, 4, false);
     await page.evaluate(() => {
@@ -576,6 +599,23 @@ for (const width of [320, 390, 1440]) {
     });
 }
 
+function measureSurfaces(elements) {
+    return elements.map(element => ({
+        background: getComputedStyle(element).backgroundColor,
+        color: getComputedStyle(element).color,
+        contrast: (() => {
+            const luminance = color => {
+                const channel = color.match(/[\d.]+/g).slice(0, 3).map(value => Number(value) / 255)
+                    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+                return channel[0] * 0.2126 + channel[1] * 0.7152 + channel[2] * 0.0722;
+            };
+            const foreground = luminance(getComputedStyle(element).color);
+            const background = luminance(getComputedStyle(element).backgroundColor);
+            return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+        })(),
+    }));
+}
+
 test('にぎわい広場の高コントラストは市場・所有カード・手番を識別できる', async ({ page }) => {
     await prepare(page, { width: 390, height: 844 });
     await expect(page.getByRole('region', { name: '出目と発動結果', includeHidden: true })).toHaveAttribute('aria-live', 'off');
@@ -591,20 +631,7 @@ test('にぎわい広場の高コントラストは市場・所有カード・�
         '#cardboardCenter', '#cardboardRoster .cardboard-roster-seat',
         '#cardboardSeats .cardboard-card', '#cardboardMarket .compact-market-item',
         '#cardboardActionSlot .buttons button',
-    ].join(',')).evaluateAll(elements => elements.map(element => ({
-        background: getComputedStyle(element).backgroundColor,
-        color: getComputedStyle(element).color,
-        contrast: (() => {
-            const luminance = color => {
-                const channel = color.match(/[\d.]+/g).slice(0, 3).map(value => Number(value) / 255)
-                    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-                return channel[0] * 0.2126 + channel[1] * 0.7152 + channel[2] * 0.0722;
-            };
-            const foreground = luminance(getComputedStyle(element).color);
-            const background = luminance(getComputedStyle(element).backgroundColor);
-            return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
-        })(),
-    })));
+    ].join(',')).evaluateAll(measureSurfaces);
     expect(surfaces.length).toBeGreaterThanOrEqual(5);
     expect(surfaces.every(surface => surface.background === 'rgb(0, 0, 0)')).toBe(true);
     expect(Math.min(...surfaces.map(surface => surface.contrast))).toBeGreaterThanOrEqual(7);
@@ -1031,6 +1058,11 @@ test('終盤の購入とUndoはReduced Motionで移動演出を作らない', { 
     await camera(page, 'market');
     await page.locator('#cardboardMarket .compact-market-expand').click();
     await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
+    const undo = page.locator('#cardboardMarketDialog .undo-btn');
+    await expect(undo).toBeVisible();
+    const [surface] = await undo.evaluateAll(measureSurfaces);
+    expect(surface.background).toMatch(/^rgb\(/);
+    expect(surface.contrast).toBeGreaterThanOrEqual(4.5);
     await page.locator('#cardboardMarketClose').click();
     await expect.poll(() => page.evaluate(() => window.__observedBuildCue)).toEqual({
         animation: 'none', outline: 'rgb(23, 102, 189)',
@@ -1216,6 +1248,10 @@ test(`にぎわい広場の勝利カードコレクション ${viewport.width}px
     await expect(page.locator('.winner-title')).toBeFocused();
     const rematchBottom = await page.locator('#winnerRematchButton').evaluate(element => element.getBoundingClientRect().bottom);
     expect(rematchBottom).toBeLessThan(viewport.height);
+    if (viewport.width === 1440) {
+        const center = geometry.title.x + geometry.title.width / 2;
+        expect(Math.abs(center - geometry.viewportWidth / 2)).toBeLessThan(20);
+    }
     await expect(page.locator('.cardboard-winner-collection')).toBeHidden();
     await page.getByText('勝者の施設を見る', { exact: true }).click();
     await expect(page.locator('.cardboard-winner-collection')).toBeVisible();
@@ -1604,6 +1640,11 @@ test('振り直し確認後に確定した施設だけを新しく強調する',
     });
     await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase === GAME_PHASES.REROLL_CONFIRM)).toBe(true);
     await expect(page.locator('#cardboardSeats .cardboard-card-activated')).toHaveCount(0);
+    const summary = page.locator('#cardboardEventDetails > summary');
+    await expect(summary).toContainText('収支未確定');
+    await expect(summary).not.toHaveAccessibleName(/増減なし/u);
+    await expect(page.locator('#turnStatusAnnouncer')).toContainText('収支未確定');
+    await expect(page.locator('#turnStatusAnnouncer')).not.toContainText('施設発動なし');
     await page.evaluate(() => {
         window.lateActivationObserved = false;
         const observer = new MutationObserver(() => {
@@ -1617,6 +1658,8 @@ test('振り直し確認後に確定した施設だけを新しく強調する',
         render();
     });
     await expect.poll(() => page.evaluate(() => window.lateActivationObserved)).toBe(true);
+    await expect(summary).toHaveAccessibleName(/街1 [+]1コイン/u);
+    await expect(page.locator('#turnStatusAnnouncer')).toContainText('施設発動1回');
     await expect(page.locator('#cardboardSeats .cardboard-card-activated')).toHaveCount(1);
     await page.evaluate(() => render());
     await expect(page.locator('#cardboardSeats .cardboard-card-additional-activation')).toHaveCount(0);
