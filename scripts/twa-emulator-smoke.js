@@ -67,6 +67,20 @@ async function waitForAndroidFocus(expectedPackage, artifactName) {
     throw new Error(`Android foreground did not switch to ${expectedPackage}`);
 }
 
+async function marketState(page) {
+    return page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        const humanPlayerIndex = game.currentPlayerIndex;
+        const player = game.players[humanPlayerIndex];
+        return {
+            humanPlayerIndex,
+            coins: player.coins,
+            cards: player.cards.length,
+            names: player.cards.map(card => card.name).sort(),
+        };
+    });
+}
+
 async function exerciseMarket(page, screenshotPath) {
     await waitForHumanPhase(page, 'roll');
     await page.locator('#btnRoll').click();
@@ -76,12 +90,7 @@ async function exerciseMarket(page, screenshotPath) {
     const market = page.locator('#cardboardMarket');
     const affordableCards = market.locator('button[data-action="buildCard"]:enabled:visible');
     await affordableCards.first().waitFor();
-    const buildBaseline = await page.evaluate(() => {
-        const game = GameRuntimeState.runtime.snapshot().game;
-        const humanPlayerIndex = game.currentPlayerIndex;
-        const player = game.players[humanPlayerIndex];
-        return { humanPlayerIndex, coins: player.coins, cards: player.cards.length };
-    });
+    const buildBaseline = await marketState(page);
     const choices = await affordableCards.evaluateAll(buttons => buttons.map(button => ({
         name: button.dataset.cardName,
         cost: Number(button.querySelector('.compact-market-price-cost')?.textContent.match(/[0-9]+/)?.[0]),
@@ -95,10 +104,10 @@ async function exerciseMarket(page, screenshotPath) {
     await marketCard.click();
     const undo = market.locator('.undo-btn:visible');
     await undo.waitFor();
-    const built = await page.evaluate(index => {
-        const player = GameRuntimeState.runtime.snapshot().game.players[index];
-        return { coins: player.coins, cards: player.cards.length };
-    }, buildBaseline.humanPlayerIndex);
+    const built = await marketState(page);
+    assert.strictEqual(built.humanPlayerIndex, buildBaseline.humanPlayerIndex);
+    assert.deepStrictEqual(built.names, [...buildBaseline.names, selectedCard.name].sort(),
+        'market built a different facility from the selected card');
     assert.strictEqual(built.cards, buildBaseline.cards + 1,
         `market card ${selectedCard.name} tap did not build a facility`);
     if (selectedCard.cost > 0) {
@@ -122,15 +131,33 @@ async function exerciseMarket(page, screenshotPath) {
         cards: buildBaseline.cards,
         coins: buildBaseline.coins,
     });
+    assert.deepStrictEqual(await marketState(page), buildBaseline, 'undo changed the original facilities');
     return { buildBaseline, built, selectedCard };
 }
 
+async function quickPlayTurn(page) {
+    return page.evaluate(() => {
+        const { game, cpuPlayers } = GameRuntimeState.runtime.snapshot();
+        return {
+            turn: game.turnCount,
+            human: game.currentPlayerIndex,
+            seats: game.players.length,
+            cpus: cpuPlayers.filter(Boolean).length,
+        };
+    });
+}
+
 async function finishTurn(page) {
+    const before = await quickPlayTurn(page);
+    assert.strictEqual(before.seats, 2);
+    assert.strictEqual(before.cpus, 1);
     await page.locator('#btnSkip').click();
     await page.locator('#confirmModal').waitFor({ state: 'visible' });
     await page.locator('#confirmOkBtn').click();
     await page.locator('#confirmModal').waitFor({ state: 'hidden' });
     await waitForHumanPhase(page, 'roll');
+    assert.deepStrictEqual(await quickPlayTurn(page), { ...before, turn: before.turn + before.seats },
+        'quick play did not complete one round with the CPU');
 }
 
 async function main() {
