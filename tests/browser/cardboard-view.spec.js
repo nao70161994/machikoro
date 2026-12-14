@@ -1788,6 +1788,14 @@ test(`明示した発動確認は全所有者を順に示し再描画とテー�
     await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase === GAME_PHASES.BUILD)).toBe(true);
     await expect(page.locator('.cardboard-activation-tag')).toHaveCount(0);
     const beforeManualReview = await state(page);
+    if (viewport.width === 320) {
+        // The portrait purchase dialog can open between the engine update
+        // and the first actionable tap on the receipt.
+        const market = page.locator('#cardboardMarketDialog');
+        await expect(market).toBeVisible();
+        await page.locator('#cardboardMarketClose').click();
+        await expect(market).toBeHidden();
+    }
     await page.locator('#cardboardEventDetails > summary').click();
     const replayButton = page.locator('#cardboardDiceReceipt [data-cardboard-replay-result]');
     await expect(replayButton).toBeVisible();
