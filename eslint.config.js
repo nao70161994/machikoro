@@ -47,7 +47,7 @@ function declaredGlobals(contract) {
 const compositionRoots = {
     appShell: ['app-shell', []],
     main: ['main', [
-        'Blob', 'GAME_ACTIONS', 'LOG_TYPES', 'RLModelPortfolio',
+        'Blob', 'DesignTheme', 'GAME_ACTIONS', 'LOG_TYPES', 'RLModelPortfolio',
         'URL', 'assignShopStockSnapshot', 'getShopStockCount', 'playSound',
         'rollRandomDie', 'setShopStockCount', 'showNotice', 'stopConfetti',
         'winSoundPlayed',

@@ -2996,6 +2996,18 @@ test('建設不可の自動終了と手動の見送り確認を照合する', { 
     await expect(page.locator('#confirmModal')).toBeVisible();
     // Cross the real auto-skip deadline while the user is considering the choice.
     await page.waitForTimeout(1700);
-    console.log('skip-owner', await page.evaluate(() => GameRuntimeState.runtime.snapshot().game.currentPlayerIndex));
+    const owner = () => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.currentPlayerIndex);
+    expect(await owner()).toBe(0);
+    await expect(page.locator('#confirmModal')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('skip-deadline.png'), scale: 'css' });
+    await page.locator('#confirmCancelBtn').click();
+    await expect(page.locator('#confirmModal')).toBeHidden();
+    expect(await page.evaluate(() => {
+        render();
+        return autoSkipScheduleController.isPending();
+    })).toBe(false);
+    expect(await owner()).toBe(0);
+    await page.locator('#btnSkip').click();
+    await page.locator('#confirmOkBtn').click();
+    await expect.poll(owner).toBe(1);
 });

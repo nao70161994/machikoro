@@ -26,9 +26,19 @@ const MainAutoSkipRuntime = (() => {
 
         const controller = dependencies.policy.createScheduleController();
 
+        // A cancelled confirmation is a request to inspect this turn.
+        // Keep it across redraws without retaining a finished game.
+        const manualTurns = new WeakMap();
+        function holdForTurn() {
+            const { game } = dependencies.getGameState();
+            if (!game) return;
+            cancel();
+            manualTurns.set(game, { turn: game.turnCount, player: game.currentPlayerIndex });
+        }
+
         function cancel() {
             const timer = controller.getTimer();
-            if (timer) dependencies.clearTimeout(timer);
+            if (timer !== null) dependencies.clearTimeout(timer);
             controller.finish();
         }
 
@@ -38,9 +48,13 @@ const MainAutoSkipRuntime = (() => {
             const currentGame = gameState.game;
             if (!currentGame || currentGame.checkWinner()) return false;
             if (currentGame.phase !== dependencies.gamePhases.BUILD) {
+                // A repeat turn can keep both the seat and turn counter.
+                manualTurns.delete(currentGame);
                 cancel();
                 return false;
             }
+            const manual = manualTurns.get(currentGame);
+            if (manual && manual.turn === currentGame.turnCount && manual.player === currentGame.currentPlayerIndex) return false;
             if (gameState.cpuPlayers[currentGame.currentPlayerIndex]) return false;
             const onlineState = dependencies.getOnlineState();
             if (
@@ -65,22 +79,26 @@ const MainAutoSkipRuntime = (() => {
             if (availability.canAffordAny) return false;
 
             const scheduledPlayerIndex = currentGame.currentPlayerIndex;
+            const scheduledTurn = currentGame.turnCount;
             controller.begin();
-            controller.setTimer(dependencies.setTimeout(() => {
+            const timer = dependencies.setTimeout(() => {
+                if (controller.getTimer() !== timer) return;
                 controller.finish();
                 const delayedGame = dependencies.getGameState().game;
                 if (
+                    delayedGame === currentGame && delayedGame.turnCount === scheduledTurn &&
                     dependencies.canRunLocalHumanAction(scheduledPlayerIndex) &&
                     delayedGame.phase === dependencies.gamePhases.BUILD &&
                     !delayedGame.builtThisTurn
                 ) {
                     dependencies.runAction('nextTurn', {}, () => delayedGame.nextTurn());
                 }
-            }, 1500));
+            }, 1500);
+            controller.setTimer(timer);
             return true;
         }
 
-        return Object.freeze({ cancel, check, controller });
+        return Object.freeze({ cancel, check, controller, holdForTurn });
     }
 
     return Object.freeze({ createRuntime });
