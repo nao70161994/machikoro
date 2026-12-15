@@ -322,7 +322,7 @@ const CARD_EFFECT_DESCRIPTIONS = Object.freeze({
     [CARD_EFFECTS.TAXOFFICE]:    (_i, compact = false)  => compact === true ? `10コイン以上の相手から半分` : `10コイン以上の全員から半分奪う`,
     [CARD_EFFECTS.HARBOR]:       (i) => `港あり：+${i}コイン`,
     [CARD_EFFECTS.HARBOR_RED]:   (i, compact = false) => compact === true ? `港あり：相手から${i}コイン` : `港あり：相手から${i}コイン奪う`,
-    [CARD_EFFECTS.TUNA]:         (_i, compact = false)  => compact === true ? `港あり：ダイス2個分` : `港あり：手番の人が別に振った2個の合計を各船で共用`,
+    [CARD_EFFECTS.TUNA]:         (_i, compact = false)  => compact === true ? `港あり：ダイス2個分` : `港あり：共通の別ダイス2個分`,
     [CARD_EFFECTS.CORNFIELD]:    (_i, compact = false)  => compact === true ? `ランドマーク0〜1軒：+1` : `ランドマーク0-1軒なら+1コイン`,
     [CARD_EFFECTS.FEWLANDMARK]:  (i, compact = false) => compact === true ? `ランドマーク0〜1軒：+${i}` : `ランドマーク0-1軒なら+${i}コイン`,
     [CARD_EFFECTS.RENOVATION]:   (_i, compact = false)  => compact === true ? `ランドマーク1軒戻す→+8` : `ランドマーク1軒を戻して+8コイン`,
