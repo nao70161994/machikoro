@@ -331,6 +331,9 @@ function tutorialOptions() {
     const onlineState = uiOnlineRuntimeSnapshot();
     return {
         cards: CARDS,
+        buildLogType: LOG_TYPES.BUILD,
+        normalEffect: CARD_EFFECTS.NORMAL,
+        cardIncome: (card, owner) => GameManager.calcCardIncome(card, owner, gameState.game),
         enabledCards: getEnabledCardSelection(),
         getShopStockCount,
         shopStock: SHOP_STOCK,

@@ -12,6 +12,11 @@ test('初回のCPU対戦で建設と相手の出目を追う', { tag: '@pr-brows
         await expect(guide.locator('.tutorial-body')).toBeVisible();
         await capture(stage);
         const text = await guide.locator('.tutorial-body').innerText();
+        expect(await guide.evaluate(box => {
+            const rect = box.getBoundingClientRect();
+            return rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight &&
+                box.scrollWidth <= box.clientWidth && box.scrollHeight <= box.clientHeight;
+        })).toBe(true);
         await guide.locator('summary').click();
         return text;
     };
@@ -56,7 +61,9 @@ test('初回のCPU対戦で建設と相手の出目を追う', { tag: '@pr-brows
         await expect.poll(coins, { timeout: 10000 }).toBe(before + 1);
         expect(await page.evaluate(() => GameRuntimeState.runtime.snapshot().game.lastDiceResult)).toBe(2);
         await capture('income');
-        console.log('first-play', { opening, choices, built });
+        expect(opening).toMatch(/ランドマーク.*麦畑は誰が振っても、1.*パン屋は自分が振ったときだけ、2・3/);
+        expect(choices).toMatch(/麦畑を追加.*牧場を建設.*誰が振っても、2/);
+        expect(built).toMatch(/牧場.*2で営業中の1枚につき1コイン.*相手の手番/);
     } finally {
         await page.close();
     }
