@@ -1161,9 +1161,10 @@ test('ランドマーク完成は新しい建設だけを短く祝う', { tag: '
     await expect(receipt.locator('.cardboard-build-receipt-progress strong')).toHaveText('1/6');
     expect(await receipt.evaluate(element => element.getBoundingClientRect().height)).toBe(44);
     expect(await receipt.evaluate(element => {
+        const panel = element.closest('#cardboardDiceReceipt').getBoundingClientRect();
         const build = element.getBoundingClientRect();
         const details = document.querySelector('#cardboardDiceReceipt .plaza-receipt-details > summary').getBoundingClientRect();
-        return build.right <= details.left;
+        return build.right <= details.left && build.top >= panel.top && build.bottom <= panel.bottom;
     })).toBe(true);
 
     await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-landmark-name="駅"]')).not.toHaveClass(/cardboard-landmark-newly-built/, { timeout: 1800 });
