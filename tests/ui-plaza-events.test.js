@@ -468,6 +468,19 @@ runTest('typed森林6枚と他席2枚ずつはcompactだけ所有者ごとに合
     assert.ok(!compact.includes('席4・森林'), 'first3は所有者順の3groups');
     assert.strictEqual((html.match(/class="plaza-receipt-activation"/gu) || []).length, 12);
     assert.ok(html.includes('街4：受け取り2 / 支払い0（施設効果 +2）'));
+    const watching = UiTurnReceipt.buildHtml(receipt, escape, { selfIndex: 3 });
+    const summary = watching.split('<details')[0];
+    assert.ok(summary.includes('施設発動12回'));
+    assert.deepStrictEqual([...summary.matchAll(/data-activation-order="(\d+)"/gu)].map(match => match[1]), ['1', '7', '11']);
+    assert.ok(summary.includes('<strong>席4・森林</strong> 銀行 → 席4 <b>+2コイン</b>（2回）'));
+    assert.strictEqual(watching.split('<details')[1], html.split('<details')[1]);
+    for (const selfIndex of [null, -1, 4, '3', 0, 1, 2]) {
+        assert.strictEqual(UiTurnReceipt.buildHtml(receipt, escape, { selfIndex }), html);
+    }
+    for (const context of [{ actorIndex: null }, { actorIndex: 3 }, { turnContextKnown: false }]) {
+        const changed = { ...receipt, ...context };
+        assert.strictEqual(UiTurnReceipt.buildHtml(changed, escape, { selfIndex: 3 }), UiTurnReceipt.buildHtml(changed, escape));
+    }
     assert.strictEqual(JSON.stringify(receipt), original);
     // Reorder only the input sample to expose the fourth compact group without
     // changing the renderer's three-slot limit or the original detail order.
@@ -488,6 +501,12 @@ runTest('compact合算はlegacy件数と紫の共有activation数を変えずsaf
     assert.ok(html.includes('施設発動1回'));
     assert.ok(!html.includes('施設発動2回'));
     assert.strictEqual((html.match(/class="plaza-receipt-activation"/gu) || []).length, 2);
+    const paying = UiTurnReceipt.buildHtml(typed, escape, { selfIndex: 2 });
+    assert.ok(paying.includes('施設発動1回'));
+    assert.ok(paying.includes('席3 → 席1 <b>→2コイン</b>'));
+    assert.strictEqual(paying.split('<details')[1], html.split('<details')[1]);
+    const noPayment = { ...typed, activations: [typed.activations[0], { ...typed.activations[1], amount: 0 }] };
+    assert.strictEqual(UiTurnReceipt.buildHtml(noPayment, escape, { selfIndex: 2 }), UiTurnReceipt.buildHtml(noPayment, escape));
     const overflow = { ...typed, activations: [
         { ...typed.activations[0], amount: Number.MAX_SAFE_INTEGER, activation: 'large-1' },
         { ...typed.activations[0], amount: 1, activation: 'large-2' },

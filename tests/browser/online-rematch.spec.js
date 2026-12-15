@@ -88,11 +88,21 @@ for (const count of [2, 4]) {
             const watching = pages[seats.indexOf(count - 1)];
             expect(watching).not.toBe(active);
             await watching.screenshot({ path: testInfo.outputPath(`watch-${count}.png`), scale: 'css' });
-            await watching.locator('#cardboardMoreMenu > summary').click();
-            await watching.locator('#tableReactions > summary').click();
+            const cheer = watching.locator('#cardboardCheer');
+            await expect(active.locator('#cardboardCheer')).toBeHidden();
+            await expect(cheer).toHaveAccessibleName('応援する');
+            await expect(cheer).toBeInViewport();
+            if (count === 2) {
+                await cheer.press('Enter');
+                await expect(watching.locator('#tableReactions > summary')).toBeFocused();
+            } else {
+                await cheer.click();
+            }
+            await expect(watching.locator('#tableReactions [data-reaction="wow"]')).toBeInViewport();
             await watching.locator('#tableReactions [data-reaction="wow"]').click();
             await expect(active.locator('#reactionNotice')).toContainText(`席${count}・`);
             await expect(active.locator('#reactionNotice')).toContainText('すごい！');
+            await expect(watching.locator('#cardboardMoreMenu > summary')).toBeFocused();
             await active.locator('#btnRoll').click();
             for (const page of pages) {
                 await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
@@ -102,7 +112,8 @@ for (const count of [2, 4]) {
             const featured = watching.locator('#cardboardDiceReceipt .plaza-receipt-featured');
             await expect(featured).toContainText('麦畑');
             await watching.screenshot({ path: testInfo.outputPath(`income-${count}.png`), scale: 'css' });
-            console.log('observer receipt', count, await featured.innerText());
+            await expect(featured).toContainText(`席${count}・麦畑 銀行 → 席${count} +1コイン`);
+            await expect(featured.locator('.plaza-receipt-transfer')).toHaveCount(Math.min(count, 3));
             const assignedSeats = () => Promise.all(pages.map(page => page.evaluate(() => onlineSessionSnapshot().myPlayerIndex)));
             const originalSeats = await assignedSeats();
             expect(new Set(originalSeats).size).toBe(count);

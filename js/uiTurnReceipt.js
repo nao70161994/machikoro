@@ -66,15 +66,25 @@ const UiTurnReceipt = (() => {
         const totalsHtml = shortBalances || receipt.incomplete ? `<p class="plaza-receipt-totals"><span class="plaza-receipt-totals-label">今回の収支${receipt.incomplete ? '（確認分）' : ''}</span>${shortBalances}${receipt.incomplete ? '<span>一部の効果は内訳を開いて確認</span>' : ''}</p>` : '';
         // Give the compact, always-visible line a sample of the whole chain.
         // Filtering to the active player hid opponent-owned red/blue facilities.
+        const { selfIndex } = options;
+        const validSeat = index => Number.isInteger(index) && index >= 0 && index < participants.length;
+        const watching = receipt.turnContextKnown !== false && validSeat(receipt.actorIndex) &&
+            validSeat(selfIndex) && selfIndex !== receipt.actorIndex;
+        const affectsSelf = event => watching && event.amount > 0 &&
+            (event.from === selfIndex || event.to === selfIndex);
         const activationSummaries = new Map();
         for (const event of receipt.activations) {
             if (!event.facility) continue;
             const repeats = Number.isSafeInteger(event.count) && event.count > 0 ? event.count : 1;
             if (event.activation) {
                 const previous = activationSummaries.get(event.activation);
-                activationSummaries.set(event.activation, previous
-                    ? { ...previous, repeats: Math.max(previous.repeats, repeats) }
-                    : { event, repeats, typed: true });
+                if (previous) {
+                    // A shared activation can collect from several seats.
+                    if (affectsSelf(event) && !affectsSelf(previous.event)) previous.event = event;
+                    previous.repeats = Math.max(previous.repeats, repeats);
+                } else {
+                    activationSummaries.set(event.activation, { event, repeats, typed: true });
+                }
             } else {
                 // Legacy log entries do not identify a facility owner or a
                 // shared activation across multiple payment routes.
@@ -109,6 +119,10 @@ const UiTurnReceipt = (() => {
             compactSummaries.push(compact);
         }
         const featured = compactSummaries.slice(0, 3);
+        if (watching && compactSummaries.length > featured.length && !featured.some(affectsSelf)) {
+            const personal = compactSummaries.find(affectsSelf);
+            if (personal) featured[featured.length - 1] = personal;
+        }
         const featuredHtml = receipt.turnContextKnown !== false && (featured.length || facilityActivationCount) ? `<p class="plaza-receipt-featured">${facilityActivationCount
             ? `<span class="plaza-receipt-activation-count">施設発動${escape(facilityActivationCount)}回</span>` : ''}${featured.map(event => {
             const route = `${shortName(event.from)} → ${shortName(event.to)}`;

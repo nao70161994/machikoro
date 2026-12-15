@@ -1043,7 +1043,15 @@ const CardBoardField = (() => {
         node('cardboardTownClose')?.focus({ preventScroll: true });
     }
 
+    function showCheerShortcut(visible) {
+        const shortcut = /** @type {HTMLButtonElement | null} */ (node('cardboardCheer'));
+        if (!shortcut) return;
+        shortcut.hidden = !visible;
+        shortcut.disabled = !visible;
+    }
+
     function detach() {
+        showCheerShortcut(false);
         if (ownerLabelFrame !== null) window.cancelAnimationFrame(ownerLabelFrame);
         ownerLabelFrame = null;
         ownerLabelsInspecting = false;
@@ -1248,6 +1256,14 @@ const CardBoardField = (() => {
         });
         node('cardboardCompareToggle')?.addEventListener('click', () => PlazaField.toggleComparison());
         const moreMenu = /** @type {HTMLDetailsElement | null} */ (node('cardboardMoreMenu'));
+        node('cardboardCheer')?.addEventListener('click', () => {
+            const reactions = /** @type {HTMLDetailsElement | null} */ (node('tableReactions'));
+            if (!moreMenu || !reactions || reactions.hidden || !moreMenu.contains(reactions)) return;
+            moreMenu.open = true;
+            reactions.open = true;
+            // Holding Enter on the shortcut must not send the first reaction.
+            reactions.querySelector('summary')?.focus();
+        });
         const closeMoreMenu = restoreFocus => {
             if (!moreMenu?.open) return;
             moreMenu.open = false;
@@ -1711,6 +1727,7 @@ const CardBoardField = (() => {
             purchaseOrigin = null;
         }
         const selfIndex = validIndex(facts.selfIndex) ? facts.selfIndex : null;
+        showCheerShortcut(facts.online && !facts.replaying && selfIndex !== null && selfIndex !== currentIndex);
         const turnChanged = focusTurnIndex !== currentIndex;
         if (turnChanged) {
             selectedIndex = currentIndex;
@@ -1884,7 +1901,7 @@ const CardBoardField = (() => {
         // construction event on redraw, Undo, restore, or theme changes.
         const replayHtml = events.dice && events.activations?.some(event => event.facility)
             ? '<button type="button" data-cardboard-replay-result>発動を順に確認</button>' : '';
-        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true, pendingIncome }));
+        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true, pendingIncome, selfIndex }));
         const nextDisclosure = receipt.querySelector('details');
         if (nextDisclosure) nextDisclosure.open = Boolean(open && receiptSession === session && previousDice === dice);
         receipt.scrollTop = freshResultLogs.length || previousDice !== dice ? 0 : previousReceiptScroll;
