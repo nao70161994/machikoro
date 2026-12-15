@@ -2986,6 +2986,8 @@ test('建設不可の自動終了と手動の見送り確認を照合する', { 
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
         game.currentPlayer().coins = 0;
+        // Empty the free facilities too. A zero balance alone is insufficient.
+        for (const card of CARDS) if (card.cost === 0) setShopStockCount(SHOP_STOCK, card, 0);
         game.phase = GAME_PHASES.BUILD;
         render();
     });
