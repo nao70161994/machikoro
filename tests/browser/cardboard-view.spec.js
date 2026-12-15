@@ -3011,3 +3011,47 @@ test('建設不可の自動終了と手動の見送り確認を照合する', { 
     await page.locator('#confirmOkBtn').click();
     await expect.poll(owner).toBe(1);
 });
+
+for (const difficulty of ['strong', 'expert']) {
+    test(`CPUが限定市場で建設する施設を確認する ${difficulty}`, { tag: '@pr-browser' }, async ({ browser, baseURL }, testInfo) => {
+        const viewport = { width: 844, height: 390 };
+        const page = await browser.newPage({ baseURL, viewport, serviceWorkers: 'block',
+            recordVideo: { dir: testInfo.outputPath('cpu-choice-video'), size: viewport } });
+        try {
+            await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
+            await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
+            await page.goto('/');
+            await page.evaluate(difficulty => {
+                startGameNow(4, Array.from({ length: 4 }, (_, index) => ({ type: 'cpu', difficulty, name: `街${index + 1}` })));
+                cancelCpuSchedule('limited-market');
+                GameSetupState.runtime.setCpuSpeed(1500);
+                const game = GameRuntimeState.runtime.snapshot().game;
+                game.currentPlayerIndex = 0;
+                game.currentPlayer().landmarks[LANDMARK_NAMES.STATION] = true;
+                game.currentPlayer().coins = 3;
+                game.phase = GAME_PHASES.BUILD;
+                for (const card of CARDS) {
+                    setShopStockCount(SHOP_STOCK, card, ['フラワーショップ', 'ブドウ園'].includes(card.name) ? 1 : 0);
+                }
+                setTutorialEnabled(false);
+                render();
+                scheduleCPU();
+            }, difficulty);
+            await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.players[0].cards.length)).toBe(3);
+            const result = await page.evaluate(() => {
+                cancelCpuSchedule('record-limited-market');
+                const { game, cpuPlayers } = GameRuntimeState.runtime.snapshot();
+                const player = game.players[0];
+                const card = player.cards.at(-1);
+                return { difficulty: cpuPlayers[0].difficulty, name: card.name, income: GameManager.calcCardIncome(card, player, game),
+                    stock: getShopStockCount(SHOP_STOCK, card) };
+            });
+            console.log('cpu-choice', JSON.stringify(result));
+            expect(result.difficulty).toBe(difficulty);
+            expect(result.stock).toBe(0);
+            await page.screenshot({ path: testInfo.outputPath(`cpu-choice-${difficulty}.png`), scale: 'css' });
+        } finally {
+            await page.close();
+        }
+    });
+}

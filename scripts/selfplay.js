@@ -908,6 +908,7 @@ function recordBuildStat(game, cpu, options, outcome) {
         buckets.push(options.buildStatsByDifficulty[difficulty]);
     }
     for (const stats of buckets) {
+        if (stats.total === 0 && stats.firstDecision === null) stats.firstDecision = outcome.name || 'パス';
         stats.total++;
         if (outcome.type === 'pass') {
             stats.pass++;
@@ -1139,6 +1140,7 @@ function playCpuStep(runtime, game, cpu, shopStock, rng) {
                 game.phase = runtime.GAME_PHASES.BUILD;
                 return;
             case runtime.GAME_PHASES.BUILD:
+                runtime.__selfplayOptions?.observeBuild?.(game, shopStock);
                 const beforeBuild = snapshotBuildState(game);
                 const beforeTrace = Array.isArray(traceEntries) ? traceEntries.length : 0;
                 if (Array.isArray(traceEntries)) {
