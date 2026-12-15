@@ -30,7 +30,7 @@ test('初回の手渡し対戦を回転・建設前再開・再戦して2局終�
     await page.locator('#customGameSetup [data-ui-action="showCardSelect"]').click();
     const others = page.locator('#landmarkList [aria-pressed="true"]:not([data-landmark-name="駅"])');
     for (let remaining = await others.count(); remaining > 0; remaining--) await others.first().click();
-    await page.locator('#cardSelectModal [data-action="closeCardSelect"]').click();
+    await page.locator('#cardSelectModal .card-select-confirm-btn').click();
     await page.locator('#btnStart').click();
     await page.locator('#confirmOkBtn').click();
     await expect(page.locator('#gameScreen')).toBeVisible();
