@@ -2798,39 +2798,44 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }
 
 test.describe('街の成長を建設時に確認する', () => {
     // Only these cases record video. Existing animation timing probes run independently.
-    test.use({ video: { mode: 'on', size: { width: 844, height: 844 } } });
     for (const count of [1, 2]) {
-        test(`麦畑の${count}枚目を購入してから取り消す`, { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+        test(`麦畑の${count}枚目を購入してから取り消す`, { tag: '@pr-browser' }, async ({ browser, baseURL }, testInfo) => {
             const viewport = count === 1 ? { width: 844, height: 390 } : { width: 390, height: 844 };
-            await prepare(page, viewport, count === 1 ? 4 : 2, false);
-            await page.evaluate(count => {
-                const game = GameRuntimeState.runtime.snapshot().game;
-                const player = game.currentPlayer();
-                if (count === 1) player.cards = [createCardByName('牧場'), createCardByName('パン屋')];
-                game.phase = GAME_PHASES.BUILD;
-                render();
-            }, count);
-            const before = await state(page);
-            await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'village');
-            await observeEndgameConstruction(page);
-            await camera(page, 'market');
-            await page.locator('#cardboardMarket .compact-market-expand').click();
-            const market = page.locator('#cardboardMarketDialog');
-            await market.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
-            await page.keyboard.press('Escape');
-            await expect.poll(() => page.evaluate(() => window.__observedBuildNotice?.text)).toContain('麦畑');
-            await page.screenshot({ path: testInfo.outputPath(`wheat-${count}.png`), scale: 'css' });
-            const notice = await page.evaluate(() => window.__observedBuildNotice);
-            expect(notice.text).toContain('街1が建設');
-            expect(notice.text).toContain('建設費 1コイン');
-            await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'street');
-            await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-card-name="麦畑"] .cardboard-count'))
-                .toHaveText(`所有 ×${count}`);
-            await page.locator('#cardboardPurchaseMarket').click();
-            await market.locator('.undo-btn').click();
-            await page.locator('#confirmOkBtn').click();
-            await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'village');
-            expect(await state(page)).toEqual(before);
+            const page = await browser.newPage({ baseURL, viewport, serviceWorkers: 'block',
+                recordVideo: { dir: testInfo.outputPath('growth-video'), size: viewport } });
+            try {
+                await prepare(page, viewport, count === 1 ? 4 : 2, false);
+                await page.evaluate(count => {
+                    const game = GameRuntimeState.runtime.snapshot().game;
+                    const player = game.currentPlayer();
+                    if (count === 1) player.cards = [createCardByName('牧場'), createCardByName('パン屋')];
+                    game.phase = GAME_PHASES.BUILD;
+                    render();
+                }, count);
+                const before = await state(page);
+                await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'village');
+                await observeEndgameConstruction(page);
+                await camera(page, 'market');
+                await page.locator('#cardboardMarket .compact-market-expand').click();
+                const market = page.locator('#cardboardMarketDialog');
+                await market.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
+                await page.keyboard.press('Escape');
+                await expect.poll(() => page.evaluate(() => window.__observedBuildNotice?.text)).toContain('麦畑');
+                await page.screenshot({ path: testInfo.outputPath(`wheat-${count}.png`), scale: 'css' });
+                const notice = await page.evaluate(() => window.__observedBuildNotice);
+                expect(notice.text).toContain('街1が建設');
+                expect(notice.text).toContain('建設費 1コイン');
+                await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'street');
+                await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-card-name="麦畑"] .cardboard-count'))
+                    .toHaveText(`所有 ×${count}`);
+                await page.locator('#cardboardPurchaseMarket').click();
+                await market.locator('.undo-btn').click();
+                await page.locator('#confirmOkBtn').click();
+                await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'village');
+                expect(await state(page)).toEqual(before);
+            } finally {
+                await page.close();
+            }
         });
     }
 });
