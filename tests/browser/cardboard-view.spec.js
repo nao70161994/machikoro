@@ -3103,10 +3103,17 @@ for (const moment of [
                 const details = page.locator('#cardboardEventDetails');
                 if (!await details.evaluate(el => el.open)) await details.locator('summary').first().click();
                 await expect(page.locator('#cardboardDiceReceipt')).toContainText(moment.card);
+                const label = { forest: '大収入', tv: '所持金逆転', goal: '最後の1棟へ' }[moment.name];
+                const summary = details.locator(':scope > summary');
+                await expect(summary).toHaveAttribute('aria-label', new RegExp(label));
+                const cue = page.locator('#cardboardDiceReceipt').getByText(label, { exact: false });
+                await expect(cue).toHaveCount(1);
+                await expect(cue).toBeVisible();
                 await page.screenshot({ path: testInfo.outputPath(`moment-${moment.name}-${viewport.width}.png`), scale: 'css' });
                 const before = await state(page);
                 await page.evaluate(() => render());
                 expect(await state(page)).toEqual(before);
+                await expect(cue).toHaveCount(1);
             } finally {
                 await page.close();
             }

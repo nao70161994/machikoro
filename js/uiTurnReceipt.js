@@ -11,6 +11,36 @@ const UiTurnReceipt = (() => {
         return '';
     }
 
+    // Derive a static caption from settled transfers, without replaying any effects.
+    function momentLabel(receipt, game, buildPhase, landmarkCost) {
+        const index = game.currentPlayerIndex;
+        if (!receipt.dice || receipt.actorIndex !== index || !receipt.turnContextKnown ||
+                receipt.incomplete || receipt.omittedActivations || game.phase !== buildPhase ||
+                game.builtThisTurn || !receipt.activations.length ||
+                receipt.activations.some(event => !event.activation)) return '';
+        const balance = receipt.balances.find(entry => entry.index === index);
+        if (!balance || balance.facilityNet <= 0) return '';
+        const player = game.players[index];
+        const before = player.coins - balance.facilityNet;
+        if (receipt.balances.some(entry => entry.otherLogNet !== 0 ||
+                game.players[entry.index].coins < entry.facilityNet)) return '';
+        const missing = [...game.enabledLandmarks].filter(name => !player.landmarks[name]);
+        if (missing.length === 1) {
+            const cost = landmarkCost(missing[0]);
+            if (before < cost && player.coins >= cost) return '最後の1棟へ';
+        }
+        const leads = game.players.every((other, seat) => seat === index || player.coins > other.coins);
+        if (leads && receipt.balances.some(other => {
+            if (other.index === index) return false;
+            const coins = game.players[other.index].coins;
+            if (coins - other.facilityNet <= before) return false;
+            const taken = receipt.activations.reduce((total, event) =>
+                event.from === other.index && event.to === index ? total + event.amount : total, 0);
+            return taken > 0 && coins + taken >= player.coins - taken;
+        })) return '所持金逆転';
+        return balance.facilityNet >= 5 ? '大収入' : '';
+    }
+
     function buildReceiptHtml(receipt, escapeHtml, options = {}) {
         if (!receipt || typeof escapeHtml !== 'function') return '';
         // Before the first result there is no receipt to read. An empty totals
@@ -42,18 +72,20 @@ const UiTurnReceipt = (() => {
             ? `<p class="plaza-receipt-incomplete">未集計の記録${escape(receipt.unparsedCount)}件。以下の収支は確認できた分のみです。</p>` : '';
         const omitted = receipt.omittedActivations ? `<li>ほか${escape(receipt.omittedActivations)}件（履歴で確認）</li>` : '';
         const fallback = receipt.unparsed.map(message => `<li class="plaza-receipt-fallback">${escape(message)}</li>`).join('');
+        const highlight = options.moment && receipt.important.length
+            ? `<strong class="cardboard-receipt-moment">${escape(name(receipt.actorIndex))}・${escape(options.moment)}</strong> ` : '';
         const headline = options.pendingIncome
             ? `<p class="plaza-important-event">${escape(options.pendingIncome)}</p>`
             : typeof options.headlineHtml === 'string' && options.headlineHtml
                 ? options.headlineHtml
                 : receipt.important[0]
-                    ? `<p class="plaza-important-event plaza-important-${receipt.important[0].kind}">${escape(receipt.important[0].message)}</p>` : '';
+                    ? `<p class="plaza-important-event plaza-important-${receipt.important[0].kind}">${highlight}${escape(receipt.important[0].message)}</p>` : '';
         const incomeBalance = options.emphasizeIncome === true && !headline && !receipt.incomplete &&
                 receipt.turnContextKnown !== false
             ? receipt.balances.find(balance => balance.index === receipt.actorIndex &&
-                Number.isSafeInteger(balance.facilityNet) && balance.facilityNet >= 5) : null;
+                Number.isSafeInteger(balance.facilityNet) && (balance.facilityNet >= 5 || (options.moment && balance.facilityNet > 0))) : null;
         const incomeSpotlight = incomeBalance
-            ? `<div class="cardboard-income-spotlight" role="group" aria-label="${escape(`${name(incomeBalance.index)}、施設の収支プラス${incomeBalance.facilityNet}コイン`)}"><svg class="cardboard-income-coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#coin"></use></svg><span class="cardboard-income-caption"><strong>${escape(name(incomeBalance.index))}</strong><span>施設の収支</span></span><strong class="cardboard-income-amount">+${escape(incomeBalance.facilityNet)}<span>コイン</span></strong></div>` : '';
+            ? `<div class="cardboard-income-spotlight" role="group" aria-label="${escape(`${name(incomeBalance.index)}、施設の収支プラス${incomeBalance.facilityNet}コイン`)}"><svg class="cardboard-income-coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#coin"></use></svg><span class="cardboard-income-caption"><strong>${escape(name(incomeBalance.index))}</strong><span>${escape(options.moment || '施設の収支')}</span></span><strong class="cardboard-income-amount">+${escape(incomeBalance.facilityNet)}<span>コイン</span></strong></div>` : '';
         const shortBalances = receipt.balances.map(balance => {
             const net = balance.income - balance.payment;
             const outcome = net > 0 ? 'gain' : net < 0 ? 'loss' : 'even';
@@ -145,7 +177,7 @@ const UiTurnReceipt = (() => {
             : receipt.unparsed.length || receipt.incomplete ? '今回の記録' : '今回の出来事';
         return `<section class="plaza-event-receipt" aria-label="今回の出目と確認できた収支">${headline}${dice}${incomeSpotlight}${featuredHtml}${totalsHtml}${hasDetails ? `<details class="plaza-receipt-details"><summary>${detailsLabel}${receipt.incomplete ? '（一部未集計）' : ''}</summary>${incomplete}<ul class="plaza-important-events">${important}</ul><ul class="plaza-receipt-balances">${balances}</ul><ul class="plaza-receipt-activations">${activations}${omitted}${fallback}</ul></details>` : ''}</section>`;
     }
-    return Object.freeze({ buildHtml: buildReceiptHtml, pendingIncomeLabel });
+    return Object.freeze({ buildHtml: buildReceiptHtml, pendingIncomeLabel, momentLabel });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = UiTurnReceipt;
 if (typeof window !== 'undefined') window.UiTurnReceipt = UiTurnReceipt;

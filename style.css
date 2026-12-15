@@ -16406,6 +16406,20 @@ html[data-design="classic"] .town-street > :is(.town-district-roads, .town-skyli
     display: none;
 }
 
+/* Mark settled results in the existing controls, without a blocking animation. */
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardEventDetails > summary[data-moment]:not([data-moment=""]) {
+    color: #513b0a;
+    background: linear-gradient(115deg, #fff8dc, #ffe59c);
+    border-color: #956714;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) .cardboard-receipt-moment {
+    display: inline-block;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: #624007;
+    color: #fff6cf;
+}
+
 /* Local play, saved games and online entry */
 #titleScreen .shared-local-action {
     display: block;

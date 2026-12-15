@@ -578,3 +578,49 @@ runTest('同名の施設所有者と送金相手を内訳・読み上げ・収�
         assert.ok(html.includes('aria-label="席3 · &lt;街&gt;、施設の収支プラス5コイン"'));
     }
 });
+
+runTest('手番の見せ場は確定した施設収支で所持金を逆転したときだけ示す', () => {
+    const { GameManager, createCardByName, GAME_PHASES, LOG_TYPES, Player } = require('./helpers/runtime-loaders').loadGameRuntime();
+    for (const [mine, theirs, expected] of [[3, 8, '所持金逆転'], [3, 13, '大収入'], [8, 8, '大収入']]) {
+        const game = new GameManager(2);
+        const player = game.currentPlayer();
+        player.cards = [createCardByName('テレビ局')];
+        player.coins = mine;
+        game.players[1].coins = theirs;
+        game.rollDice(6);
+        const projectTurn = () => UiTurnEvents.project(game.log, {
+            players: game.players, turnPlayerIndex: 0, logTypes: LOG_TYPES, cardNames: ['テレビ局'],
+        });
+        const label = receipt => UiTurnReceipt.momentLabel(receipt, game, GAME_PHASES.BUILD, Player.landmarkCost);
+        assert.strictEqual(label(projectTurn()), '');
+        game.resolveTV(1);
+        const receipt = projectTurn();
+        assert.strictEqual(label(receipt), expected);
+        const extra = { ...receipt, important: [{ kind: 'extra-turn', message: '🎡 遊園地効果！ゾロ目でもう一度ターン' }] };
+        const html = UiTurnReceipt.buildHtml(extra, escape, { emphasizeIncome: true, moment: label(extra) });
+        assert.ok(html.includes('遊園地効果'));
+        assert.strictEqual(html.split(expected).length, 2);
+        for (const changed of [{ actorIndex: 1 }, { incomplete: true }, { omittedActivations: 1 },
+            { activations: [{ amount: 5 }] }, { turnContextKnown: false }]) {
+            assert.strictEqual(label({ ...receipt, ...changed }), '');
+        }
+        game.builtThisTurn = true;
+        assert.strictEqual(label(receipt), '');
+    }
+});
+
+runTest('最後の目標は今回の収入で初めて建設可能になったときだけ示す', () => {
+    const { GameManager, createCardByName, GAME_PHASES, LOG_TYPES, Player } = require('./helpers/runtime-loaders').loadGameRuntime();
+    for (const coins of [2, 3, 4]) {
+        const game = new GameManager(2);
+        game.enabledLandmarks = new Set(['駅']);
+        game.currentPlayer().coins = coins;
+        game.currentPlayer().cards = [createCardByName('麦畑')];
+        game.rollDice(1);
+        const receipt = UiTurnEvents.project(game.log, {
+            players: game.players, turnPlayerIndex: 0, logTypes: LOG_TYPES, cardNames: ['麦畑'],
+        });
+        assert.strictEqual(UiTurnReceipt.momentLabel(receipt, game, GAME_PHASES.BUILD, Player.landmarkCost),
+            coins === 3 ? '最後の1棟へ' : '');
+    }
+});
