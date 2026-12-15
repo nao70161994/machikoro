@@ -599,9 +599,10 @@ for (const width of [320, 390, 1440]) {
     });
 }
 
-function measureSurfaces(elements) {
+function measureSurfaces(elements, backgroundSelector) {
+    const backgroundOf = element => getComputedStyle(backgroundSelector ? element.closest(backgroundSelector) : element).backgroundColor;
     return elements.map(element => ({
-        background: getComputedStyle(element).backgroundColor,
+        background: backgroundOf(element),
         color: getComputedStyle(element).color,
         contrast: (() => {
             const luminance = color => {
@@ -610,7 +611,7 @@ function measureSurfaces(elements) {
                 return channel[0] * 0.2126 + channel[1] * 0.7152 + channel[2] * 0.0722;
             };
             const foreground = luminance(getComputedStyle(element).color);
-            const background = luminance(getComputedStyle(element).backgroundColor);
+            const background = luminance(backgroundOf(element));
             return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
         })(),
     }));
@@ -2895,6 +2896,11 @@ for (const quiet of [false, true]) {
             expect(sounds.map(([source]) => source)).toEqual(quiet ? [] : ['dice', 523, 659]);
             for (const design of ['cardboard', 'classic', 'sunset', 'plaza']) {
                 if (design !== 'cardboard') await selectTheme(page, design);
+                if (quiet && ['classic', 'sunset'].includes(design)) {
+                    const names = await page.locator('.player-name').evaluateAll(measureSurfaces, '.player-box');
+                    expect(names).toHaveLength(4);
+                    for (const name of names) expect(name.contrast, JSON.stringify(name)).toBeGreaterThanOrEqual(4.5);
+                }
                 await page.screenshot({ path: testInfo.outputPath(`turn-${mode}-${design}.png`), scale: 'css' });
                 expect(await state(page)).toEqual(result);
                 expect(await page.evaluate(() => window.turnSounds)).toEqual(sounds);
@@ -2904,3 +2910,23 @@ for (const quiet of [false, true]) {
         }
     });
 }
+
+test('動き低減中も所持金の増減額が透明にならない', { tag: '@pr-browser' }, async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 2, false);
+    await selectTheme(page, 'classic');
+    for (const os of [false, true]) {
+        await page.emulateMedia({ reducedMotion: os ? 'reduce' : 'no-preference' });
+        const amounts = await page.evaluate(async os => {
+            document.body.classList.toggle('accessibility-reduced-motion', !os);
+            showCoinAnimation(0, 1);
+            showCoinAnimation(1, -1);
+            const coins = [0, 1].map(i => Array.from(document.querySelectorAll(`#playerBox${i} .coin-float`)).pop());
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            return coins.map(node => {
+                const style = getComputedStyle(node);
+                return [node.textContent, style.animationName, style.opacity];
+            });
+        }, os);
+        expect(amounts).toEqual([['+1🪙', 'none', '1'], ['-1🪙', 'none', '1']]);
+    }
+});

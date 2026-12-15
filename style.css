@@ -2474,14 +2474,14 @@ body.accessibility-high-contrast #pwaInstallBanner .pwa-banner-dismiss {
 .accessibility-reduced-motion *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.001ms !important;
+        transition-duration: 0s !important;
         scroll-behavior: auto !important;
     }
 }
@@ -4000,6 +4000,13 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
     animation: coinFloat calc(1.3s * var(--effect-speed-scale, 1)) ease-out forwards;
     z-index: 2;
     letter-spacing: 1px;
+}
+
+/* The final coinFloat frame is transparent. Keep the amount readable
+   until the existing removal timer runs when motion is reduced. */
+.accessibility-reduced-motion .coin-float { animation-name: none; }
+@media (prefers-reduced-motion: reduce) {
+    .coin-float { animation-name: none; }
 }
 
 .coin-gain {
@@ -5716,7 +5723,7 @@ body.pending-surface-visible .notice-toast {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
         scroll-behavior: auto !important;
-        transition-duration: 0.001ms !important;
+        transition-duration: 0s !important;
     }
 }
 
