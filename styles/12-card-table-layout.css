@@ -704,6 +704,8 @@ html[data-design="cardboard"] #cardboardEventDetails {
 }
 
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardEventDetails #cardboardDiceReceipt {
+    /* The compact row height excludes the popup padding and border. */
+    height: auto;
     position: fixed;
     z-index: 32;
     right: 12px;

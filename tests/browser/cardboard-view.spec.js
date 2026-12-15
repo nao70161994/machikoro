@@ -1119,7 +1119,7 @@ test('終盤の購入とUndoは発動中の演出へ建設レイヤーを重ね�
     expect(await state(page)).toEqual(before);
 });
 
-test('ランドマーク完成は新しい建設だけを短く祝う', async ({ page }) => {
+test('ランドマーク完成は新しい建設だけを短く祝う', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 844, height: 390 });
     await page.evaluate(() => { GameRuntimeState.runtime.snapshot().game.phase = GAME_PHASES.BUILD; render(); });
     await selectTheme(page, 'cardboard');
@@ -1154,16 +1154,25 @@ test('ランドマーク完成は新しい建設だけを短く祝う', async ({
     await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-landmark-name="駅"] .cardboard-art')).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.landmarkCueObserved)).toBe(true);
     await expect.poll(() => page.evaluate(() => window.landmarkShine)).toBe('landmark-glint');
+    // The goal disclosure closes the result panel. Inspect its visible layout after reopening it.
+    const results = page.locator('#cardboardEventDetails');
+    if (!await results.evaluate(element => element.open)) await results.locator(':scope > summary').click();
     const receipt = page.locator('#cardboardDiceReceipt .cardboard-build-receipt[data-kind="landmark"]');
     await expect(receipt.locator('.cardboard-build-receipt-progress strong')).toHaveText('1/6');
     expect(await receipt.evaluate(element => element.getBoundingClientRect().height)).toBe(44);
     expect(await receipt.evaluate(element => {
+        const panel = element.closest('#cardboardDiceReceipt').getBoundingClientRect();
         const build = element.getBoundingClientRect();
         const details = document.querySelector('#cardboardDiceReceipt .plaza-receipt-details > summary').getBoundingClientRect();
-        return build.right <= details.left;
+        return build.right <= details.left && build.top >= panel.top && build.bottom <= panel.bottom;
     })).toBe(true);
 
     await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-landmark-name="駅"]')).not.toHaveClass(/cardboard-landmark-newly-built/, { timeout: 1800 });
+
+    const builder = receipt.locator('.cardboard-build-receipt-player');
+    await expect(builder).toBeVisible();
+    await expect(builder).toContainText('あと5棟');
+    await page.screenshot({ path: testInfo.outputPath('landmark-progress-844.png'), scale: 'css' });
     await selectTheme(page, 'plaza');
     await selectTheme(page, 'cardboard');
     await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-landmark-name="駅"]')).not.toHaveClass(/cardboard-landmark-newly-built/);
@@ -1504,7 +1513,7 @@ test('確定した大収益を縦横PCで読めて再描画では演出を増や
 });
 
 
-for (const width of [320, 390, 1440]) test(`完成したランドマークの絵と目標を狭幅でも一緒に確認できる ${width}px`, async ({ page }, testInfo) => {
+for (const width of [320, 390, 1440]) test(`完成したランドマークの絵と目標を狭幅でも一緒に確認できる ${width}px`, { tag: '@pr-browser' }, async ({ page }, testInfo) => {
     await prepare(page, { width, height: width === 1440 ? 936 : 844 }, 2, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1526,6 +1535,9 @@ for (const width of [320, 390, 1440]) test(`完成したランドマークの絵
     await expect(receipt).toBeVisible();
     await expect(receipt.locator('.cardboard-build-receipt-name')).toHaveText('ショッピングモール');
     await expect(receipt.locator('.cardboard-build-receipt-progress strong')).toHaveText('5/6');
+    await expect(receipt.locator('.cardboard-build-receipt-player')).toBeVisible();
+    await expect(receipt).toContainText('あと1棟');
+    await expect(receipt).toHaveAccessibleName(/目標 5\/6 · あと1棟/);
     await receipt.scrollIntoViewIfNeeded();
     expect(await receipt.evaluate(element => {
         const bounds = element.getBoundingClientRect();
@@ -2795,3 +2807,49 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }
         await expect(page.locator('#cardDetailTitle')).toContainText('ショッピングモール');
     });
 }
+
+test.describe('街の成長を建設時に確認する', () => {
+    // Only these cases record video. Existing animation timing probes run independently.
+    for (const count of [1, 2]) {
+        test(`麦畑の${count}枚目を購入してから取り消す`, { tag: '@pr-browser' }, async ({ browser, baseURL }, testInfo) => {
+            const viewport = count === 1 ? { width: 844, height: 390 } : { width: 390, height: 844 };
+            const page = await browser.newPage({ baseURL, viewport, serviceWorkers: 'block',
+                recordVideo: { dir: testInfo.outputPath('growth-video'), size: viewport } });
+            try {
+                await prepare(page, viewport, count === 1 ? 4 : 2, false);
+                await page.evaluate(count => {
+                    const game = GameRuntimeState.runtime.snapshot().game;
+                    const player = game.currentPlayer();
+                    if (count === 1) player.cards = [createCardByName('牧場'), createCardByName('パン屋')];
+                    game.phase = GAME_PHASES.BUILD;
+                    render();
+                }, count);
+                const before = await state(page);
+                await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'village');
+                await observeEndgameConstruction(page);
+                await camera(page, 'market');
+                await page.locator('#cardboardMarket .compact-market-expand').click();
+                const market = page.locator('#cardboardMarketDialog');
+                await market.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
+                await expect(page.locator('#buildStatusAnnouncer')).toContainText(`街に${count}枚目`);
+                await page.keyboard.press('Escape');
+                await expect.poll(() => page.evaluate(() => window.__observedBuildNotice?.text)).toContain('麦畑');
+                await page.screenshot({ path: testInfo.outputPath(`wheat-${count}.png`), scale: 'css' });
+                const notice = await page.evaluate(() => window.__observedBuildNotice);
+                expect(notice.text).toContain('街1が建設');
+                expect(notice.text).toContain('建設費 1コイン');
+                expect(notice.text).toContain(`街に${count}枚目`);
+                await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'street');
+                await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-card-name="麦畑"] .cardboard-count'))
+                    .toHaveText(`所有 ×${count}`);
+                await page.locator('#cardboardPurchaseMarket').click();
+                await market.locator('.undo-btn').click();
+                await page.locator('#confirmOkBtn').click();
+                await expect(page.locator('#cardboardBoard')).toHaveAttribute('data-town-stage', 'village');
+                expect(await state(page)).toEqual(before);
+            } finally {
+                await page.close();
+            }
+        });
+    }
+});

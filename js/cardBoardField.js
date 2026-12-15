@@ -1687,9 +1687,13 @@ const CardBoardField = (() => {
             if (announcer) {
                 const announcements = buildMilestones.map(build => {
                     const playerName = UiPlayerDisplay.seatDisplayName(game.players, build.playerIndex) || `席${build.playerIndex + 1}`;
-                    return build.landmark
+                    const { label } = UiCardBoard.constructionProgress(game.players[build.playerIndex], {
+                        name: build.name, landmark: build.landmark, enabledLandmarks,
+                    });
+                    const message = build.landmark
                         ? `${playerName}がランドマーク「${build.name}」を完成させました`
                         : `${playerName}が施設「${build.name}」を建設しました`;
+                    return label ? `${message}。${label}です` : message;
                 });
                 buildAnnouncement = announcements.join('。');
                 announcer.textContent = buildAnnouncement;

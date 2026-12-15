@@ -44,6 +44,20 @@ const UiCardBoard = (() => {
         const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
         return display.seatDisplayName(players, index) || player.name;
     }
+    // Include starting cards, trades and dormant copies, just like the table stack.
+    function constructionProgress(player, options) {
+        if (!options.landmark) {
+            const owned = (player.cards || []).filter(card => card.name === options.name).length;
+            return { owned, label: owned ? `街に${owned}枚目` : '' };
+        }
+        const names = landmarkNames(player, options);
+        const built = names.filter(name => player.landmarks?.[name] === true).length;
+        const remaining = names.length - built;
+        const label = !names.includes(options.name) || !player.landmarks?.[options.name] ? ''
+            : remaining === 0 ? '全棟完成' : `あと${remaining}棟`;
+        return { built, total: names.length, label };
+    }
+
     function buildConstructionReceiptHtml(player, options = {}) {
         if (!player || typeof options.name !== 'string' || !options.name) return '';
         const { escape, art } = helpers(options);
@@ -51,24 +65,29 @@ const UiCardBoard = (() => {
         const landmark = options.landmark === true;
         const card = !landmark && (player.cards || []).find(candidate => candidate.name === name);
         if (landmark ? player.landmarks?.[name] !== true : !card) return '';
-        const count = landmark ? null : player.cards.filter(candidate => candidate.name === name).length;
-        const names = landmarkNames(player, options);
-        const built = names.filter(candidate => player.landmarks?.[candidate] === true).length;
-        const detail = landmark ? `ランドマーク完成 · 目標 ${built}/${names.length}` : `建設完了 · 現在の所有 ×${count}`;
+        const progress = constructionProgress(player, options);
+        const { built, total, owned, label } = progress;
+        const target = total ? ` · 目標 ${built}/${total}` : '';
+        const detail = landmark ? `ランドマーク完成${target}` : `建設完了 · 現在の所有 ×${owned}`;
+        const remaining = landmark && label ? ` · ${label}` : '';
         const action = landmark ? 'showLandmarkDetail' : 'showCardDetail';
         const subjectAttribute = landmark ? 'data-landmark-name' : 'data-card-name';
         const owner = playerLabel(player, options.players, options.playerIndex);
+        const progressHtml = total
+            ? `<span class="cardboard-build-receipt-progress"><span>目標</span><strong>${built}/${total}</strong></span>`
+            : '';
         const detailHtml = landmark
-            ? `<span class="cardboard-build-receipt-detail">ランドマーク完成</span><span class="cardboard-build-receipt-progress"><span>目標</span><strong>${built}/${names.length}</strong></span>`
+            ? `<span class="cardboard-build-receipt-detail">ランドマーク完成</span>${progressHtml}`
             : `<span class="cardboard-build-receipt-detail">${escape(detail)}</span>`;
-        return `<button type="button" class="cardboard-build-receipt plaza-important-event plaza-important-${landmark ? 'landmark' : 'build'}" data-kind="${landmark ? 'landmark' : 'facility'}" data-action="${action}" ${subjectAttribute}="${escape(name)}" aria-label="${escape(`${owner}の${name}。${detail}。詳しい効果を表示`)}"><span class="cardboard-build-receipt-art" aria-hidden="true">${art(name, landmark, card?.category || '')}</span><span class="cardboard-build-receipt-copy"><span class="cardboard-build-receipt-player">${escape(owner)}の街に</span><strong class="cardboard-build-receipt-name">${escape(name)}</strong>${detailHtml}</span><span class="cardboard-build-receipt-more" aria-hidden="true">›</span></button>`;
+        return `<button type="button" class="cardboard-build-receipt plaza-important-event plaza-important-${landmark ? 'landmark' : 'build'}" data-kind="${landmark ? 'landmark' : 'facility'}" data-action="${action}" ${subjectAttribute}="${escape(name)}" aria-label="${escape(`${owner}の${name}。${detail}${remaining}。詳しい効果を表示`)}"><span class="cardboard-build-receipt-art" aria-hidden="true">${art(name, landmark, card?.category || '')}</span><span class="cardboard-build-receipt-copy"><span class="cardboard-build-receipt-player">${escape(owner)}${remaining ? escape(remaining) : 'の街に'}</span><strong class="cardboard-build-receipt-name">${escape(name)}</strong>${detailHtml}</span><span class="cardboard-build-receipt-more" aria-hidden="true">›</span></button>`;
     }
 
     function buildFacilityConstructionNoticeHtml(player, options = {}) {
         const card = (player?.cards || []).find(candidate => candidate.name === options.name);
         if (!card || !Number.isSafeInteger(card.cost) || card.cost < 0) return '';
         const { escape, art } = helpers(options);
-        return `<span class="cardboard-build-notice-art">${art(card.name, false, card.category)}</span><span class="cardboard-build-notice-copy"><span class="cardboard-build-notice-owner">${escape(playerLabel(player, options.players, options.playerIndex))}が建設</span><strong>${escape(card.name)}</strong><span class="cardboard-build-notice-price">建設費 ${card.cost}コイン</span></span>`;
+        const { label } = constructionProgress(player, { name: card.name });
+        return `<span class="cardboard-build-notice-art">${art(card.name, false, card.category)}</span><span class="cardboard-build-notice-copy"><span class="cardboard-build-notice-owner">${escape(playerLabel(player, options.players, options.playerIndex))}が建設</span><strong>${escape(card.name)}</strong><span class="cardboard-build-notice-price">建設費 ${card.cost}コイン · ${escape(label)}</span></span>`;
     }
 
     function landmarkNames(player, options) {
@@ -338,7 +357,7 @@ const UiCardBoard = (() => {
             return `<button type="button" class="cardboard-roster-seat${facilityCount >= 100 ? ' cardboard-roster-three-digits' : ''}${index === options.selfIndex ? ' cardboard-roster-self' : ''}${activationCount ? ' cardboard-roster-activated' : ''}" data-cardboard-player-index="${index}" tabindex="${index === rovingIndex ? '0' : '-1'}" title="席${index + 1}・${escape(player.name)}" aria-pressed="${index === options.selectedIndex}" aria-label="席${index + 1}・${escape(player.name)}${roleLabels}${showingDetails ? '、施設カードを選択中' : ''}${kindLabel ? `、${escape(kindLabel)}` : ''}、${escape(player.coins)}コイン、施設 ${facilityCount}枚、目標 ${built}/${names.length}${nearWin ? '、勝利まであと1棟' : ''}${activationCount ? `、今回施設発動 ${activationCount}回` : ''}"${index === options.currentIndex ? ' aria-current="true"' : ''}><strong><span class="cardboard-roster-seat-number${duplicateName ? ' cardboard-duplicate-seat' : ''}">席${index + 1}</span>${kindIcon}<span class="cardboard-roster-name${nameParts ? ' cardboard-roster-name-with-id' : ''}">${rosterName}</span>${roles}${activationBadge}</strong><span class="cardboard-roster-summary"><span class="cardboard-roster-summary-text"><b class="cardboard-roster-coins">${escape(player.coins)}<span>コイン</span></b><span class="cardboard-roster-facilities"><span>施設</span><b>${facilityCount}</b>枚</span><span class="cardboard-roster-progress"><span> · 目標 </span><b>${built}/${names.length}</b></span></span></span><small class="cardboard-roster-trend">${trend}</small><span aria-hidden="true" class="seat-skyline${nearWin ? ' seat-near-win' : ''}">${progress}</span></button>`;
         }).join('')}</nav>`;
     }
-    return Object.freeze({ townStage, buildPlayerHtml, buildRosterHtml, buildConstructionReceiptHtml, buildFacilityConstructionNoticeHtml, buildActivationPreviewHtml, selectTableIndices, eventFocusSeatIndex });
+    return Object.freeze({ townStage, constructionProgress, buildPlayerHtml, buildRosterHtml, buildConstructionReceiptHtml, buildFacilityConstructionNoticeHtml, buildActivationPreviewHtml, selectTableIndices, eventFocusSeatIndex });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = UiCardBoard;
 if (typeof window !== 'undefined') window.UiCardBoard = UiCardBoard;
