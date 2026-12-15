@@ -133,9 +133,9 @@ runTest('密集した街の施設省略表示は折り返さない', () => {
     assert.ok(overflowRule[1].includes('white-space: nowrap;'));
 });
 
-runTest('統計結果は名前・勝率・対戦数を対応付けるlistとして生成される', () => {
+runTest('統計結果は名前・割合・枚数または席数を対応付けるlistとして生成される', () => {
     const statsView = fs.readFileSync(path.join(__dirname, '../../..', 'js', 'uiStatsView.js'), 'utf8');
-    assert.ok(statsView.includes('role="list" aria-label="カード勝率ランキング"'));
+    assert.ok(statsView.includes('role="list" aria-label="勝者の保有枚数比"'));
     assert.ok(statsView.includes('role="list" aria-label="ランドマーク建設時勝率"'));
     assert.ok(statsView.includes('role="listitem" aria-label="${accessibleLabel}"'));
     assert.ok(statsView.includes('class="stats-bar-wrap" aria-hidden="true"'));

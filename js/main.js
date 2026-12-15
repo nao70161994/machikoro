@@ -778,8 +778,8 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
 
 function restartGame() {
     const online = mainOnlineRuntimeSnapshot().isOnlineGame;
-    if (online && mainGameRuntimeSnapshot().game?.checkWinner()) {
-        return showConfirm('対戦結果を閉じてタイトルへ戻りますか？', () => localGameRestartRuntime.execute(true));
+    if (mainGameRuntimeSnapshot().game?.checkWinner?.()) {
+        return showConfirm('対戦結果を閉じてタイトルへ戻りますか？', () => localGameRestartRuntime.execute(online));
     }
     return localGameRestartRuntime.restart(online);
 }
@@ -792,7 +792,7 @@ function rematchLocalGame() {
         if (typeof resetGameLifecycleForRestart === 'function') {
             resetGameLifecycleForRestart('local-rematch-lifecycle-reset');
         }
-        startGameNow(setup.selectedCount, setup.playerSettings);
+        localGameStartRuntime.startNow(setup.selectedCount, setup.playerSettings, setup.cpuSpeed);
     });
 }
 

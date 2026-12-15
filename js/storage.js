@@ -368,6 +368,21 @@ function cancelPendingLocalResume() {
     return localResumePreloadRuntime.cancel();
 }
 
+function restoreCpuSpeedControl(speed) {
+    const speedEl = document.getElementById('cpuSpeed');
+    if (speedEl) {
+        speedEl.value = String(speed);
+        const formatter = typeof formatCpuSpeedLabel === 'function'
+            ? formatCpuSpeedLabel
+            : value => (parseInt(value, 10) / 1000) + '秒';
+        UiRangeControl.applyValueView(
+            speedEl,
+            document.getElementById('speedLabel'),
+            UiRangeControl.buildValueView(String(speed), formatter)
+        );
+    }
+}
+
 function resumeGame(options = {}) {
     const onlineState = storageOnlineRuntimeSnapshot();
     if (OnlineRuntimeState.hasActiveFlow(onlineState)) return false;
@@ -520,7 +535,17 @@ function resumeGame(options = {}) {
                 }
             },
             applySettings(plan) {
-                GameSetupState.runtime.setCpuSpeed(plan.cpuSpeed);
+                GameSetupState.runtime.replace({
+                    selectedCount: plan.playerCount,
+                    cpuSpeed: plan.cpuSpeed,
+                    playerSettings: plan.state.players.map((player, index) => {
+                        const cpu = plan.cpuCreationPlan[index];
+                        return cpu
+                            ? { type: 'cpu', name: player.name, difficulty: cpu.difficulty,
+                                rlModelId: cpu.options.rlModelId }
+                            : { type: 'human', name: player.name, difficulty: 'normal' };
+                    }),
+                });
                 // Legacy saves without a selection were validated against the full supply.
                 replaceEnabledCardSelection(plan.enabledCards ?? CARDS.map(card => card.name));
                 replaceEnabledLandmarkSelection(plan.enabledLandmarks);
@@ -571,6 +596,7 @@ function resumeGame(options = {}) {
             resetPresentationState() {
                 GameRuntimeState.runtime.setPreviousCoins(null);
                 winSoundPlayed = false;
+                if (typeof resetStatsRecorded === 'function') resetStatsRecorded();
             },
             cancelAutoSkip,
             clearUndo() {
@@ -584,6 +610,7 @@ function resumeGame(options = {}) {
             scheduleCpu: scheduleCPU,
         });
         if (runtimeResult.ok !== true) throw new Error('Saved game hydration failed');
+        restoreCpuSpeedControl(runtimePlan.cpuSpeed);
         UiScreenFocus.focusGameOrPending(document, {
             pendingEligible: typeof isCurrentHumanUiTurn === 'function' &&
                 isCurrentHumanUiTurn(),
@@ -846,20 +873,7 @@ function loadSettings() {
             UiPlayerCount.buildView(values.selectedCount)
         );
         if (values.playerSettings) GameSetupState.runtime.setPlayerSettings(values.playerSettings);
-        if (values.cpuSpeed) {
-            const speedEl = document.getElementById('cpuSpeed');
-            if (speedEl) {
-                speedEl.value = values.cpuSpeed;
-                const formatter = typeof formatCpuSpeedLabel === 'function'
-                    ? formatCpuSpeedLabel
-                    : value => (parseInt(value, 10) / 1000) + '秒';
-                UiRangeControl.applyValueView(
-                    speedEl,
-                    document.getElementById('speedLabel'),
-                    UiRangeControl.buildValueView(values.cpuSpeed, formatter)
-                );
-            }
-        }
+        if (values.cpuSpeed) restoreCpuSpeedControl(values.cpuSpeed);
         UiTutorialSettings.runtime.replace(values);
         applyAccessibilitySettings(values);
     });

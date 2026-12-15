@@ -39,7 +39,7 @@ runTest('integration: ローカル開始→勝利→統計タブ表示まで連�
     assert.strictEqual(rt.__test.elements.winnerTitle.focused, true);
     assert.strictEqual(rt.__test.elements.winnerTitle.scrolledIntoView, true);
     assert.strictEqual(stats.local.totalGames, 2);
-    assert.ok(rt.__test.elements.tabContentStats.innerHTML.includes('総ゲーム数'));
+    assert.ok(rt.__test.elements.tabContentStats.innerHTML.includes('延べ参加席数'));
 });
 
 runTest('integration: クイック開始は2人・普通CPU戦を確認モーダルなしで始める', () => {

@@ -548,6 +548,7 @@ function renderWinnerState(winner) {
             typeof window !== 'undefined' ? window.innerWidth : Infinity
         ),
         enabledLandmarks,
+        landmarkCost: name => Player.landmarkCost(name),
         townHtml: designTheme === 'cardboard'
             ? UiCardBoard.buildPlayerHtml(winner, {
                 winnerCollection: true, index: winnerIdx, players: currentGame.players,
