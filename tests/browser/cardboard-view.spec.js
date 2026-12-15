@@ -2853,3 +2853,54 @@ test.describe('街の成長を建設時に確認する', () => {
         });
     }
 });
+
+for (const quiet of [false, true]) {
+    const mode = quiet ? 'quiet' : 'standard';
+    test(`同時入金を4テーマで確認する ${mode}`, { tag: '@pr-browser' }, async ({ browser, baseURL }, testInfo) => {
+        const viewport = { width: 390, height: 844 };
+        const page = await browser.newPage({ baseURL, viewport, serviceWorkers: 'block',
+            reducedMotion: quiet ? 'reduce' : 'no-preference',
+            recordVideo: { dir: testInfo.outputPath('presentation-video'), size: viewport } });
+        try {
+            await prepare(page, viewport, 4, false);
+            await page.evaluate(quiet => {
+                const game = GameRuntimeState.runtime.snapshot().game;
+                game.phase = GAME_PHASES.ROLL;
+                const original = crypto.getRandomValues.bind(crypto);
+                let next = true;
+                Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value(buffer) {
+                    if (!next) return original(buffer);
+                    next = false;
+                    buffer[0] = 0;
+                    return buffer;
+                } });
+                render();
+                acceptHotseatHandoff();
+                setSoundVolume(quiet ? 0 : 60);
+                window.turnSounds = [];
+                for (const type of [AudioBufferSourceNode, OscillatorNode]) {
+                    const start = type.prototype.start;
+                    type.prototype.start = function (...args) {
+                        window.turnSounds.push([this.frequency?.value || 'dice', Math.round(performance.now())]);
+                        return start.apply(this, args);
+                    };
+                }
+            }, quiet);
+            await page.locator('#btnRoll').click();
+            await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.players.map(p => p.coins)))
+                .toEqual([31, 31, 31, 31]);
+            const result = await state(page);
+            const sounds = await page.evaluate(() => window.turnSounds);
+            console.log('presentation', mode, JSON.stringify(sounds));
+            if (quiet) expect(sounds).toEqual([]);
+            for (const design of ['cardboard', 'classic', 'sunset', 'plaza']) {
+                if (design !== 'cardboard') await selectTheme(page, design);
+                await page.screenshot({ path: testInfo.outputPath(`turn-${mode}-${design}.png`), scale: 'css' });
+                expect(await state(page)).toEqual(result);
+                expect(await page.evaluate(() => window.turnSounds)).toEqual(sounds);
+            }
+        } finally {
+            await page.close();
+        }
+    });
+}
