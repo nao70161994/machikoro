@@ -87,12 +87,22 @@ for (const count of [2, 4]) {
             const seats = await Promise.all(pages.map(page => page.evaluate(() => onlineSessionSnapshot().myPlayerIndex)));
             const watching = pages[seats.indexOf(count - 1)];
             expect(watching).not.toBe(active);
+            await expect(watching.locator('#cardboardTableViewport')).toHaveAttribute('data-table-scale', /[0-9]/);
+            await expect(watching.locator('#cardboardSeats .cardboard-player-self .cardboard-card').first()).toBeInViewport();
             await watching.screenshot({ path: testInfo.outputPath(`watch-${count}.png`), scale: 'css' });
             const cheer = watching.locator('#cardboardCheer');
             await expect(active.locator('#cardboardCheer')).toBeHidden();
             await expect(cheer).toHaveAccessibleName('応援する');
             await expect(cheer).toBeInViewport();
             if (count === 2) {
+                for (const viewport of [{ width: 320, height: 844 }, { width: 844, height: 390 }]) {
+                    await watching.setViewportSize(viewport);
+                    await cheer.click();
+                    await expect(watching.locator('#tableReactions [data-reaction="wow"]')).toBeInViewport();
+                    await watching.keyboard.press('Escape');
+                    await expect(watching.locator('#cardboardMoreMenu > summary')).toBeFocused();
+                }
+                await watching.setViewportSize({ width: 390, height: 844 });
                 await cheer.press('Enter');
                 await expect(watching.locator('#tableReactions > summary')).toBeFocused();
             } else {

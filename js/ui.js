@@ -197,11 +197,11 @@ function acceptHotseatHandoff() {
     return true;
 }
 
-function primarySeatForDisplay(game, online, settings = null) {
+function primarySeatForDisplay(currentGame, online, settings = null) {
     if (online.isOnlineGame) return online.myPlayerIndex;
-    const seats = settings || game.players.map((player, index) => getPlayerSettingForRender(index, player));
+    const seats = settings || currentGame.players.map((player, index) => getPlayerSettingForRender(index, player));
     return seats.some(setting => setting.type === 'cpu')
-        ? seats.findIndex(setting => setting.type === 'human') : game.currentPlayerIndex;
+        ? seats.findIndex(setting => setting.type === 'human') : currentGame.currentPlayerIndex;
 }
 
 function renderLog() {

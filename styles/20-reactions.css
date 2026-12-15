@@ -50,6 +50,9 @@ html[data-design="cardboard"] #cardboardActionSlot #cardboardCheer:not([hidden])
     display: none;
 }
 html[data-design="cardboard"] #cardboardActionSlot #cardboardCheer:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     min-height: 44px;
     background: #fff5cb;
     color: #42351b;
