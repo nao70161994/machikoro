@@ -98,7 +98,7 @@ for (const count of [2, 4]) {
                 await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
             }
             const details = watching.locator('#cardboardEventDetails');
-            if (!await details.evaluate(el => el.open)) await details.locator('summary').click();
+            if (!await details.evaluate(el => el.open)) await details.locator(':scope > summary').click();
             const featured = watching.locator('#cardboardDiceReceipt .plaza-receipt-featured');
             await expect(featured).toContainText('麦畑');
             await watching.screenshot({ path: testInfo.outputPath(`income-${count}.png`), scale: 'css' });
