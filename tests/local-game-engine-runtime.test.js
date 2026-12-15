@@ -63,6 +63,7 @@ function createHarness(options = {}) {
         isAuthorityEnabled: () => authority,
         isShadowEnabled: () => shadow,
         pendingActionsFor: () => [],
+        onCpuActionApplied: options.onCpuActionApplied,
         render: () => calls.push(['render']),
         runtimeAdapter: {
             create: () => ({
@@ -233,4 +234,13 @@ runTest('CPU手番の終了は施設購入用の依存を要求しない', () =>
         },
     });
     assert.strictEqual(h.runtime.runCpu('nextTurn', {}, () => assert.fail('unexpected fallback')), true);
+});
+
+runTest('CPUの操作音はローカル適用成功時だけ通知し送信や失敗では鳴らさない', () => {
+    for (const options of [{}, { shadow: true, authority: true }, { online: true }, { mutableResult: false }]) {
+        const cues = [];
+        const h = createHarness({ ...options, onCpuActionApplied: action => cues.push(action) });
+        h.runtime.runCpu('rollDice', { forceDice: 1 }, () => true);
+        assert.deepStrictEqual(cues, options.online || options.mutableResult === false ? [] : ['rollDice']);
+    }
 });

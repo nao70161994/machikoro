@@ -599,9 +599,10 @@ for (const width of [320, 390, 1440]) {
     });
 }
 
-function measureSurfaces(elements) {
+function measureSurfaces(elements, backgroundSelector) {
+    const backgroundOf = element => getComputedStyle(backgroundSelector ? element.closest(backgroundSelector) : element).backgroundColor;
     return elements.map(element => ({
-        background: getComputedStyle(element).backgroundColor,
+        background: backgroundOf(element),
         color: getComputedStyle(element).color,
         contrast: (() => {
             const luminance = color => {
@@ -610,7 +611,7 @@ function measureSurfaces(elements) {
                 return channel[0] * 0.2126 + channel[1] * 0.7152 + channel[2] * 0.0722;
             };
             const foreground = luminance(getComputedStyle(element).color);
-            const background = luminance(getComputedStyle(element).backgroundColor);
+            const background = luminance(backgroundOf(element));
             return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
         })(),
     }));
@@ -2851,5 +2852,81 @@ test.describe('街の成長を建設時に確認する', () => {
                 await page.close();
             }
         });
+    }
+});
+
+for (const quiet of [false, true]) {
+    const mode = quiet ? 'quiet' : 'standard';
+    test(`同時入金を4テーマで確認する ${mode}`, { tag: '@pr-browser' }, async ({ browser, baseURL }, testInfo) => {
+        const viewport = { width: 390, height: 844 };
+        const page = await browser.newPage({ baseURL, viewport, serviceWorkers: 'block',
+            reducedMotion: quiet ? 'reduce' : 'no-preference',
+            recordVideo: { dir: testInfo.outputPath('presentation-video'), size: viewport } });
+        try {
+            await prepare(page, viewport, 4, false);
+            await page.evaluate(quiet => {
+                const game = GameRuntimeState.runtime.snapshot().game;
+                game.phase = GAME_PHASES.ROLL;
+                const original = crypto.getRandomValues.bind(crypto);
+                let next = true;
+                Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value(buffer) {
+                    if (!next) return original(buffer);
+                    next = false;
+                    buffer[0] = 0;
+                    return buffer;
+                } });
+                render();
+                acceptHotseatHandoff();
+                setSoundVolume(quiet ? 0 : 60);
+                window.turnSounds = [];
+                for (const type of [AudioBufferSourceNode, OscillatorNode]) {
+                    const start = type.prototype.start;
+                    type.prototype.start = function (...args) {
+                        window.turnSounds.push([this.frequency?.value || 'dice', Math.round(performance.now())]);
+                        return start.apply(this, args);
+                    };
+                }
+            }, quiet);
+            await page.locator('#btnRoll').click();
+            await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.players.map(p => p.coins)))
+                .toEqual([31, 31, 31, 31]);
+            const result = await state(page);
+            const sounds = await page.evaluate(() => window.turnSounds);
+            console.log('presentation', mode, JSON.stringify(sounds));
+            expect(sounds.map(([source]) => source)).toEqual(quiet ? [] : ['dice', 523, 659]);
+            for (const design of ['cardboard', 'classic', 'sunset', 'plaza']) {
+                if (design !== 'cardboard') await selectTheme(page, design);
+                if (quiet && ['classic', 'sunset'].includes(design)) {
+                    const names = await page.locator('.player-name').evaluateAll(measureSurfaces, '.player-box');
+                    expect(names).toHaveLength(4);
+                    for (const name of names) expect(name.contrast, JSON.stringify(name)).toBeGreaterThanOrEqual(4.5);
+                }
+                await page.screenshot({ path: testInfo.outputPath(`turn-${mode}-${design}.png`), scale: 'css' });
+                expect(await state(page)).toEqual(result);
+                expect(await page.evaluate(() => window.turnSounds)).toEqual(sounds);
+            }
+        } finally {
+            await page.close();
+        }
+    });
+}
+
+test('動き低減中も所持金の増減額が透明にならない', { tag: '@pr-browser' }, async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 2, false);
+    await selectTheme(page, 'classic');
+    for (const os of [false, true]) {
+        await page.emulateMedia({ reducedMotion: os ? 'reduce' : 'no-preference' });
+        const amounts = await page.evaluate(async os => {
+            document.body.classList.toggle('accessibility-reduced-motion', !os);
+            showCoinAnimation(0, 1);
+            showCoinAnimation(1, -1);
+            const coins = [0, 1].map(i => Array.from(document.querySelectorAll(`#playerBox${i} .coin-float`)).pop());
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            return coins.map(node => {
+                const style = getComputedStyle(node);
+                return [node.textContent, style.animationName, style.opacity];
+            });
+        }, os);
+        expect(amounts).toEqual([['+1🪙', 'none', '1'], ['-1🪙', 'none', '1']]);
     }
 });

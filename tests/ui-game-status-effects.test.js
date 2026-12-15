@@ -64,8 +64,8 @@ runTest('active game effect境界は既存描画順と値を維持する', () =>
         ['runRenderStep', 'renderPlayers'],
         ['renderPlayers'],
         ['runRenderStep', 'coinAnimation'],
-        ['showCoinAnimation', 0, 3],
-        ['showCoinAnimation', 2, -1],
+        ['showCoinAnimation', 0, 3, true],
+        ['showCoinAnimation', 2, -1, false],
         ['announceCoinChanges', 'Alice +3コイン'],
         ['setPreviousCoins', [6, 4, 2]],
         ['runRenderStep', 'renderBuildMenu'],
@@ -250,4 +250,16 @@ runTest('状態のDOM描画はカード盤面の段階・席・残高を読み�
     document.documentElement.dataset.design = 'plaza';
     effects.setStatusText('通常', view);
     assert.strictEqual(status.textContent, '通常');
+});
+
+runTest('同時入金は全席の表示を維持し最大額で一度だけ鳴らす', () => {
+    for (const amounts of [[1, 6, 2, -1], Array(10).fill(1), [-3, -1], []]) {
+        const calls = [];
+        const coinChanges = amounts.map((diff, playerIndex) => ({ diff, playerIndex }));
+        UiGameStatusEffects.execute({ ...makeView(), coinChanges }, makeEffects(calls));
+        const largest = Math.max(0, ...amounts);
+        const audible = largest > 0 ? amounts.indexOf(largest) : -1;
+        assert.deepStrictEqual(calls.filter(([name]) => name === 'showCoinAnimation'),
+            amounts.map((diff, index) => ['showCoinAnimation', index, diff, index === audible]));
+    }
 });

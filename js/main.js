@@ -902,6 +902,7 @@ const localGameEngineRuntime = LocalGameEngineRuntime.createRuntime({
     isAuthorityEnabled: isLocalGameEngineAuthorityEnabled,
     isShadowEnabled: isLocalGameEngineShadowEnabled,
     pendingActionsFor: GameManager.serializedPendingActionsFor,
+    onCpuActionApplied: action => playCommittedTurnSound(action),
     render: () => render(),
     runtimeAdapter: GameEngineRuntimeAdapter,
     scheduleCpu: () => scheduleCPU(),
@@ -939,6 +940,21 @@ const MAIN_ACTIONS = (typeof GAME_ACTIONS !== 'undefined') ? GAME_ACTIONS : Obje
     NEXT_TURN: 'nextTurn',
     UNDO_BUILD: 'undoBuild',
 });
+
+// Local human commands play at input. CPU and server-confirmed actions
+// share this cue across themes, independently of redraws or restored logs.
+function playCommittedTurnSound(action) {
+    const online = mainOnlineRuntimeSnapshot();
+    const currentGame = mainGameRuntimeSnapshot().game;
+    if (!currentGame || online.isReplaying || currentGame.checkWinner()) return;
+    if (action === MAIN_ACTIONS.BUILD_CARD) playSound('build');
+    else if (action === MAIN_ACTIONS.BUILD_LANDMARK) playSound('landmark');
+    else if ((!online.isOnlineGame || online.myPlayerIndex !== currentGame.currentPlayerIndex) &&
+        currentGame.phase !== GAME_PHASES.SELECT_DICE &&
+        [MAIN_ACTIONS.ROLL_DICE, MAIN_ACTIONS.SELECT_DICE, MAIN_ACTIONS.REROLL_DICE].includes(action)) {
+        playSound('dice');
+    }
+}
 
 function canRunAction(action) {
     return mainHumanActionRuntime.canRunAction(action);
@@ -1336,10 +1352,10 @@ function drawCitySkyline() {
 }
 
 // ===== コイン獲得アニメーション =====
-function showCoinAnimation(playerIndex, diff) {
+function showCoinAnimation(playerIndex, diff, audible = true) {
     const useSunsetIcons = ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design);
     const view = UiPlayerDisplay.buildCoinAnimationView(diff, useSunsetIcons);
-    if (view.playSound) playSound('coin', { large: view.className.includes('coin-gain-large') });
+    if (audible && view.playSound) playSound('coin', { large: view.className.includes('coin-gain-large') });
     const boxes = document.querySelectorAll('.player-box');
     if (!boxes[playerIndex]) return;
     const box = boxes[playerIndex];

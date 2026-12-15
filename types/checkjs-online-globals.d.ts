@@ -83,6 +83,7 @@ declare var notifyGameLifecycleStart: (() => void) | undefined;
 declare var readOnlineSession: (() => unknown) | undefined;
 declare var refreshPwaUpdateState: (() => void) | undefined;
 declare var render: (() => void) | undefined;
+declare var playCommittedTurnSound: ((action: string) => void) | undefined;
 declare var replaceEnabledCardSelection: ((values: string[]) => unknown) | undefined;
 declare var replaceEnabledLandmarkSelection: ((values: string[]) => unknown) | undefined;
 declare var replaceMarketRuleSelection: ((value: string) => unknown) | undefined;

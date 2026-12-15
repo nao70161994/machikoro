@@ -1347,12 +1347,17 @@ function _onlineActionCommitEffectAuthoritySelection(planSelection, enabled) {
     });
 }
 
+function renderCommittedOnlineAction(action) {
+    if (typeof playCommittedTurnSound === 'function') playCommittedTurnSound(action);
+    onlineClientEffects.render();
+}
+
 function _runOnlineActionCommitEffectsLegacy(action, data, seq, logOptions, clearPending) {
     _setLastAppliedOnlineActionSeq(seq);
     _saveActionLog(action, data, logOptions);
     if (clearPending) _clearPendingOutboundAction();
     if (!_onlineRestoreLifecycleController.isFlushing()) {
-        onlineClientEffects.render();
+        renderCommittedOnlineAction(action);
         onlineClientEffects.scheduleCpu();
     }
     return true;
@@ -1376,7 +1381,7 @@ function _runOnlineActionCommitEffects(
             setSequence: () => _setLastAppliedOnlineActionSeq(seq),
             saveActionLog: () => _saveActionLog(action, data, logOptions),
             clearPending: () => _clearPendingOutboundAction(),
-            render: () => onlineClientEffects.render(),
+            render: () => renderCommittedOnlineAction(action),
             scheduleCpu: () => onlineClientEffects.scheduleCpu(),
         }
     ).result;

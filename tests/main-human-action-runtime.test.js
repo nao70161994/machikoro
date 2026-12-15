@@ -250,3 +250,30 @@ runTest('未建設の終了はローカルとオンライン双方で確認す�
         assert.ok(h.calls.some(call => call[0] === 'nextTurn'));
     }
 });
+
+runTest('駅での個数選択と振り直しは実際に振るときだけ音を鳴らす', () => {
+    for (const action of ['onRoll', 'onReroll']) {
+        for (const station of [false, true]) {
+            const h = createHarness();
+            h.current.landmarks.駅 = station;
+            h.runtime[action]();
+            const sounds = () => h.calls.filter(([kind]) => kind === 'playSound');
+            if (station) {
+                assert.deepStrictEqual(sounds(), []);
+                h.runtime.onSelectDiceCount(true);
+            }
+            assert.deepStrictEqual(sounds(), [['playSound', 'dice']]);
+        }
+    }
+});
+
+runTest('最後のランドマークでは勝利音と完成音を重ねない', () => {
+    const h = createHarness();
+    h.game.buildLandmark = () => {
+        h.game.checkWinner = () => h.current;
+        return true;
+    };
+    h.runtime.onBuildLandmark('駅');
+    assert.ok(h.calls.some(([name]) => name === 'render'));
+    assert.ok(!h.calls.some(([name]) => name === 'playSound'));
+});
