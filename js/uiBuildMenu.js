@@ -628,6 +628,18 @@ const UiBuildMenu = (() => {
         };
     }
 
+    function completedLandmarks(player, enabledLandmarks) {
+        return Object.entries(player.landmarks || {})
+            .filter(([name, value]) => value === true && enabledLandmarks.has(name));
+    }
+
+    function renderWinnerPanorama(player, enabledLandmarks) {
+        const built = completedLandmarks(player, enabledLandmarks);
+        if (!built.length) return '';
+        const landmarks = built.map(([name]) => `<span>${renderFacilityArt(name, true)}<span>${escapeText(name)}</span></span>`).join('');
+        return `<span class="winner-panorama" aria-hidden="true">${renderTownBackdrop(player.cards || [], built)}<span class="winner-panorama-landmarks">${landmarks}</span></span>`;
+    }
+
     function renderTownHtml(player, enabledLandmarks = new Set(), options = {}) {
         const cards = Array.isArray(player.cards) ? player.cards : [];
         const grouped = new Map();
@@ -636,8 +648,7 @@ const UiBuildMenu = (() => {
             entry.count++;
             grouped.set(card.name, entry);
         }
-        const built = Object.entries(player.landmarks || {})
-            .filter(([name, value]) => value === true && enabledLandmarks.has(name));
+        const built = completedLandmarks(player, enabledLandmarks);
         const stage = townDevelopmentStage(cards.length, built.length);
         // Seven founding districts keep their locations. The eighth is a
         // recent-acquisition window, so later facility types also reach the
@@ -979,7 +990,7 @@ const UiBuildMenu = (() => {
         return `<section class="market-rule-status${warningClass}" aria-label="公式10種類市場の状態"><div><span class="market-status-emoji" aria-hidden="true">🏪</span><svg class="market-status-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#market"></use></svg> 公式10種類市場：公開${visibleTypes}種類・山札${deckCount}枚 ${warning}</div>${gaugeHtml}${historyHtml}</section>`;
     }
 
-    return Object.freeze({ bindBuildMenuPointerCapture, patchPresentationChildren, updateBuildMenuHtml, prepareLocalFacilityArt, sameFacilityMarkup, refreshFacilityArtReferences, FACILITY_ART_READY_EVENT, renderTownHtml, shouldAnimateTownLot, townDevelopmentStage, renderFacilityArt, renderTableFacilityArt, renderLandmarkBadgeIcon, renderCoinMark, cardFilterTransition, createFilterController, safeCardColorName, isBuildGateOpen, buildActionState, buildShortcutView, applyBuildShortcutView, focusAndScrollToBuildMenu, undoBuildActionState, buildUndoBuildButtonHtml, renderBuildCardButton, renderLandmarkBuildButton, cardFilterButtonView, buildCardFilterBarHtml, cardFilterFocusPlan, canRestoreCardFilterFocus, buildActionIdentity, buildActionFocusPlan, createActionFocusController, applyBuildActionFocusPlan, canBuildCard, cardMatchesFilter, createMarketController, buildCardEmptyStateHtml, buildVisibleCardButtonsHtml, buildLandmarkButtonsHtml, buildBuildMenuHtml, buildMarketStatusHtml });
+    return Object.freeze({ bindBuildMenuPointerCapture, patchPresentationChildren, updateBuildMenuHtml, prepareLocalFacilityArt, sameFacilityMarkup, refreshFacilityArtReferences, FACILITY_ART_READY_EVENT, renderWinnerPanorama, renderTownHtml, shouldAnimateTownLot, townDevelopmentStage, renderFacilityArt, renderTableFacilityArt, renderLandmarkBadgeIcon, renderCoinMark, cardFilterTransition, createFilterController, safeCardColorName, isBuildGateOpen, buildActionState, buildShortcutView, applyBuildShortcutView, focusAndScrollToBuildMenu, undoBuildActionState, buildUndoBuildButtonHtml, renderBuildCardButton, renderLandmarkBuildButton, cardFilterButtonView, buildCardFilterBarHtml, cardFilterFocusPlan, canRestoreCardFilterFocus, buildActionIdentity, buildActionFocusPlan, createActionFocusController, applyBuildActionFocusPlan, canBuildCard, cardMatchesFilter, createMarketController, buildCardEmptyStateHtml, buildVisibleCardButtonsHtml, buildLandmarkButtonsHtml, buildBuildMenuHtml, buildMarketStatusHtml });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = UiBuildMenu;

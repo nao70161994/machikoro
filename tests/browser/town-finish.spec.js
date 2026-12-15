@@ -47,7 +47,13 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
         if (theme === 'cardboard') {
             await page.setViewportSize(sizes[1]);
             const summary = page.locator('.winner-collection-details > summary');
+            const panorama = summary.locator('.winner-panorama');
+            await expect(panorama).toBeInViewport({ ratio: 0.95 });
+            await expect(panorama.locator('.town-backdrop')).toBeVisible();
+            await expect(panorama.locator('.sunset-facility-art')).toHaveCount(6);
+            await expect(summary).toHaveAccessibleName('勝者の施設を見る');
             await summary.click();
+            await expect(panorama).toBeHidden();
             await expect(page.locator('.cardboard-winner-collection')).toBeVisible();
             await page.screenshot({ path: testInfo.outputPath('collection-844.png'), scale: 'css' });
             await summary.click();

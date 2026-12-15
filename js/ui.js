@@ -552,6 +552,7 @@ function renderWinnerState(winner) {
         ),
         enabledLandmarks,
         landmarkCost: name => Player.landmarkCost(name),
+        panoramaHtml: designTheme === 'cardboard' ? UiBuildMenu.renderWinnerPanorama(winner, enabledLandmarks) : '',
         townHtml: designTheme === 'cardboard'
             ? UiCardBoard.buildPlayerHtml(winner, {
                 winnerCollection: true, index: winnerIdx, players: currentGame.players,
