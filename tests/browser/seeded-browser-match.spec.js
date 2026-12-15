@@ -348,7 +348,15 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
         const canvas = page.locator('#confettiCanvas');
         await expect(canvas).toBeVisible();
         await expect.poll(() => page.evaluate(() => window.canvasCounts.draws)).toBeGreaterThan(0);
+        await page.waitForFunction(() => window.canvasCounts.clears >= 24);
         const activePixels = await canvas.evaluate(el => el.width * el.height);
+        expect(await canvas.evaluate(el => {
+            const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+            for (let i = 3; i < pixels.length; i += 4) {
+                if (pixels[i] > 0) return true;
+            }
+            return false;
+        })).toBe(true);
         await page.screenshot({ path: testInfo.outputPath('round-24.png'), scale: 'css' });
         await expect(canvas).toBeHidden();
         const stopped = await canvas.evaluate(el => ({
@@ -356,5 +364,8 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
         }));
         await fs.writeFile(testInfo.outputPath('canvas-cost.json'), JSON.stringify({ activePixels, ...stopped }));
         expect(activePixels).toBeGreaterThan(0);
+        expect(stopped.pixels).toBe(0);
+        expect(stopped.pieces).toBe(0);
+        expect(stopped.clears - stopped.lastDraw).toBeLessThanOrEqual(1);
     });
 }
