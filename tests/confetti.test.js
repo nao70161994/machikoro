@@ -5,7 +5,7 @@ const vm = require('vm');
 const { runTest } = require('./helpers/test-utils');
 
 function loadConfettiRuntime(options = {}) {
-    const calls = { setInterval: 0, setTimeout: 0, clearInterval: 0, clearRect: 0, fillRect: 0, alphas: [], observerDisconnect: 0 };
+    const calls = { setInterval: 0, setTimeout: 0, clearInterval: 0, clearTimeout: 0, clearRect: 0, fillRect: 0, alphas: [], observerDisconnect: 0 };
     let appReducedMotion = options.appReducedMotion === true;
     const canvas = {
         style: {},
@@ -61,10 +61,12 @@ function loadConfettiRuntime(options = {}) {
             return 1;
         },
         clearInterval() { calls.clearInterval++; },
+        clearTimeout(id) { assert.strictEqual(id, 2); calls.clearTimeout++; },
         setTimeout(callback, delay) {
             calls.setTimeout++;
             calls.timeoutDelay = delay;
             calls.timeoutCallback = callback;
+            return 2;
         },
     };
     context.globalThis = context;
@@ -166,4 +168,32 @@ runTest('紙吹雪は街を見せたまま形に変化をつけて上から一�
     assert.ok(runtime.calls.alphas.every(alpha => alpha <= 0.4));
     assert.ok(runtime.calls.fillRect < pieces.length, '画面下に抜けた紙吹雪は描画しない');
     assert.strictEqual(runtime.calls.timeoutDelay, 3600);
+});
+
+runTest('全粒子の退出で停止し、再戦と明示停止でも描画領域を残さない', () => {
+    const { context, calls, canvas } = loadConfettiRuntime({ width: 844, height: 390 });
+    context.startConfetti();
+    const pieces = vm.runInContext('confettiPieces', context);
+    for (const piece of pieces) piece.y = 400;
+    pieces[0].y = 10;
+    calls.intervalCallback();
+    assert.strictEqual(calls.fillRect, 1);
+    assert.strictEqual(calls.clearInterval, 0);
+    pieces[0].y = 400;
+    calls.intervalCallback();
+    assert.strictEqual(calls.clearInterval, 1);
+    assert.strictEqual(calls.clearRect, 2);
+    assert.strictEqual(canvas.style.display, 'none');
+    assert.strictEqual(canvas.width * canvas.height, 0);
+    assert.strictEqual(vm.runInContext('confettiPieces.length', context), 0);
+    context.startConfetti();
+    assert.strictEqual(canvas.width * canvas.height, 844 * 390);
+    calls.intervalCallback();
+    assert.ok(calls.fillRect > 1);
+    context.stopConfetti();
+    context.stopConfetti();
+    assert.strictEqual(calls.clearInterval, 2);
+    assert.strictEqual(calls.clearTimeout, 2);
+    assert.strictEqual(canvas.width * canvas.height, 0);
+    assert.strictEqual(vm.runInContext('confettiPieces.length', context), 0);
 });
