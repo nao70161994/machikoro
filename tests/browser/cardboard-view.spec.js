@@ -2930,3 +2930,84 @@ test('動き低減中も所持金の増減額が透明にならない', { tag: '
         expect(amounts).toEqual([['+1🪙', 'none', '1'], ['-1🪙', 'none', '1']]);
     }
 });
+
+for (const speed of ['standard', 'fast', 'minimal']) {
+    test(`ダイス操作から収支までの時間を計測する ${speed}`, { tag: '@pr-browser' }, async ({ browser, baseURL }, testInfo) => {
+        const viewport = { width: 390, height: 844 };
+        const page = await browser.newPage({ baseURL, viewport, serviceWorkers: 'block',
+            recordVideo: { dir: testInfo.outputPath('tempo-video'), size: viewport } });
+        try {
+            for (const count of [2, 4]) {
+                await prepare(page, viewport, count, false);
+                await page.evaluate(({ speed, count }) => {
+                    const select = document.getElementById('gameAnimationSpeedSelect');
+                    select.value = speed;
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    const game = GameRuntimeState.runtime.snapshot().game;
+                    game.currentPlayer().landmarks[LANDMARK_NAMES.STATION] = count === 4;
+                    game.phase = GAME_PHASES.ROLL;
+                    render();
+                    acceptHotseatHandoff();
+                    const original = crypto.getRandomValues.bind(crypto);
+                    let next = true;
+                    Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value(buffer) {
+                        if (!next) return original(buffer);
+                        next = false;
+                        buffer[0] = 0;
+                        return buffer;
+                    } });
+                    const clicks = [];
+                    document.addEventListener('click', event => {
+                        if (event.target.closest('#btnRoll, [data-action="selectDiceCount"]')) clicks.push(performance.now());
+                    }, true);
+                    const observer = new MutationObserver(() => {
+                        if (GameRuntimeState.runtime.snapshot().game.lastDiceResult !== 1) return;
+                        window.rollTime = { actions: clicks.length, ms: Math.round(performance.now() - clicks.at(-1)) };
+                        observer.disconnect();
+                    });
+                    observer.observe(document.getElementById('diceResult'), { childList: true, subtree: true });
+                }, { speed, count });
+                await expect(page.locator('html')).toHaveAttribute('data-animation-speed', speed);
+                await page.locator('#btnRoll').click();
+                if (count === 4) await page.locator('#diceChoose [data-use-two="false"]').click();
+                await expect.poll(() => page.evaluate(() => window.rollTime?.actions)).toBe(count === 4 ? 2 : 1);
+                console.log('roll-time', speed, count, await page.evaluate(() => window.rollTime.ms));
+                await expect(page.locator('#cardboardDiceReceipt')).toContainText('麦畑');
+                await page.screenshot({ path: testInfo.outputPath(`tempo-${speed}-${count}.png`), scale: 'css' });
+            }
+        } finally {
+            await page.close();
+        }
+    });
+}
+
+test('建設不可の自動終了と手動の見送り確認を照合する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await prepare(page, { width: 390, height: 844 }, 2, false);
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.currentPlayer().coins = 0;
+        // Empty the free facilities too. A zero balance alone is insufficient.
+        for (const card of CARDS) if (card.cost === 0) setShopStockCount(SHOP_STOCK, card, 0);
+        game.phase = GAME_PHASES.BUILD;
+        render();
+    });
+    expect(await page.evaluate(() => autoSkipScheduleController.isPending())).toBe(true);
+    await page.locator('#btnSkip').click();
+    await expect(page.locator('#confirmModal')).toBeVisible();
+    // Cross the real auto-skip deadline while the user is considering the choice.
+    await page.waitForTimeout(1700);
+    const owner = () => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.currentPlayerIndex);
+    expect(await owner()).toBe(0);
+    await expect(page.locator('#confirmModal')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('skip-deadline.png'), scale: 'css' });
+    await page.locator('#confirmCancelBtn').click();
+    await expect(page.locator('#confirmModal')).toBeHidden();
+    expect(await page.evaluate(() => {
+        render();
+        return autoSkipScheduleController.isPending();
+    })).toBe(false);
+    expect(await owner()).toBe(0);
+    await page.locator('#btnSkip').click();
+    await page.locator('#confirmOkBtn').click();
+    await expect.poll(owner).toBe(1);
+});

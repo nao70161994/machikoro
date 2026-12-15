@@ -1102,6 +1102,8 @@ const mainHumanActionRuntime = MainHumanActionRuntime.createRuntime({
     document,
     decrementStock: (stock, card) => decrementMarketShopStock(mainGameRuntimeSnapshot().game, stock, card),
     getActionFlightState: () => mainOnlineActionFlightState(),
+    getRollDelay: () => typeof DesignTheme !== 'undefined'
+        ? DesignTheme.animationSpeed.rollDelay(document.documentElement?.dataset?.animationSpeed) : 600,
     getGameState: mainGameRuntimeSnapshot,
     getOnlineState: mainOnlineRuntimeSnapshot,
     getStockCount: (stock, card) => getShopStockCount(stock, card),
@@ -1117,6 +1119,7 @@ const mainHumanActionRuntime = MainHumanActionRuntime.createRuntime({
     scheduleCpu: () => scheduleCPU(),
     sendAction: (action, data) => sendAction(action, data),
     shopStock: SHOP_STOCK,
+    holdAutoSkip: () => mainAutoSkipRuntime.holdForTurn(),
     showConfirm: (message, callback) => showConfirm(message, callback),
     traceBuild(stage, details) {
         if (typeof recordFlowTrace === 'function') {

@@ -110,3 +110,42 @@ runTest('main auto skip runtimeのcancelはtimer解除後にpendingを解放す�
     assert.strictEqual(harness.events.at(-1), 'clearTimeout:41');
     assert.strictEqual(harness.runtime.controller.snapshot().pending, false);
 });
+
+runTest('見送り確認を開いた手番はキャンセル後の再描画でも自動終了しない', () => {
+    const h = createHarness();
+    h.game.turnCount = 3;
+    assert.strictEqual(h.runtime.check(), true);
+    h.runtime.holdForTurn();
+    assert.strictEqual(h.runtime.controller.isPending(), false);
+    h.timers[0]();
+    assert.strictEqual(h.game.currentPlayerIndex, 0);
+    assert.strictEqual(h.runtime.check(), false);
+    h.game.turnCount += 1;
+    assert.strictEqual(h.runtime.check(), true);
+    h.timers[1]();
+    assert.strictEqual(h.game.currentPlayerIndex, 1);
+});
+
+runTest('同じ席の次手番へ古い自動終了を適用しない', () => {
+    const h = createHarness();
+    h.game.turnCount = 2;
+    h.runtime.check();
+    h.game.turnCount = 4;
+    h.timers[0]();
+    assert.strictEqual(h.game.currentPlayerIndex, 0);
+    assert.strictEqual(h.runtime.controller.isPending(), false);
+});
+
+runTest('遊園地で席と手番番号が変わらない再手番にも自動終了を戻す', () => {
+    const h = createHarness();
+    h.game.turnCount = 3;
+    h.runtime.check();
+    h.runtime.holdForTurn();
+    assert.strictEqual(h.runtime.check(), false);
+    h.game.phase = 'roll';
+    assert.strictEqual(h.runtime.check(), false);
+    h.game.phase = 'build';
+    assert.strictEqual(h.runtime.check(), true);
+    h.timers[1]();
+    assert.strictEqual(h.game.currentPlayerIndex, 1);
+});

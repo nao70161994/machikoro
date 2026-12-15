@@ -113,7 +113,7 @@ const MainHumanActionRuntime = (() => {
                         () => delayedGame.rollDice(forceDice, tunaDice)
                     );
                 },
-                600
+                dependencies.getRollDelay?.() ?? 600
             );
         }
 
@@ -147,7 +147,7 @@ const MainHumanActionRuntime = (() => {
                         () => delayedGame.selectDiceCount(useTwo, d1, d2, tunaDice)
                     );
                 },
-                600
+                dependencies.getRollDelay?.() ?? 600
             );
         }
 
@@ -385,6 +385,7 @@ const MainHumanActionRuntime = (() => {
                 finishTurn();
                 return;
             }
+            dependencies.holdAutoSkip?.();
             dependencies.showConfirm(message, finishTurn);
         }
 
