@@ -32,10 +32,13 @@ async function resume(page, port) {
     await expect(page.locator('#gameScreen')).toBeVisible();
 }
 
-async function prepareRoom(browser, pages, port, humanCount, withCpu = false) {
+async function prepareRoom(browser, pages, port, humanCount, withCpu = false, videoDir = null) {
     const count = humanCount + Number(withCpu);
     for (let seat = 0; seat < humanCount; seat++) {
-        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+        const page = await browser.newPage({
+            viewport: { width: 390, height: 844 }, serviceWorkers: 'block',
+            recordVideo: videoDir ? { dir: videoDir, size: { width: 390, height: 844 } } : undefined,
+        });
         pages.push(page);
         await stubAds(page);
         await page.goto(`http://127.0.0.1:${port}/`);
@@ -72,7 +75,8 @@ for (const count of [2, 4]) {
         const pages = [];
         try {
             const [port] = await once(server, 'message');
-            const room = await prepareRoom(browser, pages, port, count);
+            const room = await prepareRoom(browser, pages, port, count, false,
+                count === 4 ? testInfo.outputPath('turn-recordings') : null);
             const [host, guest] = pages;
             let active;
             for (const page of pages) {
@@ -80,10 +84,25 @@ for (const count of [2, 4]) {
                 if (await page.evaluate(() => onlineSessionSnapshot().myPlayerIndex ===
                     GameRuntimeState.runtime.snapshot().game.currentPlayerIndex)) active = page;
             }
+            const seats = await Promise.all(pages.map(page => page.evaluate(() => onlineSessionSnapshot().myPlayerIndex)));
+            const watching = pages[seats.indexOf(count - 1)];
+            expect(watching).not.toBe(active);
+            await watching.screenshot({ path: testInfo.outputPath(`watch-${count}.png`), scale: 'css' });
+            await watching.locator('#cardboardMoreMenu > summary').click();
+            await watching.locator('#tableReactions > summary').click();
+            await watching.locator('#tableReactions [data-reaction="wow"]').click();
+            await expect(active.locator('#reactionNotice')).toContainText(`席${count}・`);
+            await expect(active.locator('#reactionNotice')).toContainText('すごい！');
             await active.locator('#btnRoll').click();
             for (const page of pages) {
                 await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
             }
+            const details = watching.locator('#cardboardEventDetails');
+            if (!await details.evaluate(el => el.open)) await details.locator('summary').click();
+            const featured = watching.locator('#cardboardDiceReceipt .plaza-receipt-featured');
+            await expect(featured).toContainText('麦畑');
+            await watching.screenshot({ path: testInfo.outputPath(`income-${count}.png`), scale: 'css' });
+            console.log('observer receipt', count, await featured.innerText());
             const assignedSeats = () => Promise.all(pages.map(page => page.evaluate(() => onlineSessionSnapshot().myPlayerIndex)));
             const originalSeats = await assignedSeats();
             expect(new Set(originalSeats).size).toBe(count);
