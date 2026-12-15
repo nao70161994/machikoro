@@ -11817,7 +11817,9 @@ html[data-design="cardboard"] body.pwa-banner-open #gameScreen[style*="display: 
     html[data-design="cardboard"] #cardboardDiceReceipt .plaza-event-receipt:has(> .cardboard-income-spotlight) > .plaza-receipt-featured { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     html[data-design="cardboard"] #cardboardDiceReceipt .plaza-event-receipt > .cardboard-build-receipt { gap: 6px; height: 44px; min-height: 44px; padding: 2px 5px; line-height: 1.15; white-space: normal; }
     html[data-design="cardboard"] #cardboardDiceReceipt .cardboard-build-receipt-art { flex-basis: 36px; width: 36px; height: 36px; }
-    html[data-design="cardboard"] #cardboardDiceReceipt .cardboard-build-receipt-player { display: none; }
+    html[data-design="cardboard"] #cardboardDiceReceipt .cardboard-build-receipt[data-kind="facility"] .cardboard-build-receipt-player,
+    html[data-design="cardboard"] #cardboardDiceReceipt .cardboard-build-receipt[data-kind="landmark"] .cardboard-build-receipt-detail { display: none; }
+    html[data-design="cardboard"] #cardboardDiceReceipt .cardboard-build-receipt-player { grid-column: 1; font-size: 11px; line-height: 1.2; }
     html[data-design="cardboard"] #cardboardDiceReceipt .cardboard-build-receipt-name { font-size: 12px; }
     html[data-design="cardboard"] #cardboardDiceReceipt .cardboard-build-receipt-detail { font-size: 10px; }
     html[data-design="cardboard"] #cardboardDiceReceipt .plaza-receipt-featured {

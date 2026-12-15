@@ -474,3 +474,22 @@ runTest('同名の森林は0コインでも発動表示の所有席を区別す�
     assert.ok(html.includes('席1 · 街 0コイン · 移動なし'));
     assert.ok(html.includes('席2 · 街 +1コイン'));
 });
+
+runTest('建設の進捗は現在の同名施設と建設者の有効な目標だけで数える', () => {
+    const wheat = { name: '麦畑', cost: 1, category: '農業' };
+    const town = { name: '東', cards: [wheat, { ...wheat }], dormantCards: [wheat],
+        landmarks: { 駅: true, 港: true, 空港: false } };
+    const facility = { ...options, name: '麦畑' };
+    assert.ok(UiCardBoard.buildFacilityConstructionNoticeHtml(town, facility).includes('街に2枚目'));
+    assert.strictEqual(UiCardBoard.constructionProgress(town, { name: '森林' }).label, '');
+    const station = { ...options, name: '駅', landmark: true, landmarkNames: ['駅', '港', '空港'],
+        enabledLandmarks: new Set(['駅', '空港']) };
+    const html = UiCardBoard.buildConstructionReceiptHtml(town, station);
+    assert.ok(html.includes('目標 1/2 · あと1棟'));
+    assert.ok(html.includes('東 · あと1棟'));
+    assert.strictEqual(UiCardBoard.constructionProgress(town, { ...station, name: '港' }).label, '');
+    const noTargets = UiCardBoard.buildConstructionReceiptHtml(town, { ...station, enabledLandmarks: [] });
+    assert.ok(noTargets.includes('ランドマーク完成'));
+    assert.ok(!/0\/0|全棟完成|あと0棟/.test(noTargets));
+    assert.strictEqual(UiCardBoard.constructionProgress(town, { ...station, enabledLandmarks: ['駅'] }).label, '全棟完成');
+});
