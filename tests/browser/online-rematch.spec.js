@@ -117,7 +117,30 @@ for (const count of [2, 4]) {
             await expect(active.locator('#reactionNotice')).toContainText(`席${count}・`);
             await expect(active.locator('#reactionNotice')).toContainText('すごい！');
             await expect(watching.locator('#cardboardMoreMenu > summary')).toBeFocused();
+            // Hold the first real action upstream while repeated clicks reach the UI.
+            await active.evaluate(() => {
+                const { socket } = onlineSessionSnapshot();
+                const emit = socket.emit;
+                const held = [];
+                socket.emit = function (event, ...args) {
+                    if (event !== 'gameAction') return emit.call(this, event, ...args);
+                    held.push(args);
+                    return this;
+                };
+                window.heldRolls = held;
+                window.releaseRoll = () => {
+                    socket.emit = emit;
+                    for (const args of held) emit.call(socket, 'gameAction', ...args);
+                    return held.length;
+                };
+            });
             await active.locator('#btnRoll').click();
+            await expect.poll(() => active.evaluate(() => window.heldRolls.length)).toBe(1);
+            await active.locator('#btnRoll').evaluate(button => {
+                for (let i = 0; i < 5; i++) button.click();
+            });
+            expect((await compareWithServer(server, room, pages)).seq).toBe(0);
+            expect(await active.evaluate(() => window.releaseRoll())).toBe(1);
             for (const page of pages) {
                 await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.phase)).toBe('build');
             }
@@ -216,6 +239,7 @@ for (const count of [2, 4]) {
                     return game && [game.turnCount, ...game.players.map(player => player.coins)];
                 })).toEqual([0, ...Array(count).fill(3)]);
             }
+            expect((await compareWithServer(server, room, pages)).seq).toBe(0);
         } finally {
             server.kill();
             for (const page of pages) await page.close();

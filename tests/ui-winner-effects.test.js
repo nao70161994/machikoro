@@ -76,19 +76,22 @@ runTest('勝利画面の差し替えで再戦の提案を保ち、次の対戦�
         doc.activeElement = null;
         elements.winnerRematchStatus = { textContent: '' };
         elements.winnerDeclineButton = {
-            id: 'winnerDeclineButton', hidden: true, focus() { doc.activeElement = this; },
+            id: 'winnerDeclineButton', hidden: true, dataset: {}, focus() { doc.activeElement = this; },
         };
     } } };
     const dom = UiWinnerEffects.createDomEffects(doc, () => false);
     dom.setStatusHtml('first', true);
     elements.winnerRematchStatus.textContent = '1/2';
     elements.winnerDeclineButton.hidden = false;
+    elements.winnerDeclineButton.dataset.proposalId = 'proposal';
     elements.winnerDeclineButton.focus();
     dom.setStatusHtml('theme change');
     assert.strictEqual(doc.activeElement, elements.winnerDeclineButton);
     assert.strictEqual(elements.winnerRematchStatus.textContent, '1/2');
     assert.strictEqual(elements.winnerDeclineButton.hidden, false);
+    assert.strictEqual(elements.winnerDeclineButton.dataset.proposalId, 'proposal');
     dom.setStatusHtml('next', true);
+    assert.strictEqual(elements.winnerDeclineButton.dataset.proposalId, undefined);
     assert.strictEqual(elements.winnerRematchStatus.textContent, '');
     assert.strictEqual(elements.winnerDeclineButton.hidden, true);
 });

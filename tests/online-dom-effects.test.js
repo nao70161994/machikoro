@@ -339,7 +339,7 @@ runTest('待機席の本文とtitleを同期し、最後の期限到達または
 });
 
 runTest('投票が終了したら辞退操作を閉じ、フォーカスを再戦ボタンへ戻す', () => {
-    const decline = { hidden: true };
+    const decline = { hidden: true, dataset: {} };
     const doc = {
         activeElement: decline,
         getElementById(id) { return this[id]; },
@@ -349,10 +349,12 @@ runTest('投票が終了したら辞退操作を閉じ、フォーカスを再�
     };
     const runtime = OnlineDomEffects.createRuntime({ getDocument: () => doc });
     assert.strictEqual(runtime.canDeclineRematch(), false);
-    runtime.setRematchStatusText('1/2', true);
+    runtime.setRematchStatusText('1/2', true, 'proposal');
     runtime.setRematchStatusText('送信中');
     assert.strictEqual(runtime.canDeclineRematch(), true);
+    assert.strictEqual(runtime.rematchProposalId(), 'proposal');
     runtime.setRematchStatusText('終了', false);
+    assert.strictEqual(runtime.rematchProposalId(), null);
     assert.strictEqual(runtime.canDeclineRematch(), false);
     assert.strictEqual(doc.activeElement, doc.winnerRematchButton);
 });

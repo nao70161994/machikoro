@@ -1,5 +1,7 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
+
 const ONLINE_REMATCH_EVENTS = Object.freeze({
     REQUEST: 'requestOnlineRematch',
     STATUS: 'onlineRematchStatus',
@@ -42,9 +44,11 @@ function createOnlineRematchRuntime(dependencies = {}) {
         return true;
     }
 
-    function begin(roomId, room) {
-        const session = { votes: new Set(), createdAt: now(), timer: null };
-        session.timer = setTimeoutFn(() => clear(roomId, 'timeout'), ONLINE_REMATCH_TIMEOUT_MS);
+    function begin(roomId) {
+        const session = { proposalId: randomUUID(), votes: new Set(), createdAt: now(), timer: null };
+        session.timer = setTimeoutFn(() => {
+            if (sessions.get(roomId) === session) clear(roomId, 'timeout');
+        }, ONLINE_REMATCH_TIMEOUT_MS);
         if (session.timer && typeof session.timer.unref === 'function') session.timer.unref();
         sessions.set(roomId, session);
         return session;
@@ -171,6 +175,10 @@ function createOnlineRematchRuntime(dependencies = {}) {
         return true;
     }
 
+    function votingStatus(session, required) {
+        return { state: 'voting', proposalId: session.proposalId, votes: session.votes.size, required };
+    }
+
     function request(socket, payload) {
         if (!dependencies.requirePlainSocketPayload(socket, payload)) return false;
         const roomId = socket.roomId;
@@ -180,11 +188,7 @@ function createOnlineRematchRuntime(dependencies = {}) {
             dependencies.emitAppError(socket, 'REMATCH_UNAVAILABLE');
             return false;
         }
-        if (payload.approved === false) {
-            clear(roomId, 'rejected');
-            return true;
-        }
-        if (payload.approved !== true) {
+        if (typeof payload.approved !== 'boolean') {
             dependencies.emitAppError(socket, 'REMATCH_INVALID_VOTE');
             return false;
         }
@@ -193,11 +197,26 @@ function createOnlineRematchRuntime(dependencies = {}) {
             dependencies.emitAppError(socket, 'REMATCH_PLAYERS_MISSING');
             return false;
         }
-        const session = sessions.get(roomId) || begin(roomId, room);
+        const active = sessions.get(roomId);
+        // A proposal and its replacement share the same room and game generation.
+        // A late reply must neither create a proposal nor vote on its replacement.
+        if (active && payload.proposalId === undefined) {
+            // Older clients can only display the existing invalid-vote error.
+            dependencies.emitAppError(socket, 'REMATCH_INVALID_VOTE');
+            return false;
+        }
+        if (active && payload.proposalId !== active.proposalId) {
+            socket.emit(ONLINE_REMATCH_EVENTS.STATUS, votingStatus(active, humans.length));
+            return false;
+        }
+        if (!active && (payload.proposalId != null || !payload.approved)) {
+            dependencies.emitAppError(socket, 'REMATCH_INVALID_VOTE');
+            return false;
+        }
+        if (!payload.approved) return clear(roomId, 'rejected');
+        const session = active || begin(roomId);
         session.votes.add(socket.playerIndex);
-        dependencies.io.to(roomId).emit(ONLINE_REMATCH_EVENTS.STATUS, {
-            state: 'voting', votes: session.votes.size, required: humans.length,
-        });
+        dependencies.io.to(roomId).emit(ONLINE_REMATCH_EVENTS.STATUS, votingStatus(session, humans.length));
         if (session.votes.size === humans.length) return start(roomId, room, session);
         return true;
     }
