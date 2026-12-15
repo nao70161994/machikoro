@@ -128,7 +128,7 @@ const CPUStateEvaluationRuntime = Object.freeze({
             landmarkNames: LANDMARK_NAMES,
             capValue: value => cpu._strongSoftCapValue(value),
             calcCardIncome: GameManager.calcCardIncome,
-            estimateTvValue: (runtime, player) => cpu._estimateTvValue(runtime, player),
+            estimateTvValue: (runtime, player, debit) => cpu._estimateTvValue(runtime, player, debit),
             estimatePublisherValue: (runtime, player) => cpu._estimatePublisherValue(runtime, player),
             estimateTaxOfficeValue: (runtime, player) => cpu._estimateTaxOfficeValue(runtime, player),
             estimateBusinessValue: (runtime, player) => cpu._estimateBusinessValue(runtime, player),
@@ -145,6 +145,7 @@ const CPUStateEvaluationRuntime = Object.freeze({
         let selfPositiveIncome = 0;
         let selfOtherValue = 0;
         let opponentValue = 0;
+        let redClaims = 0;
         const current = game.currentPlayer();
         for (const player of game.players) {
             for (const card of player.cards) {
@@ -155,12 +156,16 @@ const CPUStateEvaluationRuntime = Object.freeze({
                     const incomeValue = Math.max(0, cpu._cardSelfIncomeValue(card, game, player, current, dice));
                     selfPositiveIncome += incomeValue;
                     selfOtherValue += value - incomeValue;
+                } else if (card.color === "red") {
+                    redClaims += Math.max(0, value);
                 } else {
                     opponentValue += value * (card.color === "blue" ? 0.7 : 1);
                 }
             }
         }
-        return cpu._expertV2CappedPositiveIncome(game, current, selfPositiveIncome) + selfOtherValue - opponentValue;
+        // All red facilities draw from the same balance before blue/green income.
+        const payment = Math.min(current.coins, redClaims);
+        return cpu._expertV2CappedPositiveIncome(game, current, selfPositiveIncome) + selfOtherValue - opponentValue - payment;
     },
 
     _estimateOpponentRedRisk(cpu, game, dice) {
@@ -176,7 +181,7 @@ const CPUStateEvaluationRuntime = Object.freeze({
                 risk += Math.max(0, cpu._cardActivationValue(card, game, player, current, dice));
             }
         }
-        return risk;
+        return Math.min(current.coins, risk);
     },
 
     _estimateRiskAdjustedRollScore(cpu, game, dice) {

@@ -384,6 +384,16 @@ const CPUEvaluation = Object.freeze({
         return CPUEvaluation.diceFrequencyForRoller(card.diceNums, player, stationName);
     },
 
+    stadiumIncome(opponents, amount) {
+        return opponents.reduce((total, player) => total + Math.min(player.coins, amount), 0);
+    },
+
+    // TV is a pending choice, after immediate stadium collections in either card order.
+    stadiumDebitBeforeTv(owner, effects) {
+        const stadium = owner.cards.find(card => card.effect === effects.STADIUM && !owner.isDormant(card));
+        return stadium ? stadium.income : 0;
+    },
+
     cardPurchaseValue(card, game, player, profile, options) {
         const effects = options.effects;
         const opponents = game.players.filter(candidate => candidate !== player);
@@ -488,10 +498,13 @@ const CPUEvaluation = Object.freeze({
         case effects.WINERY:
         case effects.FEWLANDMARK:
             return capped(options.calcCardIncome(card, owner, game));
-        case effects.STADIUM:
-            return capped(opponents.length * card.income + (opponents.length > 0 ? card.income : 0));
+        case effects.STADIUM: {
+            const income = CPUEvaluation.stadiumIncome(opponents, card.income);
+            // Keep the disruption bonus within one collectible payment.
+            return capped(income + Math.min(income, card.income));
+        }
         case effects.TV:
-            return capped(options.estimateTvValue(game, owner));
+            return capped(options.estimateTvValue(game, owner, CPUEvaluation.stadiumDebitBeforeTv(owner, effects)));
         case effects.PUBLISHER:
             return capped(options.estimatePublisherValue(game, owner));
         case effects.TAXOFFICE:
@@ -548,9 +561,11 @@ const CPUEvaluation = Object.freeze({
         case effects.FEWLANDMARK:
             return calcCardIncome(card, owner, game);
         case effects.STADIUM:
-            return opponents.length * card.income;
-        case effects.TV:
-            return opponents.reduce((best, target) => Math.max(best, Math.min(5, target.coins)), 0);
+            return CPUEvaluation.stadiumIncome(opponents, card.income);
+        case effects.TV: {
+            const debit = CPUEvaluation.stadiumDebitBeforeTv(owner, effects);
+            return opponents.reduce((best, target) => Math.max(best, Math.min(5, target.coins - debit)), 0);
+        }
         case effects.PUBLISHER:
             return opponents.reduce((total, target) => {
                 if (!target || target.coins <= 0) return total;
