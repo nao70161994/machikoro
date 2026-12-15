@@ -113,7 +113,7 @@ const UiIncomePreview = (() => {
                 const describe = d.conditionalPayments?.[item.effect];
                 if (typeof describe !== 'function') return false;
                 if (!conditional.has(item.name)) {
-                    combos.push({ name: item.name, condition: describe(item) });
+                    combos.push({ name: item.name, condition: describe(clone.constructor.calcCardIncome(item, after, clone)) });
                     conditional.add(item.name);
                 }
                 return true;

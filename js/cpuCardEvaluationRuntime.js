@@ -624,7 +624,7 @@ const CPUCardEvaluationRuntime = Object.freeze({
     },
 
     _estimateConditionalRedValue(cpu, card, game, player) {
-        return CPUEvaluation.conditionalRedValue(card, game, player, CARD_EFFECTS);
+        return CPUEvaluation.conditionalRedValue(card, game, player, CARD_EFFECTS, GameManager.calcCardIncome);
     },
 
     _estimateRenovationValue(cpu, game, player, copyOrdinal = 1) {

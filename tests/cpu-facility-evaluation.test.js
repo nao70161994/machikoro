@@ -278,6 +278,11 @@ runTest('条件付き赤評価: 高級フレンチは相手が条件達成で上
     target.coins = 2;
     assert.strictEqual(cpu._estimateConditionalRedValue(french, game, current), 5);
     assert.strictEqual(cpu._cardActivationValue(french, game, current, target, 5), 2);
+    current.landmarks[LANDMARK_NAMES.SHOPPING_MALL] = true;
+    assert.strictEqual(cpu._estimateConditionalRedValue(french, game, current), 6);
+    assert.strictEqual(cpu._cardActivationValue(french, game, current, target, 5), 2);
+    target.coins = 10;
+    assert.strictEqual(cpu._cardActivationValue(french, game, current, target, 5), 6);
 });
 
 runTest('条件付き赤評価: 会員制BARは相手が条件達成で上がる', () => {

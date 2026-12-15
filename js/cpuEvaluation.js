@@ -412,7 +412,7 @@ const CPUEvaluation = Object.freeze({
             return (player.landmarks[options.landmarkNames.HARBOR] ? card.income : card.income * 0.4) *
                 profile.blueFactor;
         case effects.HARBOR_RED:
-            return (player.landmarks[options.landmarkNames.HARBOR] ? card.income : 0) * profile.redFactor;
+            return (player.landmarks[options.landmarkNames.HARBOR] ? options.calcCardIncome(card, player, game) : 0) * profile.redFactor;
         case effects.TUNA:
             return (player.landmarks[options.landmarkNames.HARBOR] ? 7 : 0) * profile.blueFactor;
         case effects.FRENCHR:
@@ -464,10 +464,10 @@ const CPUEvaluation = Object.freeze({
 
         if (card.color === 'red') {
             if (isCurrentTurn) return 0;
-            if (card.effect === effects.HARBOR_RED) return capped(owner.landmarks[landmarkNames.HARBOR] ? card.income : 0);
+            if (card.effect === effects.HARBOR_RED) return capped(owner.landmarks[landmarkNames.HARBOR] ? options.calcCardIncome(card, owner, game) : 0);
             if (card.effect === effects.FRENCHR) {
                 return capped(roller.landmarks && roller.builtLandmarkCount() >= 2
-                    ? Math.min(card.income, roller.coins) : 0);
+                    ? Math.min(options.calcCardIncome(card, owner, game), roller.coins) : 0);
             }
             if (card.effect === effects.MEMBERBAR) {
                 return capped(roller.landmarks && roller.builtLandmarkCount() >= 3 ? roller.coins : 0);
@@ -643,13 +643,13 @@ const CPUEvaluation = Object.freeze({
         return value;
     },
 
-    conditionalRedValue(card, game, player, effects) {
+    conditionalRedValue(card, game, player, effects, calcCardIncome) {
         if (!card || !game || !player) return 0;
         let total = 0;
         for (const target of game.players) {
             if (!target || target === player) continue;
             if (card.effect === effects.FRENCHR) {
-                if (target.builtLandmarkCount() >= 2) total += card.income;
+                if (target.builtLandmarkCount() >= 2) total += calcCardIncome(card, player, game);
                 continue;
             }
             if (card.effect === effects.MEMBERBAR) {

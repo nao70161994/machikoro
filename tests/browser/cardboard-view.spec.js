@@ -2575,7 +2575,9 @@ test('出目予測と市場詳細の建設試算は確定状態を変えず、�
     await expect(board).toHaveAttribute('data-town-stage', 'village');
     const before = await state(page);
     const market = page.locator('#cardboardMarketDialog');
-    if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
+    // The portrait roll schedules the market after the receipt was closed.
+    // Clicking the trigger can race the dialog opening over that trigger.
+    await expect(market).toBeVisible();
     await market.locator('.compact-market-detail[data-card-name="牧場"]').click();
     const preview = page.locator('#cardDetailBody .build-forecast');
     await expect(preview).toBeVisible();
@@ -2602,7 +2604,9 @@ test('港がない寿司屋はモールで増収せず港の建設試算で発�
         render();
     });
     const market = page.locator('#cardboardMarketDialog');
-    if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
+    // The expanded receipt suppresses automatic opening.
+    await expect(market).toBeHidden();
+    await page.locator('#cardboardPurchaseMarket').click();
     await page.locator('#cardboardMarketLandmarksTab').click();
     const preview = page.locator('#cardDetailBody .build-forecast');
     await market.locator('.compact-market-detail[data-landmark-name="ショッピングモール"]').click();
@@ -2678,7 +2682,9 @@ test('大きめの文字でも予測・目標・購入詳細を320pxで読める
         render();
     });
     const market = page.locator('#cardboardMarketDialog');
-    if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
+    // Entering BUILD without a roll does not schedule the market.
+    await expect(market).toBeHidden();
+    await page.locator('#cardboardPurchaseMarket').click();
     await market.locator('.compact-market-detail[data-card-name="牧場"]').click();
     const detail = page.locator('#cardDetailBody .build-forecast');
     await expect(detail).toBeVisible();

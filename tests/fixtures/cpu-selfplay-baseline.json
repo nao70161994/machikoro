@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "04d2ffea8ed7446e246ae7b8ce351b10c26347ae",
+  "sourceCommit": "3b9ba5b89d4bce045ebe91943828df2c56bed137",
   "maxSteps": 1800,
   "difficulties": [
     "weak",
@@ -40,16 +40,16 @@
       "difficulty": "weak",
       "playerCount": 4,
       "seed": 1740,
-      "winner": 2,
-      "turns": 110,
+      "winner": 1,
+      "turns": 109,
       "exhausted": false
     },
     {
       "difficulty": "weak",
       "playerCount": 5,
       "seed": 1750,
-      "winner": 3,
-      "turns": 133,
+      "winner": 2,
+      "turns": 167,
       "exhausted": false
     },
     {
@@ -80,8 +80,8 @@
       "difficulty": "weak",
       "playerCount": 9,
       "seed": 1790,
-      "winner": 2,
-      "turns": 209,
+      "winner": 1,
+      "turns": 172,
       "exhausted": false
     },
     {
@@ -89,7 +89,7 @@
       "playerCount": 10,
       "seed": 1800,
       "winner": 8,
-      "turns": 168,
+      "turns": 158,
       "exhausted": false
     },
     {
@@ -112,16 +112,16 @@
       "difficulty": "normal",
       "playerCount": 4,
       "seed": 1741,
-      "winner": 1,
-      "turns": 105,
+      "winner": 0,
+      "turns": 92,
       "exhausted": false
     },
     {
       "difficulty": "normal",
       "playerCount": 5,
       "seed": 1751,
-      "winner": 2,
-      "turns": 102,
+      "winner": 1,
+      "turns": 101,
       "exhausted": false
     },
     {
@@ -129,23 +129,23 @@
       "playerCount": 6,
       "seed": 1761,
       "winner": 1,
-      "turns": 163,
+      "turns": 145,
       "exhausted": false
     },
     {
       "difficulty": "normal",
       "playerCount": 7,
       "seed": 1771,
-      "winner": 2,
-      "turns": 135,
+      "winner": 5,
+      "turns": 124,
       "exhausted": false
     },
     {
       "difficulty": "normal",
       "playerCount": 8,
       "seed": 1781,
-      "winner": 5,
-      "turns": 133,
+      "winner": 1,
+      "turns": 105,
       "exhausted": false
     },
     {
@@ -169,7 +169,7 @@
       "playerCount": 2,
       "seed": 1722,
       "winner": 1,
-      "turns": 77,
+      "turns": 67,
       "exhausted": false
     },
     {
@@ -177,15 +177,15 @@
       "playerCount": 3,
       "seed": 1732,
       "winner": 1,
-      "turns": 97,
+      "turns": 103,
       "exhausted": false
     },
     {
       "difficulty": "strong",
       "playerCount": 4,
       "seed": 1742,
-      "winner": 0,
-      "turns": 72,
+      "winner": 2,
+      "turns": 82,
       "exhausted": false
     },
     {
@@ -201,7 +201,7 @@
       "playerCount": 6,
       "seed": 1762,
       "winner": 1,
-      "turns": 115,
+      "turns": 109,
       "exhausted": false
     },
     {
@@ -225,15 +225,15 @@
       "playerCount": 9,
       "seed": 1792,
       "winner": 2,
-      "turns": 191,
+      "turns": 164,
       "exhausted": false
     },
     {
       "difficulty": "strong",
       "playerCount": 10,
       "seed": 1802,
-      "winner": 2,
-      "turns": 162,
+      "winner": 4,
+      "turns": 164,
       "exhausted": false
     },
     {
@@ -256,56 +256,56 @@
       "difficulty": "expert",
       "playerCount": 4,
       "seed": 1743,
-      "winner": 1,
-      "turns": 121,
+      "winner": 2,
+      "turns": 114,
       "exhausted": false
     },
     {
       "difficulty": "expert",
       "playerCount": 5,
       "seed": 1753,
-      "winner": 4,
-      "turns": 129,
+      "winner": 3,
+      "turns": 143,
       "exhausted": false
     },
     {
       "difficulty": "expert",
       "playerCount": 6,
       "seed": 1763,
-      "winner": 0,
-      "turns": 174,
+      "winner": 1,
+      "turns": 169,
       "exhausted": false
     },
     {
       "difficulty": "expert",
       "playerCount": 7,
       "seed": 1773,
-      "winner": 4,
-      "turns": 214,
+      "winner": 1,
+      "turns": 155,
       "exhausted": false
     },
     {
       "difficulty": "expert",
       "playerCount": 8,
       "seed": 1783,
-      "winner": 2,
-      "turns": 186,
+      "winner": 0,
+      "turns": 192,
       "exhausted": false
     },
     {
       "difficulty": "expert",
       "playerCount": 9,
       "seed": 1793,
-      "winner": 3,
-      "turns": 201,
+      "winner": 6,
+      "turns": 249,
       "exhausted": false
     },
     {
       "difficulty": "expert",
       "playerCount": 10,
       "seed": 1803,
-      "winner": 0,
-      "turns": 200,
+      "winner": 9,
+      "turns": 199,
       "exhausted": false
     }
   ]

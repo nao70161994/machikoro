@@ -304,3 +304,43 @@ runTest('貸金業の支払いはactivation policy計画を同じcoin/log結果�
     assert.strictEqual(game.log[game.log.length - 1].type, LOG_TYPES.LOSE);
     assert.strictEqual(game.log[game.log.length - 1].message, '💳 貸金業×2：3コイン支払い');
 });
+
+runTest('高級フレンチも所有者のモールを1枚ずつ反映し支払側の残高で止める', () => {
+    const game = new GameManager(2);
+    const [payer, owner] = game.players;
+    owner.cards = [createCardByName('高級フレンチ'), createCardByName('高級フレンチ')];
+    owner.landmarks['ショッピングモール'] = true;
+    payer.landmarks['駅'] = true;
+    payer.coins = 20;
+    owner.coins = 0;
+    game._processRed(payer, 0, 5);
+    assert.strictEqual(owner.coins, 0);
+    payer.landmarks['港'] = true;
+    game._processRed(payer, 0, 5);
+    assert.strictEqual(owner.coins, 12);
+    assert.strictEqual(payer.coins, 8);
+    game._processRed(payer, 0, 5);
+    assert.strictEqual(owner.coins, 20);
+    assert.strictEqual(payer.coins, 0);
+});
+
+runTest('マグロ漁船は別ダイスの指定がない場合も発動する全席・全枚で1組を共有する', () => {
+    const rt = loadGameRuntime();
+    const game = new rt.GameManager(3);
+    let rolls = 0;
+    rt.Math.random = () => ++rolls <= 2 ? 0.25 : 0.8;
+    for (const [index, player] of game.players.entries()) {
+        player.cards = [rt.createCardByName('マグロ漁船')];
+        player.coins = 0;
+        player.landmarks['港'] = index !== 0;
+    }
+    game.players[1].addCard(rt.createCardByName('マグロ漁船'));
+    game._processBlue(10, null);
+    assert.strictEqual(rolls, 0);
+    game._processBlue(12, null);
+    assert.deepStrictEqual(Array.from(game.players, player => player.coins), [0, 8, 4]);
+    assert.strictEqual(rolls, 2);
+    game._processBlue(12, [3, 4]);
+    assert.deepStrictEqual(Array.from(game.players, player => player.coins), [0, 22, 11]);
+    assert.strictEqual(rolls, 2);
+});
