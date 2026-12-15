@@ -1576,7 +1576,7 @@ const CardBoardField = (() => {
         });
     }
 
-    function updateCurrentResult(events, game, selfIndex, pendingIncome) {
+    function updateCurrentResult(events, game, selfIndex, pendingIncome, moment) {
         const result = node('cardboardCurrentResult');
         if (!result) return;
         const construction = events.important?.find(event => ['build', 'landmark'].includes(event.kind));
@@ -1614,6 +1614,7 @@ const CardBoardField = (() => {
         }
         if (constructionName) parts.push(`${UiPlayerDisplay.seatDisplayName(game.players, construction.actorIndex) || 'プレイヤー'}が${constructionName}${construction.kind === 'landmark' ? 'を完成' : 'を建設'}`);
         if (events.incomplete) parts.push('一部の収支は内訳で確認');
+        if (moment) parts.push(`${UiPlayerDisplay.seatDisplayName(game.players, game.currentPlayerIndex)}・${moment}`);
         result.textContent = parts.join(' · ');
         result.hidden = !events.dice && !constructionName;
         result.dataset.kind = constructionName ? 'build' : events.dice ? 'roll' : 'idle';
@@ -1631,6 +1632,7 @@ const CardBoardField = (() => {
         details.dataset.hasResult = String(hasResult);
         details.dataset.largeIncome = String(net >= 5);
         summary.dataset.net = result.dataset.net;
+        summary.dataset.moment = moment;
         summary.dataset.largeIncome = String(net >= 5);
         if (!hasResult) {
             details.dataset.activationPreview = 'false';
@@ -1656,7 +1658,9 @@ const CardBoardField = (() => {
             cards: CARDS, escapeHtml: facts.escapeHtml, renderFacilityArt: UiBuildMenu.renderFacilityArt, limit: 8,
         });
         details.dataset.activationPreview = String(Boolean(preview));
-        heading.textContent = preview ? `${headingText} · 施設${count}回` : headingText;
+        const caption = `${headingText} 施設${count}回・${moment}`;
+        heading.textContent = preview && moment && caption.length <= 14
+            ? caption : preview ? `${headingText} · 施設${count}回` : headingText;
         if (preview) replaceHtml(detail, `<span class="cardboard-result-overview">${facts.escapeHtml(detailText)}</span>${preview}`);
         else detail.textContent = detailText;
         summary.setAttribute('aria-label', `${result.textContent}。出目と収支を確認`);
@@ -1744,7 +1748,8 @@ const CardBoardField = (() => {
         const newRoll = feedback?.refresh(facts) === true;
         const events = turnEventsFor(game, facts.display);
         const pendingIncome = UiTurnReceipt.pendingIncomeLabel(game.phase, GAME_PHASES);
-        updateCurrentResult(events, game, selfIndex, pendingIncome);
+        const moment = UiTurnReceipt.momentLabel(events, game, GAME_PHASES.BUILD, Player.landmarkCost);
+        updateCurrentResult(events, game, selfIndex, pendingIncome, moment);
         replayResult = { events, game, session, turn: game.turnCount, actor: currentIndex };
         const freshResultLogs = feedback?.takeResultLogs() || [];
         const freshEvents = freshResultLogs.length ? UiTurnEvents.project(freshResultLogs, {
@@ -1908,7 +1913,7 @@ const CardBoardField = (() => {
         // construction event on redraw, Undo, restore, or theme changes.
         const replayHtml = events.dice && events.activations?.some(event => event.facility)
             ? '<button type="button" data-cardboard-replay-result>発動を順に確認</button>' : '';
-        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true, pendingIncome, selfIndex }));
+        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true, pendingIncome, selfIndex, moment }));
         const nextDisclosure = receipt.querySelector('details');
         if (nextDisclosure) nextDisclosure.open = Boolean(open && receiptSession === session && previousDice === dice);
         receipt.scrollTop = freshResultLogs.length || previousDice !== dice ? 0 : previousReceiptScroll;
