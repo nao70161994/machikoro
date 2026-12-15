@@ -29,6 +29,26 @@ function createBuildSelectionCpu(cpu, collector) {
     return selectionCpu;
 }
 
+function lowDiceCandidate(entry) {
+    return Math.max(...entry.card.diceNums) <= 6;
+}
+
+// Do not let a low roll number override a missing income prerequisite.
+// Keep the ranked fallback for markets where only future combos are viable.
+function crowdEconomyCandidates(cpu, sorted, game, current) {
+    const economy = sorted.filter(({ card }) => card.color === "blue" || card.color === "green");
+    if (!game.players.some(player => player !== current && !player.landmarks[LANDMARK_NAMES.STATION])) return economy;
+    const firstLow = economy.find(lowDiceCandidate);
+    if (!firstLow || cpu.evalCard(firstLow.card, game, current) > 0) return economy;
+
+    // Do not replace a stalled combo with a speculative harbor purchase.
+    const productive = economy.filter(({ card }) =>
+        cpu._cardDiceFreq(card, game, current) > 0 &&
+        card.diceNums.some(dice => cpu._cardActivationValue(card, game, current, current, dice) > 0)
+    );
+    return productive.length ? productive : economy;
+}
+
 const CPUBuildStrategy = Object.freeze({
     /**
      * Selects a detached canonical action and leaves application to the caller.
@@ -170,12 +190,10 @@ const CPUBuildStrategy = Object.freeze({
                 const oneDieOpponents = game.players.filter(p =>
                     p !== current && !p.landmarks[LANDMARK_NAMES.STATION]
                 ).length;
-                const lowDiceEconomy = sorted.find(entry =>
-                    (entry.card.color === "blue" || entry.card.color === "green") &&
-                    Math.max(...entry.card.diceNums) <= 6
-                );
+                const economy = crowdEconomyCandidates(cpu, sorted, game, current);
+                const lowDiceEconomy = economy.find(lowDiceCandidate);
                 const premiumPurple = sorted.find(entry => cpu._strongCrowdPremiumPurple(entry.card));
-                const bestEconomy = cpu._bestCrowdEconomyCard(sorted, game, current);
+                const bestEconomy = cpu._bestCrowdEconomyCard(economy, game, current);
                 const best = (
                     oneDieOpponents >= 2 &&
                     current.builtLandmarkCount() < 4 &&
@@ -324,15 +342,13 @@ const CPUBuildStrategy = Object.freeze({
         const oneDieOpponents = game.players.filter(p =>
             p !== current && !p.landmarks[LANDMARK_NAMES.STATION]
         ).length;
-        const lowDiceEconomy = candidatePool.find(entry =>
-            (entry.card.color === "blue" || entry.card.color === "green") &&
-            Math.max(...entry.card.diceNums) <= 6
-        );
+        const economy = crowdEconomyCandidates(cpu, candidatePool, game, current);
+        const lowDiceEconomy = economy.find(lowDiceCandidate);
         const candidate = (
             oneDieOpponents >= 2 &&
             builtCount < 4 &&
             lowDiceEconomy
-        ) || cpu._bestCrowdEconomyCard(candidatePool, game, current) || candidatePool[0] || sorted[0];
+        ) || cpu._bestCrowdEconomyCard(economy, game, current) || candidatePool[0] || sorted[0];
 
         if (!candidate) return false;
         if (builtCount >= 2 && cpu._shouldHoldForLandmark(current, game, candidate.score, 1)) return true;
@@ -370,7 +386,8 @@ const CPUBuildStrategy = Object.freeze({
         const sorted = cpu._sortAffordableForDifficulty(affordable, game, current, "strong");
         if (sorted.length === 0) return false;
 
-        const crowdEconomyCard = cpu._bestCrowdEconomyCard(sorted, game, current);
+        const economy = crowdEconomyCandidates(cpu, sorted, game, current);
+        const crowdEconomyCard = cpu._bestCrowdEconomyCard(economy, game, current);
         const stableIncome = cpu._estimateStableIncome(game, current);
         const candidate = crowdEconomyCard || sorted[0];
         if (cpu._shouldHoldForLandmark(current, game, candidate.score, 2)) return true;

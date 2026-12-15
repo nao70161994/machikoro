@@ -993,3 +993,34 @@ runTest('buildExpert: expert v2 simple は airport skip mode なら空港所持�
     assert.strictEqual(current.countCard('麦畑'), 0);
     assert.strictEqual(game.builtThisTurn, false);
 });
+
+runTest('多人数の強と実戦最強は収入条件と出目がそろう施設を優先し、勝利を逃さない', () => {
+    for (const count of [4, 5]) {
+        for (const difficulty of ['strong', 'expert']) {
+            for (const [mode, expected] of [
+                ['plain', 'ブドウ園'],
+                ['garden', 'フラワーショップ'],
+                ['mall', 'フラワーショップ'],
+                ['noStation', 'フラワーショップ'],
+                ['noHarbor', 'フラワーショップ'],
+                ['win', '港'],
+            ]) {
+                const game = new GameManager(count);
+                game.phase = runtime.GAME_PHASES.BUILD;
+                const player = game.currentPlayer();
+                player.coins = 3;
+                player.landmarks[LANDMARK_NAMES.STATION] = mode !== 'noStation';
+                if (mode === 'garden') player.cards.push(createCardByName('花畑'));
+                if (mode === 'mall') player.landmarks[LANDMARK_NAMES.SHOPPING_MALL] = true;
+                if (mode === 'win') game.enabledLandmarks = new Set([LANDMARK_NAMES.STATION, LANDMARK_NAMES.HARBOR]);
+                const cpu = new CPU(difficulty, runtime.resolveLiveCpuOptions(difficulty, { expertPurpose: 'live' }));
+                const alternative = mode === 'noHarbor' ? 'サンマ漁船' : 'ブドウ園';
+                const stock = { フラワーショップ: 1, [alternative]: 1 };
+                const choice = cpu.chooseBuildAction(game, stock);
+                assert.strictEqual(choice.data.cardName || choice.data.name, expected, [count, difficulty, mode].join('/'));
+                assert.strictEqual(player.coins, 3);
+                assert.deepStrictEqual(stock, { フラワーショップ: 1, [alternative]: 1 });
+            }
+        }
+    }
+});

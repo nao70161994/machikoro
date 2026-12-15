@@ -1060,3 +1060,22 @@ runTest('printDifficultyLadder は各対戦セットを text で出力する', (
 if (process.exitCode) {
     throw new Error('selfplayテストで失敗が発生しました');
 }
+
+runTest('同一局面の建設比較は乱数、手札、在庫を変えず購入可能な勝利を数える', () => {
+    const { comparePosition } = require('../scripts/review-cpu-play');
+    const runtime = loadRuntime({ includeRL: false });
+    const game = new runtime.GameManager(4);
+    game.phase = runtime.GAME_PHASES.BUILD;
+    game.enabledLandmarks = new Set(['駅']);
+    game.currentPlayer().coins = 4;
+    const stock = createShopStock(runtime.CARDS, 4, runtime);
+    const pair = createPlayers(runtime, ['strong', 'expert'], { cpuPurpose: 'live' });
+    const before = JSON.stringify([game, stock]);
+    const original = runtime.Math.random;
+    assert.deepStrictEqual(comparePosition(runtime, pair, game, stock, 5),
+        { choices: ['駅', '駅'], win: true, missed: false });
+    assert.strictEqual(runtime.Math.random, original);
+    assert.strictEqual(JSON.stringify([game, stock]), before);
+    assert.throws(() => comparePosition(runtime, [{ chooseBuildAction() { throw new Error('stop'); } }], game, stock, 6), /stop/);
+    assert.strictEqual(runtime.Math.random, original);
+});

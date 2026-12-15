@@ -47,7 +47,11 @@ function summarize(runtime, count, difficulty) {
         const difficulties = Array(count).fill('normal');
         difficulties[seat] = difficulty;
         const buildStats = difficulties.map(() => ({ total: 0, pass: 0, firstDecision: null, cards: {}, landmarks: {} }));
-        const pair = paired && createPlayers(runtime, ['strong', 'expert'], { cpuPurpose: 'live' });
+        const pair = paired && ['strong', 'expert'].map(level => {
+            const lineup = difficulties.slice();
+            lineup[seat] = level;
+            return createPlayers(runtime, lineup, { cpuPurpose: 'live' })[seat];
+        });
         function observeBuild(game, stock) {
             if (!pair || game.currentPlayerIndex !== seat) return;
             const index = buildStats[seat].total;

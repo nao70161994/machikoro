@@ -3049,6 +3049,8 @@ for (const difficulty of ['strong', 'expert']) {
             console.log('cpu-choice', JSON.stringify(result));
             expect(result.difficulty).toBe(difficulty);
             expect(result.stock).toBe(0);
+            expect(result.name).toBe('ブドウ園');
+            expect(result.income).toBe(3);
             await page.screenshot({ path: testInfo.outputPath(`cpu-choice-${difficulty}.png`), scale: 'css' });
         } finally {
             await page.close();
