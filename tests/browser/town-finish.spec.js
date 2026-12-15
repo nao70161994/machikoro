@@ -1,0 +1,59 @@
+const { test, expect } = require('@playwright/test');
+const { stubAds, selectDesignTheme } = require('./helpers/title');
+
+const sizes = [{ width: 320, height: 720 }, { width: 844, height: 390 }, { width: 1440, height: 900 }];
+for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
+    test(`完成前後の街と勝者の施設を縦横とPCで確認する ${theme}`, { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+        await stubAds(page);
+        await page.setViewportSize(sizes[0]);
+        await page.goto('/');
+        await selectDesignTheme(page, theme);
+        await page.locator('.setup-quick-play').click();
+        await expect(page.locator('#gameScreen')).toBeVisible();
+        await page.evaluate(() => {
+            const state = GameRuntimeState.runtime.snapshot();
+            cancelCpuSchedule('town-finish');
+            const game = state.game;
+            game.currentPlayerIndex = state.cpuPlayers.findIndex(cpu => !cpu);
+            const player = game.currentPlayer();
+            player.name = 'みなと';
+            player.coins = 30;
+            player.cards = ['麦畑', 'パン屋', '牧場', '森林', 'カフェ', 'チーズ工場', 'サンマ漁船', 'リンゴ園']
+                .map(name => createCardByName(name));
+            for (const name of getEnabledLandmarkSelection()) player.landmarks[name] = name !== '空港';
+            render();
+        });
+        async function capture(stage) {
+            for (const size of sizes) {
+                await page.setViewportSize(size);
+                await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+                if (stage === 'result') {
+                    await expect(page.locator('.winner-title')).toContainText('みなと');
+                    expect(await page.locator('.winner-screen').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+                }
+                await page.screenshot({ path: testInfo.outputPath(`${theme}-${stage}-${size.width}.png`), scale: 'css' });
+            }
+        }
+        await capture('town');
+        await page.evaluate(() => {
+            const player = GameRuntimeState.runtime.snapshot().game.currentPlayer();
+            player.landmarks['空港'] = true;
+            player.coins = 0;
+            render();
+        });
+        await expect(page.locator('.winner-screen')).toBeVisible();
+        await expect(page.locator('#confettiCanvas')).toBeHidden();
+        await capture('result');
+        if (theme === 'cardboard') {
+            await page.setViewportSize(sizes[1]);
+            const summary = page.locator('.winner-collection-details > summary');
+            await summary.click();
+            await expect(page.locator('.cardboard-winner-collection')).toBeVisible();
+            await page.screenshot({ path: testInfo.outputPath('collection-844.png'), scale: 'css' });
+            await summary.click();
+            await expect(page.locator('.cardboard-winner-collection')).toBeHidden();
+        }
+        await page.locator('#winnerRestartButton').click();
+        await expect(page.locator('#confirmOkBtn')).toBeVisible();
+    });
+}
