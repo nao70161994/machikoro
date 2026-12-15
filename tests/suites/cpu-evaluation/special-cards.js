@@ -98,7 +98,7 @@ runTest('CPU evaluation は特殊カードのpure価値計算を維持する', (
     assert.strictEqual(CPUEvaluation.itStartupValue(game, player), 4.5);
     assert.strictEqual(CPUEvaluation.itStartupValue(game, player, true), 6.75);
     assert.strictEqual(
-        CPUEvaluation.conditionalRedValue({ effect: effects.FRENCHR, income: 5 }, game, player, effects),
+        CPUEvaluation.conditionalRedValue({ effect: effects.FRENCHR, income: 5 }, game, player, effects, card => card.income),
         10
     );
     assert.strictEqual(CPUEvaluation.loanBurdenValue(3), -7.5);
@@ -275,7 +275,7 @@ runTest('CPU本体の特殊カード評価wrapperはpure evaluationへ同値委�
     );
     assert.strictEqual(
         cpu._estimateConditionalRedValue(french, game, player),
-        CPUEvaluation.conditionalRedValue(french, game, player, CARD_EFFECTS)
+        CPUEvaluation.conditionalRedValue(french, game, player, CARD_EFFECTS, GameManager.calcCardIncome)
     );
     assert.strictEqual(cpu._estimateLoanBurdenValue(player, 2), CPUEvaluation.loanBurdenValue(2));
 });

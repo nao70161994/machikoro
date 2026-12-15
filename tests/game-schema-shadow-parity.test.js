@@ -372,20 +372,20 @@ runTest('schema shadow parityは2〜10人・独立v0/v1でpure snapshot採用後
                     assert.strictEqual(game.players[0].coins, 20);
                     assert.strictEqual(game.players[1].coins, 10);
                 } else if (stepIndex === 1) {
-                    assert.strictEqual(game.players[0].coins, 15);
-                    assert.strictEqual(game.players[1].coins, 15);
+                    assert.strictEqual(game.players[0].coins, 14);
+                    assert.strictEqual(game.players[1].coins, 16);
                     assert.strictEqual(game.phase, runtime.GAME_PHASES.BUILD);
                 } else if (stepIndex === 2) {
                     assert.strictEqual(game.currentPlayerIndex, 1);
                     assert.strictEqual(game.phase, runtime.GAME_PHASES.ROLL);
                 } else if (stepIndex === 3) {
                     assert.strictEqual(game.phase, runtime.GAME_PHASES.SELECT_DICE);
-                    assert.strictEqual(game.players[0].coins, 15);
-                    assert.strictEqual(game.players[1].coins, 15);
+                    assert.strictEqual(game.players[0].coins, 14);
+                    assert.strictEqual(game.players[1].coins, 16);
                 } else if (stepIndex === 4) {
                     assert.strictEqual(game.lastDiceResult, 12);
-                    assert.strictEqual(game.players[0].coins, 15);
-                    assert.strictEqual(game.players[1].coins, 15);
+                    assert.strictEqual(game.players[0].coins, 14);
+                    assert.strictEqual(game.players[1].coins, 16);
                     assert.strictEqual(game.phase, runtime.GAME_PHASES.HARBOR_CHOICE);
                 } else {
                     assert.strictEqual(game.lastDiceResult, 12);

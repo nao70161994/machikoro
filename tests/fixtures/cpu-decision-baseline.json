@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "27c2185bf60aca600d0da861861e905c3da2d520",
+  "sourceCommit": "3b9ba5b89d4bce045ebe91943828df2c56bed137",
   "difficulties": [
     "weak",
     "normal",
@@ -1390,10 +1390,10 @@
             "expertCandidateScore": 0
           },
           {
-            "affordableScore": 13.740000000000002,
+            "affordableScore": 17.42,
             "cardName": "寿司屋",
-            "evalCard": 2.7600000000000002,
-            "expertCandidateScore": 11.040000000000001
+            "evalCard": 3.68,
+            "expertCandidateScore": 14.72
           },
           {
             "affordableScore": 2.85,
@@ -3528,10 +3528,10 @@
             "expertCandidateScore": 0
           },
           {
-            "affordableScore": 13.740000000000002,
+            "affordableScore": 17.42,
             "cardName": "寿司屋",
-            "evalCard": 2.7600000000000002,
-            "expertCandidateScore": 11.040000000000001
+            "evalCard": 3.68,
+            "expertCandidateScore": 14.72
           },
           {
             "affordableScore": 2.85,
@@ -4979,7 +4979,7 @@
           "strong": [
             {
               "name": "ショッピングモール",
-              "score": 41.01766666666667,
+              "score": 43.867666666666665,
               "type": "landmark"
             },
             {
@@ -5765,10 +5765,10 @@
             "expertCandidateScore": 0
           },
           {
-            "affordableScore": 15.44,
+            "affordableScore": 19.119999999999997,
             "cardName": "寿司屋",
-            "evalCard": 2.7600000000000002,
-            "expertCandidateScore": 11.040000000000001
+            "evalCard": 3.68,
+            "expertCandidateScore": 14.72
           },
           {
             "affordableScore": -3.4499999999999997,
@@ -8050,10 +8050,10 @@
             "expertCandidateScore": -6.3
           },
           {
-            "affordableScore": 13.740000000000002,
+            "affordableScore": 17.42,
             "cardName": "寿司屋",
-            "evalCard": 2.7600000000000002,
-            "expertCandidateScore": 9.64
+            "evalCard": 3.68,
+            "expertCandidateScore": 13.32
           },
           {
             "affordableScore": 2.85,
@@ -8181,8 +8181,8 @@
               "type": "card"
             },
             {
-              "cardName": "貸金業",
-              "score": 475.7993333333336,
+              "cardName": "寿司屋",
+              "score": 442.40866666666653,
               "type": "card"
             }
           ]
