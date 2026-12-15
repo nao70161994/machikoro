@@ -345,3 +345,14 @@ runTest('座席パネルの開閉とフォーカスは同一対局の手番更�
     assert.strictEqual(panel.open, false, '別対局の同じ番号の席を開かない');
     assert.strictEqual(context.document.activeElement, null);
 });
+
+runTest('勝者の街並みに有効な完成目標だけを描き、所有施設と目標を変更しない', () => {
+    const townMenu = require('../../../js/uiBuildMenu');
+    const player = { landmarks: { 駅: true, 港: true, 空港: false }, cards: [{ name: '麦畑', category: '農園' }] };
+    const before = JSON.stringify(player);
+    const html = townMenu.renderWinnerPanorama(player, new Set(['駅', '空港']));
+    assert.ok(html.includes('>駅<'));
+    assert.ok(!html.includes('>港<') && !html.includes('>空港<'));
+    assert.strictEqual(townMenu.renderWinnerPanorama(player, new Set(['空港'])), '');
+    assert.strictEqual(JSON.stringify(player), before);
+});
