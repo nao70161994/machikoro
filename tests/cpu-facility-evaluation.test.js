@@ -383,12 +383,55 @@ runTest('evalCard: CHEESEはcalcCardIncomeで牧場枚数×incomeを返す', () 
     assert.strictEqual(cpu.evalCard(cheese, game, player), 0);
 });
 
+runTest('出目評価: 複数席の赤は緑の収入前の残高を共有し、青収入は別に評価する', () => {
+    for (const difficulty of ['strong', 'expert']) {
+        const cpu = new CPU(difficulty, { expertRollRiskMode: 'red' });
+        const game = new GameManager(4);
+        const current = game.currentPlayer();
+        current.cards = [createCardByName('パン屋')];
+        for (const opponent of game.players.slice(1)) opponent.cards = [createCardByName('カフェ')];
+        game.players[1].cards.push(createCardByName('カフェ'));
+        game.lastDiceResult = 3;
+        for (const balance of [0, 1, 6]) {
+            current.coins = balance;
+            const score = cpu._estimateRollScoreCached(game, 3);
+            assert.strictEqual(cpu._estimateOpponentRedRisk(game, 3), Math.min(balance, 4));
+            game.processIncome();
+            assert.strictEqual(score, current.coins - balance);
+        }
+        current.coins = 0;
+        game.players[1].cards.push(createCardByName('コーン畑'));
+        assert.strictEqual(cpu._estimateRollScore(game, 3), 1 - 0.7);
+    }
+});
+
+runTest('出目評価: スタジアムは各席が払える額を収入と妨害に反映する', () => {
+    for (const difficulty of ['strong', 'expert']) {
+        for (const balances of [[0], [1], [0, 1, 7]]) {
+            const cpu = new CPU(difficulty);
+            const game = new GameManager(balances.length + 1);
+            const player = game.currentPlayer();
+            const stadium = createCardByName('スタジアム');
+            player.cards = [stadium];
+            balances.forEach((coins, i) => { game.players[i + 1].coins = coins; });
+            const before = player.coins;
+            const income = cpu._cardSelfIncomeValue(stadium, game, player, player, 6);
+            const score = cpu._estimateRollScore(game, 6);
+            game.lastDiceResult = 6;
+            game.processIncome();
+            assert.strictEqual(income, player.coins - before);
+            assert.strictEqual(score, income + Math.min(2, income));
+        }
+    }
+});
+
 runTest('estimateRollScore: 自分の正の収入部分だけ30でcapし、妨害価値は残す', () => {
     const cpu = new CPU("expert", { expertPurpose: 'live', expertPreset: 'v2simple', expertIncomeCapMode: 'hard30' });
     const game = new GameManager(4);
     const player = game.currentPlayer();
     const stadium = createCardByName('スタジアム');
     player.cards = new Array(10).fill(null).map(() => createCardByName('スタジアム'));
+    for (const opponent of game.players.slice(1)) opponent.coins = 20;
     player.dormantCards = [];
     const score = cpu._estimateRollScore(game, stadium.diceNums[0]);
     assert.strictEqual(score, 50);
