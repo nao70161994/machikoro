@@ -1154,6 +1154,9 @@ test('ランドマーク完成は新しい建設だけを短く祝う', { tag: '
     await expect(page.locator('#cardboardSeats [data-player-index="0"] [data-landmark-name="駅"] .cardboard-art')).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.landmarkCueObserved)).toBe(true);
     await expect.poll(() => page.evaluate(() => window.landmarkShine)).toBe('landmark-glint');
+    // The goal disclosure closes the result panel. Inspect its visible layout after reopening it.
+    const results = page.locator('#cardboardEventDetails');
+    if (!await results.evaluate(element => element.open)) await results.locator(':scope > summary').click();
     const receipt = page.locator('#cardboardDiceReceipt .cardboard-build-receipt[data-kind="landmark"]');
     await expect(receipt.locator('.cardboard-build-receipt-progress strong')).toHaveText('1/6');
     expect(await receipt.evaluate(element => element.getBoundingClientRect().height)).toBe(44);
