@@ -471,34 +471,15 @@ class MachikoroEnv:
                 elif cd.effect == MEMBERBAR:
                     would_activate = cur.built_lm_count() >= 3
                 count = self._activation_count(opp, name, would_activate)
-                if count == 0:
+                if not would_activate or count == 0:
                     continue
 
-                if cd.effect == HARBOR_RED:
-                    if not opp.landmarks[LM_HARBOR]:
-                        continue
-                    amount = cd.income
-                    if opp.landmarks[LM_MALL]:
-                        amount += 1
-                    steal = min(amount * count, cur.coins)
-                    cur.coins -= steal
-                    opp.coins += steal
-
-                elif cd.effect == FRENCHR:
-                    if cur.built_lm_count() < 2:
-                        continue
-                    steal = min(cd.income * count, cur.coins)
-                    cur.coins -= steal
-                    opp.coins += steal
-
-                elif cd.effect == MEMBERBAR:
-                    if cur.built_lm_count() < 3:
-                        continue
+                if cd.effect == MEMBERBAR:
                     steal = cur.coins
                     cur.coins = 0
                     opp.coins += steal
 
-                else:  # NORMAL
+                else:  # Fixed price per active restaurant, including conditional ones.
                     amount = cd.income
                     if opp.landmarks[LM_MALL] and cd.category in (RESTAURANT, SHOP):
                         amount += 1

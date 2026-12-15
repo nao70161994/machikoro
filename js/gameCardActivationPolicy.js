@@ -33,7 +33,7 @@ function redActivationPlan(facts = {}) {
             ? facts.currentLandmarkCount()
             : facts.currentLandmarkCount;
         if (landmarkCount < 2) return inactive(redActivationKinds.FRENCH);
-        return active(redActivationKinds.FRENCH, facts.income);
+        // Continue through the same shop bonus calculation as other restaurants.
     }
     if (facts.effect === facts.effects.MEMBERBAR) {
         const landmarkCount = typeof facts.currentLandmarkCount === 'function'
@@ -52,7 +52,8 @@ function redActivationPlan(facts = {}) {
             : facts.isRestaurantOrShop;
         if (eligible) requested += 1;
     }
-    return active(redActivationKinds.NORMAL, requested);
+    return active(facts.effect === facts.effects.FRENCHR
+        ? redActivationKinds.FRENCH : redActivationKinds.NORMAL, requested);
 }
 
 const blueIncomeKinds = Object.freeze({

@@ -39,8 +39,8 @@ const plazaIncomePreviewPanel = typeof UiIncomePreviewPanel !== 'undefined' ? Ui
         defaultLandmarks: () => Player.landmarkNames(), cards: CARDS,
         tunaEffect: CARD_EFFECTS.TUNA, harborName: LANDMARK_NAMES.HARBOR,
         conditionalPayments: {
-            [CARD_EFFECTS.FRENCHR]: card => getEffectText(card) + '（相手の残金が上限）',
-            [CARD_EFFECTS.MEMBERBAR]: card => getEffectText(card) + '（支払い時の残金）',
+            [CARD_EFFECTS.FRENCHR]: amount => CARD_EFFECT_DESCRIPTIONS[CARD_EFFECTS.FRENCHR](amount) + '（相手の残金が上限）',
+            [CARD_EFFECTS.MEMBERBAR]: amount => CARD_EFFECT_DESCRIPTIONS[CARD_EFFECTS.MEMBERBAR](amount) + '（支払い時の残金）',
         },
     }),
     stationName: LANDMARK_NAMES.STATION, harborName: LANDMARK_NAMES.HARBOR,

@@ -258,9 +258,22 @@ owner.cards["高級フレンチ"] = 1
 owner.dormant["高級フレンチ"] = 1
 dormant._proc_red(cur, 0, 5)
 blocked_french = owner.dormant["高級フレンチ"]
+cur.coins, owner.coins = 8, 0
+owner.dormant["高級フレンチ"] = 0
+owner.cards["寿司屋"] = 1
+dormant._proc_red(cur, 0, 5)
+dormant._proc_red(cur, 0, 1)
+assert (cur.coins, owner.coins) == (8, 0)
+owner.dormant["高級フレンチ"] = 1
 cur.landmarks["駅"] = cur.landmarks["港"] = True
 dormant._proc_red(cur, 0, 5)
 revived_french = owner.dormant["高級フレンチ"]
+owner.landmarks["ショッピングモール"] = True
+owner.coins, cur.coins = 0, 8
+dormant._proc_red(cur, 0, 5)
+assert (owner.coins, cur.coins) == (6, 2)
+dormant._proc_red(cur, 0, 5)
+assert (owner.coins, cur.coins) == (8, 0)
 
 from scripts.rl.game_env import ACT_BUY_LM_BASE, LANDMARK_ORDER, PHASE_BUILD
 for venture in (False, True):

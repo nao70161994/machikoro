@@ -322,7 +322,7 @@ const CARD_EFFECT_DESCRIPTIONS = Object.freeze({
     [CARD_EFFECTS.TAXOFFICE]:    (_i, compact = false)  => compact === true ? `10コイン以上の相手から半分` : `10コイン以上の全員から半分奪う`,
     [CARD_EFFECTS.HARBOR]:       (i) => `港あり：+${i}コイン`,
     [CARD_EFFECTS.HARBOR_RED]:   (i, compact = false) => compact === true ? `港あり：相手から${i}コイン` : `港あり：相手から${i}コイン奪う`,
-    [CARD_EFFECTS.TUNA]:         (_i, compact = false)  => compact === true ? `港あり：ダイス2個分` : `港あり：ダイス2個分コイン`,
+    [CARD_EFFECTS.TUNA]:         (_i, compact = false)  => compact === true ? `港あり：ダイス2個分` : `港あり：手番の人が別に振った2個の合計を各船で共用`,
     [CARD_EFFECTS.CORNFIELD]:    (_i, compact = false)  => compact === true ? `ランドマーク0〜1軒：+1` : `ランドマーク0-1軒なら+1コイン`,
     [CARD_EFFECTS.FEWLANDMARK]:  (i, compact = false) => compact === true ? `ランドマーク0〜1軒：+${i}` : `ランドマーク0-1軒なら+${i}コイン`,
     [CARD_EFFECTS.RENOVATION]:   (_i, compact = false)  => compact === true ? `ランドマーク1軒戻す→+8` : `ランドマーク1軒を戻して+8コイン`,
@@ -330,10 +330,10 @@ const CARD_EFFECT_DESCRIPTIONS = Object.freeze({
     [CARD_EFFECTS.WINERY]:       (_i, compact = false)  => compact === true ? `ブドウ園×6・自身休業` : `ブドウ園1軒につき+6コイン（自身休業）`,
     [CARD_EFFECTS.MOVER]:        (_i, compact = false)  => compact === true ? `大施設以外を譲渡→+4` : `大施設以外を相手に渡して+4コイン`,
     [CARD_EFFECTS.DRINKFACTORY]: (_i, compact = false)  => compact === true ? `全員のカップ施設×+1(銀行)` : `全員のカップマーク施設1軒につき+1コイン`,
-    [CARD_EFFECTS.FRENCHR]:      (_i, compact = false)  => compact === true ? `相手ランドマーク2軒〜：5徴収` : `相手ランドマーク2軒以上なら5コイン奪う`,
+    [CARD_EFFECTS.FRENCHR]:      (i, compact = false)   => compact === true ? `相手ランドマーク2軒〜：${i}徴収` : `相手ランドマーク2軒以上なら${i}コイン奪う`,
     [CARD_EFFECTS.MEMBERBAR]:    (_i, compact = false)  => compact === true ? `相手ランドマーク3軒〜：全額` : `相手ランドマーク3軒以上なら全コイン奪う`,
-    [CARD_EFFECTS.CLEANING]:     (_i, compact = false)  => compact === true ? `1種休業→銀行から休業数` : `施設1種を休業にして銀行から休業数コイン獲得`,
-    [CARD_EFFECTS.ITSTARTUP]:    (_i, compact = false)  => compact === true ? `手番末1積立／他全員から積立額` : `ターン終了時1コイン積立・全員から積立額奪う`,
+    [CARD_EFFECTS.CLEANING]:     (_i, compact = false)  => compact === true ? `1種休業→新規休業分を銀行から` : `大施設以外の1種を全員分休業にし、新たに休業した1枚につき銀行から1コイン`,
+    [CARD_EFFECTS.ITSTARTUP]:    (_i, compact = false)  => compact === true ? `手番末1積立／他全員から積立額` : `手番終了時に1コイン積立可・発動時に他の全員から積立額ずつ奪う`,
     [CARD_EFFECTS.PARK]:         ()  => `全員のコインを均等分配`,
 });
 

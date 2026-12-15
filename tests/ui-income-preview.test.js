@@ -187,7 +187,7 @@ runTest('駅の建設試算は2個振りの新規解禁を通常の平均収支�
     assert.ok(!game.players[9].landmarks[station]);
 });
 
-runTest('モール建設時の高級フレンチと会員制BARは架空の加算額を表示しない', () => {
+runTest('モール建設時も条件を表示し、高級フレンチだけに1枚ごとの加算を反映する', () => {
     const { game, runtime, helper, card } = fixture(2);
     game.phase = runtime.GAME_PHASES.BUILD;
     const owner = game.currentPlayer();
@@ -195,7 +195,9 @@ runTest('モール建設時の高級フレンチと会員制BARは架空の加�
     owner.cards = [card('高級フレンチ'), card('会員制BAR'), card('カフェ')];
     const { STATION, SHOPPING_MALL } = runtime.LANDMARK_NAMES;
     const { combos } = helper.compareBuild(game, SHOPPING_MALL, true, STATION);
-    assert.match(combos[0].condition, /2軒以上.*5コイン/);
+    const withoutMall = helper.compareBuild(game, '高級フレンチ', false, STATION);
+    assert.match(withoutMall.combos[0].condition, /2軒以上.*5コイン/);
+    assert.match(combos[0].condition, /2軒以上.*6コイン/);
     assert.match(combos[1].condition, /3軒以上.*全コイン/);
     assert.deepStrictEqual(combos[2], { name: 'カフェ', previous: 1, next: 2 });
     owner.landmarks[SHOPPING_MALL] = true;
