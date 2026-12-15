@@ -180,6 +180,8 @@ test('保存した4人戦の結果から同じ設定で再戦する', { tag: '@p
     await expect(page.locator('#winnerRematchButton')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('result-local.png'), scale: 'css' });
     await expect(page.locator('.winner-result-progress').filter({ hasText: /あと1棟.*コイン/ })).toHaveCount(3);
+    expect(await page.locator('.winner-stats').evaluate(list =>
+        list.scrollHeight <= list.clientHeight && list.scrollWidth <= list.clientWidth)).toBe(true);
     await page.locator('#winnerRematchButton').click();
     await page.locator('#confirmOkBtn').click();
     await expect(page.locator('.winner-screen')).toBeHidden();
