@@ -98,7 +98,11 @@ for (const count of [2, 4]) {
                 for (const viewport of [{ width: 320, height: 844 }, { width: 844, height: 390 }]) {
                     await watching.setViewportSize(viewport);
                     await cheer.click();
-                    await expect(watching.locator('#tableReactions [data-reaction="wow"]')).toBeInViewport();
+                    await watching.screenshot({ path: testInfo.outputPath(`reactions-${viewport.width}.png`), scale: 'css' });
+                    for (const kind of ['nice', 'wow', 'cheer']) {
+                        const choice = watching.locator(`#tableReactions [data-reaction="${kind}"]`);
+                        await expect(choice, `${viewport.width}px ${kind}`).toBeInViewport({ ratio: 0.95 });
+                    }
                     await watching.keyboard.press('Escape');
                     await expect(watching.locator('#cardboardMoreMenu > summary')).toBeFocused();
                 }

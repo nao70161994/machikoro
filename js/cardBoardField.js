@@ -1262,7 +1262,11 @@ const CardBoardField = (() => {
             moreMenu.open = true;
             reactions.open = true;
             // Holding Enter on the shortcut must not send the first reaction.
-            reactions.querySelector('summary')?.focus();
+            reactions.querySelector('summary')?.focus({ preventScroll: true });
+            const content = node('cardboardMoreMenuContent');
+            if (content) {
+                content.scrollTop += reactions.getBoundingClientRect().top - content.getBoundingClientRect().top - content.clientTop;
+            }
         });
         const closeMoreMenu = restoreFocus => {
             if (!moreMenu?.open) return;
