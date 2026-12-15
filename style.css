@@ -16013,6 +16013,12 @@ html[data-design="cardboard"] .cardboard-transfer[data-mode="parallel"]::after {
 
 /* Keep automatic money feedback outside the transformed card table's paint
    subtree. Its fixed bounds still match the current board, below dialogs. */
+/* Reading the guide takes priority over transient art. Keep the receipt and balances visible. */
+html[data-design="cardboard"] #cardboardBoard:has(#tutorialBox details[open]) #cardboardBuildNotice,
+html[data-design="cardboard"] body:has(#tutorialBox details[open]) > .cardboard-transfers-viewport .cardboard-transfer {
+    visibility: hidden;
+}
+
 html[data-design="cardboard"] .cardboard-transfers.cardboard-transfers-viewport {
     position: fixed;
     inset: auto;

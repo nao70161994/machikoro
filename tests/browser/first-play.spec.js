@@ -12,6 +12,28 @@ test('初回のCPU対戦で建設と相手の出目を追う', { tag: '@pr-brows
         await expect(guide.locator('.tutorial-body')).toBeVisible();
         await capture(stage);
         const text = await guide.locator('.tutorial-body').innerText();
+        // Exercise overlap even when a slow screenshot outlasts the real effects.
+        if (stage === 'built') {
+            const visibility = await page.evaluate(() => {
+                const board = document.getElementById('cardboardBoard');
+                const original = document.getElementById('cardboardBuildNotice');
+                const notice = original || document.createElement('div');
+                notice.id = 'cardboardBuildNotice';
+                if (!original) board.appendChild(notice);
+                const layer = document.createElement('div');
+                layer.className = 'cardboard-transfers cardboard-transfers-viewport';
+                const coin = document.createElement('span');
+                coin.className = 'cardboard-transfer';
+                layer.appendChild(coin);
+                document.body.appendChild(layer);
+                const result = [notice, coin].map(element => getComputedStyle(element).visibility);
+                layer.remove();
+                if (!original) notice.remove();
+                return result;
+            });
+            expect(visibility).toEqual(['hidden', 'hidden']);
+            await expect(page.locator('.cardboard-build-receipt-name')).toHaveText('牧場');
+        }
         expect(await guide.evaluate(box => {
             const rect = box.getBoundingClientRect();
             return rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight &&
