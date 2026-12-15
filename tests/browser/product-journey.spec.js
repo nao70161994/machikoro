@@ -15,6 +15,20 @@ function readMatch(page) {
     });
 }
 
+async function rollOne(page) {
+    // Fix only the next die. The initial wheat field supplies the fourth coin.
+    await page.evaluate(() => {
+        const random = crypto.getRandomValues.bind(crypto);
+        Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value(buffer) {
+            buffer[0] = 0;
+            Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value: random });
+            return buffer;
+        } });
+    });
+    await page.locator('#btnRoll').click();
+    await expect.poll(async () => (await readMatch(page)).phase).toBe('build');
+}
+
 test('初回の手渡し対戦を回転・建設前再開・再戦して2局終える', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
     const capture = name => page.screenshot({ path: testInfo.outputPath('journey-' + name + '.png'), scale: 'css' });
     await stubAds(page);
@@ -60,17 +74,7 @@ test('初回の手渡し対戦を回転・建設前再開・再戦して2局終�
         expect(start.board.playerCoins).toEqual([3, 3]);
         expect(start.board.playerCardNames).toEqual(initial.board.playerCardNames);
         expect(start.board.playerLandmarks.every(row => !row['駅'])).toBe(true);
-        // Fix only the next die. The initial wheat field supplies the fourth coin.
-        await page.evaluate(() => {
-            const random = crypto.getRandomValues.bind(crypto);
-            Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value(buffer) {
-                buffer[0] = 0;
-                Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value: random });
-                return buffer;
-            } });
-        });
-        await page.locator('#btnRoll').click();
-        await expect.poll(async () => (await readMatch(page)).phase).toBe('build');
+        await rollOne(page);
         if (round === 1) {
             const saved = await readMatch(page);
             expect(saved.board.playerCoins).toEqual([4, 4]);
@@ -79,6 +83,19 @@ test('初回の手渡し対戦を回転・建設前再開・再戦して2局終�
             await expect(page.locator('#gameScreen')).toBeVisible();
             expect(await readMatch(page)).toEqual(saved);
             await capture('resumed');
+        } else {
+            await page.locator('#btnSkip').click();
+            if (await page.locator('#confirmModal').isVisible()) await page.locator('#confirmOkBtn').click();
+            const handoff = page.locator('#hotseatHandoffButton');
+            await expect(handoff).toBeVisible();
+            const next = 1 - start.actor;
+            await expect(page.locator('#hotseatHandoffName')).toContainText(start.players[next].name);
+            await capture('handoff');
+            await handoff.click();
+            await expect(handoff).toBeHidden();
+            expect((await readMatch(page)).actor).toBe(next);
+            await rollOne(page);
+            expect((await readMatch(page)).board.playerCoins).toEqual([5, 5]);
         }
         const market = page.locator('#cardboardMarketDialog');
         if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
