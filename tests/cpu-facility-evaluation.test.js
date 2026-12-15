@@ -425,6 +425,31 @@ runTest('出目評価: スタジアムは各席が払える額を収入と妨害
     }
 });
 
+runTest('出目評価: テレビ局は所有順にかかわらずスタジアム徴収後の残高を使う', () => {
+    for (const difficulty of ['strong', 'expert']) {
+        const cpu = new CPU(difficulty);
+        for (const balance of [2, 3, 10]) {
+            const game = new GameManager(2);
+            const player = game.currentPlayer();
+            const target = game.players[1];
+            target.coins = balance;
+            const tv = createCardByName('テレビ局');
+            const stadium = createCardByName('スタジアム');
+            player.cards = balance === 3 ? [stadium, tv] : [tv, stadium];
+            const before = player.coins;
+            const income = player.cards.reduce((sum, card) =>
+                sum + cpu._cardSelfIncomeValue(card, game, player, player, 6), 0);
+            if (balance === 2) assert.strictEqual(cpu._estimateRollScore(game, 6), 4);
+            assert.strictEqual(target.coins, balance);
+            game.lastDiceResult = 6;
+            game.processIncome();
+            if (game.pendingTV) game.resolveTV(1);
+            assert.strictEqual(income, player.coins - before);
+            assert.strictEqual(income, Math.min(balance, 7));
+        }
+    }
+});
+
 runTest('estimateRollScore: 自分の正の収入部分だけ30でcapし、妨害価値は残す', () => {
     const cpu = new CPU("expert", { expertPurpose: 'live', expertPreset: 'v2simple', expertIncomeCapMode: 'hard30' });
     const game = new GameManager(4);

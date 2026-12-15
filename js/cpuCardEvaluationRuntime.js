@@ -565,21 +565,23 @@ const CPUCardEvaluationRuntime = Object.freeze({
         return CPUEvaluation.moverValue(features);
     },
 
-    _estimateTvTargetValue(cpu, game, player, targetIndex) {
+    _estimateTvTargetValue(cpu, game, player, targetIndex, debit = 0) {
         if (!game || !player || targetIndex < 0 || targetIndex >= game.players.length) return 0;
         const opponentCount = Math.max(1, game.players.length - 1);
         const target = game.players[targetIndex];
-        if (!target || target === player || target.coins <= 0) return 0;
-        const steal = Math.min(5, target.coins);
-        const denial = cpu._tvLandmarkDenialValue(target, steal, game);
+        if (!target || target === player || target.coins <= debit) return 0;
+        const balance = target.coins - debit;
+        const steal = Math.min(5, balance);
+        const projected = debit ? Object.assign(Object.create(target), { coins: balance }) : target;
+        const denial = cpu._tvLandmarkDenialValue(projected, steal, game);
         const damage = steal + denial;
         return steal + damage / opponentCount;
     },
 
-    _estimateTvValue(cpu, game, player) {
+    _estimateTvValue(cpu, game, player, debit = 0) {
         let best = 0;
         for (let index = 0; index < game.players.length; index++) {
-            best = Math.max(best, cpu._estimateTvTargetValue(game, player, index));
+            best = Math.max(best, cpu._estimateTvTargetValue(game, player, index, debit));
         }
         return best;
     },

@@ -128,7 +128,7 @@ const CPUStateEvaluationRuntime = Object.freeze({
             landmarkNames: LANDMARK_NAMES,
             capValue: value => cpu._strongSoftCapValue(value),
             calcCardIncome: GameManager.calcCardIncome,
-            estimateTvValue: (runtime, player) => cpu._estimateTvValue(runtime, player),
+            estimateTvValue: (runtime, player, debit) => cpu._estimateTvValue(runtime, player, debit),
             estimatePublisherValue: (runtime, player) => cpu._estimatePublisherValue(runtime, player),
             estimateTaxOfficeValue: (runtime, player) => cpu._estimateTaxOfficeValue(runtime, player),
             estimateBusinessValue: (runtime, player) => cpu._estimateBusinessValue(runtime, player),

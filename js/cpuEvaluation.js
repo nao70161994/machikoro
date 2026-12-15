@@ -388,6 +388,12 @@ const CPUEvaluation = Object.freeze({
         return opponents.reduce((total, player) => total + Math.min(player.coins, amount), 0);
     },
 
+    // TV is a pending choice, after immediate stadium collections in either card order.
+    stadiumDebitBeforeTv(owner, effects) {
+        const stadium = owner.cards.find(card => card.effect === effects.STADIUM && !owner.isDormant(card));
+        return stadium ? stadium.income : 0;
+    },
+
     cardPurchaseValue(card, game, player, profile, options) {
         const effects = options.effects;
         const opponents = game.players.filter(candidate => candidate !== player);
@@ -498,7 +504,7 @@ const CPUEvaluation = Object.freeze({
             return capped(income + Math.min(income, card.income));
         }
         case effects.TV:
-            return capped(options.estimateTvValue(game, owner));
+            return capped(options.estimateTvValue(game, owner, CPUEvaluation.stadiumDebitBeforeTv(owner, effects)));
         case effects.PUBLISHER:
             return capped(options.estimatePublisherValue(game, owner));
         case effects.TAXOFFICE:
@@ -556,8 +562,10 @@ const CPUEvaluation = Object.freeze({
             return calcCardIncome(card, owner, game);
         case effects.STADIUM:
             return CPUEvaluation.stadiumIncome(opponents, card.income);
-        case effects.TV:
-            return opponents.reduce((best, target) => Math.max(best, Math.min(5, target.coins)), 0);
+        case effects.TV: {
+            const debit = CPUEvaluation.stadiumDebitBeforeTv(owner, effects);
+            return opponents.reduce((best, target) => Math.max(best, Math.min(5, target.coins - debit)), 0);
+        }
         case effects.PUBLISHER:
             return opponents.reduce((total, target) => {
                 if (!target || target.coins <= 0) return total;
