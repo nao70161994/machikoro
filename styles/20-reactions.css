@@ -43,3 +43,23 @@ body.accessibility-high-contrast #gameScreen #reactionNotice:not(:empty) {
     border-color: #fff;
     background: #000;
 }
+
+/* Use the inactive roll slot while watching another online seat. */
+#cardboardCheer[hidden],
+html[data-design="cardboard"] #cardboardActionSlot #cardboardCheer:not([hidden]) ~ #btnRoll:disabled {
+    display: none;
+}
+html[data-design="cardboard"] #cardboardActionSlot #cardboardCheer:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    background: #fff5cb;
+    color: #42351b;
+    border: 1px solid #815f10;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardActionSlot #cardboardCheer:not([hidden]) {
+    background: #000;
+    color: #fff;
+    border-color: #fff;
+}

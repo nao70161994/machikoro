@@ -197,6 +197,13 @@ function acceptHotseatHandoff() {
     return true;
 }
 
+function primarySeatForDisplay(currentGame, online, settings = null) {
+    if (online.isOnlineGame) return online.myPlayerIndex;
+    const seats = settings || currentGame.players.map((player, index) => getPlayerSettingForRender(index, player));
+    return seats.some(setting => setting.type === 'cpu')
+        ? seats.findIndex(setting => setting.type === 'human') : currentGame.currentPlayerIndex;
+}
+
 function renderLog() {
     const logEl = document.getElementById("log");
     const titleEl = document.getElementById("logTitle");
@@ -237,7 +244,9 @@ function renderLog() {
         // Typed logs retain every owned-card activation. Keep all player
         // routes in the scrollable details, including late zero payments.
         const projected = plazaTurnEventsFor(currentGame, 1000);
-        const html = UiTurnReceipt.buildHtml(projected, escapeHtml, { pendingIncome });
+        const html = UiTurnReceipt.buildHtml(projected, escapeHtml, {
+            pendingIncome, selfIndex: primarySeatForDisplay(currentGame, uiOnlineRuntimeSnapshot()),
+        });
         const diceKey = JSON.stringify(projected.dice);
         const session = uiGameRuntimeSnapshot().cpuPlayers;
         const previous = plazaReceiptRenderCache.get(receipt);
@@ -1157,13 +1166,10 @@ function renderPlayers() {
     const onlineState = uiOnlineRuntimeSnapshot();
     const settings = currentGame.players.map((player, index) => getPlayerSettingForRender(index, player));
     const onlineMyPlayerIndex = onlineState.isOnlineGame ? onlineState.myPlayerIndex : -1;
-    const localCpuGame = !onlineState.isOnlineGame && settings.some(setting => setting.type === 'cpu');
     const design = document.documentElement?.dataset?.design;
     const plazaDesign = design === 'plaza';
     const useSunsetIcons = design === 'sunset' || plazaDesign;
-    const primaryPlayerIndex = onlineState.isOnlineGame
-        ? onlineMyPlayerIndex
-        : (localCpuGame ? settings.findIndex(setting => setting.type === 'human') : currentGame.currentPlayerIndex);
+    const primaryPlayerIndex = primarySeatForDisplay(currentGame, onlineState, settings);
     const html = UiPlayerDisplay.buildPlayersHtml(currentGame.players, {
         buildTownHtml: (player, index) => UiBuildMenu.renderTownHtml(player, getEnabledLandmarkSelection(),
             plazaDesign ? { playerIndex: index, events: plazaTurnEventsFor(currentGame, 1000) } : undefined),
@@ -1231,6 +1237,7 @@ function renderPlayers() {
         game: currentGame,
         playerSettings: settings,
         selfIndex: primaryPlayerIndex,
+        online: onlineState.isOnlineGame,
         escapeHtml,
         getEffectText,
         enabledLandmarks: getEnabledLandmarkSelection(),
