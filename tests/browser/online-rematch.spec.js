@@ -178,6 +178,33 @@ for (const count of [2, 4]) {
                 await expect(page.locator(decline)).toBeHidden();
             }
             await expect(host.locator(agree)).toBeFocused();
+            // Hold one outgoing vote while the other client replaces its proposal.
+            await host.locator(agree).click();
+            await expect(guest.locator(status)).toContainText(`1/${count}`);
+            await guest.evaluate(() => {
+                const { socket } = onlineSessionSnapshot();
+                const emit = socket.emit;
+                socket.emit = function (event, ...args) {
+                    if (event !== 'requestOnlineRematch') return emit.call(this, event, ...args);
+                    socket.emit = emit;
+                    window.deliverOldVote = () => new Promise(resolve => {
+                        socket.once('onlineRematchStatus', resolve);
+                        socket.once('gameStart', resolve);
+                        emit.call(socket, event, ...args);
+                        emit.call(socket, event, ...args);
+                    });
+                    return this;
+                };
+            });
+            await guest.locator(count === 2 ? agree : decline).click();
+            await host.locator(decline).click();
+            await expect(guest.locator(status)).toContainText('見送り');
+            await expect(host.locator(status)).toContainText('見送り');
+            await host.locator(agree).click();
+            await expect(guest.locator(status)).toContainText(`1/${count}`);
+            const reply = await guest.evaluate(() => window.deliverOldVote());
+            expect(reply).toMatchObject({ state: 'voting', votes: 1, required: count });
+            await expect(guest.locator(decline)).toBeVisible();
             for (let seat = 0; seat < count; seat++) {
                 await pages[seat].locator(agree).click();
                 if (seat + 1 < count) await expect(host.locator(status)).toContainText(`${seat + 1}/${count}`);
