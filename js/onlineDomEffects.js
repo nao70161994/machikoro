@@ -324,11 +324,16 @@ const OnlineDomEffects = (() => {
             setStatusHtml: value => setHtml(ids.status, value),
             setLobbyStatusText,
             canDeclineRematch: () => element(ids.rematchDecline)?.hidden === false,
-            setRematchStatusText(message, voting) {
+            rematchProposalId: () => element(ids.rematchDecline)?.dataset?.proposalId || null,
+            setRematchStatusText(message, voting, proposalId = null) {
                 const decline = element(ids.rematchDecline);
                 if (decline && typeof voting === 'boolean') {
                     if (!voting && getDocument()?.activeElement === decline) focus('winnerRematchButton');
                     decline.hidden = !voting;
+                    if (decline.dataset) {
+                        if (voting && proposalId) decline.dataset.proposalId = proposalId;
+                        else delete decline.dataset.proposalId;
+                    }
                 }
                 return setText(ids.rematchStatus, message) || setStatusText(message);
             },

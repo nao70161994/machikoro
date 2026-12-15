@@ -87,6 +87,12 @@ function createHarness(options = {}) {
     return { appErrors, broadcasts, room, runtime, socket, timers };
 }
 
+function reply(harness, approved = true) {
+    const { proposalId } = harness.broadcasts.at(-1).payload;
+    assert.strictEqual(typeof proposalId, 'string');
+    return { approved, proposalId };
+}
+
 const previousRestore = {
     restored: true, provisionalRestore: true, hostlessRestoreGeneration: 3,
     hostlessRestoreCount: 2, hostlessRestoreCandidateCount: 2,
@@ -102,9 +108,9 @@ runTest('online rematchは全接続playerの明示同意後だけ世代とtoken�
 
     assert.strictEqual(first.handlers.requestOnlineRematch({ approved: true }), true);
     assert.strictEqual(h.room.gameGeneration, 0);
-    assert.deepStrictEqual(h.broadcasts.at(-1).payload, { state: 'voting', votes: 1, required: 2 });
+    assert.deepStrictEqual(h.broadcasts.at(-1).payload, { state: 'voting', proposalId: reply(h).proposalId, votes: 1, required: 2 });
 
-    assert.strictEqual(second.handlers.requestOnlineRematch({ approved: true }), true);
+    assert.strictEqual(second.handlers.requestOnlineRematch(reply(h)), true);
     assert.strictEqual(h.room.gameGeneration, 1);
     assert.strictEqual(h.room.hostEpoch, 0);
     assert.strictEqual(h.room.restored, false);
@@ -146,7 +152,7 @@ runTest('online rematchは公式オプション市場を維持して新しい共
     h.runtime.registerSocket(second.target);
 
     first.handlers.requestOnlineRematch({ approved: true });
-    second.handlers.requestOnlineRematch({ approved: true });
+    second.handlers.requestOnlineRematch(reply(h));
 
     assert.strictEqual(h.room.marketRule, 'ten-type');
     assert.strictEqual(h.room.gameStartPayload.marketRule, 'ten-type');
@@ -165,7 +171,7 @@ runTest('online rematchは開始commit前の失敗をrollbackし配送失敗後�
     buildFailed.room.stateSnapshot = { actionSeq: 40 };
     buildFailed.room.lastUndoState = { old: true };
     buildFailed.runtime.request(first.target, { approved: true });
-    assert.strictEqual(buildFailed.runtime.request(second.target, { approved: true }), false);
+    assert.strictEqual(buildFailed.runtime.request(second.target, reply(buildFailed)), false);
     assert.strictEqual(buildFailed.room.gameGeneration, 0);
     assert.strictEqual(buildFailed.room.hostEpoch, 7);
     assert.strictEqual(buildFailed.room.actionSeq, 42);
@@ -187,7 +193,7 @@ runTest('online rematchは開始commit前の失敗をrollbackし配送失敗後�
     emitFailed.room.lastUndoState = { old: true };
     emitSecond.target.emit = () => { throw new Error('emit failed'); };
     emitFailed.runtime.request(emitFirst.target, { approved: true });
-    assert.strictEqual(emitFailed.runtime.request(emitSecond.target, { approved: true }), true);
+    assert.strictEqual(emitFailed.runtime.request(emitSecond.target, reply(emitFailed)), true);
     assert.strictEqual(emitFailed.room.gameGeneration, 1);
     assert.strictEqual(emitFailed.room.hostEpoch, 0);
     assert.strictEqual(emitFailed.room.actionSeq, 0);
@@ -207,7 +213,7 @@ runTest('online rematchは正本保存拒否で旧世代を保持し開始を配
     const first = h.socket('s0', 0);
     const second = h.socket('s1', 1);
     h.runtime.request(first.target, { approved: true });
-    assert.strictEqual(h.runtime.request(second.target, { approved: true }), false);
+    assert.strictEqual(h.runtime.request(second.target, reply(h)), false);
     assert.strictEqual(h.room.gameGeneration, 0);
     for (const [key, value] of Object.entries(previousRestore)) assert.strictEqual(h.room[key], value);
     assert.strictEqual(h.room.players[0].reconnectToken, 'old-token-0');
@@ -222,7 +228,7 @@ runTest('online rematchは拒否・timeout・欠席をfail closedにする', () 
     const first = rejected.socket('s0', 0);
     rejected.socket('s1', 1);
     assert.strictEqual(rejected.runtime.request(first.target, { approved: true }), true);
-    assert.strictEqual(rejected.runtime.request(first.target, { approved: false }), true);
+    assert.strictEqual(rejected.runtime.request(first.target, reply(rejected, false)), true);
     assert.deepStrictEqual(rejected.broadcasts.at(-1).payload, { state: 'cancelled', reason: 'rejected' });
     assert.strictEqual(rejected.room.gameGeneration, 0);
 
@@ -264,4 +270,33 @@ runTest('正本の保存失敗で未確定の勝利から再戦に進めない',
     assert.strictEqual(h.runtime.request(h.socket('s0', 0).target, { approved: true }), false);
     assert.deepStrictEqual(h.appErrors, ['REMATCH_UNAVAILABLE']);
     assert.strictEqual(h.timers.length, 0);
+});
+
+runTest('再提案には前回の同意・拒否・期限切れを適用せず、現行票だけを数える', () => {
+    const h = createHarness();
+    const first = h.socket('s0', 0);
+    const second = h.socket('s1', 1);
+    const propose = () => h.runtime.request(first.target, { approved: true });
+    assert.strictEqual(propose(), true);
+    const old = reply(h);
+    assert.strictEqual(h.runtime.request(first.target, reply(h, false)), true);
+    assert.strictEqual(h.runtime.request(second.target, old), false);
+    assert.strictEqual(h.timers.length, 1);
+    assert.strictEqual(propose(), true);
+    const current = reply(h);
+    assert.notStrictEqual(current.proposalId, old.proposalId);
+    h.timers[0].fn();
+    const status = h.broadcasts.at(-1).payload;
+    assert.strictEqual(status.votes, 1);
+    assert.strictEqual(h.runtime.request(second.target, { approved: true }), false);
+    assert.strictEqual(h.appErrors.at(-1), 'REMATCH_INVALID_VOTE');
+    for (const vote of [old, old, { ...old, approved: false }, { approved: true, proposalId: null }]) {
+        assert.strictEqual(h.runtime.request(second.target, vote), false);
+        assert.deepStrictEqual(second.privateEvents.at(-1), { event: 'onlineRematchStatus', payload: status });
+        assert.strictEqual(h.room.gameGeneration, 0);
+    }
+    assert.strictEqual(h.runtime.request(first.target, current), true);
+    assert.strictEqual(h.broadcasts.at(-1).payload.votes, 1);
+    assert.strictEqual(h.runtime.request(second.target, current), true);
+    assert.strictEqual(h.room.gameGeneration, 1);
 });

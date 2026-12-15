@@ -61,14 +61,19 @@ const UiWinnerEffects = (() => {
             }
             const focused = firstPresentation ? '' : document.activeElement?.id;
             const vote = firstPresentation ? '' : document.getElementById('winnerRematchStatus')?.textContent;
-            const voting = !firstPresentation && document.getElementById('winnerDeclineButton')?.hidden === false;
+            const previousDecline = document.getElementById('winnerDeclineButton');
+            const voting = !firstPresentation && previousDecline?.hidden === false;
+            const proposalId = voting && previousDecline.dataset?.proposalId;
             status.innerHTML = html;
             previousHtml = html;
             previousScreen = status.firstElementChild;
             const rematch = document.getElementById('winnerRematchStatus');
             if (rematch) rematch.textContent = vote || '';
             const decline = document.getElementById('winnerDeclineButton');
-            if (decline) decline.hidden = !voting;
+            if (decline) {
+                decline.hidden = !voting;
+                if (proposalId) decline.dataset.proposalId = proposalId;
+            }
             if (focused === 'winnerRematchButton' || (voting && focused === 'winnerDeclineButton')) {
                 document.getElementById(focused)?.focus({ preventScroll: true });
             }

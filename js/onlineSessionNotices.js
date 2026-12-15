@@ -55,7 +55,7 @@ const OnlineSessionNotices = (() => {
         function rematchStatus(payload) {
             if (getSession().socket !== socket) return;
             if (payload?.state === 'voting') {
-                setRematchStatus(`再戦の同意を待っています（${payload.votes}/${payload.required}）。提案から60秒以内に全員の同意が必要です。`, true);
+                setRematchStatus(`再戦の同意を待っています（${payload.votes}/${payload.required}）。提案から60秒以内に全員の同意が必要です。`, true, payload.proposalId);
                 return;
             }
             const reasons = new Map([

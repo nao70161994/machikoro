@@ -2940,7 +2940,8 @@ function sendOnlineRematchVote(approved) {
     onlineDomEffects.setRematchStatusText(approved
         ? '再戦の同意を送信しました。全員の同意を待っています。'
         : '再戦を断る回答を送信中です。');
-    onlineSocketEffects.requestOnlineRematch({ approved }, session.socket);
+    const proposalId = onlineDomEffects.rematchProposalId();
+    onlineSocketEffects.requestOnlineRematch({ approved, proposalId }, session.socket);
     return true;
 }
 
