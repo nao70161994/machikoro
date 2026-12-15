@@ -480,3 +480,14 @@ runTest('同名の勝者と他席を元の席番号で区別し結果と共有�
     assert.strictEqual(model.winnerName, '席3 · 空');
     assert.deepStrictEqual(model.standings.map(row => row.name), ['陸', '席1 · 空', '席3 · 空']);
 });
+
+runTest('あと1棟は有効な目標だけで不足額を計算し、購入可能額と区別する', () => {
+    const winner = { name: '勝者', coins: 0, landmarks: { 駅: true, 港: true } };
+    const seats = [2, 4].map(coins => ({ coins, name: String(coins), landmarks: { 港: true, 空港: false } }));
+    const html = UiWinner.buildWinnerStatsRows([winner, ...seats], winner, escapeHtml, {
+        enabledLandmarks: ['駅', '港'], landmarkCost: name => name === '駅' ? 4 : null,
+    });
+    assert(html.includes('駅（4コイン）あと2コイン'));
+    assert(html.includes('駅（4コイン）所持金で届く'));
+    assert(!html.includes('空港'));
+});

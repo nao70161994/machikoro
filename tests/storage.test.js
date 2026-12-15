@@ -900,7 +900,13 @@ runTest('storage resumeGame はCPU復元で共通ファクトリを使う', () =
         cpuSettings: [{ difficulty: 'expert' }, { difficulty: 'rl', rlModelId: 'fixed-model' }],
     })));
 
-    rt.resumeGame();
+    let resets = 0;
+    rt.resetStatsRecorded = () => resets++;
+    assert.strictEqual(rt.resumeGame(), true);
+    assert.strictEqual(resets, 1);
+    assert.strictEqual(rt.__test.getSelectedCount(), 2);
+    assert.strictEqual(rt.__test.getPlayerSettings()[1].rlModelId, 'fixed-model');
+
 
     assert.deepStrictEqual(rt.createdCpuPlayers.map(entry => entry.difficulty), ['expert', 'rl']);
     assert.deepStrictEqual(rt.createdCpuPlayers.map(entry => entry.options.playerCount), [2, 2]);

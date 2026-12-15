@@ -144,3 +144,66 @@ test('横向きで文字を拡大しても手渡し先を読んで開始でき�
     await start.tap();
     await expect(card).toBeHidden();
 });
+
+test('保存した4人戦の結果から同じ設定で再戦する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubAds(page);
+    await page.goto('/');
+    await selectDesignTheme(page, 'cardboard');
+    await page.evaluate(() => {
+        document.getElementById('cpuSpeed').value = '2300';
+        startGameNow(4, ['東', '南', '西', '北'].map((name, i) => ({
+            type: i === 3 ? 'cpu' : 'human', name, difficulty: 'strong',
+        })));
+        cancelCpuSchedule('save-review');
+        const state = GameRuntimeState.runtime.snapshot();
+        state.game.currentPlayerIndex = state.cpuPlayers.findIndex(cpu => !cpu);
+        saveGameState();
+    });
+    await page.reload();
+    await page.evaluate(() => {
+        GameSetupState.runtime.replace({ selectedCount: 2, playerSettings: [
+            { type: 'human', name: '別席' }, { type: 'cpu', difficulty: 'normal' },
+        ] });
+        document.getElementById('cpuSpeed').value = '500';
+    });
+    await page.locator('#btnResume').click();
+    await expect(page.locator('#gameScreen')).toBeVisible();
+    await page.evaluate(() => {
+        const { game } = GameRuntimeState.runtime.snapshot();
+        const targets = [...getEnabledLandmarkSelection()].filter(name => Player.isKnownLandmark(name));
+        for (const player of game.players) {
+            for (const name of targets) player.landmarks[name] = player === game.currentPlayer() || name !== targets.at(-1);
+        }
+        render();
+    });
+    await expect(page.locator('#winnerRematchButton')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('result-local.png'), scale: 'css' });
+    await expect(page.locator('.winner-result-progress').filter({ hasText: /あと1棟.*コイン/ })).toHaveCount(3);
+    expect(await page.locator('.winner-stats').evaluate(list =>
+        list.scrollHeight <= list.clientHeight && list.scrollWidth <= list.clientWidth)).toBe(true);
+    await page.locator('#winnerRematchButton').click();
+    await page.locator('#confirmOkBtn').click();
+    await expect(page.locator('.winner-screen')).toBeHidden();
+    const rematch = await page.evaluate(() => {
+        const { game, cpuPlayers } = GameRuntimeState.runtime.snapshot();
+        return { seats: game.players.map((p, i) => cpuPlayers[i]?.difficulty || p.name).sort(),
+            speed: GameSetupState.runtime.snapshot().cpuSpeed };
+    });
+    console.log('rematch-review', JSON.stringify(rematch));
+    expect(rematch).toEqual({ seats: ['東', '南', '西', 'strong'].sort(), speed: 2300 });
+    await page.evaluate(() => {
+        cancelCpuSchedule('rematch-review');
+        const { game } = GameRuntimeState.runtime.snapshot();
+        for (const name of getEnabledLandmarkSelection()) {
+            if (Player.isKnownLandmark(name)) game.currentPlayer().landmarks[name] = true;
+        }
+        render();
+        render();
+    });
+    expect(await page.evaluate(() => loadStats().local.totalGames)).toBe(8);
+    await page.locator('#winnerRestartButton').click();
+    await expect(page.locator('#confirmModal')).toContainText('対戦結果を閉じて');
+    await page.locator('#confirmOkBtn').click();
+    await expect(page.locator('#titleScreen')).toBeVisible();
+});

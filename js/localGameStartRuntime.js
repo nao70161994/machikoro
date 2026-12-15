@@ -289,12 +289,13 @@ const LocalGameStartRuntime = (() => {
 
         function startNow(
             playerCount = setupSnapshot().selectedCount,
-            settings = setupSnapshot().playerSettings
+            settings = setupSnapshot().playerSettings,
+            cpuSpeed = undefined
         ) {
             cancelPendingResume();
             if (pendingController.isPending()) cancelPendingStart();
             const speed = document.getElementById('cpuSpeed');
-            const plan = startPolicy.runtimePlan(playerCount, settings, parseInt(speed.value));
+            const plan = startPolicy.runtimePlan(playerCount, settings, cpuSpeed ?? parseInt(speed.value, 10));
             return startPolicy.execute(plan, {
                 setRuntime(value) {
                     setupRuntime.replace({

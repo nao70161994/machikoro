@@ -805,7 +805,7 @@ for (const width of [320, 360, 390, 480]) {
     });
 }
 
-test('320pxから480pxで統計の長い実名称と999戦が2行以内に収まる', async ({ page }) => {
+test('320pxから480pxで統計の長い実名称と999枚・999席が2行以内に収まる', async ({ page }) => {
     await prepare(page);
     await page.evaluate(() => {
         const bucket = {
@@ -862,7 +862,8 @@ test('320pxから480pxで統計の長い実名称と999戦が2行以内に収ま
             'ショッピングモール',
         ]);
         expect(layouts.every(layout => layout.ariaLabel.includes(layout.name))).toBe(true);
-        expect(layouts.every(layout => layout.pct === '100%' && layout.count === '999戦')).toBe(true);
+        expect(layouts.every(layout => layout.pct === '100%')).toBe(true);
+        expect(layouts.map(layout => layout.count)).toEqual(['999枚', '999席']);
         expect(layouts.every(layout => layout.lineCount <= 2.01 && !layout.nameClipped)).toBe(true);
         expect(layouts.every(layout => layout.barWidth >= 12)).toBe(true);
         expect(layouts.every(layout => layout.ordered && layout.contained)).toBe(true);

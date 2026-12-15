@@ -15550,10 +15550,17 @@ html[data-design="cardboard"] #status .winner-card-summary > :is(.winner-stats, 
 html[data-design="cardboard"] #status .winner-card-summary > .winner-trophy-art { margin: 0 0 8px; }
 html[data-design="cardboard"] #status .winner-card-summary > .winner-stats { margin: 12px 0; }
 html[data-design="cardboard"] body.game-finished #status .winner-screen .winner-card-summary > .winner-stats {
-    max-height: 220px;
+    max-height: 256px;
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+}
+html[data-design="cardboard"] #status .winner-card-summary .winner-stats-row > span:last-child {
+    flex: none;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] #status .winner-card-summary .winner-result-progress {
+    text-wrap: balance;
 }
 html[data-design="cardboard"] #status .winner-card-summary > :is(.winner-title, .winner-sub) { max-width: 100%; }
 html[data-design="cardboard"] #status .winner-screen > .winner-collection-details {

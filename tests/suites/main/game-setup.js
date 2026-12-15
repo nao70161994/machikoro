@@ -176,7 +176,10 @@ runTest('main local再戦は人数・player設定を保って新しいgameを開
     rt.startGameNow(3, settings);
     const firstGame = rt.__test.getGame();
 
+    rt.GameSetupState.runtime.setCpuSpeed(4500);
+    rt.__test.elements.cpuSpeed.value = '3000';
     assert.strictEqual(rt.rematchLocalGame(), undefined);
+    assert.strictEqual(rt.GameSetupState.runtime.snapshot().cpuSpeed, 4500);
     assert.notStrictEqual(rt.__test.getGame(), firstGame);
     assert.strictEqual(rt.__test.getGame().players.length, 3);
     assert.strictEqual(rt.__test.getCpuPlayers().filter(Boolean).length, 1);

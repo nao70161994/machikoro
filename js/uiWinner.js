@@ -111,9 +111,19 @@ function buildWinnerStatsRows(players, winner, escapeHtml, options = {}) {
             ? Array.from(options.enabledLandmarks) : Object.keys(player.landmarks || {});
         const built = landmarkNames.filter(name => player.landmarks?.[name] === true).length;
         const facilityCount = Array.isArray(player.cards) ? player.cards.length : 0;
+        let lastGoal = '';
+        if (!isWinner && landmarkNames.length - built === 1) {
+            const target = landmarkNames.find(name => player.landmarks?.[name] !== true);
+            const cost = options.landmarkCost?.(target);
+            lastGoal = 'あと1棟';
+            if (Number.isFinite(cost)) {
+                const gap = cost - player.coins;
+                lastGoal += ` · ${target}（${cost}コイン）${gap > 0 ? `あと${gap}コイン` : '所持金で届く'}`;
+            }
+        }
         const progress = [landmarkNames.length ? `目標 ${built}/${landmarkNames.length}` : '',
             cardTable || portrait ? `施設 ${facilityCount}枚` : '',
-            !isWinner && landmarkNames.length - built === 1 ? 'あと1棟' : ''].filter(Boolean).join(' · ');
+            lastGoal].filter(Boolean).join(' · ');
         const label = progress
             ? `<span class="winner-result-name">${award}${kindIcon}${safeName}</span><small class="winner-result-progress">${escapeHtml(progress)}</small>`
             : `${award}${kindIcon}${safeName}`;
