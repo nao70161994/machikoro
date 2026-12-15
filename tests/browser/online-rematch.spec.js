@@ -166,6 +166,7 @@ for (const count of [2, 4]) {
                 await expect(page.locator(agree)).toBeVisible();
                 await expect(page.locator(decline)).toBeHidden();
             }
+            await pages.find(page => page !== active).screenshot({ path: testInfo.outputPath(`loser-${count}.png`), scale: 'css' });
             await host.screenshot({ path: testInfo.outputPath('result.png') });
             await guest.locator(agree).click();
             await expect(host.locator(status)).toContainText(`1/${count}`);
