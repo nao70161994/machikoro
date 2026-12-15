@@ -3083,7 +3083,7 @@ for (const moment of [
                     player.coins = 3;
                     game.players[1].coins = 8;
                     player.cards = Array.from({ length: name === 'forest' ? 6 : 1 }, () => createCardByName(card));
-                    if (name === 'goal') game.enabledLandmarks = new Set(['駅']);
+                    if (name === 'goal') game.enabledLandmarks = replaceEnabledLandmarkSelection(['駅']);
                     const random = crypto.getRandomValues.bind(crypto);
                     Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value(buffer) {
                         buffer[0] = dice - 1;
@@ -3103,6 +3103,9 @@ for (const moment of [
                 const details = page.locator('#cardboardEventDetails');
                 if (!await details.evaluate(el => el.open)) await details.locator('summary').first().click();
                 await expect(page.locator('#cardboardDiceReceipt')).toContainText(moment.card);
+                if (moment.name === 'goal') {
+                    await expect(page.locator('#cardboardRoster .cardboard-roster-progress b').first()).toHaveText('0/1');
+                }
                 const label = { forest: '大収入', tv: '所持金逆転', goal: '最後の1棟へ' }[moment.name];
                 const summary = details.locator(':scope > summary');
                 await expect(summary).toHaveAttribute('aria-label', new RegExp(label));
