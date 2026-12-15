@@ -27,11 +27,21 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
             for (const size of sizes) {
                 await page.setViewportSize(size);
                 await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+                if (theme === 'classic' && stage === 'result') {
+                    const street = page.locator('#status .town-street');
+                    await expect(street.locator('.town-district-roads')).toBeHidden();
+                    await expect(street.locator('.town-building').first()).toBeInViewport();
+                }
                 if (stage === 'result') {
                     await expect(page.locator('.winner-title')).toContainText('みなと');
                     expect(await page.locator('.winner-screen').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
                 }
                 await page.screenshot({ path: testInfo.outputPath(`${theme}-${stage}-${size.width}.png`), scale: 'css' });
+                if (stage === 'town' && theme === 'cardboard' && size.width > 320) {
+                    // Also capture the settled inspection camera after its resize debounce.
+                    await page.waitForTimeout(500);
+                    await page.screenshot({ path: testInfo.outputPath(`cardboard-settled-${size.width}.png`), scale: 'css' });
+                }
             }
         }
         await capture('town');

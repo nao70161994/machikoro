@@ -16401,6 +16401,11 @@ html[data-design="cardboard"] #cardboardTableViewport[data-table-mode="overview"
     }
 }
 
+/* Classic lays buildings out in a grid. District overlays must not take a cell. */
+html[data-design="classic"] .town-street > :is(.town-district-roads, .town-skyline-lights) {
+    display: none;
+}
+
 /* Local play, saved games and online entry */
 #titleScreen .shared-local-action {
     display: block;
