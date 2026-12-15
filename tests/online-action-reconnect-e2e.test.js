@@ -116,7 +116,15 @@ async function verifyClientUiActions(origin) {
             assert.strictEqual(client.getOnlineActionFlightState().inFlight, false);
             return accepted;
         }
+        const sounds = runtimes.map(() => []);
+        runtimes.forEach((entry, index) => {
+            entry.playSound = name => sounds[index].push(name);
+        });
         await perform(() => client.sendAction('rollDice', {}));
+        sounds.forEach((events, index) => {
+            // This fixture sends directly. A local human plays at button press.
+            assert.strictEqual(events.filter(name => name === 'dice').length, index === actor ? 0 : 1);
+        });
         const before = runtimes.map(entry => entry.__test.getGame().currentPlayer().coins);
         const coinChanges = runtimes.map(() => []);
         runtimes.forEach((entry, index) => {
@@ -132,6 +140,7 @@ async function verifyClientUiActions(origin) {
         runtimes.forEach((entry, index) => {
             assert.strictEqual(entry.__test.getGame().currentPlayer().coins, before[index] - 1);
             assert.ok(coinChanges[index].includes(-1));
+            assert.strictEqual(sounds[index].filter(name => name === 'build').length, 1);
         });
         assert.ok(client.__test.elements.buildMenu.innerHTML.includes('data-action="undoBuild"'));
         const undone = await perform(() => {

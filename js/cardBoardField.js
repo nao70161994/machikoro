@@ -1682,7 +1682,6 @@ const CardBoardField = (() => {
             ...newlyBuiltLandmarks.map(build => ({ playerIndex: build.index, name: build.name, landmark: true })),
         ];
         if (buildMilestones.length) {
-            facts.onBuildMilestones?.(buildMilestones);
             const announcer = node('buildStatusAnnouncer');
             if (announcer) {
                 const announcements = buildMilestones.map(build => {

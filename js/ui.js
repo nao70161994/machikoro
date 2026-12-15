@@ -63,14 +63,6 @@ const plazaFeedback = typeof UiPlazaFeedback !== 'undefined' ? UiPlazaFeedback.c
     getMarketCard: (name, landmark) => Array.from(document.querySelectorAll('#buildMenu .card-btn'))
         .find(button => (landmark ? button.getAttribute('data-landmark-name') : button.getAttribute('data-card-name')) === name),
     isWinner: (game, index) => game.checkWinner() === game.players[index],
-    playLandmarkSound: () => {
-        const game = uiGameRuntimeSnapshot().game;
-        const online = uiOnlineRuntimeSnapshot();
-        // Human build commands already play their sound. Observers and CPU
-        // turns use this receipt cue once; replay and winners never reach it.
-        if (currentCpuPlayerAt(game.currentPlayerIndex) ||
-                (online.isOnlineGame && online.myPlayerIndex !== game.currentPlayerIndex)) playSound('landmark');
-    },
     onMilestones: events => {
         const target = document.getElementById('plazaBuildReceipt');
         if (!target) return;
@@ -768,6 +760,11 @@ function renderActiveGameState(current) {
         renderLog,
         renderPlayers,
         showCoinAnimation: (playerIndex, diff) => showCoinAnimation(playerIndex, diff),
+        playCoinSound(gain) {
+            if (onlineState.isReplaying) return;
+            const cue = UiPlayerDisplay.buildCoinAnimationView(gain);
+            if (cue.playSound) playSound('coin', { large: cue.className.includes('coin-gain-large') });
+        },
         announceCoinChanges: gameStatusDom.announceCoinChanges,
         setPreviousCoins: coins => GameRuntimeState.runtime.setPreviousCoins(coins),
         renderBuildMenu,
@@ -1248,15 +1245,6 @@ function renderPlayers() {
         closeLog: () => setLogCollapsed(true),
         onDiceResult: dismissTurnGreeting,
         onUserInspection: dismissTurnGreeting,
-        onBuildMilestones: milestones => {
-            if (currentGame.checkWinner()) return;
-            const online = uiOnlineRuntimeSnapshot();
-            const remoteOrCpuBuild = milestones.some(build =>
-                currentCpuPlayerAt(build.playerIndex) ||
-                (online.isOnlineGame && online.myPlayerIndex !== build.playerIndex)
-            );
-            if (remoteOrCpuBuild) playSound(milestones.some(build => build.landmark) ? 'landmark' : 'build');
-        },
     });
     plazaIncomePreviewPanel?.refresh(currentGame);
     if (useSunsetIcons) {

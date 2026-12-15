@@ -2892,7 +2892,7 @@ for (const quiet of [false, true]) {
             const result = await state(page);
             const sounds = await page.evaluate(() => window.turnSounds);
             console.log('presentation', mode, JSON.stringify(sounds));
-            if (quiet) expect(sounds).toEqual([]);
+            expect(sounds.map(([source]) => source)).toEqual(quiet ? [] : ['dice', 523, 659]);
             for (const design of ['cardboard', 'classic', 'sunset', 'plaza']) {
                 if (design !== 'cardboard') await selectTheme(page, design);
                 await page.screenshot({ path: testInfo.outputPath(`turn-${mode}-${design}.png`), scale: 'css' });

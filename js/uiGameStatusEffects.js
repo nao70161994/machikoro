@@ -45,6 +45,7 @@ const UiGameStatusEffects = (() => {
         'renderLog',
         'renderPlayers',
         'showCoinAnimation',
+        'playCoinSound',
         'announceCoinChanges',
         'setPreviousCoins',
         'renderBuildMenu',
@@ -167,9 +168,12 @@ const UiGameStatusEffects = (() => {
         effects.runRenderStep('renderLog', effects.renderLog);
         effects.runRenderStep('renderPlayers', effects.renderPlayers);
         effects.runRenderStep('coinAnimation', () => {
+            let largestGain = 0;
             view.coinChanges.forEach(change => {
+                if (change.diff > largestGain) largestGain = change.diff;
                 effects.showCoinAnimation(change.playerIndex, change.diff);
             });
+            if (largestGain > 0) effects.playCoinSound(largestGain);
             if (view.coinChangeAnnouncement) {
                 effects.announceCoinChanges(view.coinChangeAnnouncement);
             }

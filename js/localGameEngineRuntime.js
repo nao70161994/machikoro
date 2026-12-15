@@ -189,6 +189,7 @@ const LocalGameEngineRuntime = (() => {
                 dependencies.checkpoint('cpu-action-rejected', { action: proposal.action });
                 return false;
             }
+            dependencies.onCpuActionApplied?.(proposal.action);
             dependencies.render();
             dependencies.scheduleCpu();
             return true;
