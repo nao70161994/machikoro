@@ -759,12 +759,8 @@ function renderActiveGameState(current) {
         renderTutorial,
         renderLog,
         renderPlayers,
-        showCoinAnimation: (playerIndex, diff) => showCoinAnimation(playerIndex, diff),
-        playCoinSound(gain) {
-            if (onlineState.isReplaying) return;
-            const cue = UiPlayerDisplay.buildCoinAnimationView(gain);
-            if (cue.playSound) playSound('coin', { large: cue.className.includes('coin-gain-large') });
-        },
+        showCoinAnimation: (playerIndex, diff, audible) =>
+            showCoinAnimation(playerIndex, diff, audible && !onlineState.isReplaying),
         announceCoinChanges: gameStatusDom.announceCoinChanges,
         setPreviousCoins: coins => GameRuntimeState.runtime.setPreviousCoins(coins),
         renderBuildMenu,

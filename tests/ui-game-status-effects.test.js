@@ -64,9 +64,8 @@ runTest('active game effect境界は既存描画順と値を維持する', () =>
         ['runRenderStep', 'renderPlayers'],
         ['renderPlayers'],
         ['runRenderStep', 'coinAnimation'],
-        ['showCoinAnimation', 0, 3],
-        ['showCoinAnimation', 2, -1],
-        ['playCoinSound', 3],
+        ['showCoinAnimation', 0, 3, true],
+        ['showCoinAnimation', 2, -1, false],
         ['announceCoinChanges', 'Alice +3コイン'],
         ['setPreviousCoins', [6, 4, 2]],
         ['runRenderStep', 'renderBuildMenu'],
@@ -258,10 +257,9 @@ runTest('同時入金は全席の表示を維持し最大額で一度だけ鳴�
         const calls = [];
         const coinChanges = amounts.map((diff, playerIndex) => ({ diff, playerIndex }));
         UiGameStatusEffects.execute({ ...makeView(), coinChanges }, makeEffects(calls));
-        assert.deepStrictEqual(calls.filter(([name]) => name === 'showCoinAnimation'),
-            amounts.map((diff, index) => ['showCoinAnimation', index, diff]));
         const largest = Math.max(0, ...amounts);
-        assert.deepStrictEqual(calls.filter(([name]) => name === 'playCoinSound'),
-            largest ? [['playCoinSound', largest]] : []);
+        const audible = largest > 0 ? amounts.indexOf(largest) : -1;
+        assert.deepStrictEqual(calls.filter(([name]) => name === 'showCoinAnimation'),
+            amounts.map((diff, index) => ['showCoinAnimation', index, diff, index === audible]));
     }
 });
