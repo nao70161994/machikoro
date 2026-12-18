@@ -104,6 +104,21 @@ test('初回の手渡し対戦を回転・建設前再開・再戦して2局終�
         if (await page.locator('#confirmModal').isVisible()) await page.locator('#confirmOkBtn').click();
         await expect(page.locator('.winner-decisive-landmark')).toContainText('駅');
         await capture('winner-' + round);
+        const stats = await page.evaluate(() => loadStats());
+        expect(stats.all.totalGames).toBe(round * 2);
+        const reviewButton = page.locator('.winner-review-details > summary');
+        await reviewButton.click();
+        const review = page.locator('.winner-review');
+        await expect(review).toBeVisible();
+        if (round === 2) {
+            for (const viewport of [{ width: 320, height: 720 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
+                await page.setViewportSize(viewport);
+                await review.locator('h3').scrollIntoViewIfNeeded();
+                await capture('recap-' + viewport.width);
+            }
+        }
+        await reviewButton.click();
+        expect(await page.evaluate(() => loadStats())).toEqual(stats);
         if (round === 1) {
             await page.locator('#winnerRematchButton').click();
             await page.locator('#confirmOkBtn').click();
