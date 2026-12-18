@@ -201,11 +201,18 @@ const CardTableLayout = (() => {
             const rowsFor = columns => Math.max(1, Math.ceil(visibleMarketCards / columns));
             const angles = { bottom: 0, left: 90, top: 180, right: 270 };
             const nativeWidthFor = columns => columns * 160 + (columns - 1) * 8 + 16;
+            // Candidate shapes change styles only. Snapshot the collections once
+            // per layout so every candidate sees the same current inventory.
+            const inventory = new Map(panels.map(panel => [panel, {
+                cards: panel.querySelectorAll('.cardboard-card').length,
+                built: panel.querySelectorAll('.cardboard-landmark-built').length,
+            }]));
+            const countFor = panel => inventory.get(panel).cards;
             const facilityColumnGap = ownerColumnGap({ playerCount: panels.length, wide, reading: !!readingSeat,
-                maximumCardCount: Math.max(...panels.map(panel => panel.querySelectorAll('.cardboard-card').length)) });
+                maximumCardCount: Math.max(...panels.map(countFor)) });
             const ownerWidthFor = columns => columns * 160 + (columns - 1) * facilityColumnGap + 16;
             function applyOwnerShape(panel, columns, rail = false) {
-                const built = panel.querySelectorAll('.cardboard-landmark-built').length;
+                const built = inventory.get(panel).built;
                 rail = rail && built > 0;
                 if (rail) panel.dataset.tableLandmarkRail = 'true';
                 else delete panel.dataset.tableLandmarkRail;
@@ -218,8 +225,7 @@ const CardTableLayout = (() => {
                 setStyle(panel, 'width', `${ownerWidthFor(columns) + (railWidth && rail ? railWidth + 16 : 0)}px`);
             }
             function ownerSize(panel, columns, rail = false) {
-                const key = JSON.stringify([panel.querySelectorAll('.cardboard-card').length,
-                    panel.querySelectorAll('.cardboard-landmark-built').length,
+                const key = JSON.stringify([countFor(panel), inventory.get(panel).built,
                     // The table hides the balance/turn HUD. Only the visible
                     // heading can change this header's measured footprint.
                     panel.querySelector('.cardboard-player-heading')?.textContent,
@@ -274,7 +280,6 @@ const CardTableLayout = (() => {
                 }
             }
             setStyle(market, 'position', 'absolute');
-            const countFor = panel => panel.querySelectorAll('.cardboard-card').length;
             const existingColumns = (side, count) => {
                 const lateral = side === 'left' || side === 'right';
                 let maximum;
@@ -543,6 +548,12 @@ const CardTableLayout = (() => {
                         ? readingColumns : chosen.side === null ? existingColumns(side, count)
                             : Math.min(lateral ? chosen.side : chosen.end, Math.max(1, count));
                     applyOwnerShape(panel, columns, landmarkRail && !lateral);
+                }
+            }
+            // Finish writing all final shapes before forcing layout for dimensions.
+            for (const [side, owners] of Object.entries(sides)) {
+                const lateral = side === 'left' || side === 'right';
+                for (const panel of owners) {
                     const nativeWidth = panel.offsetWidth, nativeHeight = panel.offsetHeight;
                     sizes.set(panel, { nativeWidth, nativeHeight, width: lateral ? nativeHeight : nativeWidth,
                         height: lateral ? nativeWidth : nativeHeight });

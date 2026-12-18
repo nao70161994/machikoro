@@ -257,11 +257,28 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
     test('横画面の席移動と連続再戦の描画・メモリを記録する', async ({ page }, testInfo) => {
         const cdp = await page.context().newCDPSession(page);
         const samples = [];
+        await cdp.send('Performance.enable');
         await page.setViewportSize({ width: 844, height: 390 });
         await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
         await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
         await page.goto('/');
         await page.evaluate(() => {
+            // Count parser inputs without retaining the HTML or the detached trees.
+            const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+            window.templateWork = { parses: 0, characters: 0 };
+            window.parsedSeatCards = 0;
+            window.countSeatCards = true;
+            Object.defineProperty(HTMLTemplateElement.prototype, 'innerHTML', {
+                ...descriptor,
+                set(html) {
+                    window.templateWork.parses++;
+                    window.templateWork.characters += html.length;
+                    descriptor.set.call(this, html);
+                    if (window.countSeatCards) {
+                        window.parsedSeatCards += this.content.querySelectorAll('.cardboard-card').length;
+                    }
+                },
+            });
             startGameNow(4, Array.from({ length: 4 }, (_, i) => ({ type: 'human', name: '街' + (i + 1) })));
         });
         const rounds = 24;
@@ -269,6 +286,17 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
         for (let round = 1; round <= rounds; round++) {
             await page.evaluate(() => acceptHotseatHandoff());
             await expect(page.locator('#cardboardSeats > .cardboard-player')).toHaveCount(4);
+            if (round === 1) {
+                const initial = await page.evaluate(() => {
+                    window.countSeatCards = false;
+                    return {
+                        parsed: window.parsedSeatCards,
+                        rendered: document.querySelectorAll('#cardboardSeats .cardboard-card').length,
+                    };
+                });
+                expect(initial.rendered).toBe(8);
+                expect(initial.parsed).toBe(initial.rendered);
+            }
             for (const stage of ['early', 'late']) {
                 await page.evaluate(late => {
                     const game = GameRuntimeState.runtime.snapshot().game;
@@ -278,7 +306,14 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
                             player.cards = CARDS.slice(0, 18).flatMap(card => [card, card]);
                             for (const name of names) player.landmarks[name] = name !== names.at(-1);
                         }
+                        window.parsedSeatCards = 0;
+                        window.countSeatCards = true;
                         render();
+                        window.countSeatCards = false;
+                        const visibleCards = document.querySelectorAll('#cardboardSeats .cardboard-card').length;
+                        if (visibleCards !== game.players.length * 18 || window.parsedSeatCards !== visibleCards) {
+                            throw new Error(`Seat cards parsed: ${window.parsedSeatCards}, rendered: ${visibleCards}`);
+                        }
                     }
                     window.__frames = [];
                     const frame = time => {
@@ -315,7 +350,12 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
                 await cdp.send('HeapProfiler.collectGarbage');
                 const { usedSize } = await cdp.send('Runtime.getHeapUsage');
                 const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
-                samples.push({ round, stage, responseMs, intervals, usedSize, nodes, jsEventListeners });
+                const { metrics } = await cdp.send('Performance.getMetrics');
+                const durations = Object.fromEntries(metrics.filter(({ name }) =>
+                    ['TaskDuration', 'ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration'].includes(name))
+                    .map(({ name, value }) => [name, value]));
+                const templateWork = await page.evaluate(() => window.templateWork);
+                samples.push({ round, stage, responseMs, intervals, usedSize, nodes, jsEventListeners, durations, templateWork });
             }
             if (round === rounds) {
                 await page.evaluate(() => {
