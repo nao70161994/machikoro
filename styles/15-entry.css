@@ -47,3 +47,29 @@
     line-height: 1.45;
     font-variant-numeric: tabular-nums;
 }
+
+/* Keep the wordmark on its light background and align the active panel with the illustration. */
+@media (min-width: 760px) and (min-height: 601px) {
+    html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen > .title-content {
+        width: min(100%, 1080px);
+        max-width: 1080px;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        grid-template-areas:
+            "hero tabs"
+            "hero content"
+            "resume resume"
+            "about about"
+            "ad ad"
+            "legal legal";
+    }
+    html[data-design="cardboard"] #titleScreen .title-header {
+        align-self: start;
+    }
+    html[data-design="cardboard"] #titleScreen .title-brand-mark {
+        width: 48px;
+    }
+    html[data-design="cardboard"] #titleScreen .title-header h1 {
+        font-size: clamp(24px, 3vw, 36px);
+        letter-spacing: 1px;
+    }
+}

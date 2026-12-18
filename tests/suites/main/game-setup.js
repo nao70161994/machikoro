@@ -412,6 +412,21 @@ runTest('main 開始前確認は人数・参加者・速度・選択内容を確
     assert.ok(rt.__test.getGame());
 });
 
+runTest('main 中断データがある場合は新規対戦の自動保存を知らせ、同意前に開始しない', () => {
+    for (const start of ['reviewGameSetup', 'startQuickCpuGame']) {
+        const rt = loadMainRuntime();
+        rt.getLocalSaveRepository = () => ({ exists: () => true });
+        const prompts = [];
+        rt.showConfirm = (message, onOk) => prompts.push({ message, onOk });
+        rt[start]();
+        assert.strictEqual(prompts.length, 1);
+        assert.match(prompts[0].message, /自動保存.*履歴からも消える/);
+        assert.ok(!rt.__test.getGame());
+        prompts[0].onOk();
+        assert.ok(rt.__test.getGame());
+    }
+});
+
 runTest('main 開始前確認は標準設定なら変更なしと明示する', () => {
     const rt = loadMainRuntime();
     let message = '';

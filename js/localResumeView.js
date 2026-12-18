@@ -42,19 +42,18 @@ const LocalResumeView = (() => {
         }
         const turnOwner = currentName
             ? `・${currentName}の手番${currentDetails.length ? `（${currentDetails.join('・')}）` : ''}` : '';
+        const turnCount = Number.isSafeInteger(savedState.turnCount) && savedState.turnCount >= 0 &&
+            savedState.turnCount < Number.MAX_SAFE_INTEGER
+            ? `\n${savedState.turnCount + 1}ターン目` : '';
         const supply = savedState.marketSupply;
         if (supply && supply.mode === 'ten-type') {
             const deckCount = Array.isArray(supply.deck) ? supply.deck.length : 0;
             const refillCount = Number.isSafeInteger(supply.refillSequence) &&
                 supply.refillSequence >= 0 ? supply.refillSequence : 0;
-            const turnCount = Number.isSafeInteger(savedState.turnCount) && savedState.turnCount >= 0
-                ? savedState.turnCount : 0;
             const warning = deckCount === 0 ? '・山札切れ'
                 : deckCount <= 10 ? '・残りわずか' : '';
-            return `🏪 公式10種類市場${playerCount ? `・${playerCount}` : ''}${participants}\n${turnCount}ターン${turnOwner}\n補充${refillCount}回・山札${deckCount}枚${warning}`;
+            return `🏪 公式10種類市場${playerCount ? `・${playerCount}` : ''}${participants}${turnCount}${turnOwner}\n補充${refillCount}回・山札${deckCount}枚${warning}`;
         }
-        const turnCount = Number.isSafeInteger(savedState.turnCount) && savedState.turnCount >= 0
-            ? `\n${savedState.turnCount}ターン` : '';
         return `🏪 通常市場${playerCount ? `・${playerCount}` : ''}${participants}${turnCount}${turnOwner}`;
     }
 

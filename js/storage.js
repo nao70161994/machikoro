@@ -229,7 +229,7 @@ function readOnlineSession() {
 }
 
 function deleteSavedGame() {
-    showConfirm("セーブデータを削除しますか？", () => {
+    showConfirm("この端末の対戦の保存データをすべて削除しますか？\n最新の保存と過去の履歴がすべて消えます。元に戻せません。", () => {
         getLocalSaveRepository().remove();
         updateResumeButton();
     });

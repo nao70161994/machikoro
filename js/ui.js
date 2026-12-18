@@ -480,8 +480,8 @@ function _render() {
     const restartButton = document.getElementById("btnRestart");
     if (restartButton) {
         const restartLabel = document.getElementById('restartButtonLabel');
-        if (restartLabel) restartLabel.textContent = online ? '対戦から退出する' : '最初からやり直す';
-        else restartButton.textContent = online ? '対戦から退出する' : '🔄 最初からやり直す';
+        if (restartLabel) restartLabel.textContent = online ? '対戦から退出する' : '対戦を終了してタイトルへ';
+        else restartButton.textContent = online ? '対戦から退出する' : '対戦を終了してタイトルへ';
     }
     const leaveHelp = document.getElementById("onlineLeaveHelp");
     if (leaveHelp) leaveHelp.hidden = !online;
