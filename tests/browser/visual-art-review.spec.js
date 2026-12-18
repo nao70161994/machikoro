@@ -664,6 +664,11 @@ test('スマホの夕暮れ対局はログ要約を残して詳細を折りた�
         await page.setViewportSize({ width, height: 844 });
         await prepareSunset(page);
         await page.locator('.setup-quick-play').click();
+        // The second navigation reuses the first game's automatic save.
+        if (width === 1440) {
+            await expect(page.locator('#confirmMessage')).toContainText('新しい対戦が自動保存されます');
+            await page.locator('#confirmOkBtn').click();
+        }
         await expect(page.locator('#gameScreen')).toBeVisible();
 
         const container = page.locator('#gameLogContainer');
