@@ -198,6 +198,18 @@ for (const count of [2, 4]) {
             await guest.locator(agree).click();
             await expect(host.locator(status)).toContainText(`1/${count}`);
             await host.screenshot({ path: testInfo.outputPath('proposal.png') });
+            if (count === 2) {
+                for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
+                    for (const [role, client] of [['proposer', guest], ['recipient', host]]) {
+                        await client.setViewportSize(viewport);
+                        await expect(client.locator(status)).toContainText('1/2');
+                        await client.locator(agree).scrollIntoViewIfNeeded();
+                        const label = await client.locator(agree).innerText();
+                        console.log('vote-stage', viewport.width, role, label);
+                        await client.screenshot({ path: testInfo.outputPath(`vote-${role}-${viewport.width}.png`), scale: 'css' });
+                    }
+                }
+            }
             await host.locator(decline).focus();
             await host.keyboard.press('Enter');
             for (const page of pages) {
