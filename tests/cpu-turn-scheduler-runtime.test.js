@@ -23,7 +23,7 @@ function createHarness(options = {}) {
         console: { error: (...args) => calls.push(['error', ...args]) },
         gamePhases: { ROLL: 'roll', SELECT_DICE: 'selectDice', REROLL_CONFIRM: 'rerollConfirm', HARBOR_CHOICE: 'harborChoice', PENDING: 'pending', BUILD: 'build' },
         getActionFlightState: () => ({ inFlight: false }),
-        getCpuSpeed: () => 600,
+        getCpuSpeed: () => options.speed ?? 600,
         getGameState: () => ({ game, cpuPlayers: [cpu] }),
         getOnlineState: () => online,
         getPendingAction: current => current.pendingActionQueue?.[0]?.action || '',
@@ -106,6 +106,47 @@ runTest('CPU turn scheduler runtimeはphase stepをCPU速度後に一度実行�
     assert.strictEqual(h.timers.length, 1);
     assert.strictEqual(h.timers[0].delay, 500);
     assert.ok(h.calls.some(call => call[0] === 'checkpoint' && call[1] === 'scheduleCPU-step-result'));
+});
+
+runTest('駅の個数選択だけローカルの待機を最大600msにし、収支表示後の時間は維持する', () => {
+    for (const [speed, online, delay] of [
+        [1500, false, 600], [3000, false, 600], [100, false, 100],
+        [600, false, 600], [1500, true, 1500],
+    ]) {
+        const steps = [];
+        const h = createHarness({
+            speed,
+            online: online ? { isOnlineGame: true, isRoomHost: true, socket: { connected: true } } : undefined,
+            handlers: [
+                { name: 'roll', run() { steps.push('roll'); h.game.phase = 'selectDice'; } },
+                { name: 'selectDice', run() { steps.push('selectDice'); h.game.phase = 'build'; } },
+                { name: 'build', run() { steps.push('build'); } },
+            ],
+        });
+        h.runtime.schedule();
+        for (const expected of [speed, delay, speed]) {
+            assert.strictEqual(h.timers.length, 1);
+            const timer = h.timers.shift();
+            assert.strictEqual(timer.delay, expected);
+            timer.fn();
+        }
+        assert.deepStrictEqual(steps, ['roll', 'selectDice', 'build']);
+    }
+});
+
+runTest('駅の個数選択から復帰後に予約を取り消すと古い出目が適用されない', () => {
+    const h = createHarness({
+        speed: 1500,
+        handlers: [{ name: 'selectDice', run() { assert.fail('stale dice selection'); } }],
+    });
+    h.game.phase = 'selectDice';
+    h.runtime.schedule('resume');
+    const timer = h.timers.shift();
+    assert.strictEqual(timer.delay, 600);
+    h.runtime.cancel('restart');
+    timer.fn();
+    assert.strictEqual(h.timers.length, 0);
+    assert.strictEqual(h.calls.some(call => call[1] === 'scheduleCPU-step-run'), false);
 });
 
 runTest('CPU turn scheduler runtimeはstep開始と完了を同じ実行ID・難易度・所要時間で記録する', () => {
