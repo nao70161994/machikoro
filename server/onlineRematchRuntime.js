@@ -222,7 +222,16 @@ function createOnlineRematchRuntime(dependencies = {}) {
     }
 
     function registerSocket(socket) {
-        socket.on(ONLINE_REMATCH_EVENTS.REQUEST, payload => request(socket, payload));
+        socket.on(ONLINE_REMATCH_EVENTS.REQUEST, (payload, acknowledge) => {
+            const accepted = request(socket, payload);
+            // The room receives counts only. Confirm an open vote to its sender
+            // after broadcasting the proposal, never a replacement or final vote.
+            if (typeof acknowledge === 'function') {
+                const active = accepted && payload.approved && sessions.get(socket.roomId);
+                acknowledge(active ? active.proposalId : null);
+            }
+            return accepted;
+        });
     }
 
     return Object.freeze({ events: ONLINE_REMATCH_EVENTS, registerSocket, request, clear });

@@ -572,3 +572,22 @@ runTest('再戦直後の再接続は旧試合の履歴を提案せず新世代�
     assert.strictEqual(rt.getSocketEmits().at(-1).payload.gameGeneration, 1);
     assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineSession')).gameGeneration, 1);
 });
+
+runTest('再戦の送信直後の連打を防ぎ、提案前の切断を遅延応答で上書きしない', () => {
+    const runtime = loadOnlineRuntime();
+    runtime.UiWinner = { gameOriginRuntime: { wasOnline: () => true } };
+    const status = runtime.document.getElementById('winnerRematchStatus');
+    runtime.document.getElementById('winnerDeclineButton').hidden = true;
+    const replies = [];
+    const socket = { connected: true, timeout() { return this; }, emit(event, payload, done) { replies.push(done); } };
+    runtime.setOnlineState({ socket, isOnlineGame: true });
+    assert.strictEqual(runtime.requestOnlineRematch(), true);
+    assert.match(status.textContent, /送信中/);
+    assert.strictEqual(runtime.requestOnlineRematch(), false);
+    assert.strictEqual(replies.length, 1);
+    socket.connected = false;
+    runtime._runOnlineSocketDisconnectEffects();
+    assert.match(status.textContent, /接続が切れ/);
+    replies[0](new Error('late'));
+    assert.match(status.textContent, /接続が切れ/);
+});

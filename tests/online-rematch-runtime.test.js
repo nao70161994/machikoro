@@ -300,3 +300,20 @@ runTest('再提案には前回の同意・拒否・期限切れを適用せず�
     assert.strictEqual(h.runtime.request(second.target, current), true);
     assert.strictEqual(h.room.gameGeneration, 1);
 });
+
+runTest('再戦の個別応答は継続中の提案に受理された同意だけを返す', () => {
+    const h = createHarness();
+    const first = h.socket('s0', 0);
+    const second = h.socket('s1', 1);
+    h.runtime.registerSocket(first.target);
+    h.runtime.registerSocket(second.target);
+    const responses = [];
+    const acknowledge = id => responses.push(id);
+    first.handlers.requestOnlineRematch({ approved: true }, acknowledge);
+    const current = reply(h);
+    second.handlers.requestOnlineRematch({ approved: true, proposalId: 'expired' }, acknowledge);
+    first.handlers.requestOnlineRematch(current, acknowledge);
+    second.handlers.requestOnlineRematch(current, acknowledge);
+    assert.deepStrictEqual(responses, [current.proposalId, null, current.proposalId, null]);
+    assert.strictEqual(h.room.gameGeneration, 1);
+});

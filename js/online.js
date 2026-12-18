@@ -1433,7 +1433,7 @@ function _runOnlineSocketConnectEffects() {
 }
 
 function _runOnlineSocketDisconnectEffects() {
-    if (onlineDomEffects.canDeclineRematch()) {
+    if (onlineDomEffects.canDeclineRematch() || onlineDomEffects.isRematchPending()) {
         onlineDomEffects.setRematchStatusText('接続が切れたため再戦の提案は終了しました。', false);
     }
     return onlineConnectionLifecycle.disconnect();
@@ -2503,6 +2503,7 @@ function initSocket() {
         actionAccepted: onlineInboundActionRuntime.handleActionAccepted,
         hostChanged: notices.hostChanged,
         playerRejoined: notices.playerRejoined,
+        playerDisconnected: notices.playerDisconnected,
     });
     const onlineRejoinRuntime = _createOnlineRejoinRuntime(restoreHandlers);
     return OnlineSocketRegistry.registerSession(socketEvents, {
@@ -2936,12 +2937,17 @@ function sendOnlineRematchVote(approved) {
         onlineDomEffects.setRematchStatusText('接続が切れているため再戦の回答を送信できません。', false);
         return false;
     }
+    if (approved && (onlineDomEffects.hasApprovedRematch() || onlineDomEffects.isRematchPending())) return false;
     if (!approved && !onlineDomEffects.canDeclineRematch()) return false;
     onlineDomEffects.setRematchStatusText(approved
-        ? '再戦の同意を送信しました。全員の同意を待っています。'
+        ? '再戦の回答を送信中です。全員の同意を待ってから再戦します。'
         : '再戦を断る回答を送信中です。');
     const proposalId = onlineDomEffects.rematchProposalId();
-    onlineSocketEffects.requestOnlineRematch({ approved, proposalId }, session.socket);
+    const request = approved ? onlineDomEffects.beginRematchApproval() : null;
+    onlineSocketEffects.requestOnlineRematch({ approved, proposalId }, session.socket, approved ? (acceptedId, timedOut) => {
+        const current = session.socket === onlineSessionSnapshot().socket;
+        onlineDomEffects.finishRematchApproval(request, current ? acceptedId : null, current && timedOut);
+    } : null);
     return true;
 }
 
