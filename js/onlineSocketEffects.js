@@ -56,8 +56,19 @@ const OnlineSocketEffects = (() => {
                 if (!socket?.connected || !socket.volatile) return false;
                 return emit(events.tableReaction, payload, socket.volatile);
             },
-            requestOnlineRematch: (payload = {}, socket = null) =>
-                emit(events.requestOnlineRematch, payload, socket),
+            requestOnlineRematch(payload = {}, socket = null, onApproval = null) {
+                const target = socket || getSocket();
+                if (typeof onApproval !== 'function') return emit(events.requestOnlineRematch, payload, target);
+                if (typeof target?.timeout !== 'function') {
+                    const sent = emit(events.requestOnlineRematch, payload, target);
+                    onApproval(null, false);
+                    return sent;
+                }
+                target.timeout(10000).emit(events.requestOnlineRematch, payload, (error, proposalId) => {
+                    onApproval(!error && typeof proposalId === 'string' ? proposalId : null, Boolean(error));
+                });
+                return true;
+            },
             removeWaitingPlayer: (payload = {}, socket = null) =>
                 emit(events.removeWaitingPlayer, payload, socket),
             manageWaitingRoom: (payload = {}, socket = null) =>

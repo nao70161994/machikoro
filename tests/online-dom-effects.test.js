@@ -358,3 +358,42 @@ runTest('投票が終了したら辞退操作を閉じ、フォーカスを再�
     assert.strictEqual(runtime.canDeclineRematch(), false);
     assert.strictEqual(doc.activeElement, doc.winnerRematchButton);
 });
+
+runTest('再戦は同じ提案の受理だけを表示し、再提案と取消で同意状態を消す', () => {
+    const { elements, runtime } = createRuntime();
+    elements.winnerDeclineButton = { hidden: true, dataset: {} };
+    const agree = elements.winnerRematchButton = {
+        getAttribute(name) { return this[name]; },
+        setAttribute(name, value) { this[name] = value; },
+        removeAttribute(name) { delete this[name]; },
+    };
+    runtime.setRematchStatusText('1/4', true, 'a');
+    assert.strictEqual(agree.textContent, '再戦に同意する');
+    runtime.finishRematchApproval(runtime.beginRematchApproval(), 'a');
+    runtime.setRematchStatusText('2/4', true, 'a');
+    assert.strictEqual(runtime.hasApprovedRematch(), true);
+    runtime.setRematchStatusText('1/4', true, 'b');
+    runtime.finishRematchApproval(runtime.beginRematchApproval(), 'a');
+    assert.strictEqual(runtime.hasApprovedRematch(), false);
+    runtime.finishRematchApproval(runtime.beginRematchApproval(), 'b');
+    assert.strictEqual(agree.textContent, '再戦に同意済み');
+    runtime.setRematchStatusText('見送り', false);
+    runtime.finishRematchApproval(runtime.beginRematchApproval(), 'b');
+    assert.strictEqual(runtime.hasApprovedRematch(), false);
+    assert.strictEqual(agree.textContent, '再戦を提案する');
+});
+
+runTest('確認期限が過ぎても取消後や次の提案の案内には干渉しない', () => {
+    const { elements, runtime } = createRuntime();
+    elements.winnerRematchStatus = { textContent: '' };
+    const first = runtime.beginRematchApproval();
+    assert.strictEqual(runtime.isRematchPending(), true);
+    runtime.setRematchStatusText('切断', false);
+    assert.strictEqual(runtime.isRematchPending(), false);
+    const second = runtime.beginRematchApproval();
+    runtime.finishRematchApproval(first, null, true);
+    assert.strictEqual(elements.winnerRematchStatus.textContent, '切断');
+    runtime.finishRematchApproval(second, null, true);
+    assert.match(elements.winnerRematchStatus.textContent, /もう一度/);
+    assert.strictEqual(runtime.isRematchPending(), false);
+});

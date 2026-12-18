@@ -37,7 +37,7 @@ const OnlineSessionNotices = (() => {
         }
 
         function playerDisconnected(notice) {
-            if (!currentSession(notice)) return;
+            if (!currentSession(notice) || queueDuringRestore('playerDisconnected', notice)) return;
             const name = notice.playerName || `プレイヤー${notice.playerIndex + 1}`;
             systemLog(`🔌 ${name}が切断しました`);
             render();

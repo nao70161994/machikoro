@@ -75,6 +75,11 @@ runTest('勝利画面の差し替えで再戦の提案を保ち、次の対戦�
     const elements = { status: { classList: { add() {} }, set innerHTML(value) {
         doc.activeElement = null;
         elements.winnerRematchStatus = { textContent: '' };
+        elements.winnerRematchButton = {
+            textContent: '再戦を提案する',
+            getAttribute(name) { return this[name]; },
+            setAttribute(name, value) { this[name] = value; },
+        };
         elements.winnerDeclineButton = {
             id: 'winnerDeclineButton', hidden: true, dataset: {}, focus() { doc.activeElement = this; },
         };
@@ -82,6 +87,8 @@ runTest('勝利画面の差し替えで再戦の提案を保ち、次の対戦�
     const dom = UiWinnerEffects.createDomEffects(doc, () => false);
     dom.setStatusHtml('first', true);
     elements.winnerRematchStatus.textContent = '1/2';
+    elements.winnerRematchButton.textContent = '再戦に同意済み';
+    elements.winnerRematchButton.setAttribute('aria-disabled', 'true');
     elements.winnerDeclineButton.hidden = false;
     elements.winnerDeclineButton.dataset.proposalId = 'proposal';
     elements.winnerDeclineButton.focus();
@@ -90,7 +97,10 @@ runTest('勝利画面の差し替えで再戦の提案を保ち、次の対戦�
     assert.strictEqual(elements.winnerRematchStatus.textContent, '1/2');
     assert.strictEqual(elements.winnerDeclineButton.hidden, false);
     assert.strictEqual(elements.winnerDeclineButton.dataset.proposalId, 'proposal');
+    assert.strictEqual(elements.winnerRematchButton.textContent, '再戦に同意済み');
+    assert.strictEqual(elements.winnerRematchButton.getAttribute('aria-disabled'), 'true');
     dom.setStatusHtml('next', true);
+    assert.strictEqual(elements.winnerRematchButton.getAttribute('aria-disabled'), undefined);
     assert.strictEqual(elements.winnerDeclineButton.dataset.proposalId, undefined);
     assert.strictEqual(elements.winnerRematchStatus.textContent, '');
     assert.strictEqual(elements.winnerDeclineButton.hidden, true);

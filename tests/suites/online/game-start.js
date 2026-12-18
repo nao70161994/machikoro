@@ -444,12 +444,18 @@ runTest('gameStart queues actions and host changes while RL preload is pending',
         data: { forceDice: 3, tunaDice: [1, 1] },
         playerIndex: 0,
         seq: 1,
-    }); handlers.hostChanged({ newHostPlayerIndex: 1, hostEpoch: 2 });
+    });
+    handlers.playerDisconnected({ playerIndex: 0, playerName: 'Alice' });
+    handlers.hostChanged({ newHostPlayerIndex: 1, hostEpoch: 2 });
     handlers.playerRejoined({ playerIndex: 0, playerName: 'Alice', gameGeneration: 0,
         reconnectTokenHashes: ['renewed', 'same'] });
     assert.strictEqual(runtime.getGame(), null); resolvePreload([]); await Promise.resolve();
     assert.ok(runtime.getGame()); assert.strictEqual(runtime._readOnlineActionLog().length, 1);
     assert.strictEqual(runtime._readOnlineGameStartPayload().hostPlayerIndex, 1); assert.strictEqual(runtime.getOnlineState().isRoomHost, true);
+    assert.deepStrictEqual(Array.from(runtime.getGame().log, entry => entry.message)
+        .filter(message => message.startsWith('🔌 Alice')), [
+        '🔌 Aliceが切断しました', '🔌 Aliceが再接続しました',
+    ]);
     assert.strictEqual(runtime._readOnlineGameStartPayload().reconnectTokenHashes[0], 'renewed');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(runtime.getOnlineRestoreQueuePlanSelection())), {
         source: 'pure-plan',

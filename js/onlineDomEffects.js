@@ -19,6 +19,7 @@ const OnlineDomEffects = (() => {
         rlStatus: 'onlineRlModelStatus',
         setupCountSummary: 'onlineSetupCountSummary',
         rematchStatus: 'winnerRematchStatus',
+        rematchButton: 'winnerRematchButton',
         rematchDecline: 'winnerDeclineButton',
         roomId: 'roomIdInput',
         status: 'onlineStatus',
@@ -29,6 +30,7 @@ const OnlineDomEffects = (() => {
     function createRuntime(options = {}) {
         const getDocument = typeof options.getDocument === 'function' ? options.getDocument : () => null;
         let waitingCountdownTimer = null;
+        let pendingApproval = null;
 
         function element(id) {
             const documentRef = getDocument();
@@ -323,12 +325,39 @@ const OnlineDomEffects = (() => {
             setGameStatusText,
             setStatusHtml: value => setHtml(ids.status, value),
             setLobbyStatusText,
+            hasApprovedRematch: () => element(ids.rematchButton)?.getAttribute?.('aria-disabled') === 'true',
+            isRematchPending: () => pendingApproval !== null,
+            beginRematchApproval() {
+                pendingApproval = {};
+                return pendingApproval;
+            },
+            finishRematchApproval(request, proposalId, timedOut = false) {
+                if (!request || pendingApproval !== request) return;
+                pendingApproval = null;
+                if (timedOut) {
+                    setText(ids.rematchStatus, '再戦の回答を確認できませんでした。もう一度お試しください。');
+                    return;
+                }
+                const decline = element(ids.rematchDecline);
+                const agree = element(ids.rematchButton);
+                if (!agree || !proposalId || !decline || decline.hidden ||
+                        decline.dataset?.proposalId !== proposalId) return;
+                agree.textContent = '再戦に同意済み';
+                agree.setAttribute('aria-disabled', 'true');
+            },
             canDeclineRematch: () => element(ids.rematchDecline)?.hidden === false,
             rematchProposalId: () => element(ids.rematchDecline)?.dataset?.proposalId || null,
             setRematchStatusText(message, voting, proposalId = null) {
                 const decline = element(ids.rematchDecline);
+                if (voting === false || (voting && decline?.dataset?.proposalId &&
+                        decline.dataset.proposalId !== proposalId)) pendingApproval = null;
                 if (decline && typeof voting === 'boolean') {
-                    if (!voting && getDocument()?.activeElement === decline) focus('winnerRematchButton');
+                    const agree = element(ids.rematchButton);
+                    if (agree && (!voting || !proposalId || decline.dataset?.proposalId !== proposalId)) {
+                        agree.removeAttribute?.('aria-disabled');
+                        agree.textContent = voting ? '再戦に同意する' : '再戦を提案する';
+                    }
+                    if (!voting && getDocument()?.activeElement === decline) focus(ids.rematchButton);
                     decline.hidden = !voting;
                     if (decline.dataset) {
                         if (voting && proposalId) decline.dataset.proposalId = proposalId;

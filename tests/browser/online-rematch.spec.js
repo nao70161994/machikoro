@@ -191,12 +191,17 @@ for (const count of [2, 4]) {
             const status = '#winnerRematchStatus';
             for (const page of pages) {
                 await expect(page.locator(agree)).toBeVisible();
+                await expect(page.locator(agree)).toHaveText('再戦を提案する');
                 await expect(page.locator(decline)).toBeHidden();
             }
             await pages.find(page => page !== active).screenshot({ path: testInfo.outputPath(`loser-${count}.png`), scale: 'css' });
             await host.screenshot({ path: testInfo.outputPath('result.png') });
             await guest.locator(agree).click();
             await expect(host.locator(status)).toContainText(`1/${count}`);
+            await expect(host.locator(agree)).toHaveText('再戦に同意する');
+            await expect(guest.locator(agree)).toHaveText('再戦に同意済み');
+            await expect(guest.locator(agree)).toBeDisabled();
+            await expect(guest.locator(decline)).toBeEnabled();
             await host.screenshot({ path: testInfo.outputPath('proposal.png') });
             if (count === 2) {
                 for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
@@ -214,6 +219,8 @@ for (const count of [2, 4]) {
             await host.keyboard.press('Enter');
             for (const page of pages) {
                 await expect(page.locator(status)).toContainText('見送り');
+                await expect(page.locator(agree)).toHaveText('再戦を提案する');
+                await expect(page.locator(agree)).toBeEnabled();
                 await expect(page.locator(decline)).toBeHidden();
             }
             await expect(host.locator(agree)).toBeFocused();
@@ -244,7 +251,19 @@ for (const count of [2, 4]) {
             const reply = await guest.evaluate(() => window.deliverOldVote());
             expect(reply).toMatchObject({ state: 'voting', votes: 1, required: count });
             await expect(guest.locator(decline)).toBeVisible();
-            for (let seat = 0; seat < count; seat++) {
+            await expect(guest.locator(agree)).toHaveText('再戦に同意する');
+            await expect(host.locator(agree)).toBeDisabled();
+            expect(await host.evaluate(() => requestOnlineRematch())).toBe(false);
+            // Exercise a duplicate on the wire even when the UI blocks the repeat.
+            expect(await host.evaluate(() => new Promise(resolve => {
+                const { socket } = onlineSessionSnapshot();
+                socket.once('onlineRematchStatus', resolve);
+                socket.emit('requestOnlineRematch', {
+                    approved: true, proposalId: document.getElementById('winnerDeclineButton').dataset.proposalId,
+                });
+            }))).toMatchObject({ state: 'voting', votes: 1, required: count });
+            await expect(host.locator(agree)).toHaveText('再戦に同意済み');
+            for (let seat = 1; seat < count; seat++) {
                 await pages[seat].locator(agree).click();
                 if (seat + 1 < count) await expect(host.locator(status)).toContainText(`${seat + 1}/${count}`);
             }

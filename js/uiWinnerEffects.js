@@ -64,6 +64,7 @@ const UiWinnerEffects = (() => {
             const previousDecline = document.getElementById('winnerDeclineButton');
             const voting = !firstPresentation && previousDecline?.hidden === false;
             const proposalId = voting && previousDecline.dataset?.proposalId;
+            const previousAgree = voting && document.getElementById('winnerRematchButton');
             status.innerHTML = html;
             previousHtml = html;
             previousScreen = status.firstElementChild;
@@ -73,6 +74,11 @@ const UiWinnerEffects = (() => {
             if (decline) {
                 decline.hidden = !voting;
                 if (proposalId) decline.dataset.proposalId = proposalId;
+                const agree = document.getElementById('winnerRematchButton');
+                if (agree && previousAgree) {
+                    agree.textContent = previousAgree.textContent;
+                    if (previousAgree.getAttribute?.('aria-disabled') === 'true') agree.setAttribute('aria-disabled', 'true');
+                }
             }
             if (focused === 'winnerRematchButton' || (voting && focused === 'winnerDeclineButton')) {
                 document.getElementById(focused)?.focus({ preventScroll: true });
