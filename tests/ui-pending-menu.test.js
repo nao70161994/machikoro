@@ -337,7 +337,7 @@ runTest('入力名が別の席の表示名と一致してもテレビ局の選�
     }
 });
 
-runTest('改装屋は取り壊す前のモール補正を選択ごとに見出しとボタンへ反映する', () => {
+runTest('改装屋はモールを戻す順番によらず見出し・ボタン・実収入が毎回8コインになる', () => {
     const { GameManager, createCardByName } = require('./helpers/runtime-loaders').loadGameRuntime();
     for (const first of ['駅', 'ショッピングモール']) {
         const game = new GameManager(2);
@@ -347,7 +347,8 @@ runTest('改装屋は取り壊す前のモール補正を選択ごとに見出�
         game.lastDiceResult = 4;
         game.processIncome();
         const second = first === '駅' ? 'ショッピングモール' : '駅';
-        for (const [name, reward] of [[first, 9], [second, first === '駅' ? 9 : 8]]) {
+        for (const name of [first, second]) {
+            const reward = 8;
             const render = illustrated => UiPendingMenu.buildPendingRenovationHtml(
                 game, escapeHtml, { YAKUSHO: '役所' }, {}, illustrated, () => ''
             );

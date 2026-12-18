@@ -42,15 +42,16 @@ runTest('rotatePlayers は同じ難易度の複数席を含めて順に回し元
 runTest('最終ステップで決着した試合は通常版・軽量版とも枯渇扱いせず次の評価を続ける', () => {
     const players = ['weak', 'weak'];
     const options = { seed: 1, difficulties: players };
+    const winningStep = 296;
     for (const simulate of [simulateGame, simulateGameLightweight]) {
-        const unfinished = simulate({ ...options, maxSteps: 257 });
+        const unfinished = simulate({ ...options, maxSteps: winningStep - 1 });
         assert.strictEqual(unfinished.winner, -1);
         assert.strictEqual(unfinished.exhausted, true);
-        const finished = simulate({ ...options, maxSteps: 258 });
+        const finished = simulate({ ...options, maxSteps: winningStep });
         assert.strictEqual(finished.winner, 0);
         assert.strictEqual(finished.exhausted, false);
     }
-    const series = runSeries({ games: 2, players, seed: 1, maxSteps: 258, abortOnExhaustion: true });
+    const series = runSeries({ games: 2, players, seed: 1, maxSteps: winningStep, abortOnExhaustion: true });
     assert.strictEqual(series.games, 2);
     assert.strictEqual(series.matchLog[0].exhausted, false);
 });

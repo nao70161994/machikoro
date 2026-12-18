@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "aebd827f71a7fc40c7635f1cf3828eafdb36ce76",
+  "sourceCommit": "ee922cf80998d89ba441379af28c9a8969490c87",
   "difficulties": [
     "weak",
     "normal",
@@ -596,10 +596,10 @@
             "expertCandidateScore": 2
           },
           {
-            "affordableScore": -25.800000000000004,
+            "affordableScore": -12.900000000000002,
             "cardName": "改装屋",
             "evalCard": -8.600000000000001,
-            "expertCandidateScore": -25.800000000000004
+            "expertCandidateScore": -12.900000000000002
           },
           {
             "affordableScore": 10.799999999999999,
@@ -1438,10 +1438,10 @@
             "expertCandidateScore": 0
           },
           {
-            "affordableScore": 7.118,
+            "affordableScore": 3.0090000000000003,
             "cardName": "改装屋",
             "evalCard": 2.0060000000000002,
-            "expertCandidateScore": 6.018000000000001
+            "expertCandidateScore": 3.0090000000000003
           },
           {
             "affordableScore": 12.744,
@@ -2734,10 +2734,10 @@
             "expertCandidateScore": 2
           },
           {
-            "affordableScore": -25.800000000000004,
+            "affordableScore": -12.900000000000002,
             "cardName": "改装屋",
             "evalCard": -8.600000000000001,
-            "expertCandidateScore": -25.800000000000004
+            "expertCandidateScore": -12.900000000000002
           },
           {
             "affordableScore": 9.299999999999999,
@@ -3576,10 +3576,10 @@
             "expertCandidateScore": 0
           },
           {
-            "affordableScore": 7.118,
+            "affordableScore": 3.0090000000000003,
             "cardName": "改装屋",
             "evalCard": 2.0060000000000002,
-            "expertCandidateScore": 6.018000000000001
+            "expertCandidateScore": 3.0090000000000003
           },
           {
             "affordableScore": 11.244,
@@ -4456,7 +4456,7 @@
             "expertCandidateScore": 2
           },
           {
-            "affordableScore": 0.20000000000000007,
+            "affordableScore": -0.4999999999999999,
             "cardName": "改装屋",
             "evalCard": 0,
             "expertCandidateScore": 0
@@ -4905,10 +4905,10 @@
             "expertCandidateScore": 2
           },
           {
-            "affordableScore": -32.50000000000001,
+            "affordableScore": -33.2,
             "cardName": "改装屋",
             "evalCard": -10.600000000000001,
-            "expertCandidateScore": -31.800000000000004
+            "expertCandidateScore": -15.900000000000002
           },
           {
             "affordableScore": 10.799999999999999,
@@ -5362,7 +5362,7 @@
             "expertCandidateScore": 2.36
           },
           {
-            "affordableScore": 5.4,
+            "affordableScore": 4.7,
             "cardName": "改装屋",
             "evalCard": 0,
             "expertCandidateScore": 0
@@ -5813,10 +5813,10 @@
             "expertCandidateScore": 0
           },
           {
-            "affordableScore": 4.437999999999998,
+            "affordableScore": 2.6379999999999977,
             "cardName": "改装屋",
             "evalCard": -0.3540000000000008,
-            "expertCandidateScore": -1.0620000000000025
+            "expertCandidateScore": -0.5310000000000012
           },
           {
             "affordableScore": 17.844,
@@ -6258,7 +6258,7 @@
             "expertCandidateScore": 2.36
           },
           {
-            "affordableScore": 5.4,
+            "affordableScore": 4.7,
             "cardName": "改装屋",
             "evalCard": 0,
             "expertCandidateScore": 0
@@ -7202,10 +7202,10 @@
             "expertCandidateScore": 2
           },
           {
-            "affordableScore": -25.800000000000004,
+            "affordableScore": -12.900000000000002,
             "cardName": "改装屋",
             "evalCard": -8.600000000000001,
-            "expertCandidateScore": -25.800000000000004
+            "expertCandidateScore": -12.900000000000002
           },
           {
             "affordableScore": 10.799999999999999,
@@ -8098,10 +8098,10 @@
             "expertCandidateScore": 0
           },
           {
-            "affordableScore": 7.118,
+            "affordableScore": 3.0090000000000003,
             "cardName": "改装屋",
             "evalCard": 2.0060000000000002,
-            "expertCandidateScore": 2.8180000000000005
+            "expertCandidateScore": -0.19099999999999984
           },
           {
             "affordableScore": 12.744,

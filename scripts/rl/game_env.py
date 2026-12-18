@@ -355,7 +355,7 @@ class MachikoroEnv:
             if 0 <= li < NUM_LANDMARKS:
                 lm = LANDMARK_ORDER[li]
                 if p.landmarks[lm]:
-                    reward = 8 + (1 if p.landmarks[LM_MALL] else 0)
+                    reward = CARD_DEF["改装屋"].income
                     p.landmarks[lm] = False
                     p.coins += reward
             self.pending_reno -= 1
