@@ -46,6 +46,13 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
                         };
                     });
                     console.log('town-result', theme, size.width, JSON.stringify(layout));
+                    if (size.width >= 844) {
+                        await expect(page.locator('#winnerRematchButton')).toBeInViewport({ ratio: 0.99 });
+                        const artwork = page.locator(theme === 'cardboard'
+                            ? '#status .winner-panorama' : '#status .winner-screen .town-street');
+                        await expect(artwork).toBeInViewport({ ratio: 0.95 });
+                        await expect(artwork.locator('.sunset-facility-art')).toHaveCount(theme === 'cardboard' ? 6 : 14);
+                    }
                     await expect(page.locator('.winner-title')).toContainText('みなと');
                     expect(await page.locator('.winner-screen').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
                 }
