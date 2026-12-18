@@ -3067,10 +3067,13 @@ for (const difficulty of ['strong', 'expert']) {
 for (const moment of [
     { name: 'forest', card: '森林', dice: 5, coins: 9 },
     { name: 'tv', card: 'テレビ局', dice: 6, coins: 8 },
+    { name: 'tvSeats', card: 'テレビ局', dice: 6, coins: 8 },
     { name: 'goal', card: '麦畑', dice: 1, coins: 4 },
 ]) {
     test(`確定した手番の見せ場を通常と動き低減で確認 ${moment.name}`, { tag: '@pr-browser' }, async ({ browser, baseURL }, testInfo) => {
-        for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+        const viewports = [{ width: 844, height: 390 }, { width: 390, height: 844 }];
+        if (moment.name === 'tvSeats') viewports.push({ width: 1280, height: 720 });
+        for (const viewport of viewports) {
             const page = await browser.newPage({
                 baseURL, viewport, serviceWorkers: 'block', reducedMotion: viewport.width === 390 ? 'reduce' : 'no-preference',
                 recordVideo: { dir: testInfo.outputPath('moment-video'), size: viewport },
@@ -3080,6 +3083,19 @@ for (const moment of [
                 await page.evaluate(({ name, card, dice }) => {
                     const game = GameRuntimeState.runtime.snapshot().game;
                     const player = game.currentPlayer();
+                    if (name === 'tvSeats') {
+                        game.players.forEach(seat => { seat.name = '街'; });
+                        game.log = [];
+                        game.addLog(LOG_TYPES.SYSTEM, '👤 街のターン');
+                        window.seatCaptions = [];
+                        new MutationObserver(records => {
+                            for (const record of records) {
+                                for (const node of record.addedNodes) {
+                                    if (node.classList?.contains('cardboard-activation-tag')) window.seatCaptions.push(node.textContent);
+                                }
+                            }
+                        }).observe(document.body, { childList: true, subtree: true });
+                    }
                     player.coins = 3;
                     game.players[1].coins = 8;
                     player.cards = Array.from({ length: name === 'forest' ? 6 : 1 }, () => createCardByName(card));
@@ -3093,7 +3109,7 @@ for (const moment of [
                     render();
                 }, moment);
                 await page.locator('#btnRoll').click();
-                if (moment.name === 'tv') {
+                if (moment.card === 'テレビ局') {
                     await page.locator('#pendingModal [data-action="resolveTV"][data-target-index="1"]').click();
                 }
                 await expect.poll(() => page.evaluate(() => {
@@ -3106,7 +3122,14 @@ for (const moment of [
                 if (moment.name === 'goal') {
                     await expect(page.locator('#cardboardRoster .cardboard-roster-progress b').first()).toHaveText('0/1');
                 }
-                const label = { forest: '大収入', tv: '所持金逆転', goal: '最後の1棟へ' }[moment.name];
+                if (moment.name === 'tvSeats') {
+                    const announcement = await page.locator('#turnStatusAnnouncer').textContent();
+                    console.log('seat-effects', viewport.width, announcement);
+                    expect(announcement).toContain('席1 · 街の結果。出目6。施設発動1回：席1 · 街のテレビ局');
+                    expect(announcement).toContain('テレビ局：席2 · 街 → 席1 · 街：5コイン');
+                    await expect(page.locator('#cardboardDiceReceipt')).toContainText('席2 · 街から5コイン奪いました');
+                }
+                const label = { tvSeats: '所持金逆転', forest: '大収入', tv: '所持金逆転', goal: '最後の1棟へ' }[moment.name];
                 const summary = details.locator(':scope > summary');
                 await expect(summary).toHaveAttribute('aria-label', new RegExp(label));
                 const cue = page.locator('#cardboardDiceReceipt').getByText(label, { exact: false });
@@ -3114,6 +3137,13 @@ for (const moment of [
                 await expect(cue).toBeVisible();
                 await page.screenshot({ path: testInfo.outputPath(`moment-${moment.name}-${viewport.width}.png`), scale: 'css' });
                 const before = await state(page);
+                if (moment.name === 'tvSeats') {
+                    await page.locator('#cardboardDiceReceipt [data-cardboard-replay-result]').click();
+                    await expect.poll(() => page.evaluate(() => window.seatCaptions.join(' '))).toContain('席2 · 街 → 席1 · 街');
+                    const caption = await page.evaluate(() => window.seatCaptions.at(-1));
+                    expect(caption).toContain('席1 · 街 · +5コイン');
+                    expect(await state(page)).toEqual(before);
+                }
                 await page.evaluate(() => render());
                 expect(await state(page)).toEqual(before);
                 await expect(cue).toHaveCount(1);

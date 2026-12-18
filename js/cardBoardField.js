@@ -1923,7 +1923,7 @@ const CardBoardField = (() => {
             const announceResult = node('turnStatusAnnouncer');
             if (announceResult) {
                 const participantName = index => Number.isInteger(index)
-                    ? freshEvents.participantNames[index] || `席${index + 1}`
+                    ? UiPlayerDisplay.seatDisplayName(game.players, index) || `席${index + 1}`
                     : index === 'pool' ? '分配プール' : '銀行';
                 const diceText = freshEvents.dice
                     ? `出目${freshEvents.dice.values.length > 1
@@ -1950,7 +1950,7 @@ const CardBoardField = (() => {
                     ? CardBoardTransfers.project(freshEvents) : []).filter(route => route.amount > 0);
                 const routes = transferRoutes.slice(0, 3).map(route => route.text);
                 announceResult.textContent = [
-                    freshEvents.actorName ? `${freshEvents.actorName}の${pendingIncome ? '手番' : '結果'}` : '',
+                    freshEvents.actorName ? `${participantName(freshEvents.actorIndex)}の${pendingIncome ? '手番' : '結果'}` : '',
                     diceText,
                     pendingIncome || (facilityCount ? `施設発動${facilityCount}回${facilityNames.length ? `：${facilityNames.join('、')}` : ''}`
                         : legacyFacilityRecords.length ? `施設の発動記録${legacyFacilityRecords.length}件` : '施設発動なし'),

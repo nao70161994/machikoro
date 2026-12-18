@@ -245,6 +245,36 @@ runTest('Reduced Motionでも誰から誰への金額を静止表示し未集計
     assert.strictEqual(controller.play({ container, events: {} }), false);
 });
 
+runTest('同名や席番号に似た名前を送金経路とコインの説明で区別する', () => {
+    const transfer = { participantNames: ['街', '街', '席1 · 街'], activations: [
+        { from: 1, to: 0, amount: 5, subject: 'テレビ局', facility: true, owner: 0 },
+    ] };
+    const route = '席2 · 街 → 席1 · 街';
+    const title = `テレビ局：${route}：5コイン`;
+    assert.strictEqual(CardBoardTransfers.project(transfer)[0].text, title);
+    const { container } = fixture();
+    const controller = CardBoardTransfers.create();
+    controller.play({ container, events: transfer });
+    const coin = container.children[0].children[1];
+    assert.strictEqual(coin.dataset.route, route);
+    assert.strictEqual(coin.title, title);
+    controller.clear();
+    assert.strictEqual(CardBoardTransfers.project({
+        participantNames: transfer.participantNames,
+        activations: [{ from: 'pool', to: 2, amount: 1 }],
+    })[0].text, '分配プール → 席3 · 席1 · 街：1コイン');
+});
+
+runTest('銀行と分配プールと同名のプレイヤーには席を明記する', () => {
+    const routes = CardBoardTransfers.project({
+        participantNames: ['銀行', '分配プール'],
+        activations: [{ from: null, to: 0, amount: 2 }, { from: 1, to: 'pool', amount: 3 }],
+    });
+    assert.deepStrictEqual(routes.map(route => route.text), [
+        '銀行 → 席1 · 銀行：2コイン', '席2 · 分配プール → 分配プール：3コイン',
+    ]);
+});
+
 runTest('参加者名が欠けた復元イベントは席番号で送金先を識別する', () => {
     assert.deepStrictEqual(CardBoardTransfers.project({ activations: [{ from: 0, to: 1, amount: 2 }] }), [
         { from: 0, to: 1, amount: 2, text: '席1 → 席2：2コイン' },

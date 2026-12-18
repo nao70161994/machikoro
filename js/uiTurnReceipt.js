@@ -58,7 +58,9 @@ const UiTurnReceipt = (() => {
         const name = index => index === 'pool' ? '分配プール' : index === null ? '銀行'
             : labels[index] || (Number.isInteger(index) ? `席${index + 1}` : '');
         const shortName = index => Number.isInteger(index) ? `席${index + 1}` : name(index);
-        const important = receipt.important.map(event => `<li class="plaza-important-event plaza-important-${event.kind}">${escape(event.message)}</li>`).join('');
+        const importantMessage = event => event.tvTransfer
+            ? `📺 ${name(event.tvTransfer.from)}から${event.tvTransfer.amount}コイン奪いました` : event.message;
+        const important = receipt.important.map(event => `<li class="plaza-important-event plaza-important-${event.kind}">${escape(importantMessage(event))}</li>`).join('');
         const dice = receipt.dice ? `<p class="plaza-receipt-dice">出目 ${escape(receipt.dice.values.join('+') || receipt.dice.base)}${receipt.dice.values.length > 1 ? `=${escape(receipt.dice.base)}` : ''}${receipt.dice.harbor ? ` → ${escape(receipt.dice.effective)}（港）` : ''}${receipt.dice.rerolled ? '（振り直し）' : ''}</p>` : '';
         const balances = receipt.balances.map(balance => `<li data-receipt-player-index="${balance.index}">${escape(name(balance.index))}：受け取り${escape(balance.income)} / 支払い${escape(balance.payment)}（施設効果 ${balance.facilityNet >= 0 ? '+' : ''}${escape(balance.facilityNet)}）</li>`).join('');
         const activations = receipt.activations.map(event => {
@@ -79,7 +81,7 @@ const UiTurnReceipt = (() => {
             : typeof options.headlineHtml === 'string' && options.headlineHtml
                 ? options.headlineHtml
                 : receipt.important[0]
-                    ? `<p class="plaza-important-event plaza-important-${receipt.important[0].kind}">${highlight}${escape(receipt.important[0].message)}</p>` : '';
+                    ? `<p class="plaza-important-event plaza-important-${receipt.important[0].kind}">${highlight}${escape(importantMessage(receipt.important[0]))}</p>` : '';
         const incomeBalance = options.emphasizeIncome === true && !headline && !receipt.incomplete &&
                 receipt.turnContextKnown !== false
             ? receipt.balances.find(balance => balance.index === receipt.actorIndex &&

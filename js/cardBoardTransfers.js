@@ -5,9 +5,15 @@
 // including income confirmed after a reroll or harbor choice;
 // do not replay it after restore, Undo, theme changes, or a later build action.
 const CardBoardTransfers = (() => {
-    function participantName(events, index) {
-        return index === 'pool' ? '分配プール' : index === null ? '銀行'
-            : String(events.participantNames?.[index] || `席${index + 1}`);
+    function participantName(events, index, separator = ' · ') {
+        if (index === 'pool') return '分配プール';
+        if (index === null) return '銀行';
+        const names = Array.isArray(events.participantNames) ? events.participantNames : [];
+        if (!names[index]) return `席${index + 1}`;
+        const name = String(names[index]);
+        const duplicate = names.some((other, seat) => other === name && seat !== index);
+        const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+        return display.needsSeatPrefix(name, duplicate) ? `席${index + 1}${separator}${name}` : name;
     }
     function project(events) {
         const groups = new Map();
@@ -299,10 +305,7 @@ const CardBoardTransfers = (() => {
                 const text = `${events.incomplete ? '確認分 ' : ''}${amount}`;
                 const width = textWidth(text);
                 if (rosterFallback) {
-                    const name = participantName(events, entry.owner);
-                    const duplicate = events.participantNames?.some((other, index) => other === name && index !== entry.owner);
-                    const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
-                    const namedText = `${display.needsSeatPrefix(name, duplicate) ? `席${entry.owner + 1} ` : ''}${name} ${text}`;
+                    const namedText = `${participantName(events, entry.owner, ' ')} ${text}`;
                     const insideRect = outer => hudBox.left >= outer.left && hudBox.right <= outer.right &&
                         hudBox.top >= outer.top && hudBox.bottom <= outer.bottom;
                     const hudVisible = valid(hudBox) && rosterClip && insideRect(rect) && insideRect(rosterClip);

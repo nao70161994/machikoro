@@ -1,4 +1,5 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 // A readable caption anchored to the real facility. Presentation timers never
 // advance the game or hold up an action. The caller owns replay/session guards.
@@ -44,6 +45,9 @@ const CardBoardActivationTags = (() => {
             if (!container?.isConnected || !viewport?.isConnected || !view ||
                 !Array.isArray(players) || !Array.isArray(events?.activations) ||
                 typeof isCurrent !== 'function' || !isCurrent()) return false;
+            const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+            const participant = index => index === null ? '銀行' : index === 'pool' ? '分配プール'
+                : display.seatDisplayName(players, index) || `席${Number(index) + 1}`;
             const groups = new Map();
             for (const event of events.activations) {
                 if (event?.facility !== true || typeof event.subject !== 'string' ||
@@ -54,8 +58,6 @@ const CardBoardActivationTags = (() => {
                 const key = JSON.stringify([owner, event.subject]);
                 if (!groups.has(key)) groups.set(key, { owner, name: event.subject, net: 0, routes: new Set() });
                 const group = groups.get(key);
-                const participant = index => index === null ? '銀行' : index === 'pool' ? '分配プール'
-                    : players[index]?.name || `席${Number(index) + 1}`;
                 const validParticipant = index => index === null || index === 'pool' ||
                     Number.isInteger(index) && index >= 0 && index < players.length;
                 if (event.amount > 0 && event.from !== event.to &&
@@ -105,7 +107,7 @@ const CardBoardActivationTags = (() => {
                 const name = documentRef.createElement('strong');
                 name.textContent = group.name;
                 const income = documentRef.createElement('span');
-                const ownerName = players[group.owner].name || `席${group.owner + 1}`;
+                const ownerName = participant(group.owner);
                 income.textContent = `${ownerName} · `;
                 const amount = documentRef.createElement('span');
                 amount.className = 'cardboard-activation-amount';

@@ -624,3 +624,16 @@ runTest('最後の目標は今回の収入で初めて建設可能になった�
             coins === 3 ? '最後の1棟へ' : '');
     }
 });
+
+runTest('テレビ局の対象は同名でも確定した送金元から見出しと内訳に表示する', () => {
+    const message = '📺 街から5コイン奪いました';
+    const entry = { type: types.SPECIAL, message, coinResolution: {
+        owner: 0, subject: 'テレビ局', activation: 0, transfers: [{ from: 1, to: 0, amount: 5 }],
+    } };
+    const options = { players: [{ name: '街' }, { name: '街' }], cardNames: ['テレビ局'], turnPlayerIndex: 0, display };
+    const render = log => UiTurnReceipt.buildHtml(UiTurnEvents.project([log], options), escape);
+    assert.strictEqual(render(entry).split('📺 席2 · 街から5コイン奪いました').length - 1, 2);
+    assert.ok(render({ type: types.SPECIAL, message }).includes(message));
+    assert.ok(render({ ...entry, message: '📺 街から3コイン奪いました' }).includes('📺 街から3コイン奪いました'));
+    assert.strictEqual(entry.message, message);
+});
