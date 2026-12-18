@@ -689,7 +689,18 @@ function cancelPendingLocalGameStart() {
     return localGameStartRuntime.cancelPendingStart();
 }
 
+function localSaveStartWarning() {
+    if (typeof getLocalSaveRepository !== 'function' || !getLocalSaveRepository().exists()) return '';
+    return '新しい対戦が自動保存されます。中断した対戦は履歴からも消えることがあります。';
+}
+
 function startQuickCpuGame() {
+    const warning = localSaveStartWarning();
+    if (warning) return showConfirm('新しいCPU戦を始めますか？\n' + warning, startQuickCpuGameNow);
+    return startQuickCpuGameNow();
+}
+
+function startQuickCpuGameNow() {
     const quickSettings = LocalPlayerSettings.normalizeSettings([
         { type: 'human', difficulty: 'normal', name: defaultLocalPlayerName(0) },
         { type: 'cpu', difficulty: 'normal', name: 'CPU（普通）' },
@@ -724,7 +735,7 @@ function reviewGameSetup() {
     });
     const message = [
         'この設定でゲームを開始しますか？',
-        '',
+        localSaveStartWarning(),
         `人数: ${setup.selectedCount}人`,
         ...players,
         `CPU速度: ${formatCpuSpeedLabel(speed || 1500)}`,

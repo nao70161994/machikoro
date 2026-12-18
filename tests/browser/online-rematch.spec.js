@@ -92,6 +92,10 @@ for (const count of [2, 4]) {
             await watching.screenshot({ path: testInfo.outputPath(`watch-${count}.png`), scale: 'css' });
             const cheer = watching.locator('#cardboardCheer');
             await expect(active.locator('#cardboardCheer')).toBeHidden();
+            for (const id of ['cardboardExit', 'plazaExit']) {
+                await expect(watching.locator('#' + id)).toHaveText('退出');
+                await expect(watching.locator('#' + id)).toHaveAttribute('aria-description', /再接続できません/);
+            }
             await expect(cheer).toHaveAccessibleName('応援する');
             await expect(cheer).toBeInViewport();
             if (count === 2) {

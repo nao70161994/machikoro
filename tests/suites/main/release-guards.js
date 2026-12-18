@@ -240,7 +240,7 @@ runTest('PWA と TWA の更新検知に必要な安全弁がある', () => {
     assert.ok(html.includes('<summary>CPUの速さを調整</summary>'));
     assert.ok(html.includes('for="playerNameInput"'));
     assert.ok(html.includes('for="roomIdInput"'));
-    assert.ok(html.includes('aria-label="保存データを削除"'));
+    assert.ok(html.includes('aria-label="保存データを全削除（最新とすべての履歴）"'));
     assert.ok(html.includes('aria-label="オンライン再接続データを削除"'));
     assert.ok(html.includes('id="offlineNotice" class="offline-notice" role="status" aria-live="polite"'));
     assert.ok(html.includes('id="crashScreen" role="alertdialog" aria-modal="true" aria-labelledby="crashTitle" tabindex="-1"'));
