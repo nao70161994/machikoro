@@ -100,9 +100,10 @@ const UiPlayerDisplay = (() => {
         return `<span class="landmark-badge ${built ? 'built' : ''}" aria-label="${safeLabel}">${icon} ${safeName}</span>`;
     }
 
-    // A player can enter a name that already looks like a generated seat label.
+    // Names can also match a non-player transfer endpoint or a generated seat label.
     function needsSeatPrefix(name, duplicate) {
-        return Boolean(name) && (duplicate || /^席(?:[1-9]|10)(?:\s|[·・])/u.test(name));
+        return Boolean(name) && (duplicate || name === '銀行' || name === '分配プール' ||
+            /^席(?:[1-9]|10)(?:\s|[·・])/u.test(name));
     }
 
     function seatDisplayName(players, index) {

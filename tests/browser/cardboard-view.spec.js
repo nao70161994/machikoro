@@ -3124,7 +3124,10 @@ for (const moment of [
                 }
                 if (moment.name === 'tvSeats') {
                     const announcement = await page.locator('#turnStatusAnnouncer').textContent();
-                    console.log('seat-effects', viewport.width, announcement, await page.evaluate(() => window.seatCaptions));
+                    console.log('seat-effects', viewport.width, announcement);
+                    expect(announcement).toContain('席1 · 街の結果。出目6。施設発動1回：席1 · 街のテレビ局');
+                    expect(announcement).toContain('テレビ局：席2 · 街 → 席1 · 街：5コイン');
+                    await expect(page.locator('#cardboardDiceReceipt')).toContainText('席2 · 街から5コイン奪いました');
                 }
                 const label = { tvSeats: '所持金逆転', forest: '大収入', tv: '所持金逆転', goal: '最後の1棟へ' }[moment.name];
                 const summary = details.locator(':scope > summary');
@@ -3134,6 +3137,13 @@ for (const moment of [
                 await expect(cue).toBeVisible();
                 await page.screenshot({ path: testInfo.outputPath(`moment-${moment.name}-${viewport.width}.png`), scale: 'css' });
                 const before = await state(page);
+                if (moment.name === 'tvSeats') {
+                    await page.locator('#cardboardDiceReceipt [data-cardboard-replay-result]').click();
+                    await expect.poll(() => page.evaluate(() => window.seatCaptions.join(' '))).toContain('席2 · 街 → 席1 · 街');
+                    const caption = await page.evaluate(() => window.seatCaptions.at(-1));
+                    expect(caption).toContain('席1 · 街 · +5コイン');
+                    expect(await state(page)).toEqual(before);
+                }
                 await page.evaluate(() => render());
                 expect(await state(page)).toEqual(before);
                 await expect(cue).toHaveCount(1);
