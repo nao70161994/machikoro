@@ -257,11 +257,23 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
     test('横画面の席移動と連続再戦の描画・メモリを記録する', async ({ page }, testInfo) => {
         const cdp = await page.context().newCDPSession(page);
         const samples = [];
+        await cdp.send('Performance.enable');
         await page.setViewportSize({ width: 844, height: 390 });
         await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
         await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
         await page.goto('/');
         await page.evaluate(() => {
+            // Count parser inputs without retaining the HTML or the detached trees.
+            const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+            window.templateWork = { parses: 0, characters: 0 };
+            Object.defineProperty(HTMLTemplateElement.prototype, 'innerHTML', {
+                ...descriptor,
+                set(html) {
+                    window.templateWork.parses++;
+                    window.templateWork.characters += html.length;
+                    descriptor.set.call(this, html);
+                },
+            });
             startGameNow(4, Array.from({ length: 4 }, (_, i) => ({ type: 'human', name: '街' + (i + 1) })));
         });
         const rounds = 24;
@@ -315,7 +327,12 @@ if (MATCH_PLAYER_COUNT === 4 && MATCH_DESIGN === 'cardboard') {
                 await cdp.send('HeapProfiler.collectGarbage');
                 const { usedSize } = await cdp.send('Runtime.getHeapUsage');
                 const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
-                samples.push({ round, stage, responseMs, intervals, usedSize, nodes, jsEventListeners });
+                const { metrics } = await cdp.send('Performance.getMetrics');
+                const durations = Object.fromEntries(metrics.filter(({ name }) =>
+                    ['TaskDuration', 'ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration'].includes(name))
+                    .map(({ name, value }) => [name, value]));
+                const templateWork = await page.evaluate(() => window.templateWork);
+                samples.push({ round, stage, responseMs, intervals, usedSize, nodes, jsEventListeners, durations, templateWork });
             }
             if (round === rounds) {
                 await page.evaluate(() => {
