@@ -31,6 +31,7 @@ runTest('renderPlayers は所持カードを色順と出目順で表示する', 
 
     const html = elements.players.innerHTML;
     assertOrder(html, '麦畑×1', '森林×1', 'パン屋×1');
+    assertOrder(html, '青 麦畑×1', '青 森林×1', '緑 パン屋×1', '赤 カフェ×1');
     assertOrder(html, 'パン屋×1', 'カフェ×1', '高級フレンチ×1');
 });
 

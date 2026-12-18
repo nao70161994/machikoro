@@ -202,7 +202,7 @@ const UiPlayerDisplay = (() => {
             .map(([name, info]) => {
                 const dormantText = info.dormant > 0 ? `（休${info.dormant}）` : '';
                 const safeName = options.escapeHtml(name);
-                return `<button type="button" class="card-badge" style="border-left:2px solid ${colorDot[info.color]}" data-action="showCardDetail" data-card-name="${safeName}">${safeName}×${info.count}${dormantText}</button>`;
+                return `<button type="button" class="card-badge" style="border-left:2px solid ${colorDot[info.color]}" data-action="showCardDetail" data-card-name="${safeName}">${colorLabels[info.color]} ${safeName}×${info.count}${dormantText}</button>`;
             })
             .join('');
         const renderStatusIcon = (name, fallback) => options.useSunsetIcons
