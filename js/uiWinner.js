@@ -143,6 +143,7 @@ function buildRecentIncomeHighlight(entries, logTypes, playerCount, escapeHtml, 
     const transactions = typeof GameCoinTransaction !== 'undefined' ? GameCoinTransaction : require('./gameCoinTransaction');
     const incomeTypes = new Set([logTypes.GAIN, logTypes.LOSE, logTypes.SPECIAL]);
     const cards = new Map(options.cards.map(card => [card.name, card]));
+    let maximum = 0;
     let best = null;
     let previous = null;
     for (const entry of entries) {
@@ -161,8 +162,9 @@ function buildRecentIncomeHighlight(entries, logTypes, playerCount, escapeHtml, 
         // through the park pool is not income collected by the owner.
         if (!event.transfers.every(flow => flow.to === event.owner && flow.from !== 'pool')) continue;
         const amount = event.transfers.reduce((sum, flow) => sum + flow.amount, 0);
-        if (amount > 0 && (!best || amount >= best.amount)) {
-            best = { amount, card: cards.get(event.subject), owner: event.owner, tied: amount === best?.amount };
+        if (amount > 0 && amount >= maximum) {
+            best = { amount, card: cards.get(event.subject), owner: event.owner, tied: amount === maximum };
+            maximum = amount;
         }
     }
     if (!best) return '';
