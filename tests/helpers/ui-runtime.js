@@ -149,6 +149,7 @@ function loadUiRuntime(options = {}) {
         'js/onlineRuntimeState.js',
         'js/clientStorage.js',
         'js/uiNotice.js',
+        'js/gameCoinTransaction.js',
         'js/uiLogDisplay.js',
         'js/uiLogHighlightEffects.js',
         'js/uiCardOrder.js',

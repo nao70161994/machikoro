@@ -447,6 +447,7 @@ function loadMainRuntime(options = {}) {
         'js/uiGameStatusEffects.js',
         'js/gameSetupState.js',
         'js/uiTutorialSettings.js',
+        'js/gameCoinTransaction.js',
         'js/uiWinner.js',
         'js/main.js',
     ]);

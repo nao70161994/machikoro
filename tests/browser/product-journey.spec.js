@@ -110,10 +110,17 @@ test('初回の手渡し対戦を回転・建設前再開・再戦して2局終�
         await reviewButton.click();
         const review = page.locator('.winner-review');
         await expect(review).toBeVisible();
+        const highlight = review.locator('.winner-income-highlight');
+        await expect(highlight).toHaveCount(1);
+        await expect(highlight).toContainText('麦畑 · 1回で1コイン');
+        await expect(highlight).toContainText('同額のうち最後の発動');
+        await expect(highlight.locator('.sunset-facility-art')).toBeVisible();
         if (round === 2) {
             for (const viewport of [{ width: 320, height: 720 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
                 await page.setViewportSize(viewport);
                 await review.locator('h3').scrollIntoViewIfNeeded();
+                await highlight.scrollIntoViewIfNeeded();
+                expect(await highlight.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
                 await capture('recap-' + viewport.width);
             }
         }
