@@ -1,6 +1,8 @@
 const { test, expect } = require('@playwright/test');
 const { stubAds, selectDesignTheme } = require('./helpers/title');
 
+test.use({ video: 'on' });
+
 const sizes = [{ width: 320, height: 720 }, { width: 844, height: 390 }, { width: 1440, height: 900 }];
 for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
     test(`完成前後の街と勝者の施設を縦横とPCで確認する ${theme}`, { tag: '@pr-browser' }, async ({ page }, testInfo) => {
@@ -33,6 +35,17 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
                     await expect(street.locator('.town-building').first()).toBeInViewport();
                 }
                 if (stage === 'result') {
+                    const layout = await page.evaluate(() => {
+                        const bounds = selector => {
+                            const rect = document.querySelector(selector)?.getBoundingClientRect();
+                            return rect ? [rect.x, rect.y, rect.width, rect.height].map(Math.round) : null;
+                        };
+                        return {
+                            town: bounds('#status .winner-screen .town-street, #status .winner-screen .winner-panorama'),
+                            rematch: bounds('#winnerRematchButton'),
+                        };
+                    });
+                    console.log('town-result', theme, size.width, JSON.stringify(layout));
                     await expect(page.locator('.winner-title')).toContainText('みなと');
                     expect(await page.locator('.winner-screen').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
                 }
