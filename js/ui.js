@@ -477,11 +477,17 @@ function _render() {
     const online = uiOnlineRuntimeSnapshot().isOnlineGame;
     const reactions = document.getElementById('tableReactions');
     if (reactions) reactions.hidden = !online;
-    const restartButton = document.getElementById("btnRestart");
-    if (restartButton) {
-        const restartLabel = document.getElementById('restartButtonLabel');
-        if (restartLabel) restartLabel.textContent = online ? '対戦から退出する' : '対戦を終了してタイトルへ';
-        else restartButton.textContent = online ? '対戦から退出する' : '対戦を終了してタイトルへ';
+    const exitLabel = online ? '対戦から退出する' : '対戦を終了してタイトルへ戻る';
+    const restartLabel = document.getElementById('restartButtonLabel') || document.getElementById('btnRestart');
+    if (restartLabel && restartLabel.textContent !== exitLabel) restartLabel.textContent = exitLabel;
+    for (const id of ['cardboardExit', 'plazaExit']) {
+        const button = document.getElementById(id);
+        if (!button || button.title === exitLabel) continue;
+        button.title = exitLabel;
+        button.textContent = online ? '退出' : '終了';
+        button.setAttribute('aria-description', online
+            ? '退出すると再接続できません。中断する場合はこの画面を閉じてください。'
+            : '保存データと履歴を全削除してタイトルへ戻ります。');
     }
     const leaveHelp = document.getElementById("onlineLeaveHelp");
     if (leaveHelp) leaveHelp.hidden = !online;
