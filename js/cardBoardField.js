@@ -1395,7 +1395,7 @@ const CardBoardField = (() => {
         const current = Array.from(panel.children);
         if (current.length !== next.length || current.some((part, index) =>
             part.tagName !== next[index].tagName || part.className !== next[index].className)) {
-            replaceHtml(panel, html);
+            replaceHtml(panel, html, template.content);
             for (const part of Array.from(panel.children)) renderedHtml.set(part, part.innerHTML);
             return;
         }
@@ -1405,11 +1405,11 @@ const CardBoardField = (() => {
         current.forEach((part, index) => {
             const label = next[index].getAttribute('aria-label');
             if (label !== null) part.setAttribute('aria-label', label);
-            replaceHtml(part, next[index].innerHTML);
+            replaceHtml(part, next[index].innerHTML, next[index]);
         });
     }
 
-    function replaceHtml(element, html) {
+    function replaceHtml(element, html, parsedParent = null) {
         // Native details.open and normalized HTML entities change innerHTML
         // without changing the requested content. Do not replace a focused
         // disclosure just because the user opened it between renders.
@@ -1434,11 +1434,16 @@ const CardBoardField = (() => {
         const disclosures = ['.compact-market-filter-disclosure', '.compact-market-goal-disclosure'].map(selector => ({
             selector, open: (/** @type {HTMLDetailsElement | null} */ (element.querySelector(selector)))?.open,
         }));
-        const template = document.createElement('template');
-        template.innerHTML = html;
+        // Player comparisons already parsed these children. Keep the serialized
+        // key for cache equality, but patch from the same detached tree.
+        if (!parsedParent) {
+            const template = document.createElement('template');
+            template.innerHTML = html;
+            parsedParent = template.content;
+        }
         // Preserve unchanged external SVG nodes even when activation, balance,
         // stock, filters or purchase buttons change around them.
-        UiBuildMenu.patchPresentationChildren(element, template.content);
+        UiBuildMenu.patchPresentationChildren(element, parsedParent);
         for (const disclosure of disclosures) {
             const child = /** @type {HTMLDetailsElement | null} */ (element.querySelector(disclosure.selector));
             if (child && disclosure.open !== undefined) child.open = disclosure.open;
