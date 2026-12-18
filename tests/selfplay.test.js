@@ -1058,10 +1058,6 @@ runTest('printDifficultyLadder は各対戦セットを text で出力する', (
     assert.ok(lines.some(line => String(line).includes('players=normal,weak')));
 });
 
-if (process.exitCode) {
-    throw new Error('selfplayテストで失敗が発生しました');
-}
-
 runTest('同一局面の建設比較は乱数、手札、在庫を変えず購入可能な勝利を数える', () => {
     const { comparePosition } = require('../scripts/review-cpu-play');
     const runtime = loadRuntime({ includeRL: false });
@@ -1080,3 +1076,13 @@ runTest('同一局面の建設比較は乱数、手札、在庫を変えず購�
     assert.throws(() => comparePosition(runtime, [{ chooseBuildAction() { throw new Error('stop'); } }], game, stock, 6), /stop/);
     assert.strictEqual(runtime.Math.random, original);
 });
+
+runTest('CPU比較は途中の席で切れる対局数と無効なseedを拒否する', () => {
+    const { summarize } = require('../scripts/review-cpu-play');
+    assert.throws(() => summarize(null, 5, 'expert', { games: 16 }), RangeError);
+    assert.throws(() => summarize(null, 4, 'expert', { firstSeed: NaN }), RangeError);
+});
+
+if (process.exitCode) {
+    throw new Error('selfplayテストで失敗が発生しました');
+}

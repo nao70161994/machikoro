@@ -994,6 +994,47 @@ runTest('buildExpert: expert v2 simple は airport skip mode なら空港所持�
     assert.strictEqual(game.builtThisTurn, false);
 });
 
+runTest('4・5人の実戦最強は初期施設だけで駅に全額払う前に相手手番の収入を確保する', () => {
+    const station = LANDMARK_NAMES.STATION;
+    for (const count of [4, 5]) {
+        for (const [mode, expected] of [
+            ['opening', 'コーン畑'],
+            ['strong', station],
+            ['soldOut', station],
+            ['otherStation', station],
+            ['reserve', station],
+            ['highDice', station],
+            ['training', station],
+            ['three', station],
+            ['four', 'コーン畑'],
+            ['win', station],
+        ]) {
+            const game = new GameManager(count);
+            game.phase = runtime.GAME_PHASES.BUILD;
+            const player = game.currentPlayer();
+            player.coins = mode === 'reserve' ? 5 : 4;
+            const stock = makeFullShopStock(CARDS);
+            if (mode === 'soldOut') stock['コーン畑'] = 0;
+            if (mode === 'otherStation') game.players[1].landmarks[station] = true;
+            if (mode === 'highDice') player.addCard(createCardByName('ブドウ園'));
+            if (mode === 'three' || mode === 'four') {
+                game.enabledLandmarks = new Set([station, LANDMARK_NAMES.AIRPORT, LANDMARK_NAMES.HARBOR]);
+                if (mode === 'four') game.enabledLandmarks.add(LANDMARK_NAMES.AMUSEMENT_PARK);
+            }
+            if (mode === 'win') game.enabledLandmarks = new Set([station]);
+            const difficulty = mode === 'strong' ? 'strong' : 'expert';
+            const options = mode === 'training'
+                ? { expertPurpose: 'training', expertPreset: 'v2simple' }
+                : runtime.resolveLiveCpuOptions(difficulty, { expertPurpose: 'live' });
+            const cpu = new CPU(difficulty, options);
+            const before = JSON.stringify([game.players, stock]);
+            const choice = cpu.chooseBuildAction(game, stock);
+            assert.strictEqual(choice.data.cardName || choice.data.name, expected, [count, mode].join('/'));
+            assert.strictEqual(JSON.stringify([game.players, stock]), before);
+        }
+    }
+});
+
 runTest('多人数の強と実戦最強は収入条件と出目がそろう施設を優先し、勝利を逃さない', () => {
     for (const count of [4, 5]) {
         for (const difficulty of ['strong', 'expert']) {

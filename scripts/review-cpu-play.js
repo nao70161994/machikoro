@@ -26,8 +26,10 @@ function comparePosition(runtime, pair, game, stock, seed) {
     }
 }
 
-function summarize(runtime, count, difficulty) {
-    const games = 16;
+function summarize(runtime, count, difficulty, { firstSeed = 701, games = 16 } = {}) {
+    if (!Number.isSafeInteger(firstSeed) || !Number.isSafeInteger(games) || games <= 0 || games % count !== 0) {
+        throw new RangeError('Use an integer seed and complete seat rotations');
+    }
     const cards = new Map();
     const firstDecisions = {};
     const paired = difficulty === 'strong'
@@ -41,7 +43,7 @@ function summarize(runtime, count, difficulty) {
     let choices = 0;
     for (let i = 0; i < games; i++) {
         const seat = i % count;
-        const seed = 701 + Math.floor(i / count);
+        const seed = firstSeed + Math.floor(i / count);
         const dice = createRng(seed + 10000);
         const rollQueue = Array.from({ length: 5000 }, () => 1 + Math.floor(6 * dice()));
         const difficulties = Array(count).fill('normal');

@@ -49,6 +49,24 @@ function crowdEconomyCandidates(cpu, sorted, game, current) {
     return productive.length ? productive : economy;
 }
 
+function usesExpertCrowdPolicy(cpu, playerCount) {
+    return cpu.difficulty === "expert" && cpu._isLiveExpert?.() &&
+        CPUBuildProfileApi.expertUsesStrongCrowdPolicy(playerCount);
+}
+
+// The starting wheat field and bakery earn less on two dice. While every
+// opponent must roll one die, corn has two chances in six on each turn.
+function openingCrop(cpu, game, current, shopStock, landmark) {
+    if (landmark?.name !== LANDMARK_NAMES.STATION || current.coins !== landmark.cost ||
+        !usesExpertCrowdPolicy(cpu, game.players.length) ||
+        game.enabledLandmarks.size < 4 || current.builtLandmarkCount() !== 0 ||
+        current.cards.length !== 2 || !current.countCardById(CARD_IDS.WHEAT_FIELD) ||
+        !current.countCardById(CARD_IDS.BAKERY) ||
+        game.players.some(player => player.landmarks[LANDMARK_NAMES.STATION])) return null;
+    return CARDS.find(card => card.id === CARD_IDS.CORN_FIELD &&
+        shopStock[card.name] > 0 && card.cost <= current.coins);
+}
+
 const CPUBuildStrategy = Object.freeze({
     /**
      * Selects a detached canonical action and leaves application to the caller.
@@ -70,15 +88,12 @@ const CPUBuildStrategy = Object.freeze({
         const useLargeCrowdNormal = largeCrowdBuildMode === "normal";
         const useLargeCrowdStrong = largeCrowdBuildMode === "strong";
         const useLargeCrowdExpert = largeCrowdBuildMode === "expert";
-        const useFivePlayerExpertStrong = cpu.difficulty === "expert" &&
-            typeof cpu._isLiveExpert === 'function' && cpu._isLiveExpert() &&
-            CPUBuildProfileApi.expertUsesStrongCrowdPolicy(playerCount);
         const useThreePlayerStrongNormal = cpu.difficulty === "strong" &&
             cpu.largeCrowdBuildMode === 'normal' &&
             CPUBuildProfileApi.strongUsesNormalTrioPolicy(playerCount);
         if (useThreePlayerStrongNormal) {
             selectionCpu.buildNormal(game, shopStock);
-        } else if (useFivePlayerExpertStrong) {
+        } else if (usesExpertCrowdPolicy(cpu, playerCount)) {
             selectionCpu.buildStrong(game, shopStock);
         } else if (useLargeCrowdNormal) {
             selectionCpu.buildNormal(game, shopStock);
@@ -165,6 +180,11 @@ const CPUBuildStrategy = Object.freeze({
                 if (cpu._tryEndgameBuild(current, game, shopStock, "strong")) return;
                 
                 const bestAffordableLandmark = cpu._bestAffordableLandmark(current, game);
+                const crop = openingCrop(cpu, game, current, shopStock, bestAffordableLandmark);
+                if (crop) {
+                    cpu._buyCard(crop, game, shopStock);
+                    return;
+                }
                 if (bestAffordableLandmark && (
                     bestAffordableLandmark.urgency >= 6 ||
                     current.coins >= 10 ||
