@@ -372,7 +372,7 @@ print(json.dumps({
         revivedFrench: 0,
         wineryGain: 6,
         wineryDormant: 1,
-        renovationCoins: 9,
+        renovationCoins: 8,
         cityHallBeforePending: 0,
         cityHallAfterIncome: 5,
         tunaGains: [14, 7],

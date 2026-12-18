@@ -152,7 +152,7 @@ runTest('ショッピングモールは特殊計算を持つ商店カードに�
     assert.strictEqual(GameManager.calcCardIncome(createCardByName('雑貨屋'), current, game), 3);
 });
 
-runTest('ショッピングモールは商店の改装屋が得る収入にも+1する', () => {
+runTest('改装屋はショッピングモールを残しても収入が8コインのまま', () => {
     const game = new GameManager(2);
     const current = game.currentPlayer();
     current.landmarks['ショッピングモール'] = true;
@@ -162,7 +162,7 @@ runTest('ショッピングモールは商店の改装屋が得る収入にも+1
     game.pendingRenovation = 1;
 
     assert.strictEqual(game.resolveRenovation('駅'), true);
-    assert.strictEqual(current.coins, 9);
+    assert.strictEqual(current.coins, 8);
 });
 
 runTest('貸金業は5か6が出ると枚数×2コイン支払う', () => {

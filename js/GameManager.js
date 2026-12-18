@@ -1013,7 +1013,7 @@ class GameManager {
     }
 
     renovationReward() {
-        return 8 + (this.currentPlayer().landmarks[LANDMARK_NAMES.SHOPPING_MALL] ? 1 : 0);
+        return 8;
     }
 
     resolveRenovation(landmarkName) {

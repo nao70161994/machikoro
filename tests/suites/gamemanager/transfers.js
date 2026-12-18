@@ -67,9 +67,10 @@ runTest('出版社が相手の飲食店・商店枚数分コインを奪う', ()
     assert.strictEqual(p0.coins, before + 3);
 });
 
-runTest('出版社は貸金業・引越し屋を飲食店・商店として数えない', () => {
+runTest('出版社は改装屋・貸金業・引越し屋を飲食店・商店として数えない', () => {
     const { game, publisher, opponent } = setupPublisher();
     opponent.cards = [
+        createCardByName('改装屋'),
         createCardByName('貸金業'),
         createCardByName('引越し屋'),
         createCardByName('パン屋'),

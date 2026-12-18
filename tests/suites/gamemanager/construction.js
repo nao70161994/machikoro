@@ -11,6 +11,22 @@ const {
     GAME_PHASES,
 } = loadGameRuntime();
 
+runTest('旧版の改装屋は1コインでは建設できず、2コインで建設できる', () => {
+    const game = new GameManager(2);
+    game.phase = GAME_PHASES.BUILD;
+    const player = game.currentPlayer();
+    const card = createCardById(CARD_IDS.RENOVATION);
+    player.coins = 1;
+    assert.strictEqual(game.buildCard(card), false);
+    assert.strictEqual(player.coins, 1);
+    assert.strictEqual(player.countCard('改装屋'), 0);
+
+    player.coins = 2;
+    assert.strictEqual(game.buildCard(card), true);
+    assert.strictEqual(player.coins, 0);
+    assert.strictEqual(player.countCard('改装屋'), 1);
+});
+
 runTest('GameManager は不正カードと未知ランドマーク建設を拒否する', () => {
     const game = new GameManager(2);
     game.phase = GAME_PHASES.BUILD;

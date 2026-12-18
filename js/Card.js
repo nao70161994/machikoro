@@ -278,7 +278,7 @@ const CARD_DEFS = Object.freeze([
     Object.freeze({ id: "corn_field", name: "コーン畑", cost: 2, diceNums: Object.freeze([3,4]), income: 1, color: "blue", category: "農園", effect: "cornfield" }),
     Object.freeze({ id: "vineyard", name: "ブドウ園", cost: 3, diceNums: Object.freeze([7]), income: 3, color: "blue", category: "農園", effect: "normal" }),
     Object.freeze({ id: "general_store", name: "雑貨屋", cost: 0, diceNums: Object.freeze([2]), income: 2, color: "green", category: "商店", effect: "fewlandmark" }),
-    Object.freeze({ id: "renovation_company", name: "改装屋", cost: 1, diceNums: Object.freeze([4]), income: 8, color: "green", category: "商店", effect: "renovation" }),
+    Object.freeze({ id: "renovation_company", name: "改装屋", cost: 2, diceNums: Object.freeze([4]), income: 8, color: "green", category: "特殊", effect: "renovation" }),
     Object.freeze({ id: "loan_office", name: "貸金業", cost: 0, diceNums: Object.freeze([5,6]), income: 0, color: "green", category: "特殊", effect: "loan" }),
     Object.freeze({ id: "winery", name: "ワイナリー", cost: 3, diceNums: Object.freeze([9]), income: 6, color: "green", category: "工業", effect: "winery" }),
     Object.freeze({ id: "moving_company", name: "引越し屋", cost: 2, diceNums: Object.freeze([9,10]), income: 4, color: "green", category: "特殊", effect: "mover" }),
