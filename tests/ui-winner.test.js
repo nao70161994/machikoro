@@ -491,3 +491,57 @@ runTest('あと1棟は有効な目標だけで不足額を計算し、購入可�
     assert(html.includes('駅（4コイン）所持金で届く'));
     assert(!html.includes('空港'));
 });
+
+runTest('直近の施設収入は同じ発動だけ合算し、同額なら最新の席を示す', () => {
+    const types = { SPECIAL: 'special', GAIN: 'gain', LOSE: 'lose' };
+    const options = { cards: ['スタジアム', '森林', 'カフェ', '公園'].map(name => ({ name })) };
+    const players = Array.from({ length: 3 }, () => ({ name: '共有しない名前', coins: 1 }));
+    const event = (subject, owner, transfers, type = 'special') => ({
+        type, message: '非公開の文面',
+        coinResolution: { subject, activation: 0, owner, transfers },
+    });
+    const render = entries => UiWinner.buildGameReview(entries, types, players, String,
+        { complete: true, counts: {} }, options);
+    const entries = [
+        event('森林', 0, [{ from: null, to: 0, amount: 3 }], 'gain'),
+        event('森林', 0, [{ from: null, to: 0, amount: 3 }], 'gain'),
+        event('スタジアム', 1, [{ from: 0, to: 1, amount: 2 }, { from: 2, to: 1, amount: 2 }]),
+    ];
+    const html = render(entries);
+    assert.ok(html.includes('直近の記録で最高の施設収入'));
+    assert.ok(html.includes('席2のスタジアム · 1回で4コイン'));
+    assert.ok(!/同額|共有しない名前|非公開の文面/.test(html));
+    const tied = render([...entries, event('カフェ', 2, [{ from: 0, to: 2, amount: 4 }], 'lose')]);
+    assert.ok(tied.includes('席3のカフェ · 1回で4コイン'));
+    assert.ok(tied.includes('同額のうち最後の発動'));
+    const omitted = render([
+        '__SEP__', { type: 'gain', message: '森林 +88コイン' },
+        event('公園', 1, [{ from: 'pool', to: 1, amount: 10 }]),
+        event('森林', 1, [{ from: null, to: 0, amount: 7 }]),
+        event('森林', 0, [{ from: null, to: 0, amount: 0 }]),
+        event('森林', 0, [{ from: null, to: 0, amount: 3 }], 'system'),
+        event('森林', 0, [{ from: 3, to: 0, amount: 3 }]),
+        event('森林', 0, [{ from: 2, to: 0, amount: Number.MAX_SAFE_INTEGER }, { from: 1, to: 0, amount: 1 }]),
+        event('<script>', 0, [{ from: 1, to: 0, amount: 8 }]),
+    ]);
+    assert.ok(!omitted.includes('winner-income-highlight'));
+});
+
+runTest('出版社・税務署の明細と合計は同額扱いせず別手番の発動は残す', () => {
+    for (const subject of ['出版社', '税務署']) {
+        const resolution = {
+            owner: 0, subject, activation: 2,
+            transfers: [{ from: 1, to: 0, amount: 5 }, { from: 2, to: 0, amount: 4 }],
+        };
+        const rows = ['Aから5コイン', 'Bから4コイン', '合計+9コイン'].map(message => ({
+            type: 'special', message, coinResolution: JSON.parse(JSON.stringify(resolution)),
+        }));
+        const render = entries => UiWinner.buildGameReview(entries,
+            { SPECIAL: 'special', DICE: 'dice' }, [{}, {}, {}], String, null, { cards: [{ name: subject }] });
+        assert.ok(render(rows).includes(`席1の${subject} · 1回で9コイン`));
+        assert.ok(!render(rows).includes('同額'));
+        for (const boundary of ['__SEP__', { type: 'dice' }]) {
+            assert.ok(render([...rows, boundary, ...rows]).includes('同額のうち最後の発動'));
+        }
+    }
+});

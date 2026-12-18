@@ -567,7 +567,9 @@ function renderWinnerState(winner) {
             })
             : UiBuildMenu.renderTownHtml(winner, enabledLandmarks),
         winStreak: streakState.winStreak,
-        logEntries: logHistoryController.snapshot().entries,
+        cards: CARDS,
+        renderFacilityArt: UiBuildMenu.renderFacilityArt,
+        logEntries: logHistoryController.append(currentGame.log).entries,
         decisionLogEntries: currentGame.log,
         logTypes: LOG_TYPES,
         reviewSummary: currentGame.reviewSummary,

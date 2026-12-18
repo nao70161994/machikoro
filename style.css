@@ -3958,6 +3958,29 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
     padding: 8px 10px;
 }
 
+.winner-review .winner-income-highlight {
+    justify-content: flex-start;
+    gap: 12px;
+    margin: 12px 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.winner-income-highlight .sunset-facility-art {
+    display: block;
+    flex: 0 0 auto;
+    width: clamp(52px, 16vw, 112px);
+    height: auto;
+}
+
+.winner-income-highlight :is(span, strong, small) {
+    display: block;
+}
+
+.winner-income-highlight strong {
+    font-size: 1.15em;
+}
+
 /* ===== アクティブプレイヤーアニメーション ===== */
 @keyframes activePulse {
     0%, 100% { box-shadow: 0 0 6px rgba(240,192,64,0.3); border-color: #f0c040; }

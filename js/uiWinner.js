@@ -1,5 +1,5 @@
 'use strict';
-/* global UiPlayerDisplay */
+/* global UiPlayerDisplay, GameCoinTransaction */
 
 function createStreakController(initial = {}) {
     const state = {
@@ -136,7 +136,44 @@ function buildWinStreakHtml(winner, winStreak, escapeHtml, players = []) {
     return `<div class="win-streak">🔥 ${escapeHtml(seatDisplayName(players, winner))} ${winStreak}連勝中！</div>`;
 }
 
-function buildGameReview(logEntries, logTypes, players, escapeHtml, reviewSummary = null) {
+// The device log is bounded and may start after a resume. Never present a
+// maximum from these entries as a lifetime or whole-match statistic.
+function buildRecentIncomeHighlight(entries, logTypes, playerCount, escapeHtml, options) {
+    if (!playerCount || !Array.isArray(options.cards)) return '';
+    const transactions = typeof GameCoinTransaction !== 'undefined' ? GameCoinTransaction : require('./gameCoinTransaction');
+    const incomeTypes = new Set([logTypes.GAIN, logTypes.LOSE, logTypes.SPECIAL]);
+    const cards = new Map(options.cards.map(card => [card.name, card]));
+    let maximum = 0;
+    let best = null;
+    let previous = null;
+    for (const entry of entries) {
+        if (!entry?.type || !incomeTypes.has(entry.type)) {
+            previous = null;
+            continue;
+        }
+        const event = transactions.readResolution(entry.coinResolution, playerCount);
+        if (!event || !cards.has(event.subject)) continue;
+        // Publisher and tax office repeat the same activation in the payer
+        // lines and total. The ordinal can be reused after a new roll.
+        if (previous && previous.owner === event.owner && previous.subject === event.subject &&
+                previous.activation === event.activation) continue;
+        previous = event;
+        // One stadium activation can have several payers. Redistribution
+        // through the park pool is not income collected by the owner.
+        if (!event.transfers.every(flow => flow.to === event.owner && flow.from !== 'pool')) continue;
+        const amount = event.transfers.reduce((sum, flow) => sum + flow.amount, 0);
+        if (amount > 0 && amount >= maximum) {
+            best = { amount, card: cards.get(event.subject), owner: event.owner, tied: amount === maximum };
+            maximum = amount;
+        }
+    }
+    if (!best) return '';
+    const art = typeof options.renderFacilityArt === 'function'
+        ? options.renderFacilityArt(best.card.name, false, best.card.category) : '';
+    return `<div class="winner-review-item winner-income-highlight">${art}<div><span>直近の記録で最高の施設収入</span><strong>席${best.owner + 1}の${escapeHtml(best.card.name)} · 1回で${best.amount}コイン</strong>${best.tied ? '<small>同額のうち最後の発動</small>' : ''}</div></div>`;
+}
+
+function buildGameReview(logEntries, logTypes, players, escapeHtml, reviewSummary = null, options = {}) {
     if (!Array.isArray(logEntries) || !logTypes || typeof escapeHtml !== 'function') return '';
     const counts = {
         [logTypes.GAIN]: 0,
@@ -177,11 +214,12 @@ function buildGameReview(logEntries, logTypes, players, escapeHtml, reviewSummar
             ['支払い総額', reviewSummary.totals.lose || 0]
         );
     }
+    const highlight = buildRecentIncomeHighlight(logEntries, logTypes, coinValues.length, escapeHtml, options);
     const historyTitle = complete ? '対戦全体のイベント' : 'この端末で観測した直近ログ';
     const historyNote = complete
         ? '対戦開始からの収支・建設ログの集計です。'
         : '最大300件。古い対局から再開すると以前の記録は含まれません。';
-    return `<section class="winner-review" aria-labelledby="winnerReviewTitle"><h3 id="winnerReviewTitle">対戦の振り返り</h3><h4>最終盤面</h4><div class="winner-review-grid winner-final-grid">${items.map(([label, value]) => `<div class="winner-review-item"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`).join('')}</div><h4>${historyTitle}</h4><p class="winner-review-note">${historyNote}</p><div class="winner-review-grid">${observedItems.map(([label, value]) => `<div class="winner-review-item"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
+    return `<section class="winner-review" aria-labelledby="winnerReviewTitle"><h3 id="winnerReviewTitle">対戦の振り返り</h3>${highlight}<h4>最終盤面</h4><div class="winner-review-grid winner-final-grid">${items.map(([label, value]) => `<div class="winner-review-item"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`).join('')}</div><h4>${historyTitle}</h4><p class="winner-review-note">${historyNote}</p><div class="winner-review-grid">${observedItems.map(([label, value]) => `<div class="winner-review-item"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
 }
 
 function shouldCompactReview(design, viewportWidth) {
@@ -580,7 +618,7 @@ function buildWinnerScreenHtml(options = {}) {
         : (options.isCpuWinner ? '🤖 CPU' : '👤 人間');
     const resultAdSlot = typeof options.resultAdSlot === 'string' ? options.resultAdSlot : '';
     const reviewHtml = buildGameReview(
-        options.logEntries, options.logTypes, options.players, escapeHtml, options.reviewSummary
+        options.logEntries, options.logTypes, options.players, escapeHtml, options.reviewSummary, options
     );
     const marketReviewHtml = buildMarketReview(options.marketSupply, escapeHtml);
     const reviewBeforeActions = options.compactReview ? '' : reviewHtml + marketReviewHtml;
