@@ -31,6 +31,7 @@ function loadIntegrationRuntime(options = {}) {
         confirmMessage: makeElement(),
         confirmOkBtn: makeElement(),
         confirmCancelBtn: makeElement(),
+        confirmSuspendBtn: makeElement({ hidden: true }),
         onlineCreateSubmitButton: makeElement(),
         onlineJoinSubmitButton: makeElement({ id: 'onlineJoinSubmitButton' }),
         titleScreen: makeElement(),

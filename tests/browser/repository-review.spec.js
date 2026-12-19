@@ -129,6 +129,120 @@ test('市場詳細中のDOM更新は同じランドマークへ戻り手番交�
     await expect(page.locator('#btnRoll')).toBeEnabled();
 });
 
+test('中断は保存して再開でき、キャンセル後も同じ対局を保つ', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.evaluate(() => {
+        startGameNow(2, [{ type: 'human', name: 'こむぎ' }, { type: 'human', name: 'まめ' }]);
+        acceptHotseatHandoff();
+    });
+    const openExit = async () => {
+        await page.locator('#cardboardMoreMenu > summary').click();
+        await page.locator('#cardboardExit').click();
+        await expect(page.locator('#confirmCancelBtn')).toBeFocused();
+        await expect(page.locator('#confirmOkBtn')).toHaveText('保存と履歴を削除');
+    };
+    const resumeFacts = () => page.evaluate(() => {
+        const { game } = GameRuntimeState.runtime.snapshot();
+        return [game.currentPlayer().name, game.currentPlayer().coins, game.turnCount, game.phase];
+    });
+    const initial = await resumeFacts();
+    await openExit();
+    await page.screenshot({ path: testInfo.outputPath('suspend-choice.png'), scale: 'css' });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#confirmModal')).toBeHidden();
+    expect(await resumeFacts()).toEqual(initial);
+    await openExit();
+    await page.locator('#confirmSuspendBtn').click();
+    await expect(page.locator('#titleScreen')).toBeVisible();
+    await page.locator('#btnResume').click();
+    await expect(page.locator('#gameScreen')).toBeVisible();
+    expect(await resumeFacts()).toEqual(initial);
+});
+
+test('縦の自席で建設後に考えても停止扱いせず、盤面で取り消しと終了を選べる', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.evaluate(() => {
+        startGameNow(2, [{ type: 'human', name: '麦' }, { type: 'human', name: '花' }]);
+        acceptHotseatHandoff();
+    });
+    await page.locator('#btnRoll').click();
+    const market = page.locator('#cardboardMarketDialog');
+    await expect(market).toBeVisible();
+    const before = await page.evaluate(() => GameRuntimeState.runtime.snapshot().game.currentPlayer().coins);
+    await market.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
+    if (await market.isVisible()) await page.locator('#cardboardMarketClose').click();
+    await expect(page.locator('#cardboardTableViewport')).toHaveAttribute('data-table-own-view', 'true');
+    await expect(page.locator('#cardboardMarket')).toBeHidden();
+    const undo = page.locator('#btnUndoShortcut');
+    const end = page.locator('#btnSkip');
+    await expect(undo).toBeInViewport();
+    await expect(end).toBeInViewport();
+    expect(await page.evaluate(() => {
+        const skip = document.getElementById('btnSkip');
+        const cancel = document.getElementById('btnUndoShortcut');
+        const classify = () => classifyLikelyFreeze(collectUiLockSnapshot());
+        const healthy = classify();
+        skip.disabled = cancel.disabled = true;
+        const blocked = classify();
+        skip.disabled = cancel.disabled = false;
+        return [healthy, blocked];
+    })).toEqual(['', 'post-build-ui-blocked']);
+    // Exercise real idle time beyond the watchdog threshold before making a choice.
+    await page.waitForTimeout(15000);
+    expect(await page.evaluate(() => localStorage.getItem('machikoroFreezeSnapshot'))).toBeNull();
+    await expect(page.locator('#gameActivityStatus')).not.toContainText('自動復旧できませんでした');
+    await page.screenshot({ path: testInfo.outputPath('post-build-actions.png'), scale: 'css' });
+    await undo.click();
+    await page.locator('#confirmOkBtn').click();
+    await expect(undo).toBeHidden();
+    expect(await page.evaluate(() => GameRuntimeState.runtime.snapshot().game.currentPlayer().coins)).toBe(before);
+    if (await market.isVisible()) await page.locator('#cardboardMarketClose').click();
+    await end.click();
+    if (await page.locator('#confirmModal').isVisible()) await page.locator('#confirmOkBtn').click();
+    await expect(page.locator('#hotseatHandoffOverlay')).toBeVisible();
+});
+
+test('混成対戦で2人目の人間へ渡した後は自席、見積り、手番とカメラが一致する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const actor = await page.evaluate(() => {
+        startGameNow(3, [{ type: 'human', name: 'まめ' }, { type: 'human', name: 'こむぎ' },
+            { type: 'cpu', name: 'CPU', difficulty: 'normal' }]);
+        cancelCpuSchedule('handoff-seat-test');
+        acceptHotseatHandoff();
+        const { game, cpuPlayers } = GameRuntimeState.runtime.snapshot();
+        const humans = game.players.flatMap((_, index) => cpuPlayers[index] ? [] : [index]);
+        game.currentPlayerIndex = humans[0];
+        game.turnCount++;
+        render();
+        acceptHotseatHandoff();
+        return { index: humans[1], name: game.players[humans[1]].name };
+    });
+    const camera = page.locator('#cardboardTableViewport');
+    await expect(camera).toHaveAttribute('data-table-own-view', 'true');
+    await page.locator('[data-cardboard-camera="overview"]').click();
+    await page.evaluate(index => {
+        const { game } = GameRuntimeState.runtime.snapshot();
+        game.currentPlayerIndex = index;
+        game.turnCount++;
+        render();
+    }, actor.index);
+    await expect(page.locator('#hotseatHandoffName')).toHaveText(actor.name);
+    await page.locator('#hotseatHandoffButton').click();
+    await expect(camera).toHaveAttribute('data-table-focus-player', String(actor.index));
+    await page.locator('[data-cardboard-camera="self"]').click();
+    await expect(camera).toHaveAttribute('data-table-own-view', 'true');
+    await expect(page.locator('#cardboardSeats .cardboard-player-self')).toHaveAttribute('data-player-index', String(actor.index));
+    await page.screenshot({ path: testInfo.outputPath('mixed-own-seat.png'), scale: 'css' });
+    await page.locator('#btnRoll').click();
+    const market = page.locator('#cardboardMarketDialog');
+    await expect(market).toBeVisible();
+    await market.locator('.compact-market-detail[data-card-name="麦畑"]').click();
+    await expect(page.locator('#cardDetailBody')).toContainText(actor.name + 'の建設後');
+});
+
 test('CPU手番中に開いた市場より次の人間の引渡し画面を優先する', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/');
@@ -236,7 +350,14 @@ test('招待リンクから自室を作成しても他室へ誤送信せず、�
     await page.locator('#onlineCreateSubmitButton').click();
     const panel = page.locator('#onlineWaitingPanel');
     const id = panel.locator('.room-id-display');
-    await expect(panel.locator('.room-host-start-btn')).toBeVisible();
+    const fill = panel.locator('.room-host-start-btn');
+    await expect(fill).toBeVisible();
+    await expect(fill).toBeDisabled();
+    await expect(fill).toHaveAccessibleDescription(/準備完了/);
+    await fill.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('lobby-before-ready.png'), scale: 'css' });
+    expect(await page.evaluate(() => startOnlineLobbyNow())).toBe(false);
+    await expect(page.locator('#confirmModal')).toBeHidden();
     const originalRoom = await id.innerText();
     for (const theme of ['classic', 'sunset', 'plaza', 'cardboard', 'classic']) {
         await page.evaluate(value => { document.documentElement.dataset.design = value; }, theme);
@@ -261,7 +382,8 @@ test('招待リンクから自室を作成しても他室へ誤送信せず、�
     await expect(id).toHaveText(originalRoom);
     await panel.locator('.room-ready-btn').click();
     await expect(panel.locator('.room-ready-btn')).toHaveAttribute('aria-pressed', 'true');
-    await panel.locator('.room-host-start-btn').click();
+    await expect(fill).toBeEnabled();
+    await fill.click();
     await page.locator('#confirmOkBtn').click();
     await expect(page.locator('#gameScreen')).toBeVisible();
     expect(await page.evaluate(() => OnlineRuntimeState.runtime.snapshot().myRoomId)).toBe(originalRoom);

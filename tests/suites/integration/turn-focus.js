@@ -3,6 +3,21 @@ const assert = require('assert');
 const { makeElement, runTest } = require('../../helpers/test-utils');
 const { loadIntegrationRuntime } = require('../../helpers/integration-runtime');
 
+runTest('integration: 混成の自席は人間の手番に追従し、CPU中は直前の人間、通信中は接続席を保つ', () => {
+    const rt = loadIntegrationRuntime();
+    const seats = ['cpu', 'human', 'cpu', 'human'].map(type => ({ type }));
+    const game = { players: seats, currentPlayerIndex: 0, turnCount: 0 };
+    for (const [turn, local] of [[0, 1], [1, 1], [2, 1], [3, 3], [4, 3]]) {
+        game.turnCount = turn;
+        game.currentPlayerIndex = turn % seats.length;
+        assert.strictEqual(rt.primarySeatForDisplay(game, { isOnlineGame: false }, seats), local);
+        for (const myPlayerIndex of [-1, 1, 3]) {
+            assert.strictEqual(rt.primarySeatForDisplay(game, { isOnlineGame: true, myPlayerIndex }, seats), myPlayerIndex);
+        }
+    }
+    assert.strictEqual(rt.primarySeatForDisplay(game, {}, seats.map(() => ({ type: 'cpu' }))), -1);
+});
+
 runTest('integration: pending表示中だけtoast退避用body classを同期する', () => {
     const rt = loadIntegrationRuntime();
     const game = rt.__test.startLocalGame();

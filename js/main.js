@@ -1,4 +1,4 @@
-/* global UiTurnPrivacy, cancelPendingLocalResume, CardBoardField */
+/* global UiTurnPrivacy, cancelPendingLocalResume, CardBoardField, saveGameState */
 /** @type {Record<string, number>} */
 const SHOP_STOCK = {};
 
@@ -787,7 +787,9 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
     },
     setWinSoundPlayed(value) { winSoundPlayed = value; },
     setupRuntime: GameSetupState.runtime,
-    showConfirm: (message, callback) => showConfirm(message, callback),
+    showConfirm: (message, callback, options) => showConfirm(message, callback, undefined, options),
+    saveForSuspend: () => saveGameState({ verifyReadable: true }),
+    showSuspendFailure: () => showNotice('保存を確認できなかったため中断しませんでした。画面を閉じずに、もう一度お試しください。'),
     showLocalSaveRemovalWarning: () => showNotice('対局は終了しましたが、一部の保存データの削除を確認できませんでした。'),
     stopConfetti: () => stopConfetti(),
     updateResumeButton: () => updateResumeButton(),

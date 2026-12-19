@@ -159,10 +159,13 @@ function changeOnlineLobbySlots(delta) {
 }
 
 function startOnlineLobbyNow() {
+    if (!onlineLobbySelectionRuntime.canStart()) return false;
     const session = onlineSessionSnapshot();
-    if (session.isOnlineGame || !session.isRoomHost || !session.myRoomId || !session.socket) return false;
     return showConfirm('空いている参加枠をCPU（普通）にして開始しますか？', () => {
-        onlineSocketEffects.manageWaitingRoom({ roomId: session.myRoomId, action: 'start' }, session.socket);
+        const latest = onlineSessionSnapshot();
+        if (!onlineLobbySelectionRuntime.canStart() || latest.socket !== session.socket ||
+            latest.myRoomId !== session.myRoomId) return false;
+        return onlineSocketEffects.manageWaitingRoom({ roomId: session.myRoomId, action: 'start' }, session.socket);
     });
 }
 
@@ -175,7 +178,10 @@ function saveOnlineCardSelection() {
 }
 
 function syncOnlineLobbySelection(lobbyState) {
-    return onlineLobbySelectionRuntime.sync(lobbyState);
+    const reason = OnlineRoomShare.startBlockReason({
+        ...lobbyState, myPlayerIndex: onlineSessionSnapshot().myOriginalPlayerIndex,
+    });
+    return onlineLobbySelectionRuntime.sync(lobbyState, !reason);
 }
 
 function setOnlineLobbyReady(ready) {
@@ -183,7 +189,9 @@ function setOnlineLobbyReady(ready) {
     if (session.isOnlineGame || !session.myRoomId || !session.socket || typeof ready !== 'boolean') {
         return false;
     }
-    return onlineSocketEffects.setWaitingReady({ roomId: session.myRoomId, ready }, session.socket);
+    const sent = onlineSocketEffects.setWaitingReady({ roomId: session.myRoomId, ready }, session.socket);
+    if (sent && !ready) onlineLobbySelectionRuntime.invalidateStart();
+    return sent;
 }
 
 function onlineGameRuntimeSnapshot() {
@@ -1433,6 +1441,7 @@ function _runOnlineSocketConnectEffects() {
 }
 
 function _runOnlineSocketDisconnectEffects() {
+    onlineLobbySelectionRuntime.invalidateStart();
     if (onlineDomEffects.canDeclineRematch() || onlineDomEffects.isRematchPending()) {
         onlineDomEffects.setRematchStatusText('接続が切れたため再戦の提案は終了しました。', false);
     }

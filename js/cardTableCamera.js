@@ -18,6 +18,7 @@ const CardTableCamera = (() => {
         let matrix = { a: scale, b: 0, c: 0, d: scale, e: 0, f: 0 };
         let state = { selfIndex: 0, currentIndex: 0, session: null };
         let session;
+        let lastSelfIndex = -1;
         let mounted = false;
         let destroyed = false;
         let frame = 0;
@@ -467,7 +468,7 @@ const CardTableCamera = (() => {
         function layout() {
             frame = 0;
             if (destroyed) return;
-            const changedSession = !mounted || session !== state.session;
+            const changedSession = !mounted || session !== state.session || lastSelfIndex !== state.selfIndex;
             const changedViewport = viewportChanged();
             const layoutKey = world.dataset.tableLayoutKey || '';
             const changedLayout = lastLayoutKey !== layoutKey;
@@ -481,6 +482,7 @@ const CardTableCamera = (() => {
             lastHeight = viewport.clientHeight;
             lastLayoutKey = layoutKey;
             session = state.session;
+            lastSelfIndex = state.selfIndex;
             mounted = true;
             const reason = changedSession ? 'session' : changedViewport ? 'resize' : 'layout';
             if (changedSession) {
