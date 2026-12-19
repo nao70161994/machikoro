@@ -3,8 +3,7 @@ const path = require('path');
 const { parseFloatOrDefault, parseIntegerOrDefault } = require(path.join(__dirname, 'cli-args.js'));
 const { loadRuntime, runSeries } = require(path.join(__dirname, 'selfplay.js'));
 const { buildCandidateTunings } = require(path.join(__dirname, 'tune-expert.js'));
-
-const DEFAULT_PROFILES = ['duel', 'trio', 'crowd', 'allStrong4'];
+const { DEFAULT_PROFILES, profilePlayers, profileWeight } = require('./expert-profiles.js');
 
 function parseArgs(argv) {
     let games = 50;
@@ -135,22 +134,6 @@ function resolveExpertTuning(options = {}) {
         throw new Error(`unknown tuning candidate: ${options.tuningCandidate}`);
     }
     return matched.tuning;
-}
-
-function profilePlayers(name) {
-    if (name === 'duel') return ['expert', 'strong'];
-    if (name === 'trio') return ['expert', 'strong', 'strong'];
-    if (name === 'crowd') return ['expert', 'strong', 'strong', 'normal'];
-    if (name === 'allStrong4') return ['expert', 'strong', 'strong', 'strong'];
-    throw new Error(`unknown profile: ${name}`);
-}
-
-function profileWeight(name) {
-    if (name === 'duel') return 1;
-    if (name === 'trio') return 2;
-    if (name === 'crowd') return 3;
-    if (name === 'allStrong4') return 4;
-    return 1;
 }
 
 function evaluateProfile(name, options) {

@@ -7,6 +7,7 @@ function makeRecreateRoomRuntime(dependencies = {}) {
         'hasRoom',
         'roomForId',
         'validateCreateRoomLifecycle',
+        'validateSocketCanEnterRoom',
         'markCreateRoomForSocket',
         'createRoomRateKeyForSocket',
         'markCreateRoomForRateKey',
@@ -45,6 +46,11 @@ function makeRecreateRoomRuntime(dependencies = {}) {
         } = admission;
         const roomExists = dependencies.hasRoom(roomId);
         if (roomExists) {
+            const entry = dependencies.validateSocketCanEnterRoom(socket, roomId, dependencies.rooms);
+            if (!entry.ok) {
+                dependencies.emitAppError(socket, entry.message);
+                return undefined;
+            }
             const room = dependencies.roomForId(roomId);
             const existingRoomResult = dependencies.existingRoomRuntime.handle({
                 socket,

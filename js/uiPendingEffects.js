@@ -107,13 +107,22 @@ const UiPendingEffects = (() => {
         return !!(modal && typeof modal.contains === 'function' && modal.contains(activeElement));
     }
 
+    const controlSelector = 'button:not([disabled]), select:not([disabled])';
+    const controlFields = ['action', 'targetIndex', 'inputId', 'idx', 'cardName', 'landmarkName', 'doSave'];
+
+    function matchingControl(content, previous) {
+        if (!previous || !content?.querySelectorAll) return null;
+        return Array.from(content.querySelectorAll(controlSelector)).find(control =>
+            !control.hidden && (previous.id ? control.id === previous.id :
+                previous.dataset?.action && controlFields.every(key => control.dataset[key] === previous.dataset[key]))
+        );
+    }
+
     function applyFocusPlan(plan, options = {}) {
         if (!plan) return false;
-        if (plan.focusInitial) {
+        if (plan.focusInitial || (plan.visible && plan.eligible && options.replacedControl)) {
             const content = options.content;
-            const target = content && typeof content.querySelector === 'function'
-                ? content.querySelector('button:not([disabled]), select:not([disabled])')
-                : null;
+            const target = matchingControl(content, options.replacedControl) || content?.querySelector?.(controlSelector);
             if (!target || typeof target.focus !== 'function') return false;
             try {
                 target.focus();

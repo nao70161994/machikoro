@@ -1,6 +1,9 @@
 'use strict';
 
 const OnlineDomEffects = (() => {
+    const roomShare = typeof module !== 'undefined' && module.exports
+        ? require('./onlineRoomShare')
+        : globalThis.OnlineRoomShare;
     const ids = Object.freeze({
         createButton: 'onlineCreateSubmitButton',
         cpuSpeed: 'onlineCpuSpeed',
@@ -16,6 +19,8 @@ const OnlineDomEffects = (() => {
         rlStatus: 'onlineRlModelStatus',
         setupCountSummary: 'onlineSetupCountSummary',
         rematchStatus: 'winnerRematchStatus',
+        rematchButton: 'winnerRematchButton',
+        rematchDecline: 'winnerDeclineButton',
         roomId: 'roomIdInput',
         status: 'onlineStatus',
         titleScreen: 'titleScreen',
@@ -25,6 +30,7 @@ const OnlineDomEffects = (() => {
     function createRuntime(options = {}) {
         const getDocument = typeof options.getDocument === 'function' ? options.getDocument : () => null;
         let waitingCountdownTimer = null;
+        let pendingApproval = null;
 
         function element(id) {
             const documentRef = getDocument();
@@ -85,11 +91,15 @@ const OnlineDomEffects = (() => {
             return changed;
         }
 
-        function setStatusText(value) {
+        function stopWaitingReservationCountdown() {
             if (waitingCountdownTimer !== null && typeof clearTimeout === 'function') {
                 clearTimeout(waitingCountdownTimer);
                 waitingCountdownTimer = null;
             }
+        }
+
+        function setStatusText(value) {
+            stopWaitingReservationCountdown();
             setHtml(ids.waitingPanel, '');
             const lobbyChanged = setLobbyStatusText(value);
             const gameChanged = setGameStatusText(value);
@@ -99,21 +109,20 @@ const OnlineDomEffects = (() => {
         function refreshWaitingReservationCountdowns(now = Date.now()) {
             const panel = element(ids.waitingPanel);
             if (!panel || typeof panel.querySelectorAll !== 'function') return 0;
-            const targets = Array.from(panel.querySelectorAll('[data-reserved-until]'));
-            for (const target of targets) {
+            let active = 0;
+            for (const target of Array.from(panel.querySelectorAll('[data-reserved-until]'))) {
                 const reservedUntil = Number(target.getAttribute('data-reserved-until'));
-                const playerName = target.getAttribute('data-player-name') || '参加者';
-                const seconds = Math.max(0, Math.ceil((reservedUntil - now) / 1000));
-                target.textContent = `${playerName}（再接続待ち・残り${seconds}秒）`;
+                const playerName = target.getAttribute('data-player-name');
+                const { seconds, label } = roomShare.reservationDisplay(playerName, reservedUntil, now);
+                target.textContent = label;
+                target.title = label;
+                if (seconds > 0) active++;
             }
-            return targets.length;
+            return active;
         }
 
         function scheduleWaitingReservationCountdown() {
-            if (waitingCountdownTimer !== null && typeof clearTimeout === 'function') {
-                clearTimeout(waitingCountdownTimer);
-                waitingCountdownTimer = null;
-            }
+            stopWaitingReservationCountdown();
             if (refreshWaitingReservationCountdowns() === 0 || typeof setTimeout !== 'function') return false;
             waitingCountdownTimer = setTimeout(() => {
                 waitingCountdownTimer = null;
@@ -260,6 +269,7 @@ const OnlineDomEffects = (() => {
         }
 
         function showGame() {
+            stopWaitingReservationCountdown();
             setGameStatusText('');
             const titleChanged = setDisplay(ids.titleScreen, 'none');
             const gameChanged = setDisplay(ids.gameScreen, 'block');
@@ -315,7 +325,47 @@ const OnlineDomEffects = (() => {
             setGameStatusText,
             setStatusHtml: value => setHtml(ids.status, value),
             setLobbyStatusText,
-            setRematchStatusText: message => setText(ids.rematchStatus, message) || setStatusText(message),
+            hasApprovedRematch: () => element(ids.rematchButton)?.getAttribute?.('aria-disabled') === 'true',
+            isRematchPending: () => pendingApproval !== null,
+            beginRematchApproval() {
+                pendingApproval = {};
+                return pendingApproval;
+            },
+            finishRematchApproval(request, proposalId, timedOut = false) {
+                if (!request || pendingApproval !== request) return;
+                pendingApproval = null;
+                if (timedOut) {
+                    setText(ids.rematchStatus, '再戦の回答を確認できませんでした。もう一度お試しください。');
+                    return;
+                }
+                const decline = element(ids.rematchDecline);
+                const agree = element(ids.rematchButton);
+                if (!agree || !proposalId || !decline || decline.hidden ||
+                        decline.dataset?.proposalId !== proposalId) return;
+                agree.textContent = '再戦に同意済み';
+                agree.setAttribute('aria-disabled', 'true');
+            },
+            canDeclineRematch: () => element(ids.rematchDecline)?.hidden === false,
+            rematchProposalId: () => element(ids.rematchDecline)?.dataset?.proposalId || null,
+            setRematchStatusText(message, voting, proposalId = null) {
+                const decline = element(ids.rematchDecline);
+                if (voting === false || (voting && decline?.dataset?.proposalId &&
+                        decline.dataset.proposalId !== proposalId)) pendingApproval = null;
+                if (decline && typeof voting === 'boolean') {
+                    const agree = element(ids.rematchButton);
+                    if (agree && (!voting || !proposalId || decline.dataset?.proposalId !== proposalId)) {
+                        agree.removeAttribute?.('aria-disabled');
+                        agree.textContent = voting ? '再戦に同意する' : '再戦を提案する';
+                    }
+                    if (!voting && getDocument()?.activeElement === decline) focus(ids.rematchButton);
+                    decline.hidden = !voting;
+                    if (decline.dataset) {
+                        if (voting && proposalId) decline.dataset.proposalId = proposalId;
+                        else delete decline.dataset.proposalId;
+                    }
+                }
+                return setText(ids.rematchStatus, message) || setStatusText(message);
+            },
             setStatusText,
             setText,
             showGame,

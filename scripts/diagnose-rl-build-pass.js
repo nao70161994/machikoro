@@ -3,6 +3,7 @@ const path = require('path');
 
 const {
     loadRuntime,
+    rotatePlayers,
     simulateGame,
 } = require('./selfplay.js');
 const {
@@ -54,10 +55,6 @@ function parseArgs(argv) {
         else if (arg === '--output') args.output = argv[++i] || '';
     }
     return args;
-}
-
-function rotatePlayers(players, offset) {
-    return players.map((_, index) => players[(index + offset) % players.length]);
 }
 
 function createPassBreakdown() {

@@ -764,16 +764,7 @@ class CPU {
     }
 
     _buildExecutionContext() {
-        return {
-            isOnlineGame: typeof isOnlineGame !== 'undefined' && isOnlineGame,
-            isRoomHost: typeof isRoomHost === 'undefined' || isRoomHost,
-            isReconnectingOnline: typeof isReconnectingOnline !== 'undefined' && isReconnectingOnline,
-            socketConnected: typeof socket === 'undefined' || !socket ? null : socket.connected,
-            sendAction: typeof sendAction === 'function' ? sendAction : null,
-            decrementShopStock: typeof decrementMarketShopStock === 'function'
-                ? (stock, card, game) => decrementMarketShopStock(game, stock, card)
-                : null,
-        };
+        return CPUBuildExecution.createBuildExecutionContext();
     }
 
     _setBuildActionResult(result) {
@@ -808,12 +799,12 @@ class CPU {
         return CPUCardEvaluationRuntime._estimateMoverValue(this, game, player);
     }
 
-    _estimateTvTargetValue(game, player, targetIndex) {
-        return CPUCardEvaluationRuntime._estimateTvTargetValue(this, game, player, targetIndex);
+    _estimateTvTargetValue(game, player, targetIndex, debit = 0) {
+        return CPUCardEvaluationRuntime._estimateTvTargetValue(this, game, player, targetIndex, debit);
     }
 
-    _estimateTvValue(game, player) {
-        return CPUCardEvaluationRuntime._estimateTvValue(this, game, player);
+    _estimateTvValue(game, player, debit = 0) {
+        return CPUCardEvaluationRuntime._estimateTvValue(this, game, player, debit);
     }
 
     _estimateBusinessValue(game, player) {

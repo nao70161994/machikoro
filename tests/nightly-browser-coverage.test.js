@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { createPlan, verifyReports, assertStableExecution } = require('../scripts/nightly-browser-coverage');
+const { checkBrowserTags, minimumTagCounts, createPlan, verifyReports, assertStableExecution } = require('../scripts/nightly-browser-coverage');
 const { runTest } = require('./helpers/test-utils');
 function report(ids, executed = false, project = 'mobile-webkit') {
     return { suites: [{ suites: [{ specs: ids.map(id => ({ id, file: 'example.spec.js', title: id,
@@ -144,4 +144,35 @@ runTest('nightly discoveryと実行は同じcase単位の分割を使いworker�
     const inventory = fs.readFileSync(path.join(__dirname, '../scripts/nightly-browser-coverage.js'), 'utf8');
     assert.ok(workflow.includes('--workers=1 --fully-parallel --shard='));
     assert.ok(inventory.includes("'--workers=1', '--fully-parallel'"));
+});
+
+runTest('タグ検査は名称変更後も両方の画面幅を数え、欠落とスキップを拒否する', () => {
+    const inventory = report(['wide', 'narrow']);
+    const specs = inventory.suites[0].suites[0].specs;
+    const check = () => checkBrowserTags(inventory, { 'pr-browser': 2 });
+    for (const spec of specs) spec.tags = ['pr-browser', 'review-profile'];
+    specs[1].title = 'renamed';
+    check();
+    specs[1].tags = ['review-profile'];
+    assert.throws(check, /@pr-browser selected 1/);
+    specs[1].tags = ['pr-browser'];
+    specs[1].tests[0].expectedStatus = 'skipped';
+    assert.throws(check, /@pr-browser selected 1/);
+    specs[1].tests[0] = { projectName: 'chromium-desktop' };
+    assert.throws(check, /@pr-browser selected 1/);
+});
+
+runTest('PRと画像診断は検査対象のタグでWebKit試験を選ぶ', () => {
+    const read = name => fs.readFileSync(path.join(__dirname, '../.github/workflows', name), 'utf8');
+    const release = read('release-test.yml');
+    const review = read('plaza-visual-review.yml');
+    assert.ok(release.includes('node scripts/nightly-browser-coverage.js tags'));
+    const selectors = source => Array.from(source.matchAll(/playwright test --grep '@([\w-]+)' --project=mobile-webkit/g),
+        match => match[1]);
+    const prTags = Object.keys(minimumTagCounts).filter(tag => tag.startsWith('pr-'));
+    assert.deepStrictEqual(selectors(release).sort(), prTags.sort());
+    const diagnosticTags = Array.from(review.matchAll(/render_diagnostic_grep='@([\w-]+)'/g), match => match[1]);
+    assert.ok(review.includes('playwright test --grep "$render_diagnostic_grep" --project=mobile-webkit'));
+    assert.deepStrictEqual([...selectors(review), ...diagnosticTags].sort(),
+        ['pr-receipts', ...Object.keys(minimumTagCounts).filter(tag => tag.startsWith('review-'))].sort());
 });

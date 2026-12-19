@@ -39,6 +39,7 @@ function validPayload(overrides = {}) {
 
 runTest('restore validation preserves valid game-start payloads and legacy optional fields', () => {
     assert.strictEqual(validation.isValidGameStartPayload(validPayload(), 2), true);
+    assert.strictEqual(validation.isValidGameStartPayload(validPayload({ playerOrder: [1, 0] }), 2), true);
     assert.strictEqual(validation.isValidGameStartPayload(validPayload({
         playerSettings: [],
         playerOrder: undefined,
@@ -67,6 +68,10 @@ runTest('restore validation rejects malformed game-start fields by contract boun
         [validPayload({ playerNames: [' Alice', 'Bob'] }), 2],
         [validPayload({ playerSettings: [{ type: 'human' }] }), 2],
         [validPayload({ playerOrder: [0, 0] }), 2],
+        [validPayload({ playerOrder: [0, 2] }), 2],
+        [validPayload({ playerOrder: [-1, 0] }), 2],
+        [validPayload({ playerOrder: [0, '1'] }), 2],
+        [validPayload({ playerOrder: [0, Object.create(null)] }), 2],
         [validPayload({ hostPlayerIndex: 2 }), 2],
         [validPayload({ enabledCards: ['Unknown'] }), 2],
         [validPayload({ enabledLandmarks: [] }), 2],

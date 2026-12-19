@@ -1,5 +1,5 @@
 'use strict';
-/* global UiCompactMarket, queueMicrotask, GAME_PHASES, LOG_TYPES, MutationObserver, CardTableCamera, CardTableLayout, CardBoardTransfers, CardBoardActivationTags, CardBoardFeedback, UiCardBoard, UiTurnEvents, UiTurnReceipt, UiBuildMenu, UiPlayerDisplay, UiDiceDisplay, PlazaField, DesignTheme, CARDS, Player */
+/* global UiCompactMarket, queueMicrotask, GAME_PHASES, LOG_TYPES, MutationObserver, CardTableCamera, CardTableLayout, CardBoardOwnerLabels, CardBoardTransfers, CardBoardActivationTags, CardBoardFeedback, UiCardBoard, UiTurnEvents, UiTurnReceipt, UiBuildMenu, UiPlayerDisplay, UiDiceDisplay, PlazaField, DesignTheme, CARDS, Player */
 
 const CARDBOARD_ROLL_FEEDBACK_MS = 1400;
 
@@ -33,12 +33,9 @@ const CardBoardField = (() => {
     let tableCamera = null;
     let tableLayout = null;
     let ownerLabelFrame = null;
-    /** @type {CanvasRenderingContext2D | null} */
-    let ownerLabelMeasure = null;
     let ownerLabelsInspecting = false;
-    let ownerLabelsGeometry = null;
-    let ownerLabelsPanels = [];
-    let ownerLabelsLayer = null;
+    const ownerLabels = (typeof CardBoardOwnerLabels !== 'undefined'
+        ? CardBoardOwnerLabels : require('./cardBoardOwnerLabels')).create(node);
     let mounted = false;
     let actionOrigin = null;
     let statusOrigin = null;
@@ -155,7 +152,7 @@ const CardBoardField = (() => {
                 board.style.setProperty('--cardboard-receipt-bottom', `${Math.max(8, window.innerHeight - actionBounds.top + 8)}px`);
             }
         }
-        updateOwnerLabels();
+        ownerLabels.update(facts?.game?.players, enabled() && mounted && !ownerLabelsInspecting);
         positionBuildNotice(buildNoticeContext?.card);
     }
 
@@ -165,403 +162,9 @@ const CardBoardField = (() => {
     }
 
     const {
-        ownerGroupBracket, ownerReceiptSpace, ownerReceiptScore, ownerReceiptCandidateClear,
+        seatPositions, ownerReceiptSpace, ownerReceiptScore, ownerReceiptCandidateClear,
         ownerReceiptSideCandidates, snapOwnerPosition, compareOwnerPlacementScores, buildNoticePosition,
     } = typeof CardTableLayout !== 'undefined' ? CardTableLayout : require('./cardTableLayout');
-
-    function updateOwnerLabels() {
-        const viewport = node('cardboardTableViewport');
-        const layer = node('cardboardOwnerLabels');
-        if (!viewport || !layer) return;
-        const panels = Array.from(node('cardboardSeats')?.querySelectorAll('.cardboard-player') || []);
-        if (!enabled() || !mounted || ownerLabelsInspecting || panels.length > 4) {
-            layer.replaceChildren();
-            panels.forEach(panel => panel.classList.remove('cardboard-owner-labeled', 'cardboard-owner-bracketed'));
-            ownerLabelsGeometry = null;
-            ownerLabelsPanels = [];
-            ownerLabelsLayer = null;
-            return;
-        }
-        const bounds = viewport.getBoundingClientRect();
-        const innerLeft = bounds.left + viewport.clientLeft;
-        const innerTop = bounds.top + viewport.clientTop;
-        const innerRight = innerLeft + viewport.clientWidth;
-        const innerBottom = innerTop + viewport.clientHeight;
-        const obstacles = Array.from(viewport.querySelectorAll('.cardboard-card, .cardboard-landmark, #cardboardCenter'))
-            .map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
-        const cardGroups = panels.map(panel => ({ panel, rects: Array.from(panel.querySelectorAll('.cardboard-card'))
-            .map(card => card.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0) }));
-        // Read the geometry before changing the existing labels. Repeated
-        // camera/layout notifications with identical inputs must not remove
-        // their SVGs, toggle heading opacity or queue another table repaint.
-        const rectKey = rect => [rect.left, rect.top, rect.right, rect.bottom];
-        const geometry = JSON.stringify([rectKey(bounds), viewport.clientWidth, viewport.clientHeight,
-            viewport.clientLeft, viewport.clientTop, viewport.scrollLeft, viewport.scrollTop,
-            window.innerWidth, window.innerHeight, window.getComputedStyle(viewport).fontFamily,
-            facts?.game?.players?.map(player => player.name), obstacles.map(rectKey),
-            panels.map(panel => [panel.getAttribute('data-player-index'), rectKey(panel.getBoundingClientRect()),
-                rectKey(panel.querySelector('.cardboard-player-heading')?.getBoundingClientRect() || bounds),
-                window.getComputedStyle(panel).getPropertyValue('--cardboard-seat-accent')])]);
-        if (ownerLabelsLayer === layer && ownerLabelsGeometry === geometry && layer.childNodes.length &&
-                panels.length === ownerLabelsPanels.length && panels.every((panel, index) => panel === ownerLabelsPanels[index])) return;
-        ownerLabelsGeometry = geometry;
-        ownerLabelsPanels = panels;
-        ownerLabelsLayer = layer;
-        layer.style.width = `${viewport.clientWidth}px`;
-        layer.style.height = `${viewport.clientHeight}px`;
-        layer.style.transform = `translate(${viewport.scrollLeft}px, ${viewport.scrollTop}px)`;
-        layer.replaceChildren();
-        panels.forEach(panel => panel.classList.remove('cardboard-owner-labeled', 'cardboard-owner-bracketed'));
-        const placed = [];
-        const receiptSpaces = [];
-        const bracketCandidates = [];
-        const marketBounds = node('cardboardCenter')?.getBoundingClientRect();
-        const preferMarketHeading = panels.length === 2 && bounds.width <= 500 && window.innerHeight >= window.innerWidth;
-        const shallow = bounds.height < 340;
-        // Tight portrait four-seat layouts need both the name and its receipt
-        // pocket. Preserve established two-seat and landscape placement.
-        const protectReceipts = panels.length === 4 && !shallow && bounds.width < 500;
-        const fallbackWidth = shallow || bounds.width < 500 ? 96 : 124;
-        const maximumWidth = shallow || bounds.width < 500 ? 176 : 200;
-        const baseHeight = shallow ? 18 : 22;
-        const gap = shallow ? 2 : 4;
-        const clearance = shallow ? 1 : 3;
-        layer.style.setProperty('--owner-label-height', `${baseHeight}px`);
-        layer.style.setProperty('--owner-label-font', shallow ? '11px' : '12px');
-        layer.style.setProperty('--owner-label-padding', shallow ? '0px' : '2px');
-        if (!ownerLabelMeasure) {
-            const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = 1;
-            ownerLabelMeasure = canvas.getContext('2d');
-        }
-        if (ownerLabelMeasure) ownerLabelMeasure.font = `800 ${shallow ? 11 : 12}px ${window.getComputedStyle(viewport).fontFamily}`;
-        for (const panel of panels) {
-            const heading = panel.querySelector('.cardboard-player-heading');
-            if (!heading) continue;
-            const index = Number(/** @type {HTMLElement} */ (panel).dataset.playerIndex);
-            const player = facts?.game?.players?.[index];
-            if (!player) continue;
-            const displayName = player.name || `席${index + 1}`;
-            const seatLabelText = player.name ? `席${index + 1} · ${displayName}` : displayName;
-            const duplicateName = Boolean(player.name) && facts.game.players.some((other, otherIndex) => otherIndex !== index && other.name === player.name);
-            const labelText = duplicateName ? seatLabelText : displayName;
-            // Match the actual name rather than reserving a long empty badge.
-            const preferredWidth = Math.max(44, Math.min(maximumWidth,
-                Math.ceil(ownerLabelMeasure?.measureText(labelText).width || maximumWidth) + 16));
-            const anchor = heading.getBoundingClientRect();
-            const region = panel.getBoundingClientRect();
-            let placement = null;
-            // Short names can fit narrow owner gaps without shrinking text.
-            // Retain the established compact fallback for longer names.
-            const fullNameWidth = Math.ceil(ownerLabelMeasure?.measureText(labelText).width || maximumWidth) + 16;
-            const widths = [...new Set([preferredWidth, fallbackWidth])].filter(width => width >= fullNameWidth);
-            const layouts = [false, true].flatMap(inset => widths.map(width => ({ width, inset, height: baseHeight, lines: /** @type {string[] | null} */ (null) })));
-            // Never use a narrow single line which would ellipsize an owner.
-            // Try the familiar CPU split before balancing any other full name.
-            const semanticCpu = displayName.match(/^(CPU)(（(?:弱|普通|強|最強)）)(\s*・\s*\d+)?$/);
-            const cpuName = !duplicateName && labelText.match(/^(CPU（(?:弱|普通|強|最強)）)(\s*・\s*\d+)$/);
-            if (cpuName && ownerLabelMeasure) {
-                const lines = [cpuName[1], cpuName[2]];
-                const measure = ownerLabelMeasure;
-                const width = Math.max(44, Math.ceil(Math.max(...lines.map(line => measure.measureText(line).width))) + 16);
-                if (width < preferredWidth) {
-                    for (const inset of [false, true]) layouts.push({ width, inset, height: shallow ? 34 : 38, lines });
-                }
-            }
-            if (ownerLabelMeasure) {
-                const measure = ownerLabelMeasure;
-                const segmenter = typeof Intl.Segmenter === 'function'
-                    ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
-                const characters = segmenter ? Array.from(segmenter.segment(labelText), part => part.segment) : Array.from(labelText);
-                const candidates = [];
-                if (duplicateName) candidates.push([`席${index + 1} · `, displayName]);
-                let balanced = null;
-                let balancedWidth = Infinity;
-                for (let split = 1; !semanticCpu && split < characters.length; split++) {
-                    const lines = [characters.slice(0, split).join(''), characters.slice(split).join('')];
-                    const width = Math.max(...lines.map(line => measure.measureText(line).width));
-                    if (width < balancedWidth) { balanced = lines; balancedWidth = width; }
-                }
-                if (balanced) candidates.push(balanced);
-                for (const lines of candidates) {
-                    const width = Math.max(44, Math.ceil(Math.max(...lines.map(line => measure.measureText(line).width))) + 16);
-                    if (width > maximumWidth || lines.join('') !== labelText) continue;
-                    for (const inset of [false, true]) layouts.push({ width, inset, height: shallow ? 34 : 38, lines });
-                }
-            }
-            // At the narrowest viewport, a rotated side can leave a tall
-            // pocket narrower than even the balanced two-line CPU name. Keep
-            // all preceding placements, then try semantic CPU/level/seat lines
-            // without reducing the font or dropping the duplicate-seat prefix.
-            if (semanticCpu && ownerLabelMeasure) {
-                const lines = [duplicateName ? `席${index + 1} · ` : '', ...semanticCpu.slice(1)].filter(Boolean);
-                const measure = ownerLabelMeasure;
-                const width = Math.max(44, Math.ceil(Math.max(...lines.map(line => measure.measureText(line).width))) + 16);
-                if (lines.length >= 3 && lines.join('') === labelText && width <= maximumWidth) {
-                    for (const inset of [false, true]) layouts.push({ width, inset, height: baseHeight + 16 * (lines.length - 1), lines });
-                }
-            }
-            // Only after the existing complete-name candidates fail, a narrow
-            // table may use a taller grapheme layout. Never split a known CPU
-            // token, reduce its font, or shrink the actual facility cards.
-            if (bounds.width <= 340 && ownerLabelMeasure && !semanticCpu) {
-                const measure = ownerLabelMeasure;
-                const segmenter = typeof Intl.Segmenter === 'function'
-                    ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
-                const characters = segmenter ? Array.from(segmenter.segment(labelText), part => part.segment) : Array.from(labelText);
-                const widths = new Map();
-                const textWidth = (start, end) => {
-                    const key = `${start}:${end}`;
-                    if (!widths.has(key)) widths.set(key, measure.measureText(characters.slice(start, end).join('')).width);
-                    return widths.get(key);
-                };
-                for (const count of [3, 4]) {
-                    if (characters.length < count) continue;
-                    // Minimize the widest complete line, preserving grapheme
-                    // order. Small player-name inputs bound this search.
-                    const plans = Array.from({ length: count + 1 }, () => new Map());
-                    plans[0].set(0, { width: 0, lines: [] });
-                    for (let line = 1; line <= count; line++) {
-                        for (let end = line; end <= characters.length; end++) {
-                            for (let start = line - 1; start < end; start++) {
-                                const previous = plans[line - 1].get(start);
-                                if (!previous) continue;
-                                const width = Math.max(previous.width, textWidth(start, end));
-                                if (!plans[line].has(end) || width < plans[line].get(end).width) {
-                                    plans[line].set(end, { width, lines: [...previous.lines, characters.slice(start, end).join('')] });
-                                }
-                            }
-                        }
-                    }
-                    const plan = plans[count].get(characters.length);
-                    const width = Math.max(44, Math.ceil(plan.width) + 16);
-                    if (width > maximumWidth || plan.lines.join('') !== labelText) continue;
-                    for (const inset of [false, true]) layouts.push({ width, inset, height: baseHeight + 16 * (count - 1), lines: plan.lines });
-                }
-            }
-            for (const { width, inset, height, lines } of layouts) {
-                // The extra receipt ranking reserves a single-line name pocket.
-                // A complete multiline name can need the opposite spare edge;
-                // keep its established placement before optimizing receipt space.
-                const protectLayoutReceipts = protectReceipts && height === baseHeight;
-                const intersects = (left, top, rect) => left < rect.right + clearance && left + width > rect.left - clearance &&
-                    top < rect.bottom + clearance && top + height > rect.top - clearance;
-                /** @type {[number, number][]} */
-                const candidates = [
-                    [anchor.left + (anchor.width - width) / 2, anchor.top + (anchor.height - height) / 2],
-                    [region.left, region.top - height - 4],
-                    [region.right - width, region.top - height - 4],
-                    [region.left, region.bottom + 4],
-                    [region.right - width, region.bottom + 4],
-                    [region.left - width - 4, region.top],
-                    [region.right + 4, region.top],
-                ];
-                for (const fraction of [0.15, 0.35, 0.5, 0.65, 0.85]) {
-                    const x = region.left + region.width * fraction - width / 2;
-                    const y = region.top + region.height * fraction - height / 2;
-                    candidates.push(
-                        [anchor.left + (anchor.width - width) * fraction, anchor.top + (anchor.height - height) * fraction],
-                        [x, region.top - height - gap], [x, region.bottom + gap],
-                        [region.left - width - gap, y], [region.right + gap, y],
-                    );
-                }
-                const ownCards = cardGroups.find(group => group.panel === panel)?.rects || [];
-                if (!ownCards.length) continue;
-                // Panel boxes include empty cells in ragged collections. Anchor to
-                // actual facility edges, so a label cannot float in that empty rim.
-                for (const card of ownCards) {
-                    candidates.push([card.left, card.top - height - gap], [card.right - width, card.top - height - gap],
-                        [card.left, card.bottom + gap], [card.right - width, card.bottom + gap],
-                        [card.left - width - gap, card.top], [card.right + gap, card.top]);
-                }
-                // A side name may need the adjacent receipt's height above
-                // or below its usual position. Clamp only these additional
-                // candidates to the same viewport margins, then apply canPlace.
-                const receiptCandidates = new Set(protectLayoutReceipts ? ownerReceiptSideCandidates(ownCards, width, height,
-                    { left: innerLeft, top: innerTop, right: innerRight, bottom: innerBottom }, gap) : []);
-                candidates.push(...receiptCandidates);
-                for (const position of candidates) {
-                    const snapped = snapOwnerPosition(position, { left: innerLeft, top: innerTop });
-                    position[0] = snapped[0];
-                    position[1] = snapped[1];
-                }
-                const distance = (left, top, rect) => Math.hypot(
-                    Math.max(rect.left - left - width, left - rect.right, 0),
-                    Math.max(rect.top - top - height, top - rect.bottom, 0));
-                const nearest = (left, top, cards) => cards.length
-                    ? Math.min(...cards.map(rect => distance(left, top, rect))) : Infinity;
-                const otherCards = cardGroups.filter(group => group.panel !== panel).flatMap(group => group.rects);
-                const centerX = ownCards.length ? ownCards.reduce((sum, rect) => sum + rect.left + rect.width / 2, 0) / ownCards.length : anchor.left;
-                const centerY = ownCards.length ? ownCards.reduce((sum, rect) => sum + rect.top + rect.height / 2, 0) / ownCards.length : anchor.top;
-                const canPlace = ([left, top]) => left >= innerLeft + gap && left + width <= innerRight - gap &&
-                    top >= innerTop + gap && top + height <= innerBottom - gap &&
-                    !obstacles.some(rect => intersects(left, top, rect)) && !placed.some(rect => intersects(left, top, rect)) &&
-                    nearest(left, top, ownCards) <= nearest(left, top, otherCards) + 0.5;
-                const available = candidates.filter(canPlace);
-                if (inset && !available.length) {
-                    // Preserve existing placements. Only a missing label tries
-                    // the viewport's spare edge, with identical collision guards.
-                    /** @type {[number, number][]} */
-                    const insetCandidates = candidates.map(([left, top]) => snapOwnerPosition([
-                        Math.max(innerLeft + gap, Math.min(left, innerRight - gap - width)),
-                        Math.max(innerTop + gap, Math.min(top, innerBottom - gap - height)),
-                    ], { left: innerLeft, top: innerTop }));
-                    available.push(...insetCandidates.filter(canPlace));
-                }
-                const score = ([left, top]) => nearest(left, top, ownCards) +
-                    Math.hypot(left + width / 2 - centerX, top + height / 2 - centerY) * 0.002;
-                const topEdge = Math.min(...ownCards.map(rect => rect.top));
-                const bottomEdge = Math.max(...ownCards.map(rect => rect.bottom));
-                const marketFacing = ([, top]) => {
-                    if (!preferMarketHeading || !marketBounds) return true;
-                    return centerY < marketBounds.top + marketBounds.height / 2
-                        ? top >= bottomEdge
-                        : top + height <= topEdge;
-                };
-                const ranked = available.map(position => {
-                    const nameRect = { left: position[0], top: position[1], right: position[0] + width, bottom: position[1] + height };
-                    return { position, score: score(position), adjustedReceipt: receiptCandidates.has(position),
-                        crowdedReceipt: protectLayoutReceipts && !ownerReceiptCandidateClear(nameRect,
-                            { left: innerLeft + gap, top: innerTop + gap, right: innerRight - gap, bottom: innerBottom - gap },
-                            [...obstacles, ...placed, nameRect, ...receiptSpaces], otherCards, placed, clearance),
-                        blocksReceipt: receiptSpaces.some(rect => intersects(position[0], position[1], rect) || protectLayoutReceipts &&
-                            Math.hypot((rect.left + rect.right - nameRect.left - nameRect.right) / 2,
-                                (rect.top + rect.bottom - nameRect.top - nameRect.bottom) / 2) <
-                            Math.hypot((rect.left + rect.right - rect.anchor.left - rect.anchor.right) / 2,
-                                (rect.top + rect.bottom - rect.anchor.top - rect.anchor.bottom) / 2)) };
-                });
-                // Shorter names must not make a ragged row's tail outrank a free
-                // market-facing heading. Keep collision/owner-distance guards.
-                const stableMultiline = protectReceipts && height > baseHeight;
-                ranked.sort((a, b) => Number(a.blocksReceipt) - Number(b.blocksReceipt) || Number(a.crowdedReceipt) - Number(b.crowdedReceipt) || Number(a.adjustedReceipt) - Number(b.adjustedReceipt) || Number(marketFacing(b.position)) - Number(marketFacing(a.position)) ||
-                    (stableMultiline ? compareOwnerPlacementScores(a, b) : a.score - b.score));
-                if (ranked[0]) {
-                    placement = { width, height, lines, position: ranked[0].position };
-                    break;
-                }
-            }
-            if (!placement) continue;
-            const { width, height, lines, position } = placement;
-            const [left, top] = position;
-            const label = document.createElement('span');
-            label.className = 'cardboard-owner-label';
-            label.dataset.playerIndex = String(index);
-            if (lines) {
-                label.classList.add('cardboard-owner-label-two-line');
-                label.style.height = `${height}px`;
-                for (const text of lines) {
-                    const line = document.createElement('span');
-                    line.textContent = text;
-                    label.appendChild(line);
-                }
-            } else label.textContent = labelText;
-            label.title = seatLabelText;
-            label.setAttribute('aria-label', seatLabelText);
-            label.style.left = `${left - bounds.left - viewport.clientLeft}px`;
-            label.style.top = `${top - bounds.top - viewport.clientTop}px`;
-            label.style.width = `${width}px`;
-            label.style.setProperty('--cardboard-seat-accent', window.getComputedStyle(panel).getPropertyValue('--cardboard-seat-accent'));
-            // A badge beside a ragged collection needs a visible owner link.
-            // Keep heading positions and every existing collision guard intact.
-            const ownRects = cardGroups.find(group => group.panel === panel)?.rects || [];
-            const labelRect = { left, top, right: left + width, bottom: top + height };
-            const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
-            const links = ownRects.map(rect => {
-                let x = clamp((rect.left + rect.right) / 2, labelRect.left, labelRect.right);
-                let y = clamp((rect.top + rect.bottom) / 2, labelRect.top, labelRect.bottom);
-                const endX = clamp(x, rect.left, rect.right);
-                const endY = clamp(y, rect.top, rect.bottom);
-                x = clamp(endX, labelRect.left, labelRect.right);
-                y = clamp(endY, labelRect.top, labelRect.bottom);
-                return { rect, x, y, endX, endY, length: Math.hypot(endX - x, endY - y) };
-            }).sort((a, b) => a.length - b.length);
-            const link = links[0];
-            const crosses = rect => {
-                let enter = 0;
-                let exit = 1;
-                for (const [start, delta, low, high] of [
-                    [link.x, link.endX - link.x, rect.left - 1, rect.right + 1],
-                    [link.y, link.endY - link.y, rect.top - 1, rect.bottom + 1],
-                ]) {
-                    if (Math.abs(delta) < 0.001) {
-                        if (start < low || start > high) return false;
-                    } else {
-                        const a = (low - start) / delta;
-                        const b = (high - start) / delta;
-                        enter = Math.max(enter, Math.min(a, b));
-                        exit = Math.min(exit, Math.max(a, b));
-                        if (enter > exit) return false;
-                    }
-                }
-                return true;
-            };
-            // A ragged tail can leave the nearest card above the badge. Judge
-            // side placement against the collection, not that single card.
-            const groupLeft = Math.min(...ownRects.map(rect => rect.left));
-            const groupRight = Math.max(...ownRects.map(rect => rect.right));
-            const beside = link && (left + width / 2 < groupLeft || left + width / 2 > groupRight);
-            if (beside && link.length >= 3 && link.length <= 64 &&
-                !obstacles.some(rect => (rect.left !== link.rect.left || rect.top !== link.rect.top ||
-                    rect.right !== link.rect.right || rect.bottom !== link.rect.bottom) && crosses(rect)) && !placed.some(crosses)) {
-                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-                svg.classList.add('cardboard-owner-link');
-                svg.dataset.playerIndex = String(index);
-                svg.setAttribute('aria-hidden', 'true');
-                svg.setAttribute('focusable', 'false');
-                // Bound the SVG to its short stroke, not the high-DPR table.
-                const linkLeft = Math.min(link.x, link.endX) - 2;
-                const linkTop = Math.min(link.y, link.endY) - 2;
-                svg.style.left = `${linkLeft - innerLeft}px`;
-                svg.style.top = `${linkTop - innerTop}px`;
-                svg.setAttribute('width', String(Math.abs(link.endX - link.x) + 4));
-                svg.setAttribute('height', String(Math.abs(link.endY - link.y) + 4));
-                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                line.setAttribute('x1', String(link.x - linkLeft));
-                line.setAttribute('y1', String(link.y - linkTop));
-                line.setAttribute('x2', String(link.endX - linkLeft));
-                line.setAttribute('y2', String(link.endY - linkTop));
-                svg.style.setProperty('--cardboard-seat-accent', window.getComputedStyle(panel).getPropertyValue('--cardboard-seat-accent'));
-                svg.appendChild(line);
-                layer.appendChild(svg);
-                bracketCandidates.push({ svg, panel, cards: ownRects, label: labelRect, segment: [link.x, link.y, link.endX, link.endY] });
-            }
-            layer.appendChild(label);
-            panel.classList.add('cardboard-owner-labeled');
-            placed.push(labelRect);
-            const receiptSpace = ownerReceiptSpace(labelRect,
-                { left: innerLeft + gap, top: innerTop + gap, right: innerRight - gap, bottom: innerBottom - gap },
-                [...obstacles, ...placed, ...receiptSpaces], protectReceipts ? placed.filter(rect => rect !== labelRect) : []);
-            if (receiptSpace) receiptSpaces.push({ ...receiptSpace, anchor: labelRect });
-        }
-        // Wait until every badge is placed: a later owner's name must not be
-        // crossed by an earlier owner's bracket. Unsafe groups keep the link.
-        const strokeBounds = line => ({ left: Math.min(line[0], line[2]) - 1,
-            top: Math.min(line[1], line[3]) - 1, right: Math.max(line[0], line[2]) + 1,
-            bottom: Math.max(line[1], line[3]) + 1 });
-        const acceptedStrokes = [];
-        for (const candidate of bracketCandidates) {
-            const { svg, cards, label } = candidate;
-            const otherLinks = bracketCandidates.filter(other => other !== candidate).map(other => strokeBounds(other.segment));
-            const segments = ownerGroupBracket(cards, label, [...obstacles, ...otherLinks, ...acceptedStrokes], placed,
-                { left: innerLeft, top: innerTop, right: innerRight, bottom: innerBottom });
-            if (!segments) continue;
-            const left = Math.min(...segments.flatMap(line => [line[0], line[2]])) - 2;
-            const top = Math.min(...segments.flatMap(line => [line[1], line[3]])) - 2;
-            const right = Math.max(...segments.flatMap(line => [line[0], line[2]])) + 2;
-            const bottom = Math.max(...segments.flatMap(line => [line[1], line[3]])) + 2;
-            svg.style.left = `${left - innerLeft}px`;
-            svg.style.top = `${top - innerTop}px`;
-            svg.setAttribute('width', String(right - left));
-            svg.setAttribute('height', String(bottom - top));
-            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            path.setAttribute('d', segments.map(line =>
-                `M${line[0] - left},${line[1] - top}L${line[2] - left},${line[3] - top}`).join(' '));
-            svg.replaceChildren(path);
-            svg.classList.add('cardboard-owner-bracket');
-            candidate.panel.classList.add('cardboard-owner-bracketed');
-            acceptedStrokes.push(...segments.map(strokeBounds));
-        }
-    }
 
     function ensureTable() {
         const board = node('cardboardBoard');
@@ -1184,6 +787,12 @@ const CardBoardField = (() => {
         }, 1200);
     }
 
+    function cancelPendingTransfer() {
+        if (transferFrame !== null) globalThis.cancelAnimationFrame(transferFrame);
+        transferFrame = null;
+        transferSequence++;
+    }
+
     function clearFeedback() {
         cancelPortraitMarket();
         marketReturnView = null;
@@ -1197,9 +806,7 @@ const CardBoardField = (() => {
         node('cardboardEventDetails')?.classList.remove('cardboard-preview-playing');
         node('cardboardDiceConfirmation')?.remove();
         pendingBuildCues = [];
-        if (transferFrame !== null) globalThis.cancelAnimationFrame(transferFrame);
-        transferFrame = null;
-        transferSequence++;
+        cancelPendingTransfer();
         transfers?.clear();
         const announcer = node('turnStatusAnnouncer');
         if (resultAnnouncement && announcer?.textContent === resultAnnouncement) announcer.textContent = '';
@@ -1436,11 +1043,19 @@ const CardBoardField = (() => {
         node('cardboardTownClose')?.focus({ preventScroll: true });
     }
 
+    function showCheerShortcut(visible) {
+        const shortcut = /** @type {HTMLButtonElement | null} */ (node('cardboardCheer'));
+        if (!shortcut) return;
+        shortcut.hidden = !visible;
+        shortcut.disabled = !visible;
+    }
+
     function detach() {
+        showCheerShortcut(false);
         if (ownerLabelFrame !== null) window.cancelAnimationFrame(ownerLabelFrame);
         ownerLabelFrame = null;
         ownerLabelsInspecting = false;
-        node('cardboardOwnerLabels')?.replaceChildren();
+        ownerLabels.clear();
         closeTown(false);
         closeMarket(false);
         revealDiceCandidateAfterMarketUpdate = false;
@@ -1517,6 +1132,11 @@ const CardBoardField = (() => {
         initialized = true;
         globalThis.matchMedia('(min-width: 601px) and (max-height: 500px)').addEventListener('change', arrangeCompactStatus);
         ensureTable();
+        // Touch and roster redraws can leave focus on body. Respect a board
+        // interaction even when it leaves no focused control or open panel.
+        for (const type of ['pointerdown', 'keydown', 'click']) {
+            node('cardboardBoard').addEventListener(type, cancelPortraitMarket, true);
+        }
         node('cardboardBoard').addEventListener('scroll', event => {
             if (/** @type {HTMLElement} */ (event.target).classList?.contains('compact-market-facilities')) updateMarketOverflow();
         }, true);
@@ -1636,6 +1256,18 @@ const CardBoardField = (() => {
         });
         node('cardboardCompareToggle')?.addEventListener('click', () => PlazaField.toggleComparison());
         const moreMenu = /** @type {HTMLDetailsElement | null} */ (node('cardboardMoreMenu'));
+        node('cardboardCheer')?.addEventListener('click', () => {
+            const reactions = /** @type {HTMLDetailsElement | null} */ (node('tableReactions'));
+            if (!moreMenu || !reactions || reactions.hidden || !moreMenu.contains(reactions)) return;
+            moreMenu.open = true;
+            reactions.open = true;
+            // Holding Enter on the shortcut must not send the first reaction.
+            reactions.querySelector('summary')?.focus({ preventScroll: true });
+            const content = node('cardboardMoreMenuContent');
+            if (content) {
+                content.scrollTop += reactions.getBoundingClientRect().top - content.getBoundingClientRect().top - content.clientTop;
+            }
+        });
         const closeMoreMenu = restoreFocus => {
             if (!moreMenu?.open) return;
             moreMenu.open = false;
@@ -1679,8 +1311,18 @@ const CardBoardField = (() => {
             if (!button) return;
             facts?.onUserInspection?.();
             selectedIndex = Number(button.dataset.cardboardPlayerIndex);
-            scrollMemory.capture('roster', node('cardboardRoster'));
-            draw();
+            // Inspection changes neither the game nor the layout inputs. Keep
+            // focus and scroll on the live buttons, invalidating their HTML cache.
+            const roster = node('cardboardRoster');
+            renderedHtml.delete(roster);
+            roster.querySelectorAll('[data-cardboard-player-index]').forEach(seat => {
+                const selected = seat === button;
+                seat.setAttribute('aria-pressed', String(selected));
+                seat.setAttribute('tabindex', selected ? '0' : '-1');
+            });
+            node('cardboardSeats').querySelectorAll('.cardboard-player').forEach(panel => {
+                panel.classList.toggle('cardboard-player-selected', Number(panel.getAttribute('data-player-index')) === selectedIndex);
+            });
             tableCamera?.focusSeat(selectedIndex);
         });
         node('cardboardRoster').addEventListener('keydown', event => {
@@ -1697,9 +1339,7 @@ const CardBoardField = (() => {
             const nextSeat = /** @type {HTMLButtonElement | undefined} */ (seats[nextIndex]);
             nextSeat?.focus({ preventScroll: true });
             nextSeat?.click();
-            // Selection redraws the roster and restores its old horizontal offset.
-            const selected = node('cardboardRoster').querySelectorAll('.cardboard-roster-seat')[nextIndex];
-            selected?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+            nextSeat?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         });
         const captureThemeFocus = () => {
             const active = /** @type {HTMLElement | null} */ (document.activeElement);
@@ -1755,7 +1395,7 @@ const CardBoardField = (() => {
         const current = Array.from(panel.children);
         if (current.length !== next.length || current.some((part, index) =>
             part.tagName !== next[index].tagName || part.className !== next[index].className)) {
-            replaceHtml(panel, html);
+            replaceHtml(panel, html, template.content);
             for (const part of Array.from(panel.children)) renderedHtml.set(part, part.innerHTML);
             return;
         }
@@ -1765,11 +1405,11 @@ const CardBoardField = (() => {
         current.forEach((part, index) => {
             const label = next[index].getAttribute('aria-label');
             if (label !== null) part.setAttribute('aria-label', label);
-            replaceHtml(part, next[index].innerHTML);
+            replaceHtml(part, next[index].innerHTML, next[index]);
         });
     }
 
-    function replaceHtml(element, html) {
+    function replaceHtml(element, html, parsedParent = null) {
         // Native details.open and normalized HTML entities change innerHTML
         // without changing the requested content. Do not replace a focused
         // disclosure just because the user opened it between renders.
@@ -1794,11 +1434,16 @@ const CardBoardField = (() => {
         const disclosures = ['.compact-market-filter-disclosure', '.compact-market-goal-disclosure'].map(selector => ({
             selector, open: (/** @type {HTMLDetailsElement | null} */ (element.querySelector(selector)))?.open,
         }));
-        const template = document.createElement('template');
-        template.innerHTML = html;
+        // Player comparisons already parsed these children. Keep the serialized
+        // key for cache equality, but patch from the same detached tree.
+        if (!parsedParent) {
+            const template = document.createElement('template');
+            template.innerHTML = html;
+            parsedParent = template.content;
+        }
         // Preserve unchanged external SVG nodes even when activation, balance,
         // stock, filters or purchase buttons change around them.
-        UiBuildMenu.patchPresentationChildren(element, template.content);
+        UiBuildMenu.patchPresentationChildren(element, parsedParent);
         for (const disclosure of disclosures) {
             const child = /** @type {HTMLDetailsElement | null} */ (element.querySelector(disclosure.selector));
             if (child && disclosure.open !== undefined) child.open = disclosure.open;
@@ -1839,6 +1484,7 @@ const CardBoardField = (() => {
         const game = facts?.game;
         if (!result || result.game !== game || result.session !== session || result.turn !== game.turnCount ||
                 result.actor !== game.currentPlayerIndex || facts.replaying || !mounted || !enabled() || document.hidden) return;
+        cancelPendingTransfer();
         activationTags?.clear();
         transfers?.clear();
         const viewport = node('cardboardTableViewport');
@@ -1885,7 +1531,57 @@ const CardBoardField = (() => {
         else begin();
     }
 
-    function updateCurrentResult(events, game, selfIndex) {
+    function showDiceConfirmation({ values: dice, base }) {
+        node('cardboardDiceConfirmation')?.remove();
+        const confirmation = document.createElement('span');
+        confirmation.id = 'cardboardDiceConfirmation';
+        confirmation.className = 'cardboard-dice-confirmation';
+        confirmation.setAttribute('aria-hidden', 'true');
+        const total = document.createElement('span');
+        total.className = 'cardboard-confirmation-total';
+        total.textContent = dice.length === 1 ? `出目 ${dice[0]}` : `${dice.join(' + ')} = ${base}`;
+        if (typeof UiDiceDisplay !== 'undefined') {
+            const faces = document.createElement('span');
+            faces.className = 'cardboard-confirmation-faces';
+            faces.innerHTML = dice.map(value => UiDiceDisplay.buildFaceHtml(value, { decorative: true })).join('');
+            confirmation.appendChild(faces);
+        }
+        confirmation.appendChild(total);
+        node('cardboardBoard').appendChild(confirmation);
+    }
+
+    function queueResultFeedback(game, actor, events, resolved, newRoll) {
+        cancelPendingTransfer();
+        const sequence = transferSequence;
+        const capturedSession = session;
+        const turn = game.turnCount;
+        const rerolled = game.usedReroll === true;
+        const isCurrent = () => sequence === transferSequence && mounted && enabled() && !document.hidden &&
+            !facts?.replaying && session === capturedSession && facts?.game === game && game.turnCount === turn &&
+            game.currentPlayerIndex === actor && (game.usedReroll === true) === rerolled &&
+            node('gameScreen')?.style.display !== 'none';
+        const play = () => {
+            if (!isCurrent()) return;
+            transferFrame = null;
+            transfers?.play({ container: node('cardboardBoard'), overlayRoot: document.body, summaryContainer: node('cardboardDiceReceipt'),
+                events, simultaneous: true, delayMs: 0, speedScale: effectScale(),
+                reducedMotion: effectSpeed() === 'minimal' });
+        };
+        // Camera layout is queued earlier in draw. Let the browser paint that
+        // layout and the dice before starting the native coin animation clock.
+        transferFrame = globalThis.requestAnimationFrame(() => {
+            if (!isCurrent()) return;
+            transferFrame = null;
+            if (resolved) facts.onDiceResult?.();
+            if (newRoll && resolved && events?.dice?.values?.length) showDiceConfirmation(events.dice);
+            activationTags?.clear();
+            if (resolved && events?.activations?.length && effectSpeed() !== 'minimal' && !reducedMotionEnabled()) {
+                transferFrame = globalThis.requestAnimationFrame(play);
+            } else play();
+        });
+    }
+
+    function updateCurrentResult(events, game, selfIndex, pendingIncome, moment) {
         const result = node('cardboardCurrentResult');
         if (!result) return;
         const construction = events.important?.find(event => ['build', 'landmark'].includes(event.kind));
@@ -1910,7 +1606,8 @@ const CardBoardField = (() => {
         const parts = [];
         if (events.dice) parts.push(`出目 ${events.dice.harbor ? `${events.dice.base}→${events.dice.effective}（港+2）` : events.dice.effective ?? events.dice.base}${events.dice.rerolled ? '（振り直し）' : ''}`);
         if (count) parts.push(`施設${count}回：${names.slice(0, 3).join('・')}${names.length > 3 ? `ほか${names.length - 3}種類` : ''}`);
-        if (events.dice) {
+        if (pendingIncome) parts.push(pendingIncome);
+        else if (events.dice) {
             const changes = (events.balances || []).flatMap(entry => {
                 const change = entry.income - entry.payment;
                 const player = game.players[entry.index];
@@ -1922,10 +1619,11 @@ const CardBoardField = (() => {
         }
         if (constructionName) parts.push(`${UiPlayerDisplay.seatDisplayName(game.players, construction.actorIndex) || 'プレイヤー'}が${constructionName}${construction.kind === 'landmark' ? 'を完成' : 'を建設'}`);
         if (events.incomplete) parts.push('一部の収支は内訳で確認');
+        if (moment) parts.push(`${UiPlayerDisplay.seatDisplayName(game.players, game.currentPlayerIndex)}・${moment}`);
         result.textContent = parts.join(' · ');
         result.hidden = !events.dice && !constructionName;
         result.dataset.kind = constructionName ? 'build' : events.dice ? 'roll' : 'idle';
-        result.dataset.net = String(net);
+        result.dataset.net = pendingIncome ? '' : String(net);
         result.dataset.largeIncome = String(net >= 5);
         const details = node('cardboardEventDetails');
         const summary = details?.querySelector('summary');
@@ -1938,7 +1636,8 @@ const CardBoardField = (() => {
         details.dataset.forecast = String(Boolean(facts.rollForecast) && !hasResult);
         details.dataset.hasResult = String(hasResult);
         details.dataset.largeIncome = String(net >= 5);
-        summary.dataset.net = String(net);
+        summary.dataset.net = result.dataset.net;
+        summary.dataset.moment = moment;
         summary.dataset.largeIncome = String(net >= 5);
         if (!hasResult) {
             details.dataset.activationPreview = 'false';
@@ -1950,7 +1649,7 @@ const CardBoardField = (() => {
         const headingText = constructionName
             ? construction.kind === 'landmark' ? '目標完成' : '建設完了'
             : `${events.dice.harbor ? `港${events.dice.base}→${events.dice.effective}` : `出目${events.dice.effective ?? events.dice.base}`}`;
-        const detailText = constructionName || `施設${count}回・${events.incomplete ? '確認分' : '収支'}`;
+        const detailText = pendingIncome ? '収支未確定' : constructionName || `施設${count}回・${events.incomplete ? '確認分' : '収支'}`;
         let heading = summary.querySelector('.cardboard-result-heading');
         let detail = summary.querySelector('.cardboard-result-detail');
         if (!heading || !detail) {
@@ -1964,7 +1663,9 @@ const CardBoardField = (() => {
             cards: CARDS, escapeHtml: facts.escapeHtml, renderFacilityArt: UiBuildMenu.renderFacilityArt, limit: 8,
         });
         details.dataset.activationPreview = String(Boolean(preview));
-        heading.textContent = preview ? `${headingText} · 施設${count}回` : headingText;
+        const caption = `${headingText} 施設${count}回・${moment}`;
+        heading.textContent = preview && moment && caption.length <= 14
+            ? caption : preview ? `${headingText} · 施設${count}回` : headingText;
         if (preview) replaceHtml(detail, `<span class="cardboard-result-overview">${facts.escapeHtml(detailText)}</span>${preview}`);
         else detail.textContent = detailText;
         summary.setAttribute('aria-label', `${result.textContent}。出目と収支を確認`);
@@ -1990,14 +1691,17 @@ const CardBoardField = (() => {
             ...newlyBuiltLandmarks.map(build => ({ playerIndex: build.index, name: build.name, landmark: true })),
         ];
         if (buildMilestones.length) {
-            facts.onBuildMilestones?.(buildMilestones);
             const announcer = node('buildStatusAnnouncer');
             if (announcer) {
                 const announcements = buildMilestones.map(build => {
                     const playerName = UiPlayerDisplay.seatDisplayName(game.players, build.playerIndex) || `席${build.playerIndex + 1}`;
-                    return build.landmark
+                    const { label } = UiCardBoard.constructionProgress(game.players[build.playerIndex], {
+                        name: build.name, landmark: build.landmark, enabledLandmarks,
+                    });
+                    const message = build.landmark
                         ? `${playerName}がランドマーク「${build.name}」を完成させました`
                         : `${playerName}が施設「${build.name}」を建設しました`;
+                    return label ? `${message}。${label}です` : message;
                 });
                 buildAnnouncement = announcements.join('。');
                 announcer.textContent = buildAnnouncement;
@@ -2039,6 +1743,7 @@ const CardBoardField = (() => {
             purchaseOrigin = null;
         }
         const selfIndex = validIndex(facts.selfIndex) ? facts.selfIndex : null;
+        showCheerShortcut(facts.online && !facts.replaying && selfIndex !== null && selfIndex !== currentIndex);
         const turnChanged = focusTurnIndex !== currentIndex;
         if (turnChanged) {
             selectedIndex = currentIndex;
@@ -2047,7 +1752,9 @@ const CardBoardField = (() => {
         if (!validIndex(selectedIndex)) selectedIndex = selfIndex ?? currentIndex;
         const newRoll = feedback?.refresh(facts) === true;
         const events = turnEventsFor(game, facts.display);
-        updateCurrentResult(events, game, selfIndex);
+        const pendingIncome = UiTurnReceipt.pendingIncomeLabel(game.phase, GAME_PHASES);
+        const moment = UiTurnReceipt.momentLabel(events, game, GAME_PHASES.BUILD, Player.landmarkCost);
+        updateCurrentResult(events, game, selfIndex, pendingIncome, moment);
         replayResult = { events, game, session, turn: game.turnCount, actor: currentIndex };
         const freshResultLogs = feedback?.takeResultLogs() || [];
         const freshEvents = freshResultLogs.length ? UiTurnEvents.project(freshResultLogs, {
@@ -2122,7 +1829,7 @@ const CardBoardField = (() => {
         board.dataset.townStage = UiCardBoard.townStage(game.players[selfIndex ?? currentIndex], enabledLandmarks);
         board.classList.remove('cardboard-focus-view');
         const indices = UiCardBoard.selectTableIndices(game.players.length);
-        const others = indices.filter(index => index !== selfIndex);
+        const positions = seatPositions(indices, selfIndex);
         let removedFocusedPanel = false;
         seats.querySelectorAll('.cardboard-player').forEach(element => {
             const index = Number(/** @type {HTMLElement} */ (element).dataset.playerIndex);
@@ -2140,14 +1847,10 @@ const CardBoardField = (() => {
                 /** @type {HTMLElement} */ (panel).dataset.playerIndex = String(index);
                 seats.appendChild(panel);
             }
-            const position = index === selfIndex ? 'bottom'
-                : others.length === 1 ? 'top'
-                    : others.length === 2 ? (index === others[0] ? 'left' : 'right')
-                        : index === others[0] ? 'left' : index === others[1] ? 'top' : 'right';
             panel.classList.toggle('cardboard-player-self', index === selfIndex);
             panel.classList.toggle('cardboard-player-current', index === currentIndex);
             panel.classList.toggle('cardboard-player-selected', index === selectedIndex);
-            /** @type {HTMLElement} */ (panel).dataset.seatPosition = position;
+            /** @type {HTMLElement} */ (panel).dataset.seatPosition = positions.get(index);
             replacePlayerHtml(panel, UiCardBoard.buildPlayerHtml(game.players[index], {
                 index, players: game.players, selfIndex, currentIndex, enabledLandmarks, escapeHtml, events, contentOnly: true,
                 playerSettings: facts.playerSettings,
@@ -2215,7 +1918,7 @@ const CardBoardField = (() => {
         // construction event on redraw, Undo, restore, or theme changes.
         const replayHtml = events.dice && events.activations?.some(event => event.facility)
             ? '<button type="button" data-cardboard-replay-result>発動を順に確認</button>' : '';
-        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true }));
+        replaceHtml(receipt, (facts.rollForecast || '') + replayHtml + UiTurnReceipt.buildHtml(events, escapeHtml, { headlineHtml, emphasizeIncome: true, pendingIncome, selfIndex, moment }));
         const nextDisclosure = receipt.querySelector('details');
         if (nextDisclosure) nextDisclosure.open = Boolean(open && receiptSession === session && previousDice === dice);
         receipt.scrollTop = freshResultLogs.length || previousDice !== dice ? 0 : previousReceiptScroll;
@@ -2225,7 +1928,7 @@ const CardBoardField = (() => {
             const announceResult = node('turnStatusAnnouncer');
             if (announceResult) {
                 const participantName = index => Number.isInteger(index)
-                    ? freshEvents.participantNames[index] || `席${index + 1}`
+                    ? UiPlayerDisplay.seatDisplayName(game.players, index) || `席${index + 1}`
                     : index === 'pool' ? '分配プール' : '銀行';
                 const diceText = freshEvents.dice
                     ? `出目${freshEvents.dice.values.length > 1
@@ -2252,10 +1955,10 @@ const CardBoardField = (() => {
                     ? CardBoardTransfers.project(freshEvents) : []).filter(route => route.amount > 0);
                 const routes = transferRoutes.slice(0, 3).map(route => route.text);
                 announceResult.textContent = [
-                    freshEvents.actorName ? `${freshEvents.actorName}の結果` : '',
+                    freshEvents.actorName ? `${participantName(freshEvents.actorIndex)}の${pendingIncome ? '手番' : '結果'}` : '',
                     diceText,
-                    facilityCount ? `施設発動${facilityCount}回${facilityNames.length ? `：${facilityNames.join('、')}` : ''}`
-                        : legacyFacilityRecords.length ? `施設の発動記録${legacyFacilityRecords.length}件` : '施設発動なし',
+                    pendingIncome || (facilityCount ? `施設発動${facilityCount}回${facilityNames.length ? `：${facilityNames.join('、')}` : ''}`
+                        : legacyFacilityRecords.length ? `施設の発動記録${legacyFacilityRecords.length}件` : '施設発動なし'),
                     ...routes,
                     transferRoutes.length > routes.length ? `ほか${transferRoutes.length - routes.length}件のコイン移動は画面の収支欄で確認` : '',
                     freshEvents.omittedActivations ? `ほか${freshEvents.omittedActivations}件は内訳で確認` : '',
@@ -2263,49 +1966,7 @@ const CardBoardField = (() => {
                 ].filter(Boolean).join('。');
                 resultAnnouncement = announceResult.textContent;
             }
-            // Camera layout is queued earlier in this draw. Read the flight
-            // endpoints after that layout, without replaying the result on redraw.
-            if (transferFrame !== null) globalThis.cancelAnimationFrame(transferFrame);
-            const sequence = ++transferSequence;
-            const capturedSession = session;
-            const capturedTurn = game.turnCount;
-            const capturedActor = currentIndex;
-            const capturedReroll = game.usedReroll === true;
-            transferFrame = globalThis.requestAnimationFrame(() => {
-                transferFrame = null;
-                if (sequence !== transferSequence || !mounted || !enabled() || document.hidden ||
-                        facts?.replaying || session !== capturedSession || facts?.game?.turnCount !== capturedTurn ||
-                        facts?.game?.currentPlayerIndex !== capturedActor || (facts?.game?.usedReroll === true) !== capturedReroll ||
-                        node('gameScreen')?.style.display === 'none') return;
-                if (freshDiceResolution) {
-                    // The turn greeting has served its purpose once the dice
-                    // resolve. Give the result and real facilities the stage.
-                    facts.onDiceResult?.();
-                }
-                if (newRoll && freshDiceResolution && freshEvents?.dice?.values?.length) {
-                    node('cardboardDiceConfirmation')?.remove();
-                    const dice = freshEvents.dice.values;
-                    const confirmation = document.createElement('span');
-                    confirmation.id = 'cardboardDiceConfirmation';
-                    confirmation.className = 'cardboard-dice-confirmation';
-                    confirmation.setAttribute('aria-hidden', 'true');
-                    const total = document.createElement('span');
-                    total.className = 'cardboard-confirmation-total';
-                    total.textContent = dice.length === 1 ? `出目 ${dice[0]}` : `${dice.join(' + ')} = ${freshEvents.dice.base}`;
-                    if (typeof UiDiceDisplay !== 'undefined') {
-                        const faces = document.createElement('span');
-                        faces.className = 'cardboard-confirmation-faces';
-                        faces.innerHTML = dice.map(value => UiDiceDisplay.buildFaceHtml(value, { decorative: true })).join('');
-                        confirmation.appendChild(faces);
-                    }
-                    confirmation.appendChild(total);
-                    node('cardboardBoard').appendChild(confirmation);
-                }
-                activationTags?.clear();
-                transfers?.play({ container: node('cardboardBoard'), overlayRoot: document.body, summaryContainer: node('cardboardDiceReceipt'),
-                    events: freshEvents, simultaneous: true, delayMs: 0, speedScale: effectScale(),
-                    reducedMotion: effectSpeed() === 'minimal' });
-            });
+            queueResultFeedback(game, currentIndex, freshEvents, freshDiceResolution, newRoll);
         }
         if (newRoll) {
             if (feedbackTimer !== null) clearTimeout(feedbackTimer);

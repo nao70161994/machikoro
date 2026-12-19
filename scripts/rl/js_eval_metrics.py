@@ -26,13 +26,17 @@ def _parse_js_eval_lineups(value):
     return lineups
 
 
+def validate_rl_lineup(lineup):
+    if not 2 <= len(lineup) <= 10 or "rl" not in lineup or any(
+            seat not in {"rl", "weak", "normal", "strong", "expert"} for seat in lineup):
+        raise ValueError(f"Invalid JS lineup: {lineup}")
+
+
 def _validate_js_eval_opponents(opponents, lineups):
     if not lineups and not opponents:
         raise ValueError("Missing JS opponents")
     for lineup in lineups or [["rl", opponent] for opponent in opponents]:
-        if not 2 <= len(lineup) <= 10 or "rl" not in lineup or any(
-                seat not in {"rl", "weak", "normal", "strong", "expert"} for seat in lineup):
-            raise ValueError(f"Invalid JS lineup: {lineup}")
+        validate_rl_lineup(lineup)
         if all(player == "rl" for player in lineup):
             raise ValueError("RL self-play has no JS win rate. Use eval-rl-vs-js for seat statistics.")
 

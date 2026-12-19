@@ -291,3 +291,14 @@ runTest('待機テーブルのCPU・準備中・再接続待ちとホスト/自�
     assert.ok(html.includes('再接続を待っています'));
     assert.ok(!html.includes('data-ui-action="removeOnlineLobbyPlayer"'));
 });
+
+runTest('期限切れと不正な予約時刻は再接続待ちを維持してカウントダウンを始めない', () => {
+    for (const reservedUntil of [999, 1000, NaN, Infinity, undefined, '2000']) {
+        const html = OnlineRoomShare.buildWaitingHtml('ABC123', ['Alice'], {
+            now: 1000,
+            participants: [{ index: 0, name: 'Alice', connected: false, reservedUntil }],
+        });
+        assert.ok(html.includes('title="Alice（再接続待ち）">Alice（再接続待ち）</span>'));
+        assert.ok(!html.includes('data-reserved-until'));
+    }
+});

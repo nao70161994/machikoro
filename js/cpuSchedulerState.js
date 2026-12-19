@@ -24,6 +24,12 @@ const CpuSchedulerState = (() => {
         return Number.isFinite(Number(delay)) ? Math.max(0, Number(delay)) : 0;
     }
 
+    function stepDelay(stepName, speed, online) {
+        const wait = waitDuration(speed);
+        // Station rolls enter selectDice before any result is available to read.
+        return !online && stepName === 'selectDice' ? Math.min(wait, 600) : wait;
+    }
+
     function scheduledUntil(now, delay, leaseMs = 1500) {
         return now + waitDuration(delay) + leaseMs;
     }
@@ -178,6 +184,7 @@ const CpuSchedulerState = (() => {
         STEP_BUDGETS,
         stepBudget,
         waitDuration,
+        stepDelay,
         scheduledUntil,
         refreshedUntil,
         tokenIsScheduled,

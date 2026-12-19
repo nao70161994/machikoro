@@ -440,9 +440,24 @@ test('広場の最近の出来事から関連する街へ安全に移動でき�
     await page.locator('.plaza-recent-history > summary').click();
     const logAction = page.locator('#plazaRecentEvents [data-ui-action="highlightLogEntry"]:visible').last();
     await expect(logAction).toBeVisible();
+    // Record the attached target in the browser before the 2.2 s effect expires.
+    // On a slow device the click round trip alone can outlast the effect.
+    await logAction.evaluate(button => {
+        window.__plazaLogHighlighted = false;
+        button.addEventListener('click', () => {
+            const observer = new MutationObserver(records => {
+                if (records.some(({ target }) => target.isConnected &&
+                        target.classList.contains('log-related-highlight'))) {
+                    window.__plazaLogHighlighted = true;
+                    observer.disconnect();
+                }
+            });
+            observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        }, { capture: true, once: true });
+    });
     await logAction.click();
     await expect(page.locator('#crashScreen')).toBeHidden();
-    await expect(page.locator('.log-related-highlight').first()).toBeAttached();
+    await expect.poll(() => page.evaluate(() => window.__plazaLogHighlighted)).toBe(true);
 });
 
 for (const playerCount of [2, 4, 10]) {

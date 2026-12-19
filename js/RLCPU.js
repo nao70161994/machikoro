@@ -293,51 +293,25 @@ class RLCPU {
         const hidden = this._sharedForward(state);
         const giveLogits = this._matVec(this.model.layers.businessGiveHead, hidden);
         const takeLogits = this._matVec(this.model.layers.businessTakeHead, hidden);
-        const give = this._softmax(giveLogits);
-        const take = this._softmax(takeLogits);
-        const valueRaw = this._matVec(this.model.layers.valueHead, hidden);
-        const value = this._tanh(valueRaw[0]);
-        const jointMask = mask.slice(actionConstants.BC_BASE, actionConstants.BC_BASE + actionConstants.BC_SIZE);
-        const giveMask = new Array(this.numCards).fill(0);
-        const takeMask = new Array(this.numCards).fill(0);
-        for (let giveIndex = 0; giveIndex < this.numCards; giveIndex++) {
-            for (let takeIndex = 0; takeIndex < this.numCards; takeIndex++) {
-                const jointIndex = giveIndex * this.numCards + takeIndex;
-                if (jointMask[jointIndex] > 0) {
-                    giveMask[giveIndex] = 1;
-                    takeMask[takeIndex] = 1;
-                }
-            }
-        }
-        const maskedGive = this.maskPolicy(give, giveMask);
-        const maskedTake = this.maskPolicy(take, takeMask);
-        const giveTotal = maskedGive.reduce((sum, score) => sum + score, 0);
-        const takeTotal = maskedTake.reduce((sum, score) => sum + score, 0);
-        if (giveTotal <= 0 || takeTotal <= 0) {
-            const fallbackLogits = new Array(this.numActions).fill(-Infinity);
-            for (let action = actionConstants.BC_BASE;
-                    action < actionConstants.BC_BASE + actionConstants.BC_SIZE; action++) {
-                if (!mask[action]) continue;
-                const combo = action - actionConstants.BC_BASE;
-                fallbackLogits[action] = giveLogits[Math.floor(combo / this.numCards)] +
-                    takeLogits[combo % this.numCards];
-            }
-            const fallbackAction = this._argmaxMaskedLogits(fallbackLogits, mask);
-            return this._validatedDecision(fallbackAction, fallbackAction >= 0 ? 1 : 0, value, mask);
-        }
+        const value = this._tanh(this._matVec(this.model.layers.valueHead, hidden)[0]);
+        // Score only legal pairs. A large masked logit must not suppress the skip gate.
+        const scores = [];
         let bestAction = -1;
-        let bestScore = -1;
-        for (let giveIndex = 0; giveIndex < this.numCards; giveIndex++) {
-            for (let takeIndex = 0; takeIndex < this.numCards; takeIndex++) {
-                const action = actionConstants.BC_BASE + giveIndex * this.numCards + takeIndex;
-                if (!mask[action]) continue;
-                const score = maskedGive[giveIndex] * maskedTake[takeIndex];
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestAction = action;
-                }
+        let bestLogit = -Infinity;
+        for (let combo = 0; combo < actionConstants.BC_SIZE; combo++) {
+            const action = actionConstants.BC_BASE + combo;
+            if (!mask[action]) continue;
+            const score = giveLogits[Math.floor(combo / this.numCards)] + takeLogits[combo % this.numCards];
+            scores.push(score);
+            if (score > bestLogit) {
+                bestLogit = score;
+                bestAction = action;
             }
         }
+        if (bestAction < 0) {
+            return this._validatedDecision(actionConstants.PASS, 1, value, mask);
+        }
+        let bestScore = 1 / scores.reduce((sum, score) => sum + Math.exp(score - bestLogit), 0);
         if (this.businessSkipGateVersion > 0 && mask[actionConstants.PASS] > 0) {
             const policyHead = this.model.layers.policyHead;
             const gate = this._softmax([
@@ -502,15 +476,7 @@ class RLCPU {
         const state = this.encodeGameState(game);
         const hidden = this._sharedForward(state);
         const logits = this._matVec(layer, hidden);
-        const probs = this.maskPolicy(this._softmax(logits), mask);
-        let bestSlot = -1;
-        let bestScore = -1;
-        for (let slotIndex = 0; slotIndex < probs.length; slotIndex++) {
-            if (probs[slotIndex] > bestScore) {
-                bestScore = probs[slotIndex];
-                bestSlot = slotIndex;
-            }
-        }
+        const bestSlot = this._argmaxMaskedLogits(logits, mask);
         if (bestSlot < 0 || !slots[bestSlot]) {
             return this._selectLegalTargetIndex(game, kind);
         }
@@ -593,18 +559,11 @@ class RLCPU {
         vector.push(Math.min((player.itVentureCoins || 0) / 10, 1));
     }
 
-    _sortedOpponents(game) {
-        return game.players
-            .map((player, index) => ({ player, index, score: this._playerThreatScore(player) }))
-            .filter(entry => entry.index !== game.currentPlayerIndex)
-            .sort((a, b) => b.score - a.score);
-    }
-
     encodeGameStateV2(game) {
         const current = game.currentPlayer();
         const vector = [];
         this._appendPlayerFeatures(vector, current);
-        const opponents = this._sortedOpponents(game);
+        const opponents = this._targetSlotsForGame(game);
         const playerFeatureDim = 1 + RLCPU.LANDMARK_ORDER.length + CARDS.length + CARDS.length + 1;
         for (let slot = 0; slot < 3; slot++) {
             if (slot < opponents.length) {
@@ -768,19 +727,17 @@ class RLCPU {
         if (game.phase === GAME_PHASES.BUILD) {
             mask[actionConstants.PASS] = 1;
             if (game.builtThisTurn) return mask;
-            for (let cardIndex = 0; cardIndex < CARDS.length; cardIndex++) {
-                const card = CARDS[cardIndex];
-                const stock = shopStock && Number.isFinite(shopStock[card.name]) ? shopStock[card.name] : 6;
-                if (stock <= 0 || current.coins < card.cost) continue;
-                if (card.color === "purple" && current.countCardIncludingDormant(card.name) > 0) continue;
-                mask[actionConstants.BUY_CARD_BASE + cardIndex] = 1;
+            // Standalone inference fixtures may omit the whole market. A provided
+            // stock table is authoritative, including missing or depleted entries.
+            const stock = shopStock ?? CPUSimulation.buildShopStock(CARDS, game.players.length, getInitialCardStock);
+            for (const card of CPULegalMoves.affordableCards(current, stock, CARDS)) {
+                mask[actionConstants.BUY_CARD_BASE + CARDS.indexOf(card)] = 1;
             }
-            for (let landmarkIndex = 0; landmarkIndex < RLCPU.LANDMARK_ORDER.length; landmarkIndex++) {
-                const name = RLCPU.LANDMARK_ORDER[landmarkIndex];
-                if (!game.enabledLandmarks.has(name) || current.landmarks[name]) continue;
-                if (current.coins >= Player.landmarkCost(name)) {
-                    mask[actionConstants.BUY_LM_BASE + landmarkIndex] = 1;
-                }
+            const order = RLCPU.LANDMARK_ORDER;
+            for (const name of CPULegalMoves.affordableLandmarkNames(
+                current, game.enabledLandmarks, order, Player.landmarkCost, false
+            )) {
+                mask[actionConstants.BUY_LM_BASE + order.indexOf(name)] = 1;
             }
             return mask;
         }
@@ -925,39 +882,32 @@ class RLCPU {
         return this._chooseForGame(game).action === RLCPU.ACTIONS.IT_SAVE;
     }
 
+    chooseBuildAction(game, shopStock) {
+        if (!game || game.phase !== GAME_PHASES.BUILD || game.builtThisTurn) return null;
+        const { action } = this._chooseForGame(game, shopStock);
+        const actions = RLCPU.ACTIONS;
+        if (action === actions.PASS) return null;
+        if (action >= actions.BUY_CARD_BASE && action < actions.BUY_LM_BASE) {
+            return CPUBuildExecution.createCardBuildAction(CARDS[action - actions.BUY_CARD_BASE]);
+        }
+        if (action >= actions.BUY_LM_BASE && action < actions.PASS) {
+            return CPUBuildExecution.createLandmarkBuildAction(RLCPU.LANDMARK_ORDER[action - actions.BUY_LM_BASE]);
+        }
+        throw new Error("RLCPU produced an invalid build action");
+    }
+
+    executeBuildAction(proposal, game, shopStock) {
+        if (!proposal || !game || game.phase !== GAME_PHASES.BUILD || game.builtThisTurn) return null;
+        return CPUBuildExecution.executeAction(this, proposal, game, shopStock, {
+            ...CPUBuildExecution.createBuildExecutionContext(),
+            resolveCard: createCardByName,
+        });
+    }
+
     build(game, shopStock) {
         try {
-            const { action } = this._chooseForGame(game, shopStock);
-            if (action === RLCPU.ACTIONS.PASS || action < 0) return null;
-            if (action >= RLCPU.ACTIONS.BUY_CARD_BASE && action < RLCPU.ACTIONS.BUY_CARD_BASE + CARDS.length) {
-                const card = CARDS[action - RLCPU.ACTIONS.BUY_CARD_BASE];
-                if (typeof isOnlineGame !== "undefined" && isOnlineGame) {
-                    if (typeof isRoomHost !== "undefined" && !isRoomHost) return false;
-                    if (typeof isReconnectingOnline !== "undefined" && isReconnectingOnline) return false;
-                    if (typeof socket !== "undefined" && socket && socket.connected === false) return false;
-                    return typeof sendAction === "function" && sendAction("buildCard", { cardName: card.name }) === true;
-                }
-                if (game.buildCard(card)) {
-                    if (typeof decrementMarketShopStock === 'function') {
-                        decrementMarketShopStock(game, shopStock, card);
-                    } else if (shopStock && Number.isFinite(shopStock[card.name])) {
-                        shopStock[card.name] = Math.max(0, shopStock[card.name] - 1);
-                    }
-                    return true;
-                }
-                return false;
-            }
-            if (action >= RLCPU.ACTIONS.BUY_LM_BASE && action < RLCPU.ACTIONS.BUY_LM_BASE + RLCPU.LANDMARK_ORDER.length) {
-                const name = RLCPU.LANDMARK_ORDER[action - RLCPU.ACTIONS.BUY_LM_BASE];
-                if (typeof isOnlineGame !== "undefined" && isOnlineGame) {
-                    if (typeof isRoomHost !== "undefined" && !isRoomHost) return false;
-                    if (typeof isReconnectingOnline !== "undefined" && isReconnectingOnline) return false;
-                    if (typeof socket !== "undefined" && socket && socket.connected === false) return false;
-                    return typeof sendAction === "function" && sendAction("buildLandmark", { name }) === true;
-                }
-                return game.buildLandmark(name) === true;
-            }
-            return null;
+            const proposal = this.chooseBuildAction(game, shopStock);
+            return this.executeBuildAction(proposal, game, shopStock);
         } catch (error) {
             console.error('[rl-cpu] build decision failed:', error);
             return false;

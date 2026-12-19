@@ -195,3 +195,15 @@ runTest('診断のRLモデルは対局中のモデルを重複排除し、未起
     }));
     assert.deepStrictEqual(setup, { rlModels: ['B'], rlMemory: { count: 2 } });
 });
+
+runTest('診断は実際の解決順に保留を列挙し、連続する同じ効果を5件まで展開する', () => {
+    const { GameManager, GAME_ACTIONS, GAME_PHASES } = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new GameManager(2);
+    game.phase = GAME_PHASES.PENDING;
+    game.pendingBusiness = 1;
+    game.pendingTV = 6;
+    game.pendingActionQueue = [{ field: 'pendingBusiness' }, ...Array(6).fill({ field: 'pendingTV' })];
+    assert.deepStrictEqual(AppDiagnostics.pendingActionsFor(game, GAME_PHASES.PENDING, GAME_ACTIONS), [
+        GAME_ACTIONS.RESOLVE_BUSINESS, ...Array(4).fill(GAME_ACTIONS.RESOLVE_TV),
+    ]);
+});

@@ -9,7 +9,7 @@ const LocalGameRestartRuntime = (() => {
         'onlinePendingAction',
     ]);
     const LOCAL_STORAGE_KEYS = Object.freeze(['savedGame', 'savedGameV1', 'savedGameHistoryV1']);
-    const CONFIRM_MESSAGE = '最初からやり直しますか？\n現在のゲームは終了します';
+    const CONFIRM_MESSAGE = '対戦を終了してタイトルへ戻りますか？\nこの端末の対戦の保存データと履歴がすべて消えます。\n中断する場合はキャンセルして、自動保存後に画面を閉じてください。';
 
     function createRuntime(dependencies = {}) {
         const required = [

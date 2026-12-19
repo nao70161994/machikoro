@@ -1,10 +1,8 @@
 'use strict';
 
-const ROOM_ID_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const { OnlinePayload } = require('../js/onlinePayload');
 
-function sanitizeName(name) {
-    return String(name || '').trim().slice(0, 20).replace(/[<>&"'`]/g, '');
-}
+const ROOM_ID_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 function isValidRoomId(roomId) {
     if (typeof roomId !== 'string') return false;
@@ -26,7 +24,7 @@ function generateRoomId(existingRooms = {}, randomFn = Math.random) {
 
 module.exports = {
     ROOM_ID_ALPHABET,
-    sanitizeName,
+    sanitizeName: OnlinePayload.normalizePlayerName,
     isValidRoomId,
     generateRoomId,
 };

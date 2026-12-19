@@ -101,18 +101,18 @@ function buildCardRowsHtml(bucket, escapeHtml) {
 
     const rows = cardEntries.slice(0, 15).map((entry, index) => {
         const pct = Math.round(entry.rate * 100);
-        const accessibleLabel = escape(`第${index + 1}位、${entry.name}、勝率${pct}%、${entry.total}戦`);
+        const accessibleLabel = escape(`第${index + 1}位、${entry.name}、勝者の保有分${pct}%、${entry.total}枚`);
         return `<div class="stats-card-row" role="listitem" aria-label="${accessibleLabel}">
             <span class="stats-rank">${index + 1}</span>
             <span class="stats-card-name">${escape(entry.name)}</span>
             <div class="stats-bar-wrap" aria-hidden="true"><div class="stats-bar" style="width:${pct}%"></div></div>
             <span class="stats-pct">${pct}%</span>
-            <span class="stats-count">${entry.total}戦</span>
+            <span class="stats-count">${entry.total}枚</span>
         </div>`;
     }).join('');
     return rows
-        ? `<div class="stats-cards" role="list" aria-label="カード勝率ランキング">${rows}</div>`
-        : '<div class="stats-empty">3戦以上のデータがまだありません</div>';
+        ? `<div class="stats-cards" role="list" aria-label="勝者の保有枚数比">${rows}</div>`
+        : '<div class="stats-empty">合計3枚以上のデータがまだありません</div>';
 }
 
 function buildLandmarkRowsHtml(bucket, escapeHtml) {
@@ -121,12 +121,12 @@ function buildLandmarkRowsHtml(bucket, escapeHtml) {
         .map(([name, result], index) => {
             const total = result.winWith + result.loseWith;
             const pct = total > 0 ? Math.round(result.winWith / total * 100) : 0;
-            const accessibleLabel = escape(`第${index + 1}項目、${name}、勝率${pct}%、${total}戦`);
+            const accessibleLabel = escape(`第${index + 1}項目、${name}、勝率${pct}%、${total}席`);
             return `<div class="stats-card-row" role="listitem" aria-label="${accessibleLabel}">
                 <span class="stats-card-name">${escape(name)}</span>
                 <div class="stats-bar-wrap" aria-hidden="true"><div class="stats-bar stats-bar-lm" style="width:${pct}%"></div></div>
                 <span class="stats-pct">${pct}%</span>
-                <span class="stats-count">${total}戦</span>
+                <span class="stats-count">${total}席</span>
             </div>`;
         }).join('');
     return rows ? `<div class="stats-cards" role="list" aria-label="ランドマーク建設時勝率">${rows}</div>` : '';
@@ -163,7 +163,7 @@ function buildStatsHtml(stats, viewMode, playerFilter, escapeHtml) {
     }
 
     const winRate = Math.round(bucket.wins / bucket.totalGames * 100);
-    const avgTurns = Math.round(bucket.totalTurns / bucket.totalGames);
+    const avgTurns = Math.round(bucket.totalTurns / bucket.totalGames) + 1;
     const avgCoins = Math.round((bucket.totalFinalCoins || 0) / bucket.totalGames * 10) / 10;
     const avgFacilities = Math.round((bucket.totalFinalFacilities || 0) / bucket.totalGames * 10) / 10;
     const avgLandmarks = Math.round((bucket.totalFinalLandmarks || 0) / bucket.totalGames * 10) / 10;
@@ -176,7 +176,7 @@ function buildStatsHtml(stats, viewMode, playerFilter, escapeHtml) {
         <div class="stats-overview">
             <div class="stats-overview-item">
                 <div class="stats-big">${bucket.totalGames}</div>
-                <div class="stats-ov-label">総ゲーム数</div>
+                <div class="stats-ov-label">延べ参加席数</div>
             </div>
             <div class="stats-overview-item">
                 <div class="stats-big">${winRate}%</div>
@@ -195,7 +195,7 @@ function buildStatsHtml(stats, viewMode, playerFilter, escapeHtml) {
             <div class="stats-overview-item"><div class="stats-big">${avgLandmarks}</div><div class="stats-ov-label">ランドマーク</div></div>
         </div>
 
-        <div class="stats-section-title"><span class="stats-heading-emoji" aria-hidden="true">🃏</span><svg class="stats-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#cards"></use></svg> カード勝率ランキング <span class="stats-hint">3戦以上・所持時の勝率</span></div>
+        <div class="stats-section-title"><span class="stats-heading-emoji" aria-hidden="true">🃏</span><svg class="stats-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#cards"></use></svg> 勝者の保有枚数比 <span class="stats-hint">合計3枚以上・勝者の枚数÷全保有枚数</span></div>
         ${cardRows}
 
         ${landmarkRows ? `<div class="stats-section-title"><span class="stats-heading-emoji" aria-hidden="true">🏛️</span><svg class="stats-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#build"></use></svg> ランドマーク建設時勝率</div>

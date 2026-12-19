@@ -545,7 +545,7 @@ const CardTableCamera = (() => {
             });
         }
         function keydown(event) {
-            if (event.target !== viewport) return;
+            if (event.target !== viewport || event.ctrlKey || event.metaKey || event.altKey) return;
             cancelResizeAnchor();
             const step = event.shiftKey ? 240 : 80;
             const offsets = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
@@ -632,7 +632,8 @@ const CardTableCamera = (() => {
             if (event.touches.length !== 2) pinch = null;
         }
         function click(event) {
-            if (suppressClick) {
+            // Keyboard and assistive clicks are independent of a preceding pinch or drag.
+            if (suppressClick && event.detail !== 0) {
                 suppressClick = false;
                 event.preventDefault();
                 event.stopPropagation();

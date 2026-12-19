@@ -197,6 +197,10 @@ runTest('eval-rl-models は run 配下の汎用ファイル名を監査可能な
         'strategy-2p-commercial-engine-seed227-top3'
     );
     assert.strictEqual(modelIdForPath('models/rl_model/portfolio/seed71-top3.browser.json'), 'seed71-top3');
+    for (const rank of [1, 2, 9, 10, 19, 20, 100]) {
+        const file = browserPathForRunLabel('rank-sample', rank);
+        assert.strictEqual(modelIdForPath(file), rank === 1 ? 'rank-sample' : 'rank-sample-top' + rank);
+    }
 });
 
 runTest('eval-rl-models scoreSummaries は strong を重く見る', () => {
@@ -616,4 +620,42 @@ runTest('eval-rl-models evaluationGate はgames不明を smokeOnly と表示す�
         highConfidence: false,
         name: 'smokeOnly',
     });
+});
+
+runTest('eval-rl-models は順位外の旧ファイル、公開途中の順位、再利用前のハッシュ不一致を拒否する', () => {
+    const fs = require('fs');
+    const { loadModel } = require('../scripts/eval-rl-vs-js.js');
+    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rl-ranked-'));
+    try {
+        const base = path.join(dir, 'best_model');
+        const model = base + '.top2.browser.json';
+        const meta = base + '.top2.meta.json';
+        const ranking = base + '.ranking.json';
+        const spec = { id: 'test-top2', path: model };
+        const args = parseArgs(['--games', '10', '--opponents', 'normal']);
+        const first = { checkpointSha256: '1'.repeat(64) };
+        const second = { checkpointSha256: '2'.repeat(64) };
+        fs.writeFileSync(model, '{"candidate":2}');
+        const browserSha256 = modelSha256(model);
+        assert.deepStrictEqual(loadModel(model), { candidate: 2 });
+        fs.writeFileSync(meta, JSON.stringify({ ...second, rank: 2, browserSha256 }));
+        fs.writeFileSync(ranking, JSON.stringify([first, second]));
+        const initial = evaluateModelSpecs([spec], args, options => {
+            assert.deepStrictEqual(options.rlModelData, { candidate: 2 });
+            return [entry('normal', 0.6)];
+        });
+        assert.strictEqual(initial[0].modelSha256, browserSha256);
+        args.reuseResults = path.join(dir, 'results.json');
+        fs.writeFileSync(args.reuseResults, JSON.stringify(initial));
+        fs.writeFileSync(ranking, JSON.stringify([first]));
+        assert.throws(() => evaluateModelSpecs([spec], args), /missing checkpoint rank 2/);
+        fs.writeFileSync(ranking, JSON.stringify([second, first]));
+        assert.throws(() => loadModel(model), /does not match rank 2/);
+        fs.writeFileSync(ranking, JSON.stringify([first, second]));
+        fs.writeFileSync(model, '{"candidate":3}');
+        assert.throws(() => evaluateModelSpecs([spec], args), /does not match rank 2/);
+        assert.strictEqual(fs.readFileSync(model, 'utf8'), '{"candidate":3}');
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });

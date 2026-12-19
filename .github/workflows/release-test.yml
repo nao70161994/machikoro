@@ -39,6 +39,9 @@ jobs:
       - name: Static safety gate
         run: npm run test:static
 
+      - name: Verify Playwright tags without starting browsers
+        run: node scripts/nightly-browser-coverage.js tags
+
       - name: Unit test gate
         run: npm test
 
@@ -86,10 +89,10 @@ jobs:
         include:
           - shard: card-table
             command: >-
-              npx playwright test cardboard-overview.spec.js --project=mobile-webkit --workers=1 && npx playwright test cardboard-view.spec.js mobile-webkit.spec.js cardboard-market-regression.spec.js --grep '過去ログを閲覧中|勝利カードコレクション|狭い画面で座席|320pxから480pxで10人' --project=mobile-webkit --workers=1
+              npx playwright test cardboard-overview.spec.js --project=mobile-webkit --workers=1 && npx playwright test --grep '@pr-card-table' --project=mobile-webkit --workers=1
           - shard: browser
             command: >-
-              npx playwright test title-layout.spec.js --project=mobile-webkit --workers=1 && npx playwright test cardboard-online-compat.spec.js --project=mobile-webkit --workers=1 && npx playwright test winner-notices.spec.js --project=mobile-webkit --workers=1 && npx playwright test plaza-event-receipts.spec.js --grep 'ログを閉じたまま出目|施設とランドマーク' --project=mobile-webkit --workers=1 && npx playwright test cardboard-view.spec.js --grep 'カード盤面は4ビュー切替でも同一状態と共有市場を保つ (844|1440)|新しいロールの発動帯|購入とUndo・保存再開' --project=mobile-webkit --workers=1
+              npx playwright test title-layout.spec.js --project=mobile-webkit --workers=1 && npx playwright test cardboard-online-compat.spec.js --project=mobile-webkit --workers=1 && npx playwright test winner-notices.spec.js --project=mobile-webkit --workers=1 && npx playwright test --grep '@pr-receipts' --project=mobile-webkit --workers=1 && npx playwright test --grep '@pr-browser' --project=mobile-webkit --workers=1
           - shard: seeded-two
             command: >-
               npx playwright test seeded-browser-match.spec.js --project=chromium-desktop --workers=1

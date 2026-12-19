@@ -1,4 +1,5 @@
 'use strict';
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -68,7 +69,9 @@ function createHarness(options = {}) {
         clearPending: () => calls.push(['clearPending']),
         clearQuarantine: () => calls.push(['clearQuarantine']),
         clearRetry: () => calls.push(['clearRetry']),
+        clearRetryTimer: () => calls.push(['clearRetryTimer']),
         clearRestoreBundleIncomplete: () => calls.push(['clearRestoreBundleIncomplete']),
+        getDefaultCards: () => ['麦畑', 'パン屋'],
         getDefaultLandmarks: () => { calls.push(['getDefaultLandmarks']); return ['役所']; },
         getOriginalPlayerIndex: () => { calls.push(['getOriginalPlayerIndex']); return 0; },
         incrementRestoreGeneration: () => {
@@ -85,8 +88,8 @@ function createHarness(options = {}) {
             return options.carry !== false;
         },
         isRestoreOfferPlanAuthorityEnabled: () => true,
-        markRestoreBundleIncomplete: (prepared, storedActionLog) =>
-            calls.push(['markRestoreBundleIncomplete', prepared.restoredThroughSeq, storedActionLog]),
+        markRestoreBundleIncomplete: (observedSeq, completeThroughSeq) =>
+            calls.push(['markRestoreBundleIncomplete', observedSeq, completeThroughSeq]),
         normalizeActionLog: value => {
             calls.push(['normalizeActionLog', value]);
             return Array.isArray(value) ? value.filter(entry => entry && entry.action) : [];
@@ -133,7 +136,7 @@ function createHarness(options = {}) {
                 legacyTransition,
                 { authorityEnabled: true }
             ),
-        sendLocalBundle: value => calls.push(['sendLocalBundle', value]),
+        sendLocalBundle: value => { calls.push(['sendLocalBundle', value]); return true; },
         serverActionSeq(payload, snapshot, actionLog) {
             calls.push(['serverActionSeq', payload, snapshot, actionLog]);
             return Math.max(payload.actionSeq || 0, snapshot?.actionSeq || 0,
@@ -178,10 +181,10 @@ runTest('online rejoin preparation runtimeはqueue引継ぎから復元context�
         [{ type: 'gameAction', payload: { seq: 4 }, generation: 5 }]
     );
     const names = harness.calls.map(call => call[0]);
-    assert.ok(names.indexOf('startRestore') < names.indexOf('observeReconnect'));
-    assert.ok(names.indexOf('clearQuarantine') < names.indexOf('replaceRestoreQueue'));
-    assert.ok(names.indexOf('normalizeActionLog') < names.indexOf('readLocalBundle'));
-    assert.ok(names.indexOf('applyHostPayload') < names.indexOf('readPending'));
+    assertOrder(names, 'startRestore', 'observeReconnect');
+    assertOrder(names, 'clearQuarantine', 'replaceRestoreQueue');
+    assertOrder(names, 'normalizeActionLog', 'readLocalBundle');
+    assertOrder(names, 'applyHostPayload', 'readPending');
     assert.strictEqual(
         harness.diagnostics.pendingReconciliationPlanSelection.source,
         'pure-plan'
@@ -192,14 +195,14 @@ runTest('online rejoin preparation runtimeはqueue引継ぎから復元context�
     );
 });
 
-runTest('online rejoin preparation runtimeは新しい元host bundleを送ってserver復元を止める', () => {
+runTest('online rejoin preparation runtimeは現hostの新しいbundleを送ってserver復元を止める', () => {
     const localBundle = {
         gameStartPayload: gameStartPayload({ hostEpoch: 4, hostPlayerIndex: 0 }),
         stateSnapshot: { actionSeq: 10 },
         actionLog: [],
     };
     const harness = createHarness({ localBundle });
-    const prepared = harness.runtime.prepare(prepareInput({ hostPlayerIndex: 1 }));
+    const prepared = harness.runtime.prepare(prepareInput({ hostPlayerIndex: 0 }));
     assert.deepStrictEqual(prepared, { ready: false, reason: 'local-bundle-offered' });
     assert.deepStrictEqual(harness.calls.slice(-3), [
         ['setReconnectFlag', true],
@@ -244,9 +247,7 @@ runTest('online rejoin preparation runtimeはlegacy persistenceとstorage失敗�
     harness.calls.length = 0;
     assert.doesNotThrow(() => harness.runtime.persist(prepared));
     const names = harness.calls.map(call => call[0]);
-    assert.ok(names.indexOf('setHostState') < names.indexOf('writeRestoreJson'));
-    assert.ok(names.indexOf('writeRestoreJson') < names.indexOf('saveSession'));
-    assert.ok(names.indexOf('saveSession') < names.indexOf('invalidateCpuSchedule'));
+    assertOrder(names, 'setHostState', 'writeRestoreJson', 'saveSession', 'invalidateCpuSchedule');
 });
 
 runTest('online rejoin preparation runtimeは署名なしsnapshotで長いlocal logを保持する', () => {
@@ -343,4 +344,57 @@ runTest('online rejoin preparation runtimeは必須adapter欠落を初期化前�
     );
     const harness = createHarness();
     assert.ok(Object.isFrozen(harness.runtime));
+});
+
+runTest('旧形式の再接続は開始データを変えずに全カードで復帰する', () => {
+    const harness = createHarness();
+    const prepared = harness.runtime.prepare(prepareInput({
+        gameStartPayload: gameStartPayload({ enabledCards: null }),
+    }));
+    harness.runtime.persist(prepared);
+    assert.deepStrictEqual(harness.calls.find(call => call[0] === 'replaceEnabledCards'),
+        ['replaceEnabledCards', ['麦畑', 'パン屋']]);
+    assert.strictEqual(prepared.gameStartPayload.enabledCards, null);
+});
+
+runTest('再参加で保存済みの先頭履歴と残差を統合しても誤ったfallbackを記録しない', () => {
+    const stored = [{ seq: 1 }, { seq: 2 }];
+    const harness = createHarness({ storedActionLog: stored });
+    const prepared = harness.runtime.prepare(prepareInput());
+    assert.strictEqual(harness.runtime.persistRestoreBundle(prepared), true);
+    const selection = harness.diagnostics.rejoinActionLogPlanSelection;
+    assert.strictEqual(selection.source, 'pure-plan');
+    assert.strictEqual(selection.matched, true);
+    assert.strictEqual(selection.fallbackReason, '');
+    assert.deepStrictEqual(selection.plan.actionLog, [...stored, ...prepared.actionLog]);
+});
+
+runTest('再参加の保存失敗は不完全な履歴として隔離する', () => {
+    const harness = createHarness({ storageError: true });
+    const prepared = harness.runtime.prepare(prepareInput({ stateSnapshot: null }));
+    assert.strictEqual(harness.runtime.persistRestoreBundle(prepared), false);
+    assert.deepStrictEqual(harness.calls.at(-1), ['markRestoreBundleIncomplete', 3, 0]);
+});
+
+runTest('重複再参加は新しい復元情報より古い署名通知とホスト移譲のみを破棄する', () => {
+    const signed = { signed: true };
+    const queue = [
+        { type: 'playerRejoined', payload: { snapshotSeq: 1, restoreAudit: signed } },
+        { type: 'hostChanged', payload: { hostEpoch: 1 } },
+        { type: 'hostChanged', payload: { snapshotSeq: 1, restoreAudit: signed } },
+        { type: 'gameAction', payload: { seq: 4 } },
+        { type: 'actionAccepted', payload: { seq: 5 } },
+        { type: 'playerRejoined', payload: { playerIndex: 1 } },
+        { type: 'hostChanged', payload: { hostEpoch: 3 } },
+        { type: 'playerRejoined', payload: { snapshotSeq: 2, restoreAudit: signed } },
+        { type: 'playerRejoined', payload: { snapshotSeq: 3, restoreAudit: signed } },
+    ];
+    const harness = createHarness({ queue });
+    harness.runtime.prepare(prepareInput({ restoreAudit: signed }));
+    assert.deepStrictEqual(harness.calls.find(call => call[0] === 'replaceRestoreQueue')[1],
+        queue.slice(3).map(event => ({ ...event, generation: 5 })));
+    const older = createHarness({ queue });
+    older.runtime.prepare(prepareInput({ stateSnapshot: null, hostEpoch: 1 }));
+    assert.deepStrictEqual(older.calls.find(call => call[0] === 'replaceRestoreQueue')[1],
+        queue.map(event => ({ ...event, generation: 5 })));
 });

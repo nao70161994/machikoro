@@ -77,3 +77,19 @@ runTest('online Socket effectsはSocketまたはhostless event欠落をfail clos
     assert.throws(() => runtime.requestHostlessRestore({}), /hostless event REQUEST is unavailable/);
     assert.ok(Object.isFrozen(OnlineSocketEffects.events));
 });
+
+runTest('再戦の個別応答はタイムアウトと空の応答を同意済みにしない', () => {
+    const accepted = [];
+    const socket = {
+        timeout(ms) { assert.strictEqual(ms, 10000); return this; },
+        emit(event, payload, callback) {
+            assert.strictEqual(event, 'requestOnlineRematch');
+            callback(new Error('timeout'), 'old');
+            callback(null, null);
+            callback(null, 'new');
+        },
+    };
+    const effects = OnlineSocketEffects.createRuntime({ getSocket: () => socket });
+    effects.requestOnlineRematch({ approved: true }, socket, (id, expired) => accepted.push([id, expired]));
+    assert.deepStrictEqual(accepted, [[null, true], [null, false], ['new', false]]);
+});

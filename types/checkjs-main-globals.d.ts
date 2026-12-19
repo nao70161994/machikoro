@@ -105,7 +105,6 @@ declare var __machikoroLifecycleNotifyState: unknown;
 declare var __machikoroSendLifecycleNotification: ((payload: unknown) => void) | undefined;
 declare var __machikoroSendTestErrorReport: ((payload: unknown) => void) | undefined;
 declare var _handleOnlineActionTimeout: (() => void) | undefined;
-declare var _isOnlineFlowActive: (() => boolean) | undefined;
 declare var _readOnlineActionLog: (() => Array<{ action?: string }>) | undefined;
 declare var getLocalSaveRepository: (() => { exists: () => boolean; readHistory: () => unknown[] } | null) | undefined;
 declare var readOnlineSession: (() => unknown) | undefined;

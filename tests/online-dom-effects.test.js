@@ -283,3 +283,117 @@ runTest('入力エラーは該当欄へ戻り、入力または招待リンク�
     assert.strictEqual(elements.playerNameInputError.textContent, '');
     assert.strictEqual(runtime.showInputError('missing', ''), false);
 });
+
+runTest('待機席の本文とtitleを同期し、最後の期限到達または退出でタイマーを止める', () => {
+    const { elements, runtime } = createRuntime();
+    const seat = (name, deadline) => ({
+        getAttribute: attr => attr === 'data-player-name' ? name : deadline,
+    });
+    const seats = [seat('Alice', '2000'), seat('Bob', '3000'), seat('Carol', 'invalid')];
+    elements.onlineWaitingPanel.querySelectorAll = selector =>
+        selector === '[data-reserved-until]' ? seats : [];
+    const original = { now: Date.now, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
+    let now = 1000;
+    const timers = new Set();
+    function tick() {
+        assert.strictEqual(timers.size, 1);
+        const [callback] = timers;
+        timers.delete(callback);
+        now += 1000;
+        callback();
+    }
+    try {
+        Date.now = () => now;
+        global.setTimeout = (callback, delay) => {
+            assert.strictEqual(delay, 1000);
+            timers.add(callback);
+            return callback;
+        };
+        global.clearTimeout = callback => timers.delete(callback);
+        runtime.renderWaitingLobby('待機中', '');
+        assert.strictEqual(seats[0].title, 'Alice（再接続待ち・残り1秒）');
+        assert.strictEqual(seats[2].title, 'Carol（再接続待ち）');
+        tick();
+        assert.strictEqual(seats[0].title, 'Alice（再接続待ち）');
+        assert.strictEqual(seats[1].title, 'Bob（再接続待ち・残り1秒）');
+        for (const target of seats) assert.strictEqual(target.textContent, target.title);
+        tick();
+        assert.strictEqual(seats[1].textContent, 'Bob（再接続待ち）');
+        assert.strictEqual(seats[1].title, seats[1].textContent);
+        assert.strictEqual(timers.size, 0);
+        seats.push(seat('Dave', '5000'));
+        runtime.renderWaitingLobby('再参加', '');
+        runtime.renderWaitingLobby('更新', '');
+        assert.strictEqual(timers.size, 1);
+        runtime.setStatusText('退出');
+        assert.strictEqual(timers.size, 0);
+        runtime.renderWaitingLobby('再参加', '');
+        assert.strictEqual(timers.size, 1);
+        runtime.showGame();
+        assert.strictEqual(timers.size, 0);
+    } finally {
+        Date.now = original.now;
+        global.setTimeout = original.setTimeout;
+        global.clearTimeout = original.clearTimeout;
+    }
+});
+
+runTest('投票が終了したら辞退操作を閉じ、フォーカスを再戦ボタンへ戻す', () => {
+    const decline = { hidden: true, dataset: {} };
+    const doc = {
+        activeElement: decline,
+        getElementById(id) { return this[id]; },
+        winnerDeclineButton: decline,
+        winnerRematchButton: { focus() { doc.activeElement = this; } },
+        winnerRematchStatus: { textContent: '' },
+    };
+    const runtime = OnlineDomEffects.createRuntime({ getDocument: () => doc });
+    assert.strictEqual(runtime.canDeclineRematch(), false);
+    runtime.setRematchStatusText('1/2', true, 'proposal');
+    runtime.setRematchStatusText('送信中');
+    assert.strictEqual(runtime.canDeclineRematch(), true);
+    assert.strictEqual(runtime.rematchProposalId(), 'proposal');
+    runtime.setRematchStatusText('終了', false);
+    assert.strictEqual(runtime.rematchProposalId(), null);
+    assert.strictEqual(runtime.canDeclineRematch(), false);
+    assert.strictEqual(doc.activeElement, doc.winnerRematchButton);
+});
+
+runTest('再戦は同じ提案の受理だけを表示し、再提案と取消で同意状態を消す', () => {
+    const { elements, runtime } = createRuntime();
+    elements.winnerDeclineButton = { hidden: true, dataset: {} };
+    const agree = elements.winnerRematchButton = {
+        getAttribute(name) { return this[name]; },
+        setAttribute(name, value) { this[name] = value; },
+        removeAttribute(name) { delete this[name]; },
+    };
+    runtime.setRematchStatusText('1/4', true, 'a');
+    assert.strictEqual(agree.textContent, '再戦に同意する');
+    runtime.finishRematchApproval(runtime.beginRematchApproval(), 'a');
+    runtime.setRematchStatusText('2/4', true, 'a');
+    assert.strictEqual(runtime.hasApprovedRematch(), true);
+    runtime.setRematchStatusText('1/4', true, 'b');
+    runtime.finishRematchApproval(runtime.beginRematchApproval(), 'a');
+    assert.strictEqual(runtime.hasApprovedRematch(), false);
+    runtime.finishRematchApproval(runtime.beginRematchApproval(), 'b');
+    assert.strictEqual(agree.textContent, '再戦に同意済み');
+    runtime.setRematchStatusText('見送り', false);
+    runtime.finishRematchApproval(runtime.beginRematchApproval(), 'b');
+    assert.strictEqual(runtime.hasApprovedRematch(), false);
+    assert.strictEqual(agree.textContent, '再戦を提案する');
+});
+
+runTest('確認期限が過ぎても取消後や次の提案の案内には干渉しない', () => {
+    const { elements, runtime } = createRuntime();
+    elements.winnerRematchStatus = { textContent: '' };
+    const first = runtime.beginRematchApproval();
+    assert.strictEqual(runtime.isRematchPending(), true);
+    runtime.setRematchStatusText('切断', false);
+    assert.strictEqual(runtime.isRematchPending(), false);
+    const second = runtime.beginRematchApproval();
+    runtime.finishRematchApproval(first, null, true);
+    assert.strictEqual(elements.winnerRematchStatus.textContent, '切断');
+    runtime.finishRematchApproval(second, null, true);
+    assert.match(elements.winnerRematchStatus.textContent, /もう一度/);
+    assert.strictEqual(runtime.isRematchPending(), false);
+});

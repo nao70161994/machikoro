@@ -193,3 +193,18 @@ runTest('resolutionOrderはITを優先し、保留中のqueueを修復せず解�
         { field: 'pendingTV', action: 'resolveTV' },
     ]);
 });
+
+runTest('pending queueは継承名や配列を未登録として除外し正しい保留操作だけを復元する', () => {
+    const tv = { action: 'resolveTV', field: 'pendingTV' };
+    for (const key of ['constructor', '__proto__', 'toString', ['pendingTV'], ['resolveTV']]) {
+        const game = {
+            pendingTV: 1,
+            pendingActionQueue: [{ action: key }, tv, { field: key }],
+        };
+        assert.deepStrictEqual(PendingActionQueue.normalize(game, contract), [{ ...tv, count: 1 }]);
+        assert.deepStrictEqual(PendingActionQueue.serialize(game, contract), [tv]);
+        assert.deepStrictEqual(PendingActionQueue.planEnqueue(game, contract, key), { ok: false });
+        assert.deepStrictEqual(PendingActionQueue.planClear(game, contract, key), { ok: false });
+        assert.deepStrictEqual(PendingActionQueue.planConsume(game, contract, key, true), { ok: false });
+    }
+});

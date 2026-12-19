@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { stubAds, selectDesignTheme } = require('./helpers/title');
 const { verifyWinnerNotices } = require('./helpers/winner-notices');
 
 // Explicit review PNGs, failure DOM context, and API/source traces retain
@@ -8,35 +9,12 @@ test.use({
     trace: { mode: 'retain-on-failure', screenshots: false, snapshots: false, sources: true },
 });
 
-async function stubAds(page) {
-    await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({
-        status: 200,
-        contentType: 'application/javascript',
-        body: '',
-    }));
-}
-
 async function prepareSunset(page) {
     await stubAds(page);
     await page.goto('/');
     await selectDesignTheme(page, 'sunset');
     await expect(page.locator('#designThemeCurrentLabel')).toHaveText('夕暮れの街');
     await expect(page.locator('.title-brand-mark')).toBeVisible();
-}
-
-async function selectDesignTheme(page, design) {
-    const switcher = page.locator('#designSwitcher');
-    const activeTab = await page.locator('.tab-btn[aria-selected="true"]').getAttribute('data-tab');
-    const wasVisible = await switcher.isVisible();
-    if (!wasVisible) await page.locator('#tabTournament').click();
-    if (!await switcher.evaluate(element => element.open)) {
-        await switcher.locator('summary').click();
-    }
-    await page.locator('#designThemeSelect').selectOption(design);
-    await switcher.locator('summary').click();
-    if (!wasVisible && activeTab && activeTab !== 'tournament') {
-        await page.locator(`#tab${activeTab.charAt(0).toUpperCase()}${activeTab.slice(1)}`).click();
-    }
 }
 
 async function showInterfaceIconReview(page) {
@@ -686,6 +664,11 @@ test('スマホの夕暮れ対局はログ要約を残して詳細を折りた�
         await page.setViewportSize({ width, height: 844 });
         await prepareSunset(page);
         await page.locator('.setup-quick-play').click();
+        // The second navigation reuses the first game's automatic save.
+        if (width === 1440) {
+            await expect(page.locator('#confirmMessage')).toContainText('新しい対戦が自動保存されます');
+            await page.locator('#confirmOkBtn').click();
+        }
         await expect(page.locator('#gameScreen')).toBeVisible();
 
         const container = page.locator('#gameLogContainer');
@@ -1065,7 +1048,7 @@ test('夕暮れのカード詳細は専用記号を使いスマホとデスク�
     }
 });
 
-test('夕暮れのランドマーク詳細も専用施設アートをスマホとデスクトップで記録する', async ({ page }, testInfo) => {
+test('夕暮れのランドマーク詳細も専用施設アートをスマホとデスクトップで記録する', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepareSunset(page);
     await page.locator('.setup-quick-play').click();
     await expect(page.locator('#gameScreen')).toBeVisible();
@@ -2279,7 +2262,7 @@ test('オンライン復元の途中表示は祝福せず復元後の本当の�
 });
 
 for (const width of [320, 390, 844, 1440]) {
-    test(`広場テーマは共通アートと街の盤面を表示する ${width}px`, async ({ page }, testInfo) => {
+    test(`広場テーマは共通アートと街の盤面を表示する ${width}px`, { tag: '@review-plaza' }, async ({ page }, testInfo) => {
         const height = width === 844 ? 390 : 844;
         await page.setViewportSize({ width, height });
         await stubAds(page);
@@ -2444,7 +2427,7 @@ for (const width of [320, 390, 844, 1440]) {
 }
 
 for (const size of [{ width: 320, height: 844 }, { width: 844, height: 390 }]) {
-    test(`広場の終盤と補助操作は画面内で完了できる ${size.width}px`, async ({ page }, testInfo) => {
+    test(`広場の終盤と補助操作は画面内で完了できる ${size.width}px`, { tag: '@review-plaza' }, async ({ page }, testInfo) => {
         await page.setViewportSize(size);
         await stubAds(page);
         await page.goto('/');
@@ -2656,7 +2639,7 @@ test('広場は場外でマウスを離した後にパンを続けず、フォ�
 test.describe('市場の連続操作', () => {
     test.use({ serviceWorkers: 'block' });
     for (const design of ['classic', 'sunset', 'plaza', 'cardboard']) {
-        test(`市場の詳細ボタンは購入再描画をまたぐ押下でも開く ${design}`, async ({ page }, testInfo) => {
+        test(`市場の詳細ボタンは購入再描画をまたぐ押下でも開く ${design}`, { tag: '@review-profile' }, async ({ page }, testInfo) => {
             await page.setViewportSize({ width: 390, height: 844 });
             await stubAds(page);
             await page.goto('/');

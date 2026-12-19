@@ -700,6 +700,10 @@ const {
             if (audit?.signed) {
                 payload.restoreAudit = audit;
                 payload.snapshotSeq = room.stateSnapshot.actionSeq;
+                // Host election can follow token renewal before playerRejoined is delivered.
+                if (Array.isArray(room.gameStartPayload.reconnectTokenHashes)) {
+                    payload.reconnectTokenHashes = room.gameStartPayload.reconnectTokenHashes.slice();
+                }
                 payload.gameGeneration = room.gameGeneration ?? 0;
             }
         }
@@ -1090,7 +1094,7 @@ const existingRoomRestoreRuntime = makeExistingRoomRestoreRuntime({
         emitRoomHostChanged(input.roomId, input.room);
     },
     persistHostReselected(input) {
-        persistRoomCanonicalState(input.roomId, input.room, 'host-reselected');
+        return persistRoomCanonicalState(input.roomId, input.room, 'host-reselected');
     },
     logHostReselected(input) {
         console.log(`ホスト再選出: ${input.roomId} → プレイヤー${input.room.hostPlayerIndex}`);
@@ -1178,6 +1182,7 @@ const recreateRoomRuntime = makeRecreateRoomRuntime({
     emitAppError,
     hasRoom: hasOwnRoom,
     roomForId: roomId => rooms[roomId],
+    validateSocketCanEnterRoom,
     validateCreateRoomLifecycle,
     rooms,
     markCreateRoomForSocket,

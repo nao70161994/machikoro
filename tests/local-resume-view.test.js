@@ -25,7 +25,7 @@ runTest('local resume viewはlocal saveとonline sessionの表示を独立投影
         mode: 'ten-type', deck: Array(7).fill('パン屋'), refillSequence: 3,
     } }), {
         localDisplay: 'flex',
-        localMarketDescription: '🏪 公式10種類市場・2人対戦\n参加者 席1 / 席2\n12ターン\n補充3回・山札7枚・残りわずか',
+        localMarketDescription: '🏪 公式10種類市場・2人対戦\n参加者 席1 / 席2\n13ターン目\n補充3回・山札7枚・残りわずか',
         onlineDisplay: 'block',
         onlineDescription: '🌐 Alice として ABC123 に再接続できます',
     });
@@ -39,17 +39,17 @@ runTest('local resume viewはlocal saveとonline sessionの表示を独立投影
 
 runTest('local resume viewは通常市場と山札切れを区別する', () => {
     assert.strictEqual(LocalResumeView.marketDetails({}), '🏪 通常市場');
-    assert.strictEqual(LocalResumeView.marketDetails({ turnCount: 8 }), '🏪 通常市場\n8ターン');
-    assert.strictEqual(LocalResumeView.marketDetails({ turnCount: 8, players: [{}, {}, {}] }), '🏪 通常市場・3人対戦\n参加者 席1 / 席2 / 席3\n8ターン');
-    assert.strictEqual(LocalResumeView.marketDetails({ turnCount: 8, currentPlayerIndex: 1, players: [{ name: 'あお' }, { name: 'みどり' }] }), '🏪 通常市場・2人対戦\n参加者 あお / みどり\n8ターン・みどりの手番');
+    assert.strictEqual(LocalResumeView.marketDetails({ turnCount: 8 }), '🏪 通常市場\n9ターン目');
+    assert.strictEqual(LocalResumeView.marketDetails({ turnCount: 8, players: [{}, {}, {}] }), '🏪 通常市場・3人対戦\n参加者 席1 / 席2 / 席3\n9ターン目');
+    assert.strictEqual(LocalResumeView.marketDetails({ turnCount: 8, currentPlayerIndex: 1, players: [{ name: 'あお' }, { name: 'みどり' }] }), '🏪 通常市場・2人対戦\n参加者 あお / みどり\n9ターン目・みどりの手番');
     assert.strictEqual(LocalResumeView.marketDetails({
         marketSupply: { mode: 'ten-type', deck: [] },
-    }), '🏪 公式10種類市場\n0ターン\n補充0回・山札0枚・山札切れ');
+    }), '🏪 公式10種類市場\n補充0回・山札0枚・山札切れ');
     assert.strictEqual(LocalResumeView.marketDetails({
         currentPlayerIndex: 0,
         players: [{ name: 'あお' }],
         marketSupply: { mode: 'ten-type', deck: [1], refillSequence: 2 },
-    }), '🏪 公式10種類市場・1人対戦\n参加者 あお\n0ターン・あおの手番\n補充2回・山札1枚・残りわずか');
+    }), '🏪 公式10種類市場・1人対戦\n参加者 あお・あおの手番\n補充2回・山札1枚・残りわずか');
     assert.strictEqual(LocalResumeView.marketDetails({
         currentPlayerIndex: 0,
         enabledLandmarksList: ['駅', '遊園地'],
@@ -77,4 +77,16 @@ runTest('local resume viewは利用可能な旧世代の元の番号を維持す
     assert.deepStrictEqual(LocalResumeView.generationOptions(2, [2]), [
         { value: 2, label: '2回前の保存データ' },
     ]);
+});
+
+runTest('再開欄は省略する席も含めて同名と席表示に似た入力を区別する', () => {
+    const saved = {
+        currentPlayerIndex: 4,
+        players: [' 空 ', '席1 · 空', '海', '陸', '空'].map(name => ({ name })),
+        marketSupply: { mode: 'ten-type', deck: [] },
+    };
+    const details = LocalResumeView.marketDetails(saved);
+    assert.match(details, /参加者 席1 · 空 \/ 席2 · 席1 · 空 \/ 海 \/ ほか2人/);
+    assert.match(details, /席5 · 空の手番/);
+    assert.strictEqual(saved.players[0].name, ' 空 ');
 });

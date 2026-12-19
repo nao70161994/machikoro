@@ -24,6 +24,7 @@ const ClientReportingTransport = (() => {
     function createOutbox(options = {}) {
         const read = options.read;
         const write = options.write;
+        const sanitizeReport = options.sanitizeReport || (report => report);
         const now = options.now || (() => Date.now());
         const maxEntries = options.maxEntries || DEFAULT_MAX_ENTRIES;
         const maxAgeMs = options.maxAgeMs || DEFAULT_MAX_AGE_MS;
@@ -52,13 +53,21 @@ const ClientReportingTransport = (() => {
             const cutoff = now() - maxAgeMs;
             const entries = parsed.filter(entry => entry && typeof entry.id === 'string' &&
                 Number.isFinite(entry.createdAt) && entry.createdAt >= cutoff && entry.report);
-            if (entries.length !== parsed.length) save(entries);
+            let changed = entries.length !== parsed.length;
+            for (const entry of entries) {
+                const report = sanitizeReport(entry.report);
+                if (!sameReport(report, entry.report)) {
+                    entry.report = report;
+                    changed = true;
+                }
+            }
+            if (changed) save(entries);
             return entries.slice(-maxEntries);
         }
 
         function enqueue(report) {
             const createdAt = now();
-            const persisted = persistedReport(report);
+            const persisted = persistedReport(sanitizeReport(report));
             const entries = load();
             const duplicate = entries.find(entry => sameReport(entry.report, persisted));
             if (duplicate) return duplicate;

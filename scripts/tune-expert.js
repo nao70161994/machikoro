@@ -2,6 +2,7 @@ const path = require('path');
 
 const { integerOrDefault, parseIntegerOrDefault } = require(path.join(__dirname, 'cli-args.js'));
 const { loadRuntime, runSeries } = require(path.join(__dirname, 'selfplay.js'));
+const { tuningProfile } = require('./expert-profiles.js');
 let activeLoadRuntime = loadRuntime;
 let activeRunSeries = runSeries;
 
@@ -42,8 +43,10 @@ function parseArgs(argv) {
         else if (arg === '--top') top = parseIntegerOrDefault(argv[++i], 5);
         else if (arg === '--format') format = argv[++i] || 'text';
         else if (arg === '--emit-preset') emitPreset = true;
-        else if (arg === '--profiles') profiles = (argv[++i] || '').split(',').filter(Boolean);
-        else if (arg === '--propose-preset') proposePreset = argv[++i] || 'profileBlend';
+        else if (arg === '--profiles') {
+            profiles = (argv[++i] || '').split(',').map(value => value.trim());
+            profiles.forEach(tuningProfile);
+        } else if (arg === '--propose-preset') proposePreset = argv[++i] || 'profileBlend';
         else if (arg === '--evaluate-proposal') evaluateProposal = true;
         else if (arg === '--proposal-depth') proposalDepth = parseIntegerOrDefault(argv[++i], 1);
         else if (arg === '--finalist-games') finalistGames = parseIntegerOrDefault(argv[++i], 0);
@@ -69,16 +72,12 @@ function parseArgs(argv) {
         finalistCount,
         emitWinners,
         emitProfilePresets,
-        players: players.length > 0 ? players : ['expert', 'strong', 'strong', 'normal'],
+        players: players.length > 0 ? players : profilePlayers('crowd'),
     };
 }
 
 function profilePlayers(name) {
-    if (name === 'duel') return ['expert', 'strong'];
-    if (name === 'trio') return ['expert', 'strong', 'strong'];
-    if (name === 'crowd') return ['expert', 'strong', 'strong', 'normal'];
-    if (name === 'crowdNormal' || name === 'crowd-normal') return ['expert', 'normal', 'normal', 'normal'];
-    return ['expert', 'strong', 'strong', 'normal'];
+    return tuningProfile(name).players;
 }
 
 function buildCandidateTunings(runtime, basePreset = 'default') {
@@ -172,13 +171,14 @@ function tuneExpert(options = {}) {
     const games = integerOrDefault(options.games, 8);
     const seed = integerOrDefault(options.seed, 1);
     const top = integerOrDefault(options.top, 5);
+    const players = options.players || profilePlayers('crowd');
     const candidates = buildCandidateTunings(runtime, options.basePreset || 'default');
     const rankings = candidates.map((candidate, index) => {
         const result = activeRunSeries({
             games: options.games,
             seed: seed + index * games,
             maxSteps: options.maxSteps,
-            players: options.players,
+            players,
             expertPreset: options.basePreset,
             expertTuning: candidate.tuning,
         });
@@ -193,7 +193,7 @@ function tuneExpert(options = {}) {
     return {
         basePreset: options.basePreset || 'default',
         games,
-        players: (options.players || ['expert', 'strong', 'strong', 'normal']).slice(),
+        players: players.slice(),
         rankings,
         top: rankings.slice(0, top),
     };
@@ -285,11 +285,21 @@ function evaluatePerProfileProposals(profileProposals, options = {}) {
     });
 }
 
+function buildProfilePresetMap(profileProposals) {
+    const map = {};
+    for (const { profile, proposal } of profileProposals) {
+        const { profileKey } = tuningProfile(profile);
+        if (Object.hasOwn(map, profileKey)) {
+            throw new Error(`multiple profiles target the same CPU tuning: ${profileKey}`);
+        }
+        map[profileKey] = proposal.tuning;
+    }
+    return map;
+}
+
 function formatProfilePresetMap(profileProposals) {
-    const lines = profileProposals.map(entry => {
-        const tuning = JSON.stringify(entry.proposal.tuning);
-        return `    ${entry.profile}: ${tuning},`;
-    });
+    const lines = Object.entries(buildProfilePresetMap(profileProposals))
+        .map(([key, tuning]) => `    ${key}: ${JSON.stringify(tuning)},`);
     return `{\n${lines.join('\n')}\n}`;
 }
 
@@ -440,11 +450,15 @@ function selectWinningFinalists(finalists) {
     return finalists.filter(entry => entry.totalWinDelta > 0);
 }
 
+function presetKey(name) {
+    return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : JSON.stringify(name);
+}
+
 function formatPresetObject(name, tuning) {
     const entries = Object.entries(tuning)
-        .map(([key, value]) => `    ${key}: ${typeof value === 'number' ? value : JSON.stringify(value)},`)
+        .map(([key, value]) => `    ${presetKey(key)}: ${typeof value === 'number' ? value : JSON.stringify(value)},`)
         .join('\n');
-    return `${name}: {\n${entries}\n},`;
+    return `${presetKey(name)}: {\n${entries}\n},`;
 }
 
 function printTuningResults(result, options = {}) {
@@ -475,10 +489,7 @@ function printProfileResults(results, options = {}) {
             output.proposal = proposePresetFromProfiles(results, options);
             if (options.emitProfilePresets) {
                 output.profileProposals = proposePerProfilePresets(results, options);
-                output.profilePresetMap = output.profileProposals.reduce((acc, entry) => {
-                    acc[entry.profile] = entry.proposal.tuning;
-                    return acc;
-                }, {});
+                output.profilePresetMap = buildProfilePresetMap(output.profileProposals);
                 if (options.evaluateProposal) {
                     output.profileProposalEvaluation = evaluatePerProfileProposals(output.profileProposals, options);
                 }

@@ -12,25 +12,25 @@ runTest('online restore request runtimeは復元bundle組立の読み取り順�
         readGameStartPayload() { calls.push('game-start'); return { schemaVersion: 2, reconnectTokenHashes: [] }; },
         readRestoreAudit() { calls.push('audit'); return null; },
         readStateSnapshot() { calls.push('snapshot'); return { turn: 4 }; },
-        readActionLog() { calls.push('action-log'); return [{ seq: 3 }]; },
+        readActionLog() { calls.push('action-log'); return [{ seq: 1 }]; },
         schemaVersion: 2,
     });
     assert.deepStrictEqual(runtime.readLocalRestoreBundle(), {
         gameStartPayload: { schemaVersion: 2, reconnectTokenHashes: [] },
         stateSnapshot: null,
-        actionLog: [{ seq: 3 }],
+        actionLog: [{ seq: 1 }],
         restoreAudit: null,
     });
     assert.deepStrictEqual(calls, ['incomplete', 'game-start', 'audit', 'action-log']);
 });
 
-runTest('online restore request runtimeはstored hostだけを従来payloadで再起動復元する', () => {
+runTest('online restore request runtimeは保存済みホストの復元送信からローカル保存の版だけを除く', () => {
     const calls = [];
     const bundle = {
         gameStartPayload: { schemaVersion: 2, hostPlayerIndex: 1, reconnectTokenHashes: [] },
-        stateSnapshot: { turn: 4 },
+        stateSnapshot: { turn: 4, actionSeq: 2 },
         actionLog: [{ seq: 3 }],
-        restoreAudit: { signature: 'signed' },
+        restoreAudit: { signed: true, signature: 'signed' },
     };
     const socket = { connected: true };
     const runtime = OnlineRestoreRequestRuntime.create({
@@ -53,9 +53,10 @@ runTest('online restore request runtimeはstored hostだけを従来payloadで�
         'status', 'encode', 'recreate',
     ]);
     const encodedInput = calls.find(entry => Array.isArray(entry) && entry[0] === 'encode')[1];
+    assert.strictEqual(bundle.gameStartPayload.schemaVersion, 2);
     assert.deepStrictEqual(encodedInput, {
         roomId: 'ROOM01',
-        gameStartPayload: bundle.gameStartPayload,
+        gameStartPayload: { hostPlayerIndex: 1, reconnectTokenHashes: [], actionSeq: 2 },
         stateSnapshot: bundle.stateSnapshot,
         actionLog: bundle.actionLog,
         restoreAudit: bundle.restoreAudit,

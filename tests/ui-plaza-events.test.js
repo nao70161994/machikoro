@@ -1,4 +1,5 @@
 'use strict';
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const { runTest } = require('./helpers/test-utils');
 const UiLogDisplay = require('../js/uiLogDisplay');
@@ -145,7 +146,7 @@ runTest('重要ランドマークと追加手番は通常末尾4件から押し�
         ...Array.from({ length: 10 }, () => entry('gain', '🌾 あなたの街の森林発動 → +1コイン'))]);
     assert.deepStrictEqual(receipt.important.map(event => event.kind), ['landmark', 'extra-turn']);
     const html = UiPlazaEvents.buildReceiptHtml(receipt, escape);
-    assert.ok(html.indexOf('駅を建設') < html.indexOf('<p class="plaza-receipt-dice">'));
+    assertOrder(html, '駅を建設', '<p class="plaza-receipt-dice">');
 });
 
 runTest('重複名は断定せず原文へ戻し「の」を含む前方一致名も正しく分ける', () => {
@@ -467,6 +468,19 @@ runTest('typed森林6枚と他席2枚ずつはcompactだけ所有者ごとに合
     assert.ok(!compact.includes('席4・森林'), 'first3は所有者順の3groups');
     assert.strictEqual((html.match(/class="plaza-receipt-activation"/gu) || []).length, 12);
     assert.ok(html.includes('街4：受け取り2 / 支払い0（施設効果 +2）'));
+    const watching = UiTurnReceipt.buildHtml(receipt, escape, { selfIndex: 3 });
+    const summary = watching.split('<details')[0];
+    assert.ok(summary.includes('施設発動12回'));
+    assert.deepStrictEqual([...summary.matchAll(/data-activation-order="(\d+)"/gu)].map(match => match[1]), ['1', '7', '11']);
+    assert.ok(summary.includes('<strong>席4・森林</strong> 銀行 → 席4 <b>+2コイン</b>（2回）'));
+    assert.strictEqual(watching.split('<details')[1], html.split('<details')[1]);
+    for (const selfIndex of [null, -1, 4, '3', 0, 1, 2]) {
+        assert.strictEqual(UiTurnReceipt.buildHtml(receipt, escape, { selfIndex }), html);
+    }
+    for (const context of [{ actorIndex: null }, { actorIndex: 3 }, { turnContextKnown: false }]) {
+        const changed = { ...receipt, ...context };
+        assert.strictEqual(UiTurnReceipt.buildHtml(changed, escape, { selfIndex: 3 }), UiTurnReceipt.buildHtml(changed, escape));
+    }
     assert.strictEqual(JSON.stringify(receipt), original);
     // Reorder only the input sample to expose the fourth compact group without
     // changing the renderer's three-slot limit or the original detail order.
@@ -487,6 +501,12 @@ runTest('compact合算はlegacy件数と紫の共有activation数を変えずsaf
     assert.ok(html.includes('施設発動1回'));
     assert.ok(!html.includes('施設発動2回'));
     assert.strictEqual((html.match(/class="plaza-receipt-activation"/gu) || []).length, 2);
+    const paying = UiTurnReceipt.buildHtml(typed, escape, { selfIndex: 2 });
+    assert.ok(paying.includes('施設発動1回'));
+    assert.ok(paying.includes('席3 → 席1 <b>→2コイン</b>'));
+    assert.strictEqual(paying.split('<details')[1], html.split('<details')[1]);
+    const noPayment = { ...typed, activations: [typed.activations[0], { ...typed.activations[1], amount: 0 }] };
+    assert.strictEqual(UiTurnReceipt.buildHtml(noPayment, escape, { selfIndex: 2 }), UiTurnReceipt.buildHtml(noPayment, escape));
     const overflow = { ...typed, activations: [
         { ...typed.activations[0], amount: Number.MAX_SAFE_INTEGER, activation: 'large-1' },
         { ...typed.activations[0], amount: 1, activation: 'large-2' },
@@ -557,4 +577,63 @@ runTest('同名の施設所有者と送金相手を内訳・読み上げ・収�
         assert.ok(html.includes('aria-label="席3 · &lt;街&gt;のカフェ。席1 · &lt;街&gt;から席3 · &lt;街&gt;へ移動、5コイン"'));
         assert.ok(html.includes('aria-label="席3 · &lt;街&gt;、施設の収支プラス5コイン"'));
     }
+});
+
+runTest('手番の見せ場は確定した施設収支で所持金を逆転したときだけ示す', () => {
+    const { GameManager, createCardByName, GAME_PHASES, LOG_TYPES, Player } = require('./helpers/runtime-loaders').loadGameRuntime();
+    for (const [mine, theirs, expected] of [[3, 8, '所持金逆転'], [3, 13, '大収入'], [8, 8, '大収入']]) {
+        const game = new GameManager(2);
+        const player = game.currentPlayer();
+        player.cards = [createCardByName('テレビ局')];
+        player.coins = mine;
+        game.players[1].coins = theirs;
+        game.rollDice(6);
+        const projectTurn = () => UiTurnEvents.project(game.log, {
+            players: game.players, turnPlayerIndex: 0, logTypes: LOG_TYPES, cardNames: ['テレビ局'],
+        });
+        const label = receipt => UiTurnReceipt.momentLabel(receipt, game, GAME_PHASES.BUILD, Player.landmarkCost);
+        assert.strictEqual(label(projectTurn()), '');
+        game.resolveTV(1);
+        const receipt = projectTurn();
+        assert.strictEqual(label(receipt), expected);
+        const extra = { ...receipt, important: [{ kind: 'extra-turn', message: '🎡 遊園地効果！ゾロ目でもう一度ターン' }] };
+        const html = UiTurnReceipt.buildHtml(extra, escape, { emphasizeIncome: true, moment: label(extra) });
+        assert.ok(html.includes('遊園地効果'));
+        assert.strictEqual(html.split(expected).length, 2);
+        for (const changed of [{ actorIndex: 1 }, { incomplete: true }, { omittedActivations: 1 },
+            { activations: [{ amount: 5 }] }, { turnContextKnown: false }]) {
+            assert.strictEqual(label({ ...receipt, ...changed }), '');
+        }
+        game.builtThisTurn = true;
+        assert.strictEqual(label(receipt), '');
+    }
+});
+
+runTest('最後の目標は今回の収入で初めて建設可能になったときだけ示す', () => {
+    const { GameManager, createCardByName, GAME_PHASES, LOG_TYPES, Player } = require('./helpers/runtime-loaders').loadGameRuntime();
+    for (const coins of [2, 3, 4]) {
+        const game = new GameManager(2);
+        game.enabledLandmarks = new Set(['駅']);
+        game.currentPlayer().coins = coins;
+        game.currentPlayer().cards = [createCardByName('麦畑')];
+        game.rollDice(1);
+        const receipt = UiTurnEvents.project(game.log, {
+            players: game.players, turnPlayerIndex: 0, logTypes: LOG_TYPES, cardNames: ['麦畑'],
+        });
+        assert.strictEqual(UiTurnReceipt.momentLabel(receipt, game, GAME_PHASES.BUILD, Player.landmarkCost),
+            coins === 3 ? '最後の1棟へ' : '');
+    }
+});
+
+runTest('テレビ局の対象は同名でも確定した送金元から見出しと内訳に表示する', () => {
+    const message = '📺 街から5コイン奪いました';
+    const entry = { type: types.SPECIAL, message, coinResolution: {
+        owner: 0, subject: 'テレビ局', activation: 0, transfers: [{ from: 1, to: 0, amount: 5 }],
+    } };
+    const options = { players: [{ name: '街' }, { name: '街' }], cardNames: ['テレビ局'], turnPlayerIndex: 0, display };
+    const render = log => UiTurnReceipt.buildHtml(UiTurnEvents.project([log], options), escape);
+    assert.strictEqual(render(entry).split('📺 席2 · 街から5コイン奪いました').length - 1, 2);
+    assert.ok(render({ type: types.SPECIAL, message }).includes(message));
+    assert.ok(render({ ...entry, message: '📺 街から3コイン奪いました' }).includes('📺 街から3コイン奪いました'));
+    assert.strictEqual(entry.message, message);
 });

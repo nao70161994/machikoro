@@ -1,4 +1,5 @@
 'use strict';
+/* global GameCoinTransaction, UiPlayerDisplay */
 
 const UiLogDisplay = (() => {
     const MAX_FULL_LOG = 300;
@@ -116,7 +117,7 @@ const UiLogDisplay = (() => {
             if (entry.turnActor) details.actor = entry.turnActor;
             const hasRelatedBoardItem = !!(details.actor || details.target || details.subject);
             const actorPrefix = entry.turnActor && !visibleLogMessage(entry.message,
-                { stripLeadingEmoji: true }).startsWith(`${entry.turnActor}の`)
+                { stripLeadingEmoji: true }).startsWith(`${entry.coinEvent?.label || entry.turnActor}の`)
                 ? `${entry.turnActor}: ` : '';
             const visibleMessage = escapeHtml(actorPrefix + visibleLogMessage(entry.message, options));
             const iconHtml = logTypeIconHtml(cls, options);
@@ -202,6 +203,31 @@ const UiLogDisplay = (() => {
             transfer: cls === 'log-lose' && !!named });
     }
 
+    function seatName(players, index) {
+        const labels = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+        return labels.seatDisplayName(players, index);
+    }
+
+    // Keep raw names for board lookups. A seat and payment route, when known,
+    // distinguish consecutive activations of the same facility by different owners.
+    /** @returns {(ReturnType<typeof coinEvent> & {owner?: number, payer?: number | null, label?: string}) | null} */
+    function historyCoinEvent(entry, display, options) {
+        const event = coinEvent(entry, display, options);
+        const players = options.players;
+        if (!event || !entry.coinResolution || !Array.isArray(players)) return event;
+        const transactions = typeof GameCoinTransaction !== 'undefined' ? GameCoinTransaction : require('./gameCoinTransaction');
+        const resolution = transactions.readResolution(entry.coinResolution, players.length);
+        const transfer = resolution?.transfers.length === 1 ? resolution.transfers[0] : null;
+        if (!transfer || transfer.to !== resolution.owner || !players[resolution.owner]?.name ||
+                (event.payment ? !Number.isInteger(transfer.from) : transfer.from !== null)) return event;
+        const owner = resolution.owner;
+        return {
+            ...event, owner, payer: transfer.from, actor: players[owner].name,
+            label: seatName(players, owner), subject: resolution.subject,
+            amount: transfer.amount, transfer: event.payment,
+        };
+    }
+
     // A fresh session, replay, turn change or rewritten log sets a baseline.
     // A null delta tells the renderer to clear existing effects even when the
     // replacement log is empty. An empty array leaves current effects alone.
@@ -233,10 +259,11 @@ const UiLogDisplay = (() => {
             const options = { players, turnPlayerName: players[currentGame.currentPlayerIndex]?.name || '' };
             const grouped = new Map();
             for (const entry of entries.slice(previous.signatures.length)) {
-                const event = coinEvent(entry, display, options);
+                const event = historyCoinEvent(entry, display, options);
                 if (!event || event.amount <= 0) continue;
-                const indices = players.map((player, index) => player.name === event.actor ? index : -1)
-                    .filter(index => index >= 0);
+                const indices = Number.isInteger(event.owner) ? [event.owner]
+                    : players.map((player, index) => player.name === event.actor ? index : -1)
+                        .filter(index => index >= 0);
                 if (indices.length !== 1) continue;
                 const key = JSON.stringify([indices[0], event.subject, event.payment, event.transfer]);
                 const previousEvent = grouped.get(key);
@@ -250,15 +277,16 @@ const UiLogDisplay = (() => {
 
     function groupCoinEvents(entries, display, options = {}) {
         const paymentMessage = (event, count) => {
-            const who = event.actor ? `${event.actor}の` : '';
+            const who = event.actor ? `${event.label || event.actor}の` : '';
             const repeats = count > 1 ? `（${count}回）` : '';
             return `${who}${event.subject}${event.transfer ? 'へ' : 'で'}${event.amount}コイン支払い${repeats}`;
         };
         const grouped = [];
         for (const entry of Array.isArray(entries) ? entries : []) {
-            const event = coinEvent(entry, display, options);
+            const event = historyCoinEvent(entry, display, options);
             const previous = grouped[grouped.length - 1];
-            if (event && previous && previous.coinEvent && previous.type === entry.type &&
+            if (event?.actor && previous && previous.coinEvent && previous.type === entry.type &&
+                    previous.coinEvent.owner === event.owner && previous.coinEvent.payer === event.payer &&
                     previous.coinEvent.actor === event.actor &&
                     previous.coinEvent.subject === event.subject &&
                     previous.coinEvent.transfer === event.transfer) {
@@ -266,15 +294,25 @@ const UiLogDisplay = (() => {
                 if (Number.isSafeInteger(amount)) {
                     previous.coinEvent = Object.assign({}, event, { amount });
                     previous.count++;
-                    const who = event.actor ? `${event.actor}の` : '';
+                    const who = `${event.label || event.actor}の`;
                     previous.message = event.payment ? paymentMessage(previous.coinEvent, previous.count)
                         : `${who}${event.subject}発動 → +${amount}コイン（${previous.count}回）`;
                     continue;
                 }
             }
-            grouped.push(entry === '__SEP__' ? entry : Object.assign({}, entry,
-                event ? { coinEvent: event, count: 1,
-                    message: event.payment ? paymentMessage(event, 1) : entry.message } : {}));
+            if (!event) {
+                grouped.push(entry === '__SEP__' ? entry : { ...entry });
+                continue;
+            }
+            let message = entry.message;
+            if (event.payment && event.actor) message = paymentMessage(event, 1);
+            else if (event.label && event.label !== event.actor) {
+                const prefix = `${event.actor}の${event.subject}発動`;
+                message = message.includes(prefix)
+                    ? message.replace(prefix, () => `${event.label}の${event.subject}発動`)
+                    : `${event.label}の${visibleLogMessage(message, { stripLeadingEmoji: true })}`;
+            }
+            grouped.push({ ...entry, coinEvent: event, count: 1, message });
         }
         return grouped;
     }
@@ -316,10 +354,10 @@ const UiLogDisplay = (() => {
         const players = options.players;
         if (transfer && players && Number.isInteger(transfer.to) && Number.isSafeInteger(transfer.amount)) {
             const payment = cls === 'log-lose';
-            const actor = players[payment ? transfer.from : transfer.to];
-            const other = players[payment ? transfer.to : transfer.from];
-            if (actor) return {
-                actor: actor.name, target: other?.name || '', subject: resolution.subject,
+            const actor = payment ? transfer.from : transfer.to;
+            const other = payment ? transfer.to : transfer.from;
+            if (players[actor]) return {
+                actor: seatName(players, actor), target: seatName(players, other), subject: resolution.subject,
                 amount: (payment ? '-' : '+') + transfer.amount,
             };
         }
@@ -365,13 +403,34 @@ const UiLogDisplay = (() => {
         return parts.join('');
     }
 
-    function updateLogHistory(previousEntries, previousLength, currentEntries, maxEntries = MAX_FULL_LOG) {
+    function sameHistoryEntry(left, right) {
+        return left === right || (left?.type === right?.type && left?.message === right?.message &&
+            JSON.stringify(left?.diceResolution) === JSON.stringify(right?.diceResolution) &&
+            JSON.stringify(left?.coinResolution) === JSON.stringify(right?.coinResolution));
+    }
+
+    function updateLogHistory(previousEntries, previousLength, currentEntries, maxEntries = MAX_FULL_LOG, buildType = null) {
         const fullLog = Array.isArray(previousEntries) ? previousEntries.slice() : [];
         const currentLog = Array.isArray(currentEntries) ? currentEntries : [];
         const priorLength = Number.isInteger(previousLength) && previousLength >= 0
             ? previousLength
             : 0;
-        if (currentLog.length < priorLength) {
+        // A reroll replaces the entire turn log and can add as many entries as
+        // it removed. Only skip a prefix if its retained rows actually match.
+        const start = fullLog.length - priorLength;
+        const extendsPrevious = currentLog.length >= priorLength &&
+            fullLog.slice(Math.max(0, start)).every((entry, index) =>
+                sameHistoryEntry(entry, currentLog[index + Math.max(0, -start)]));
+        // An Undo snapshot can contain just the last 30 pre-build entries.
+        // Keep older history and remove the purchase and its market refill.
+        const undoIndex = buildType && currentLog.length < priorLength && currentLog.length > 0
+            ? fullLog.findIndex((entry, index) => entry.type === buildType &&
+                index - currentLog.length >= Math.max(0, start) && currentLog.every((row, offset) =>
+                    sameHistoryEntry(row, fullLog[index - currentLog.length + offset])))
+            : -1;
+        if (undoIndex >= 0) {
+            fullLog.length = undoIndex;
+        } else if (!extendsPrevious) {
             const isReroll = currentLog.some(entry => entry &&
                 typeof entry.message === 'string' &&
                 entry.message.startsWith('📡'));
@@ -416,7 +475,8 @@ const UiLogDisplay = (() => {
                 entries,
                 currentLength,
                 currentEntries,
-                maxEntries
+                maxEntries,
+                options.buildType
             );
             entries = Array.from(history.entries);
             currentLength = history.currentLength;

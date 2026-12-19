@@ -1,6 +1,17 @@
 const fs = require('fs');
 const path = require('path');
 const { modelIdForPath } = require('./eval-rl-models.js');
+const { jsCpuLevels } = require('./cli-args.js');
+
+// 勝率の差・加重平均の丸め誤差だけを判定時に吸収し、報告値は保持する。
+const RATE_EPSILON = 4 * Number.EPSILON;
+
+function screenRecommendation(scope, minimumGames, kind) {
+    // 多人数の4人戦だけでは、3/4/5/10人の昇格評価を代替できない。
+    if (scope === 'mp' || minimumGames < 100) return `advance-${kind}-100`;
+    if (minimumGames < 300) return `advance-${kind}-300`;
+    return `adopt-${kind}`;
+}
 
 function parseArgs(argv) {
     const args = { scope: '', inputDir: '', format: 'text', output: '' };
@@ -154,6 +165,16 @@ function summarizeSpecial(entry) {
     };
 }
 
+function hasSpecialEvidence(pair, playerCount) {
+    return pair.complete && [pair.candidate, pair.baseline].every(entry => {
+        const summary = entry.summary;
+        return (entry.playerCount === undefined || entry.playerCount === playerCount) &&
+            Number.isSafeInteger(summary?.totalChecks) && summary.totalChecks > 0 &&
+            Number.isSafeInteger(summary.passedChecks) && summary.passedChecks >= 0 &&
+            summary.passedChecks <= summary.totalChecks && Array.isArray(summary.failedScenarios);
+    }) && pair.candidate.summary.totalChecks === pair.baseline.summary.totalChecks;
+}
+
 function newSpecialFailures(candidate, baseline) {
     const baselineFailures = new Set(baseline && baseline.failedScenarios || []);
     return (candidate && candidate.failedScenarios || []).filter(name => !baselineFailures.has(name));
@@ -168,7 +189,7 @@ function summarizeTargetChoices(model) {
         business: { total: 0, skipped: 0, targetDifficulties: {}, targetSeats: {} },
         mover: { total: 0, skipped: 0, targetDifficulties: {}, targetSeats: {} },
     };
-    for (const summary of model && model.summaries || []) {
+    for (const summary of Array.isArray(model?.summaries) ? model.summaries : []) {
         result.lineups++;
         if (!Object.prototype.hasOwnProperty.call(summary || {}, 'rlTargetStats')) continue;
         result.metricCoverage++;
@@ -245,33 +266,88 @@ function targetDistributionDistance(candidateTargets, baselineTargets) {
     };
 }
 
-function summaryKey(summary) {
-    if (Array.isArray(summary && summary.lineup) && summary.lineup.length > 0) {
-        return summary.lineup.join('+');
-    }
-    return String(summary && summary.opponent || '');
+function validRate(value) {
+    return Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
-function lineupComparison(candidate, baseline) {
-    const baselineSummaries = baseline && baseline.summaries || [];
-    const baselineByKey = new Map(baselineSummaries.map(summary => [summaryKey(summary), summary]));
-    const rows = (candidate && candidate.summaries || []).map(summary => {
-        const key = summaryKey(summary);
+function validDirectAdvantage(advantage) {
+    return typeof advantage?.candidateAdvantageSignificant === 'boolean' &&
+        typeof advantage.baselineAdvantageSignificant === 'boolean' &&
+        !(advantage.candidateAdvantageSignificant && advantage.baselineAdvantageSignificant);
+}
+
+function validBootstrap(bootstrap) {
+    const interval = bootstrap?.confidenceInterval;
+    return bootstrap?.valid === true && validRate(interval?.lower) &&
+        validRate(interval.upper) && interval.lower <= interval.upper;
+}
+
+function validLineup(lineup, roles) {
+    return Array.isArray(lineup) && lineup.length >= 2 && lineup.length <= 10 &&
+        roles.every(role => lineup.filter(player => player === role).length === 1) &&
+        lineup.every(player => roles.includes(player) || jsCpuLevels.includes(player));
+}
+
+function summaryKey(summary, playerCount) {
+    // 旧評価では対戦相手名または「rl+...」だけが残っている。
+    const opponent = summary?.opponent;
+    let lineup = summary?.lineup;
+    if (lineup === undefined && typeof opponent === 'string') {
+        lineup = jsCpuLevels.includes(opponent) ? ['rl', opponent] : opponent.split('+');
+    }
+    if (!validLineup(lineup, ['rl']) || (playerCount && lineup.length !== playerCount)) return '';
+    const expected = lineup.length === 2 ? lineup.find(player => player !== 'rl') : lineup.join('+');
+    return opponent === undefined || opponent === expected ? expected : '';
+}
+
+function lineupComparison(candidate, baseline, playerCount) {
+    const baselineSummaries = Array.isArray(baseline?.summaries) ? baseline.summaries : [];
+    const candidateSummaries = Array.isArray(candidate?.summaries) ? candidate.summaries : [];
+    const baselineByKey = new Map(baselineSummaries.map(summary => [summaryKey(summary, playerCount), summary]));
+    const rows = candidateSummaries.map(summary => {
+        const key = summaryKey(summary, playerCount);
         const baselineSummary = baselineByKey.get(key);
         const candidateWinRate = Number(summary && summary.rlWinRate || 0);
         const baselineWinRate = Number(baselineSummary && baselineSummary.rlWinRate || 0);
         return { key, candidateWinRate, baselineWinRate, delta: candidateWinRate - baselineWinRate, matched: Boolean(key && baselineSummary) };
     });
     const candidateKeys = new Set(rows.map(row => row.key));
-    const baselineKeys = new Set(baselineSummaries.map(summary => summaryKey(summary)));
     const complete = rows.length > 0 && rows.length === baselineSummaries.length &&
-        candidateKeys.size === rows.length && baselineKeys.size === baselineSummaries.length &&
-        rows.every(row => row.matched) && [...baselineKeys].every(key => candidateKeys.has(key));
+        candidateKeys.size === rows.length && rows.every(row => row.matched);
     return {
         rows,
         complete,
         minimumDelta: complete ? Math.min(...rows.map(row => row.delta)) : -1,
     };
+}
+
+// 両評価スクリプトは対JS・直接対戦をすべて同一試合数で実行する。
+function comparableGames(lineups, headToHead) {
+    const entries = headToHead.entries;
+    const games = entries?.[0]?.games;
+    const validExhausted = count => count === undefined || (Number.isSafeInteger(count) && count >= 0);
+    const validCount = entry => entry?.games === games && validExhausted(entry.exhausted);
+    const validResult = (rate, wins) => validRate(rate) &&
+        (wins === undefined || (Number.isSafeInteger(wins) && Math.abs(wins / games - rate) <= RATE_EPSILON));
+    return Array.isArray(entries) && Number.isSafeInteger(games) && games > 0 &&
+        (headToHead.gamesPerLineup === undefined || headToHead.gamesPerLineup === games) &&
+        (headToHead.totals?.games === undefined || headToHead.totals.games === games * entries.length) &&
+        validExhausted(headToHead.totals?.exhausted) &&
+        entries.every(entry => validCount(entry) && validLineup(entry.lineup, ['candidate', 'baseline']) &&
+            validResult(entry.candidateWinRate, entry.candidateWins) &&
+            validResult(entry.baselineWinRate, entry.baselineWins) &&
+            entry.candidateWinRate + entry.baselineWinRate <= 1 + RATE_EPSILON) &&
+        lineups.every(model => Array.isArray(model?.summaries) &&
+            (model.evaluationConfig?.games === undefined || model.evaluationConfig.games === games) &&
+            model.summaries.every(summary => validCount(summary) && validResult(summary.rlWinRate, summary.rlWins)));
+}
+
+function countExhaustedGames(lineups, headToHead) {
+    const count = entry => Number.isSafeInteger(entry?.exhausted) && entry.exhausted > 0 ? entry.exhausted : 0;
+    const sum = entries => Array.isArray(entries) ? entries.reduce((total, entry) => total + count(entry), 0) : 0;
+    // Older reports can omit one source. Never add the same direct match twice.
+    const direct = Math.max(count(headToHead.totals), sum(headToHead.entries));
+    return lineups.reduce((total, model) => total + sum(model?.summaries), direct);
 }
 
 function buildReview(options) {
@@ -295,41 +371,34 @@ function buildReview(options) {
     const baselineSpecial = summarizeSpecial(specialPair.baseline);
     const candidateTargets = summarizeTargetChoices(candidate);
     const baselineTargets = summarizeTargetChoices(baseline);
-    const lineup = lineupComparison(candidate, baseline);
+    const pairedPlayerCount = scope === '2p' ? 2 : 4;
+    const lineup = lineupComparison(candidate, baseline, pairedPlayerCount);
     const entries = Array.isArray(headToHead.entries) ? headToHead.entries : [];
     const expectedLineups = scope === '2p' ? 4 : 2;
-    const lineupCoverage = lineupPair.complete && specialPair.complete && lineups.every(item => (
-        item && item.evaluationConfig && item.evaluationConfig.pairedSeats === true &&
-        Array.isArray(item.summaries) && item.summaries.length === expectedLineups
-    ));
+    const lineupCoverage = lineupPair.complete && entries.length === 1 &&
+        entries[0]?.lineup?.length === pairedPlayerCount && lineups.every(item => (
+            item?.evaluationConfig?.pairedSeats === true && validRate(item.score) &&
+            Array.isArray(item.summaries) && item.summaries.length === expectedLineups
+        ));
     const runtimeLimitCoverage = lineups.every(item => (
         item && item.evaluationConfig && item.evaluationConfig.maxSteps === 1200
     )) && headToHead.maxSteps === 1200;
-    const specialCoverage = candidateSpecial.total > 0 && baselineSpecial.total > 0 &&
-        candidateSpecial.total === baselineSpecial.total;
+    const specialCoverage = hasSpecialEvidence(specialPair, pairedPlayerCount);
     const gameCounts = [
-        ...lineups.flatMap(item => (item.summaries || []).map(summary => Number(summary.games || 0))),
-        ...entries.map(entry => Number(entry.games || 0)),
+        ...lineups.flatMap(item => Array.isArray(item?.summaries) ? item.summaries.map(summary => summary?.games) : []),
+        ...entries.map(entry => entry?.games),
     ];
     const minimumGames = gameCounts.length > 0 && gameCounts.every(Number.isFinite)
         ? Math.min(...gameCounts)
         : 0;
-    const pairedPlayerCount = scope === '2p' ? 2 : 4;
     const seatCycleCoverage = gameCounts.length > 0 && gameCounts.every(games => (
         Number.isSafeInteger(games) && games >= 50 && games % pairedPlayerCount === 0
     ));
-    const exhausted = lineups.reduce((sum, item) => sum + (item.summaries || []).reduce(
-        (entrySum, summary) => entrySum + Number(summary.exhausted || 0), 0
-    ), Number(headToHead.totals && headToHead.totals.exhausted || 0));
+    const exhausted = countExhaustedGames(lineups, headToHead);
     const direct = headToHead.totals && headToHead.totals.directAdvantage || {};
-    const directCoverage = Object.prototype.hasOwnProperty.call(direct, 'candidateAdvantageSignificant') &&
-        Object.prototype.hasOwnProperty.call(direct, 'baselineAdvantageSignificant');
+    const directCoverage = validDirectAdvantage(direct);
     const bootstrapEntries = entries.map(entry => entry && entry.pairedBlockBootstrap || {});
-    const bootstrapCoverage = bootstrapEntries.length > 0 && bootstrapEntries.every(bootstrap => (
-        bootstrap.valid === true && bootstrap.confidenceInterval &&
-        Number.isFinite(bootstrap.confidenceInterval.lower) &&
-        Number.isFinite(bootstrap.confidenceInterval.upper)
-    ));
+    const bootstrapCoverage = bootstrapEntries.length > 0 && bootstrapEntries.every(validBootstrap);
     const bootstrapCandidateAdvantage = bootstrapCoverage && bootstrapEntries.every(
         bootstrap => bootstrap.confidenceInterval.lower > 0.5
     );
@@ -342,7 +411,7 @@ function buildReview(options) {
     strategy.materiallyDifferent = strategy.materiallyDifferent || strategy.targetChoices.materiallyDifferent;
     const specialRegressionScenarios = newSpecialFailures(candidateSpecial, baselineSpecial);
     const specialRegression = candidateSpecial.passed < baselineSpecial.passed || specialRegressionScenarios.length > 0;
-    const gateValid = minimumGames >= 50 && seatCycleCoverage && headToHead.pairedSeats === true && entries.length > 0 &&
+    const gateValid = comparableGames(lineups, headToHead) && seatCycleCoverage && headToHead.pairedSeats === true &&
         lineupCoverage && specialCoverage && directCoverage && bootstrapCoverage &&
         runtimeLimitCoverage && candidateTargets.complete && baselineTargets.complete && lineup.complete;
     let recommendation = 'hold-inconclusive';
@@ -352,29 +421,21 @@ function buildReview(options) {
         reasons.push('step枯渇が発生した');
     } else if (!gateValid) {
         recommendation = 'reject-invalid-screen';
-        reasons.push('50戦paired-seat条件を満たしていない');
+        reasons.push('50戦以上の同一試合数・編成・paired-seatの比較に必要な証拠が揃っていない');
     } else if (specialRegression) {
         recommendation = 'reject-special-regression';
         reasons.push(`特殊pendingが現行モデルより退行した${specialRegressionScenarios.length > 0 ? `: ${specialRegressionScenarios.join(',')}` : ''}`);
-    } else if (lineup.minimumDelta < -0.10) {
+    } else if (lineup.minimumDelta < -0.10 - RATE_EPSILON) {
         recommendation = 'reject-lineup-regression';
         reasons.push('少なくとも1つの対戦条件で現行モデルから10pt超退行した');
     } else if (bootstrapBaselineAdvantage) {
         recommendation = 'reject-strength';
         reasons.push('現行RLの直接優位が95%区間で確認された');
     } else if (bootstrapCandidateAdvantage) {
-        recommendation = minimumGames >= 300
-            ? 'adopt-strength'
-            : minimumGames >= 100
-                ? 'advance-strength-300'
-                : 'advance-strength-100';
+        recommendation = screenRecommendation(scope, minimumGames, 'strength');
         reasons.push('候補の直接優位が95%区間で確認された');
-    } else if (strengthDelta >= -0.05 && strategy.materiallyDifferent) {
-        recommendation = minimumGames >= 300
-            ? 'adopt-diversity'
-            : minimumGames >= 100
-                ? 'advance-diversity-300'
-                : 'advance-diversity-100';
+    } else if (strengthDelta >= -0.05 - RATE_EPSILON && strategy.materiallyDifferent) {
+        recommendation = screenRecommendation(scope, minimumGames, 'diversity');
         reasons.push('強さを概ね維持し、実測戦略差がある');
     } else {
         reasons.push(`${minimumGames}戦では強さ・多様性の採用根拠が不足している`);
@@ -443,10 +504,15 @@ if (require.main === module) {
 }
 
 module.exports = {
+    RATE_EPSILON,
     parseArgs,
     jaccard,
     strategyDifference,
     summarizeSpecial,
+    hasSpecialEvidence,
+    comparableGames,
+    validDirectAdvantage,
+    validBootstrap,
     newSpecialFailures,
     summarizeTargetChoices,
     targetDistributionDistance,
@@ -455,6 +521,7 @@ module.exports = {
     modelEvidence,
     readTrainingEvidence,
     selectModelPair,
+    countExhaustedGames,
     buildReview,
     renderText,
 };

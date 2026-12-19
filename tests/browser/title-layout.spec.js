@@ -36,6 +36,7 @@ for (const viewport of VIEWPORTS) {
         await expect(page.locator('#resumeSection')).toBeVisible();
         const details = page.locator('#localResumeMarketDetails');
         await expect(details).toContainText('2人対戦');
+        await expect(details).toContainText('1ターン目');
         await expect(details).toContainText('の手番');
         expect(await details.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
         await expect(page.locator('#localResumeMarketDetails')).toHaveAttribute('aria-live', 'polite');
@@ -72,6 +73,7 @@ for (const viewport of VIEWPORTS) {
                 documentWidth: document.documentElement.scrollWidth,
                 body: rect(body), bodyMaxWidth: getComputedStyle(body).maxWidth,
                 title: rect(title), titleHeader: rect(titleHeader), titleHeading: rect(titleHeading),
+                headingFits: titleHeading.scrollWidth <= titleHeading.clientWidth + 1,
                 heroDisplay: getComputedStyle(title.querySelector('.sunset-hero')).display,
                 canvasDisplay: getComputedStyle(canvas).display,
                 canvas: rect(canvas), canvasCssWidth: getComputedStyle(canvas).width,
@@ -96,6 +98,7 @@ for (const viewport of VIEWPORTS) {
         expect(layout.title.left).toBe(0);
         expect(Math.abs(layout.title.width - viewport.width)).toBeLessThanOrEqual(1);
         expect(layout.titleHeader.top, JSON.stringify(layout)).toBeGreaterThanOrEqual(0);
+        expect(layout.headingFits, JSON.stringify(layout)).toBe(true);
         expect(layout.titleHeading.top, JSON.stringify(layout)).toBeGreaterThanOrEqual(0);
         if (viewport.name === 'short-phone-320') expect(layout.heroDisplay).toBe('none');
         expect(layout.design).toBe('cardboard');
@@ -123,14 +126,30 @@ for (const viewport of VIEWPORTS) {
             await fs.writeFile(path.join(artifactDir, `title-${viewport.name}.png`), screenshot);
         }
 
+        const readSaves = () => page.evaluate(() =>
+            ['savedGame', 'savedGameV1', 'savedGameHistoryV1'].map(key => localStorage.getItem(key)));
+        const saves = await readSaves();
+        await page.locator('#localSaveGeneration').selectOption('1');
+        await expect(page.locator('#btnDeleteSave')).toHaveAccessibleName('保存データを全削除（最新とすべての履歴）');
         await page.locator('#btnDeleteSave').click();
         await expect(page.locator('#confirmModal')).toBeVisible();
-        await expect(page.locator('#confirmMessage')).toContainText('セーブデータを削除しますか');
+        await expect(page.locator('#confirmMessage')).toContainText('最新の保存と過去の履歴がすべて消えます');
         await page.locator('#confirmCancelBtn').click();
         await expect(page.locator('#confirmModal')).toBeHidden();
+        await page.locator('[data-ui-action="startQuickCpuGame"]').click();
+        await expect(page.locator('#confirmMessage')).toContainText('新しい対戦が自動保存されます');
+        await page.screenshot({ path: testInfo.outputPath(`resume-warning-${viewport.name}.png`), scale: 'css' });
+        await page.locator('#confirmCancelBtn').click();
+        await expect(page.locator('#confirmModal')).toBeHidden();
+        await expect(page.locator('#localSaveGeneration')).toHaveValue('1');
+        expect(await readSaves()).toEqual(saves);
         await page.locator('#btnResume').click();
         await expect(page.locator('#gameScreen')).toBeVisible();
         await expect(page.locator('#titleScreen')).toBeHidden();
+        for (const id of ['cardboardExit', 'plazaExit']) {
+            await expect(page.locator('#' + id)).toHaveText('終了');
+            await expect(page.locator('#' + id)).toHaveAttribute('aria-description', /全削除/);
+        }
     });
 }
 

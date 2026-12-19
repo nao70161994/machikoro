@@ -25,7 +25,7 @@ const OnlineLobbyRequestRuntime = (() => {
             'getSession', 'confirmLeave', 'leaveWaitingRoom', 'completeLeave',
             'applyButtonView', 'clearTimer', 'createRoom', 'freezeSettings',
             'getCapabilities', 'getClientVersion', 'getModelPortfolio',
-            'getSelection', 'initSocket', 'inputValue', 'joinRoom', 'setHost',
+            'getSelection', 'initSocket', 'inputValue', 'joinRoom', 'normalizePlayerName', 'setHost',
             'schedulePwaRefresh', 'setPlayerName', 'setStatusText', 'setText',
             'setTimer', 'showNotice', 'warn', 'withCapabilities',
         ];
@@ -285,7 +285,7 @@ const OnlineLobbyRequestRuntime = (() => {
 
         function showCreate() {
             if (dependencies.controller.snapshot().createPending) return false;
-            const name = dependencies.inputValue(dependencies.ids.playerName).trim();
+            const name = dependencies.normalizePlayerName(dependencies.inputValue(dependencies.ids.playerName));
             if (!name) {
                 reportInputError(dependencies.ids.playerName, TEXT.NAME_REQUIRED);
                 return false;
@@ -337,7 +337,7 @@ const OnlineLobbyRequestRuntime = (() => {
 
         function join() {
             if (dependencies.controller.snapshot().joinPending) return false;
-            const name = dependencies.inputValue(dependencies.ids.playerName).trim();
+            const name = dependencies.normalizePlayerName(dependencies.inputValue(dependencies.ids.playerName));
             const roomId = dependencies.inputValue(dependencies.ids.roomId)
                 .trim()
                 .toUpperCase();

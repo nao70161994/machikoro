@@ -1,9 +1,8 @@
 const path = require('path');
 
-const { integerOrDefault, loadRuntime, parseIntegerOrDefault, simulateGame } = require(path.join(__dirname, 'selfplay.js'));
+const { integerOrDefault, loadRuntime, parseIntegerOrDefault, rotatePlayers, simulateGame } = require(path.join(__dirname, 'selfplay.js'));
 const { buildCandidateTunings } = require(path.join(__dirname, 'tune-expert.js'));
-
-const DEFAULT_PROFILES = ['duel', 'trio', 'crowd', 'allStrong4'];
+const { DEFAULT_PROFILES, profilePlayers } = require('./expert-profiles.js');
 
 function parseArgs(argv) {
     let games = 20;
@@ -56,18 +55,6 @@ function reportMetadata(options = {}) {
             ? 'default expert preset; pass --expert-preset v2simple for v2 diagnostics'
             : '',
     };
-}
-
-function profilePlayers(name) {
-    if (name === 'duel') return ['expert', 'strong'];
-    if (name === 'trio') return ['expert', 'strong', 'strong'];
-    if (name === 'crowd') return ['expert', 'strong', 'strong', 'normal'];
-    if (name === 'allStrong4') return ['expert', 'strong', 'strong', 'strong'];
-    throw new Error(`unknown profile: ${name}`);
-}
-
-function rotatePlayers(players, offset) {
-    return players.map((_, index) => players[(index + offset) % players.length]);
 }
 
 function incrementCount(map, key, amount = 1) {

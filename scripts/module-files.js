@@ -4,11 +4,17 @@ const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
 
+function browserScriptOrder(html) {
+    return Array.from(html.matchAll(/<script\b[^>]*\bsrc=["']\/?(js\/[^"'?]+\.js)["']/g),
+        match => match[1]);
+}
+
 function modulesIn(directory) {
     return fs.readdirSync(path.join(root, directory)).filter(file => file.endsWith('.js'))
         .sort().map(file => directory + '/' + file);
 }
 
+const separateBrowserRoots = Object.freeze(['main', 'ui', 'storage', 'online']);
 const browserMaintenanceFiles = Object.freeze(modulesIn('js'));
 const serverMaintenanceFiles = Object.freeze([
     'server.js',
@@ -18,4 +24,4 @@ const serverMaintenanceFiles = Object.freeze([
     ...modulesIn('server'),
 ]);
 
-module.exports = { browserMaintenanceFiles, serverMaintenanceFiles };
+module.exports = { separateBrowserRoots, browserScriptOrder, browserMaintenanceFiles, serverMaintenanceFiles };

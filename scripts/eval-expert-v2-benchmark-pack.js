@@ -2,18 +2,10 @@ const path = require('path');
 
 const strongEval = require(path.join(__dirname, 'eval-expert-vs-strong.js'));
 const normalEval = require(path.join(__dirname, 'eval-expert-vs-normal.js'));
-const { parseFloatOrDefault, parseIntegerOrDefault } = require(path.join(__dirname, 'cli-args.js'));
+const { parseFloatOrDefault, parseIntegerOrDefault, parseList } = require(path.join(__dirname, 'cli-args.js'));
 const { loadRuntime } = require(path.join(__dirname, 'selfplay.js'));
 
 const DEFAULT_NORMAL_PROFILES = ['crowd'];
-const DEFAULT_STRONG_PROFILES = ['duel', 'trio', 'crowd', 'allStrong4'];
-
-function parseList(value) {
-    return String(value || '')
-        .split(',')
-        .map(item => item.trim())
-        .filter(Boolean);
-}
 
 function parseArgs(argv) {
     let games = 50;
@@ -166,7 +158,7 @@ function profilesForSuite(options, suite) {
     if (Array.isArray(options.profiles) && options.profiles.length > 0) {
         return options.profiles.slice();
     }
-    return suite === 'normal' ? DEFAULT_NORMAL_PROFILES.slice() : DEFAULT_STRONG_PROFILES.slice();
+    return suite === 'normal' ? DEFAULT_NORMAL_PROFILES.slice() : strongEval.DEFAULT_PROFILES.slice();
 }
 
 function skippedSummary() {

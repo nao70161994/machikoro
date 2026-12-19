@@ -415,7 +415,9 @@ const CpuTournament = (() => {
 
     return Object.freeze({
         DIFFICULTIES,
+        HISTORY_KEY,
         LABELS,
+        MAX_HISTORY,
         normalizeOptions,
         lineupForGame,
         createSummary,

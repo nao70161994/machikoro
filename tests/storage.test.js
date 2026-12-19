@@ -45,11 +45,11 @@ function loadStorageRuntime(options = {}) {
             },
         },
         window: {
+            onlineJoinRoomPending: options.onlineFlowActive === true,
             MACHIKORO_CLIENT_VERSION: 'storage-build',
             MACHIKORO_LOCAL_SAVE_SCHEMA_WRITE_ENABLED:
                 options.localSaveSchemaWriteEnabled === true,
         },
-        _isOnlineFlowActive: () => options.onlineFlowActive === true,
         elements,
         alerts,
         GameManager: class GameManager {
@@ -203,7 +203,7 @@ function loadStorageRuntime(options = {}) {
     };
     context.global = context;
     vm.createContext(context);
-    loadScripts(context, ['js/marketSupply.js', 'js/gameSnapshot.js', 'js/localSaveRepository.js', 'js/localSaveRuntime.js', 'js/clientStorage.js', 'js/onlineStorage.js', 'js/onlineRestoreMetadata.js', 'js/onlinePayload.js', 'js/snapshotInventoryValidation.js', 'js/dicePresentation.js', 'js/savedGameValidation.js', 'js/storageSettings.js', 'js/localResumePolicy.js', 'js/localResumePreloadState.js', 'js/localResumeView.js', 'js/localResumeEffects.js', 'js/localResumePreloadRuntime.js', 'js/storedOnlineReconnect.js', 'js/gameSetupState.js', 'js/gameRuntimeState.js', 'js/onlineRuntimeState.js', 'js/uiTutorialSettings.js', 'js/uiScreenFocus.js', 'js/uiPlayerCount.js', 'js/uiRangeControl.js', 'js/undoPreview.js', 'js/storage.js']);
+    loadScripts(context, ['js/marketSupply.js', 'js/gameSnapshot.js', 'js/localSaveRepository.js', 'js/localSaveRuntime.js', 'js/clientStorage.js', 'js/onlineStorage.js', 'js/onlineRestoreMetadata.js', 'js/onlinePayload.js', 'js/snapshotInventoryValidation.js', 'js/dicePresentation.js', 'js/savedGameValidation.js', 'js/storageSettings.js', 'js/localResumePolicy.js', 'js/localResumePreloadState.js', 'js/uiPlayerDisplay.js', 'js/localResumeView.js', 'js/localResumeEffects.js', 'js/localResumePreloadRuntime.js', 'js/storedOnlineReconnect.js', 'js/gameSetupState.js', 'js/gameRuntimeState.js', 'js/onlineRuntimeState.js', 'js/uiTutorialSettings.js', 'js/uiScreenFocus.js', 'js/uiPlayerCount.js', 'js/uiRangeControl.js', 'js/undoPreview.js', 'js/storage.js']);
     context.OnlineRuntimeState.runtime.restoreIdentity({
         isRoomHost: false,
         playerName: '',
@@ -299,6 +299,21 @@ runTest('storage updateResumeButton はローカルとオンラインの再開�
     assert.strictEqual(rt.elements.onlineResumeDescription.textContent, '🌐 P1 として ROOM-1 に再接続できます');
 });
 
+runTest('storage 再開欄は保存世代ごとに同名の手番を区別する', () => {
+    const rt = loadStorageRuntime();
+    const latest = makeSavedGameState({ currentPlayerIndex: 1 });
+    latest.players.forEach(player => { player.name = '空'; });
+    const previous = { ...latest, currentPlayerIndex: 0 };
+    rt.localStorage.setItem('savedGame', JSON.stringify(latest));
+    rt.localStorage.setItem('savedGameHistoryV1', JSON.stringify([{ state: previous }]));
+    rt.updateResumeButton();
+    const details = rt.elements.localResumeMarketDetails;
+    assert.match(details.textContent, /参加者 席1 · 空 \/ 席2 · 空/);
+    assert.match(details.textContent, /席2 · 空の手番/);
+    assert.strictEqual(rt.onChangeLocalSaveGeneration(1), true);
+    assert.match(details.textContent, /席1 · 空の手番/);
+});
+
 runTest('storage 保存世代変更は選択した市場ルールと進行情報だけを更新する', () => {
     const rt = loadStorageRuntime();
     const latest = makeSavedGameState({ turnCount: 9, marketSupply: {
@@ -331,7 +346,7 @@ runTest('storage 保存世代変更は選択した市場ルールと進行情報
     assert.strictEqual(rt.onChangeLocalSaveGeneration(1), true);
     assert.strictEqual(
         rt.elements.localResumeMarketDetails.textContent,
-        `🏪 公式10種類市場・2人対戦\n参加者 P1 / P2\n5ターン・P1の手番（3コイン・施設2枚・目標0/2）\n補充2回・山札${marketSupply.deck.length}枚${marketSupply.deck.length <= 10 ? '・残りわずか' : ''}`
+        `🏪 公式10種類市場・2人対戦\n参加者 P1 / P2\n6ターン目・P1の手番（3コイン・施設2枚・目標0/2）\n補充2回・山札${marketSupply.deck.length}枚${marketSupply.deck.length <= 10 ? '・残りわずか' : ''}`
     );
     assert.strictEqual(rt.onChangeLocalSaveGeneration(2), false);
     assert.strictEqual(
@@ -434,7 +449,10 @@ runTest('storage deleteSavedGame は確認後に savedGame を削除する', () 
     rt.localStorage.setItem('savedGame', '{"ok":true}');
     rt.localStorage.setItem('savedGameV1', '{"schemaVersion":1,"snapshot":{}}');
 
+    rt.localStorage.setItem('savedGameHistoryV1', JSON.stringify([{ state: makeSavedGameState() }]));
     rt.deleteSavedGame();
+    assert.match(rt.confirmMessages[0], /最新の保存と過去の履歴がすべて消えます/);
+    assert.strictEqual(rt.localStorage.getItem('savedGameHistoryV1'), null);
 
     assert.strictEqual(rt.localStorage.getItem('savedGame'), null);
     assert.strictEqual(rt.localStorage.getItem('savedGameV1'), null);
@@ -668,7 +686,7 @@ runTest('storage resumeGame は最新が壊れていても有効な旧世代を�
         assert.strictEqual(rt.elements.localSaveGenerationLabel.style.display, 'flex');
         assert.ok(!rt.elements.localSaveGeneration.innerHTML.includes('value="0"'));
         assert.ok(!rt.elements.localSaveGeneration.innerHTML.includes('value="1"'));
-        assert.strictEqual(rt.elements.localResumeMarketDetails.textContent, '🏪 通常市場・2人対戦\n参加者 P1 / P2\n7ターン・P1の手番（3コイン・施設0枚・目標0/2）');
+        assert.strictEqual(rt.elements.localResumeMarketDetails.textContent, '🏪 通常市場・2人対戦\n参加者 P1 / P2\n8ターン目・P1の手番（3コイン・施設0枚・目標0/2）');
         assert.strictEqual(rt.resumeGame(), true);
         assert.strictEqual(rt.__test.getGame().turnCount, 7);
     }
@@ -885,7 +903,13 @@ runTest('storage resumeGame はCPU復元で共通ファクトリを使う', () =
         cpuSettings: [{ difficulty: 'expert' }, { difficulty: 'rl', rlModelId: 'fixed-model' }],
     })));
 
-    rt.resumeGame();
+    let resets = 0;
+    rt.resetStatsRecorded = () => resets++;
+    assert.strictEqual(rt.resumeGame(), true);
+    assert.strictEqual(resets, 1);
+    assert.strictEqual(rt.__test.getSelectedCount(), 2);
+    assert.strictEqual(rt.__test.getPlayerSettings()[1].rlModelId, 'fixed-model');
+
 
     assert.deepStrictEqual(rt.createdCpuPlayers.map(entry => entry.difficulty), ['expert', 'rl']);
     assert.deepStrictEqual(rt.createdCpuPlayers.map(entry => entry.options.playerCount), [2, 2]);
@@ -1751,6 +1775,38 @@ runTest('storageは保存拒否を一度通知し成功後の再失敗も通知�
 });
 
 
+runTest('PWA local save verification rejects quota failure and an unreadable or stale resume', () => {
+    const rt = loadStorageRuntime({ localSaveSchemaWriteEnabled: true });
+    const game = new rt.GameManager(2);
+    game.players[0].name = 'Alice';
+    game.players[1].name = 'Bob';
+    rt.__test.setGame(game);
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }).saved, true);
+
+    const oldShadow = rt.localStorage.getItem('savedGameV1');
+    const originalSet = rt.localStorage.setItem;
+    const originalRemove = rt.localStorage.removeItem;
+    rt.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    game.players[0].coins = 77;
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }).saved, false);
+
+    rt.localStorage.setItem = (key, value) => {
+        if (key === 'savedGameV1') throw new Error('QuotaExceededError');
+        originalSet(key, value);
+    };
+    rt.localStorage.removeItem = key => {
+        if (key === 'savedGameV1') throw new Error('SecurityError');
+        originalRemove(key);
+    };
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }).saved, false);
+    assert.strictEqual(rt.localStorage.getItem('savedGameV1'), oldShadow);
+
+    rt.localStorage.removeItem = originalRemove;
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }).saved, true);
+    assert.strictEqual(rt.localStorage.getItem('savedGameV1'), null);
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('savedGame')).players[0].coins, 77);
+});
+
 runTest('saved reconnect waits for transport retry without changing stored identity', async () => {
     const rt = loadStorageRuntime();
     const session = { roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1', isRoomHost: true };
@@ -1777,6 +1833,61 @@ runTest('saved reconnect waits for transport retry without changing stored ident
     assert.strictEqual(rt.rejoinRequests[0].reconnectToken, 'token-1');
 });
 
+function preparePendingReconnect() {
+    const rt = loadStorageRuntime();
+    const session = { roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' };
+    rt.localStorage.setItem('onlineSession', JSON.stringify(session));
+    const setReconnect = rt.setOnlineReconnectLegacyFlag;
+    rt.setOnlineReconnectLegacyFlag = value => {
+        rt.OnlineRuntimeState.runtime.setReconnecting(value);
+        return setReconnect(value);
+    };
+    const waits = [];
+    rt.ensureOnlineSocketReady = () => new Promise((resolve, reject) => waits.push({ resolve, reject }));
+    rt.reconnectOnline();
+    assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), true);
+    return { rt, session, waits };
+}
+
+runTest('再接続待ちに保存が変更・削除されたら、読込成功・失敗のどちらでも現在の待機を終了する', async () => {
+    for (const deleted of [false, true]) for (const outcome of ['loaded', 'failed', 'rejected']) {
+        const { rt, session, waits } = preparePendingReconnect();
+        const replacement = deleted ? null : JSON.stringify({ ...session, reconnectToken: 'token-2' });
+        if (deleted) rt.localStorage.removeItem('onlineSession');
+        else rt.localStorage.setItem('onlineSession', replacement);
+        let sockets = 0;
+        let refreshes = 0;
+        rt.initSocket = () => { sockets++; };
+        rt.refreshPwaUpdateState = () => { refreshes++; };
+        if (outcome === 'rejected') waits[0].reject(new Error('unavailable'));
+        else waits[0].resolve(outcome === 'loaded');
+        await new Promise(resolve => setImmediate(resolve));
+        assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), false);
+        assert.strictEqual(rt.cancelPendingOnlineReconnectTransport(), false);
+        assert.strictEqual(rt.rejoinRequests.length, 0);
+        assert.strictEqual(sockets, 0);
+        assert.strictEqual(refreshes, 1);
+        assert.strictEqual(rt.localStorage.getItem('onlineSession'), replacement);
+        assert.strictEqual(rt.elements.onlineResumeSection.style.display, deleted ? 'none' : 'block');
+        assert.match(rt.elements.onlineStatus.textContent, /再接続を中止/);
+    }
+});
+
+runTest('古い再接続待ちの失敗は、新しい再接続の待機も要求も取り消さない', async () => {
+    const { rt, session, waits } = preparePendingReconnect();
+    rt.localStorage.setItem('onlineSession', JSON.stringify({ ...session, reconnectToken: 'token-2' }));
+    rt.reconnectOnline();
+    waits[0].reject(new Error('unavailable'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(rt.OnlineRuntimeState.hasActiveFlow(), true);
+    assert.strictEqual(rt.rejoinRequests.length, 0);
+    rt.ensureOnlineSocketReady = () => true;
+    waits[1].resolve(true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.strictEqual(rt.rejoinRequests.length, 1);
+    assert.strictEqual(rt.rejoinRequests[0].reconnectToken, 'token-2');
+});
+
 runTest('cancelled saved reconnect ignores late transport completion', async () => {
     const rt = loadStorageRuntime();
     rt.localStorage.setItem('onlineSession', JSON.stringify({ roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' }));
@@ -1797,9 +1908,7 @@ runTest('cancelled saved reconnect ignores late transport completion', async () 
 });
 
 runTest('saved rejoin and create/join transport waits are mutually cancelled by the last valid entry', async () => {
-    const LobbyRuntime = require('../js/onlineLobbyRequestRuntime');
-    const LobbyState = require('../js/onlineLobbyRequestState');
-    const PlayerSettings = require('../js/onlinePlayerSettings');
+    const { createLobbyHarness } = require('./helpers/online-lobby-runtime');
     for (const action of ['showCreate', 'join']) for (const last of ['lobby', 'rejoin']) {
         const rt = loadStorageRuntime();
         rt.localStorage.setItem('onlineSession', JSON.stringify({ roomId: 'room-1', playerIndex: 1, playerName: 'P2', reconnectToken: 'token-1' }));
@@ -1814,24 +1923,15 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
             return setReconnect(value);
         };
         const sent = [];
-        const settings = [{ type: 'human' }, { type: 'human' }];
-        const ids = { playerName: 'name', roomId: 'room', cpuSpeed: 'speed', createButton: 'create', joinButton: 'join', rlStatus: 'rl' };
-        const setup = { selectedCount: 2, playerSettings: settings, cpuSpeed: 1500 };
-        const lobby = LobbyRuntime.createRuntime({
-            getSession: () => ({}), confirmLeave() {}, leaveWaitingRoom() {}, completeLeave() {},
-            controller: LobbyState.createController(), ids, playerSettings: PlayerSettings,
-            setupRuntime: { snapshot: () => setup, setCpuSpeed: () => setup, replaceSettings() {} },
+        const { runtime: lobby } = createLobbyHarness({
+            playerName: 'Guest',
+            roomId: 'ABC123',
             ensureSocketReady: ensureReady,
+        }, {
             cancelPendingReconnect: () => rt.cancelPendingOnlineReconnectTransport(),
             initSocket: () => ready,
-            inputValue: id => ({ name: 'Guest', room: 'ABC123', speed: '1500' }[id] || ''),
-            createRoom: () => sent.push('create'), joinRoom: () => sent.push('join'),
-            freezeSettings: values => values.map(value => ({ ...value })),
-            getCapabilities: () => ({}), getClientVersion: () => 'test', getModelPortfolio: () => null,
-            getSelection: () => ({ enabledCards: new Set(['麦畑']), enabledLandmarks: new Set(['駅']), marketRule: 'normal' }),
-            withCapabilities: payload => payload, requestTimeoutMs: 15000,
-            setTimer: () => 1, clearTimer() {}, applyButtonView() {}, schedulePwaRefresh() {},
-            setHost() {}, setPlayerName() {}, setStatusText() {}, setText() {}, showNotice() {}, warn() {},
+            createRoom: () => sent.push('create'),
+            joinRoom: () => sent.push('join'),
         });
         rt.finishOnlineLobbyRequest = () => lobby.finish();
         if (last === 'lobby') {
@@ -1848,5 +1948,53 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
         await new Promise(resolve => setImmediate(resolve));
         assert.strictEqual(sent.length, last === 'lobby' ? 1 : 0, `${action}/${last}: lobby`);
         assert.strictEqual(rt.rejoinRequests.length, last === 'rejoin' ? 1 : 0, `${action}/${last}: rejoin`);
+    }
+});
+
+runTest('旧保存に施設選択がない場合は全施設と在庫を復元し、再保存後も読み込める', () => {
+    for (const generationIndex of [0, 1]) {
+        const rt = loadStorageRuntime();
+        const state = makeSavedGameState({ cpuSettings: [null, null] });
+        delete state.enabledCardsList;
+        for (const player of state.players) player.cards = ['麦畑', 'パン屋'];
+        if (generationIndex === 0) {
+            state.shopStock = { 麦畑: 6, パン屋: 6, スタジアム: 2 };
+            rt.localStorage.setItem('savedGame', JSON.stringify(state));
+        } else {
+            delete state.shopStock;
+            rt.localStorage.setItem('savedGameHistoryV1', JSON.stringify([{ state }]));
+        }
+        assert.strictEqual(rt.isValidSavedGameState(state), true);
+        assert.strictEqual(rt.resumeGame({ generationIndex }), true);
+        assert.deepStrictEqual([...rt.enabledCards], Array.from(rt.CARDS, card => card.name));
+        assert.strictEqual(rt.saveGameState().saved, true);
+        const saved = JSON.parse(rt.localStorage.getItem('savedGame'));
+        assert.strictEqual(rt.isValidSavedGameState(saved), true);
+        assert.strictEqual(rt.resumeGame({ generationIndex: 0 }), true);
+    }
+});
+
+runTest('再接続情報の一時的な読取失敗・未保存・破損直後の別タブ更新で正常な保存を消さない', () => {
+    for (const initial of ['error', null, '{broken']) {
+        const rt = loadStorageRuntime();
+        const session = JSON.stringify({
+            roomId: 'ROOM01', playerIndex: 0, playerName: 'Alice', reconnectToken: 'token-a',
+        });
+        rt.localStorage.setItem('onlineSession', session);
+        rt.localStorage.setItem('onlineActionLog', '[]');
+        const read = rt.localStorage.getItem.bind(rt.localStorage);
+        let first = true;
+        rt.localStorage.getItem = key => {
+            if (key !== 'onlineSession' || !first) return read(key);
+            first = false;
+            if (initial === 'error') throw new Error('storage unavailable');
+            return initial;
+        };
+        rt.reconnectOnline();
+        assert.strictEqual(read('onlineSession'), session);
+        assert.strictEqual(read('onlineActionLog'), '[]');
+        assert.deepStrictEqual(rt.emits, []);
+        rt.reconnectOnline();
+        assert.strictEqual(rt.emits[0].name, 'rejoinRoom');
     }
 });

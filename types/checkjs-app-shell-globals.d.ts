@@ -37,8 +37,6 @@ declare var UiWatchdogRecoveryRuntime: typeof import("../js/uiWatchdogRecoveryRu
 declare var UiWatchdogReporting: typeof import("../js/uiWatchdogReporting");
 declare var UiWatchdogRuntime: typeof import("../js/uiWatchdogRuntime");
 
-declare var cardFilter: string | undefined;
-declare var enabledLandmarks: Set<string> | undefined;
 declare var onlineActionInFlight: boolean | undefined;
 declare var onlineActionInFlightAt: number | undefined;
 declare var SHOP_STOCK: Record<string, number> | undefined;
@@ -72,4 +70,5 @@ declare var __machikoroSendTestErrorReport: ((payload: unknown) => void) | undef
 declare var cpuSchedulerStateController: unknown;
 declare var cpuTurnScheduler: unknown;
 declare var _handleOnlineActionTimeout: (() => void) | undefined;
-declare var _isOnlineFlowActive: (() => boolean) | undefined;
+declare var uiHasBuildableCardCandidate: ((player: Player) => boolean) | undefined;
+declare var uiHasBuildableLandmarkCandidate: ((player: Player) => boolean) | undefined;

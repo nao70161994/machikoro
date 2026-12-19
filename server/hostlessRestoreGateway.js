@@ -184,6 +184,9 @@ function makeHostlessRestoreGateway(options = {}) {
             isVerifiedClientRestoreSnapshot(roomId, gameStartPayload, stateSnapshot, payload.restoreAudit)
             ? sanitizeClientStateSnapshot(stateSnapshot, playerCount)
             : null;
+        // Rejoined and continuously connected clients may have stored the
+        // same initial game with an omitted or explicit zero generation.
+        if (gameStartPayload.gameGeneration === undefined) gameStartPayload.gameGeneration = 0;
         const requireSignedActionAudit = !!restoreAuditSecret();
         const sanitizedActionLog = sanitizeRestoreActionLog(
             actionLog,

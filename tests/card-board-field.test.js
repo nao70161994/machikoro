@@ -382,11 +382,13 @@ runTest('市場の位置保持解除はlive anchorだけに適用し保存済み
     assert.strictEqual(context.inspectionAnchor, null);
 });
 
+function loadOwnerLabels(context) {
+    const source = require('fs').readFileSync(require.resolve('../js/cardBoardOwnerLabels'), 'utf8');
+    require('vm').runInNewContext(source, { ...context, CardTableLayout });
+    return context.window.CardBoardOwnerLabels;
+}
+
 runTest('横へ回り込んだ所属札の接続線は自カードだけを結び障害物を避ける', () => {
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../js/cardBoardField.js'), 'utf8');
-    const start = source.indexOf('            const ownRects = cardGroups.find');
-    const end = source.indexOf('            layer.appendChild(label);', start);
-    assert.ok(start >= 0 && end > start);
     function renderLink(left, top, width, extraObstacles = []) {
         const panel = {};
         const target = { left: 10, right: 50, top: 10, bottom: 50 };
@@ -394,14 +396,13 @@ runTest('横へ回り込んだ所属札の接続線は自カードだけを結�
         const element = () => ({ classList: { add() {} }, dataset: {}, attributes: {}, children: [],
             setAttribute(key, value) { this.attributes[key] = value; },
             style: { setProperty() {} }, appendChild(child) { this.children.push(child); } });
-        const context = { panel, left, top, width, height: 22, index: 0, bracketCandidates: [],
-            cardGroups: [{ panel, rects: [target] }], obstacles: [{ ...target }, ...extraObstacles], placed: [],
-            innerLeft: 0, innerTop: 0, viewport: { clientWidth: 300, clientHeight: 200 },
+        const labels = loadOwnerLabels({
             document: { createElementNS: element },
             window: { getComputedStyle: () => ({ getPropertyValue: () => '#1766bd' }) },
-            layer: { appendChild: svg => appended.push(svg) },
-        };
-        require('vm').runInNewContext(source.slice(start, end), context);
+        });
+        labels.renderLink({ panel, index: 0, ownRects: [target], obstacles: [{ ...target }, ...extraObstacles],
+            labelRect: { left, top, right: left + width, bottom: top + 22 }, placed: [],
+            innerLeft: 0, innerTop: 0, layer: { appendChild: svg => appended.push(svg) } });
         return appended;
     }
     const links = renderLink(60, 10, 96);
@@ -470,11 +471,44 @@ runTest('建設通知は320pxの購入施設と名前を避け市場の空間を
     assert.deepStrictEqual({ ...pc }, { left: 1138, top: 792 }, '空いているPC右下は従来位置を維持する');
 });
 
-runTest('明示した結果確認だけが逐次字幕と既定送金を呼びsession離脱後は再生しない', () => {
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../js/cardBoardField.js'), 'utf8');
+function loadResultFeedback(context) {
+    const source = require('fs').readFileSync(require.resolve('../js/cardBoardField'), 'utf8');
+    const cancel = source.indexOf('    function cancelPendingTransfer()');
+    const clear = source.indexOf('    function clearFeedback()', cancel);
     const start = source.indexOf('    function validateResultReplay()');
     const end = source.indexOf('    function updateCurrentResult(', start);
-    assert.ok(start >= 0 && end > start);
+    assert.ok(cancel >= 0 && clear > cancel && start >= 0 && end > start);
+    context.transferFrame = null;
+    context.transferSequence = 0;
+    require('vm').runInNewContext(source.slice(cancel, clear) + source.slice(start, end), context);
+}
+
+runTest('出目表示後の自動送金は同じ対戦・手番の確定結果だけを再生する', () => {
+    for (const change of [null, game => { game.turnCount++; }, game => { game.currentPlayerIndex++; },
+        game => { game.usedReroll = true; }, (_, context) => { context.session = 'two'; },
+        (_, context) => { context.facts.replaying = true; }, (_, context) => { context.document.hidden = true; }]) {
+        const game = { turnCount: 3, currentPlayerIndex: 0 };
+        const frames = [];
+        const calls = [];
+        const context = {
+            session: 'one', mounted: true, enabled: () => true, document: { hidden: false },
+            facts: { game, onDiceResult: () => calls.push('dice') }, node: () => null,
+            requestAnimationFrame: callback => frames.push(callback),
+            effectSpeed: () => 'standard', effectScale: () => 1, reducedMotionEnabled: () => false,
+            activationTags: { clear() {} }, transfers: { play: options => calls.push(options.simultaneous) },
+        };
+        loadResultFeedback(context);
+        context.queueResultFeedback(game, 0, { activations: [{}] }, true, false);
+        frames.shift()();
+        assert.deepStrictEqual(calls, ['dice']);
+        change?.(game, context);
+        frames.shift()();
+        assert.deepStrictEqual(calls, change ? ['dice'] : ['dice', true]);
+        assert.strictEqual(frames.length, 0);
+    }
+});
+
+runTest('明示した結果確認だけが逐次字幕と既定送金を呼びsession離脱後は再生しない', () => {
     const classes = new Set();
     const calls = [];
     const game = { turnCount: 3, currentPlayerIndex: 0, players: [], log: [], phase: 'build' };
@@ -487,7 +521,7 @@ runTest('明示した結果確認だけが逐次字幕と既定送金を呼びse
         effectSpeed: () => speed, effectScale: () => speed === 'fast' ? 0.5 : 1,
         activationTags: { clear() {}, play: options => calls.push(['tags', options]) },
         transfers: { clear() {}, play: options => calls.push(['transfers', options]) } };
-    require('vm').runInNewContext(source.slice(start, end), context);
+    loadResultFeedback(context);
     context.playResultReplay();
     assert.deepStrictEqual(calls.map(call => call[0]), ['tags', 'transfers']);
     assert.strictEqual(calls[1][1].simultaneous, undefined, '明示確認は並列autoへ混ぜない');
@@ -512,9 +546,6 @@ runTest('明示した結果確認だけが逐次字幕と既定送金を呼びse
 });
 
 runTest('明示再生の共通guardは不変再描画を保持しphase・reroll・ログ変更で字幕と送金を同時取消する', () => {
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../js/cardBoardField.js'), 'utf8');
-    const start = source.indexOf('    function validateResultReplay()');
-    const end = source.indexOf('    function updateCurrentResult(', start);
     for (const change of [game => { game.phase = 'roll'; }, game => { game.usedReroll = true; },
         game => { game.log = [...game.log]; }, game => { game.log[game.log.length - 1] = {}; },
         game => { game.log.push({}); }, game => { game.turnCount++; }]) {
@@ -527,7 +558,7 @@ runTest('明示再生の共通guardは不変再描画を保持しphase・reroll�
             node: () => ({ classList: { add() {}, remove() { removed++; } }, offsetWidth: 1 }),
             activationTags: { clear() { tagClears++; }, play(options) { context.tagCurrent = options.isCurrent; } },
             transfers: { clear() { transferClears++; }, play() {} } };
-        require('vm').runInNewContext(source.slice(start, end), context);
+        loadResultFeedback(context);
         context.playResultReplay();
         const baseline = [tagClears, transferClears, removed];
         // Rendering may replace the projection object without changing the game.
@@ -546,11 +577,6 @@ runTest('明示再生の共通guardは不変再描画を保持しphase・reroll�
 });
 
 runTest('所有者札は同じ配置の再通知でDOMを再生成せず名前・移動・再マウント時に再計算する', () => {
-    const fs = require('fs');
-    const vm = require('vm');
-    const source = fs.readFileSync(require.resolve('../js/cardBoardField'), 'utf8');
-    const start = source.indexOf('    function updateOwnerLabels()');
-    const end = source.indexOf('    function ensureTable()', start);
     let writes = 0;
     const stop = new Error('placement starts');
     const bounds = { left: 0, top: 0, right: 800, bottom: 300, width: 800, height: 300 };
@@ -567,13 +593,11 @@ runTest('所有者札は同じ配置の再通知でDOMを再生成せず名前�
     layer.style = dimensions;
     const nodes = { cardboardTableViewport: viewport, cardboardOwnerLabels: layer,
         cardboardSeats: { querySelectorAll: () => panels } };
-    const context = { node: id => nodes[id], enabled: () => true, mounted: true, ownerLabelsInspecting: false,
-        ownerLabelsGeometry: null, ownerLabelsPanels: [], ownerLabelsLayer: null,
+    const players = [{ name: '街1' }];
+    const labels = loadOwnerLabels({
         window: { innerWidth: 844, innerHeight: 390, getComputedStyle: () => ({ fontFamily: 'sans-serif', getPropertyValue: () => '#abc' }) },
-        facts: { game: { players: [{ name: '街1' }] } } };
-    vm.createContext(context);
-    vm.runInContext(source.slice(start, end), context);
-    const plan = () => context.updateOwnerLabels();
+    }).create(id => nodes[id]);
+    const plan = () => labels.update(players, true);
     assert.throws(plan, error => error === stop);
     assert.strictEqual(writes, 1);
     layer.style = style;
@@ -581,7 +605,7 @@ runTest('所有者札は同じ配置の再通知でDOMを再生成せず名前�
     assert.strictEqual(writes, 1, '同一geometryでは削除もstyle再代入も行わない');
     layer.style = dimensions;
     for (const change of [() => { viewport.scrollLeft++; }, () => { bounds.left++; },
-        () => { context.facts.game.players[0].name = '名前変更'; },
+        () => { players[0].name = '名前変更'; },
         () => { panels = [{ ...panel }]; }, () => { layer.childNodes = []; }]) {
         change();
         const before = writes;
@@ -742,4 +766,35 @@ runTest('所属名はlocal layout gridで確定してから同じ描画座標を
     assert.strictEqual(nearest(candidate), true);
     assert.strictEqual(nearest(snapped), false, 'reject a position whose actual DOM rectangle changes ownership');
     assert.strictEqual(JSON.stringify({ origin, input }), before);
+});
+
+runTest('ピンチで残った誤タップ防止がキーボード操作を消費しない', () => {
+    const { makeElement } = require('./helpers/test-utils');
+    const handlers = {};
+    const viewport = makeElement({
+        dataset: {}, scrollLeft: 0, scrollTop: 0, clientLeft: 0, clientTop: 0,
+        clientWidth: 390, clientHeight: 400, scrollTo() {},
+        getBoundingClientRect() { return { left: 0, top: 0 }; },
+        addEventListener(type, handler) { handlers[type] = handler; },
+        removeEventListener() {},
+    });
+    const world = makeElement({ dataset: {}, offsetWidth: 800, offsetHeight: 800 });
+    const camera = require('../js/cardTableCamera').create({ viewport, world, canvas: makeElement() });
+    const pinch = () => {
+        const event = x => ({ touches: [{ clientX: 100, clientY: 100 }, { clientX: x, clientY: 100 }] });
+        handlers.touchstart(event(140));
+        handlers.touchmove(event(170));
+        handlers.touchend({ touches: [] });
+    };
+    const click = detail => {
+        let prevented = false;
+        handlers.click({ detail, target: viewport, preventDefault() { prevented = true; }, stopPropagation() {} });
+        return prevented;
+    };
+    pinch();
+    assert.strictEqual(click(0), false);
+    pinch();
+    assert.strictEqual(click(1), true);
+    assert.strictEqual(click(1), false);
+    camera.destroy();
 });

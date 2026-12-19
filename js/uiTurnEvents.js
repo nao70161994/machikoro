@@ -85,6 +85,7 @@ const UiTurnEvents = (() => {
         const balances = players.map((player, index) => ({ index, name: participantNames[index], income: 0, payment: 0, facilityNet: 0, otherLogNet: 0 }));
         const unparsed = [];
         const seenResolutions = new Set();
+        const tvTransfers = new Map();
         for (const entry of history.slice(boundary)) {
             const resolution = transactions.readResolution(entry.coinResolution, players.length);
             if (resolution && cards.has(resolution.subject)) {
@@ -99,6 +100,15 @@ const UiTurnEvents = (() => {
                 });
                 if (!safe) { unparsed.push(entry.message); continue; }
                 seenResolutions.add(identity);
+                // Match a validated transaction to its own log line. A name alone
+                // cannot identify the payer, especially across multiple TV choices.
+                if (resolution.subject === 'テレビ局' && resolution.transfers.length === 1) {
+                    const { from, to, amount } = resolution.transfers[0];
+                    if (Number.isInteger(from) && to === resolution.owner && to === actorIndex &&
+                            entry.message === `📺 ${participantNames[from]}から${amount}コイン奪いました`) {
+                        tvTransfers.set(entry, { from, amount });
+                    }
+                }
                 for (const transfer of resolution.transfers) {
                     const { from, to, amount } = transfer;
                     const key = JSON.stringify(['typed', identity, from, to]);
@@ -157,7 +167,8 @@ const UiTurnEvents = (() => {
             else if (entry.message === '🎡 遊園地効果！ゾロ目でもう一度ターン') { kind = 'extra-turn'; priority = 3; }
             else if (cls === 'log-build') { kind = 'build'; priority = 2; }
             else if (cls === 'log-special' || cls === 'log-error') { kind = 'special'; priority = 1; }
-            if (kind) important.push({ kind, priority, index, actorIndex, message: entry.message });
+            if (kind) important.push({ kind, priority, index, actorIndex, message: entry.message,
+                ...(tvTransfers.has(entry) ? { tvTransfer: tvTransfers.get(entry) } : {}) });
         });
         important.sort((a, b) => b.priority - a.priority || b.index - a.index);
         const activationLimit = Number.isInteger(options.maxActivations)

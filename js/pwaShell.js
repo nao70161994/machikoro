@@ -1,6 +1,12 @@
 'use strict';
 
 const PwaShell = (() => {
+    // A local player can request an update during play, but a pending online
+    // request always takes precedence, even if it began after SKIP_WAITING.
+    function canApplyUpdate({ onlineFlowActive, inGame, requestedByUser }) {
+        return !onlineFlowActive && (!inGame || requestedByUser === true);
+    }
+
     function createInstallController(dependencies) {
         const documentRef = dependencies.document;
         const windowRef = dependencies.window;
@@ -108,11 +114,15 @@ const PwaShell = (() => {
                     return;
                 }
             }
+            let hiddenBanner = visible ? null : banner;
+            if (visible && id === 'pwaUpdateBanner') {
+                hiddenBanner = documentRef.getElementById('pwaInstallBanner');
+            }
             const activeElement = documentRef.activeElement;
-            const restoreScreenFocus = !visible && !!(activeElement &&
-                (activeElement === banner || (typeof banner.contains === 'function' &&
-                    banner.contains(activeElement))));
-            banner.style.display = visible ? 'block' : 'none';
+            const restoreScreenFocus = hiddenBanner && activeElement &&
+                (activeElement === hiddenBanner || hiddenBanner.contains?.(activeElement));
+            if (hiddenBanner) hiddenBanner.style.display = 'none';
+            if (visible) banner.style.display = 'block';
             updateBannerBodyState();
             if (restoreScreenFocus && typeof ensureCurrentScreenFocus === 'function') {
                 ensureCurrentScreenFocus();
@@ -204,7 +214,7 @@ const PwaShell = (() => {
         });
     }
 
-    return Object.freeze({ createInstallController });
+    return Object.freeze({ canApplyUpdate, createInstallController });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = PwaShell;

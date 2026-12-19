@@ -704,6 +704,8 @@ html[data-design="cardboard"] #cardboardEventDetails {
 }
 
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardEventDetails #cardboardDiceReceipt {
+    /* The compact row height excludes the popup padding and border. */
+    height: auto;
     position: fixed;
     z-index: 32;
     right: 12px;
@@ -732,6 +734,10 @@ html[data-design="cardboard"] #cardboardViewHint {
     padding: 0;
     color: #294e48;
     font: 11px/16px system-ui, sans-serif;
+}
+html[data-design="cardboard"] #cardboardChoiceJump:not([hidden]) ~ #cardboardViewHint {
+    align-self: center;
+    margin-inline-end: calc(7rem + 6px);
 }
 html[data-design="cardboard"] #cardboardViewHint > strong {
     flex: 0 1 40%;
@@ -1215,10 +1221,20 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSea
     min-height: 48px;
 }
 
+/* The live tile has 40px below its art and gap. Keep two lines of
+   landmark text and the construction status in separate rows. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark-copy {
+    width: 100%;
+    text-align: center;
+}
+
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-landmark .cardboard-name {
     display: block;
-    padding: 2px;
+    flex: none;
+    max-height: none;
+    padding: 0 2px;
     font-size: 12px;
+    line-height: 14px;
     white-space: normal;
     color: inherit;
 }

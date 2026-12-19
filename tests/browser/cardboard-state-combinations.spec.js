@@ -191,6 +191,25 @@ test('選択状態を復元中と復元直後は自動スクロールを再生�
     expect(await snapshot(page)).toEqual(before);
 });
 
+test('320pxの選択へ戻るボタンは電波塔と港の決定操作を覆わない', async ({ page }) => {
+    for (const scenario of ['REROLL_CONFIRM', 'HARBOR_CHOICE']) {
+        await prepare(page, scenario);
+        await page.setViewportSize({ width: 320, height: 844 });
+        const jump = page.locator('#cardboardChoiceJump');
+        await expect(jump).toBeVisible();
+        const choices = page.locator('#diceChoose button:not(:disabled)');
+        await expect(choices).toHaveCount(2);
+        await expect.poll(() => choices.evaluateAll(buttons => buttons.every(button => {
+            const rect = button.getBoundingClientRect();
+            const x = (rect.left + rect.right) / 2;
+            return rect.top >= 0 && rect.bottom <= innerHeight &&
+                button.contains(document.elementFromPoint(x, rect.bottom - 6));
+        }))).toBe(true);
+        await jump.click();
+        await expect(choices.first()).toBeFocused();
+    }
+});
+
 test('選択中のビュー復帰はスクロールせずキーボードで選択へ戻れる', async ({ page }) => {
     await prepare(page, 'REROLL_CONFIRM');
     const before = await snapshot(page);

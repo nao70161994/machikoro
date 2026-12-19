@@ -79,6 +79,7 @@ function createHarness(options = {}) {
         },
         getActionFlightState: () => ({ inFlight: !!options.inFlight }),
         getGameState: () => gameState,
+        getRollDelay: options.getRollDelay,
         getLandmarkEmoji: () => '🏛️',
         getOnlineState: () => onlineState,
         getStockCount: (target, card) => target[card.name] || 0,
@@ -248,5 +249,50 @@ runTest('未建設の終了はローカルとオンライン双方で確認す�
         assert.ok(!h.calls.some(call => ['clearUndoState', 'runAction', 'nextTurn', 'sendAction'].includes(call[0])));
         h.flushDelayed();
         assert.ok(h.calls.some(call => call[0] === 'nextTurn'));
+    }
+});
+
+runTest('駅での個数選択と振り直しは実際に振るときだけ音を鳴らす', () => {
+    for (const action of ['onRoll', 'onReroll']) {
+        for (const station of [false, true]) {
+            const h = createHarness();
+            h.current.landmarks.駅 = station;
+            h.runtime[action]();
+            const sounds = () => h.calls.filter(([kind]) => kind === 'playSound');
+            if (station) {
+                assert.deepStrictEqual(sounds(), []);
+                h.runtime.onSelectDiceCount(true);
+            }
+            assert.deepStrictEqual(sounds(), [['playSound', 'dice']]);
+        }
+    }
+});
+
+runTest('最後のランドマークでは勝利音と完成音を重ねない', () => {
+    const h = createHarness();
+    h.game.buildLandmark = () => {
+        h.game.checkWinner = () => h.current;
+        return true;
+    };
+    h.runtime.onBuildLandmark('駅');
+    assert.ok(h.calls.some(([name]) => name === 'render'));
+    assert.ok(!h.calls.some(([name]) => name === 'playSound'));
+});
+
+runTest('通常と駅での選択は同じ演出設定を参照し最小でも予約を一度だけ行う', () => {
+    const speed = require('../js/designTheme').animationSpeed;
+    for (const [value, ms] of [['standard', 600], ['fast', 300], ['minimal', 0], ['other', 600]]) {
+        for (const station of [true, false]) {
+            const h = createHarness({ getRollDelay: () => speed.rollDelay(value) });
+            h.current.landmarks.駅 = station;
+            const roll = () => station ? h.runtime.onSelectDiceCount(false) : h.runtime.onRoll();
+            roll();
+            roll();
+            const scheduled = h.calls.filter(([name]) => name === 'scheduleDelayed');
+            assert.deepStrictEqual(scheduled, [['scheduleDelayed', station ? 'selectDice' : 'rollDice', 0, ms]]);
+            assert.ok(!h.calls.some(([name]) => name === 'runAction'));
+            h.flushDelayed();
+            assert.strictEqual(h.calls.filter(([name]) => name === 'runAction').length, 1);
+        }
     }
 });

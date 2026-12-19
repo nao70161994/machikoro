@@ -384,6 +384,16 @@ const CPUEvaluation = Object.freeze({
         return CPUEvaluation.diceFrequencyForRoller(card.diceNums, player, stationName);
     },
 
+    stadiumIncome(opponents, amount) {
+        return opponents.reduce((total, player) => total + Math.min(player.coins, amount), 0);
+    },
+
+    // TV is a pending choice, after immediate stadium collections in either card order.
+    stadiumDebitBeforeTv(owner, effects) {
+        const stadium = owner.cards.find(card => card.effect === effects.STADIUM && !owner.isDormant(card));
+        return stadium ? stadium.income : 0;
+    },
+
     cardPurchaseValue(card, game, player, profile, options) {
         const effects = options.effects;
         const opponents = game.players.filter(candidate => candidate !== player);
@@ -412,7 +422,7 @@ const CPUEvaluation = Object.freeze({
             return (player.landmarks[options.landmarkNames.HARBOR] ? card.income : card.income * 0.4) *
                 profile.blueFactor;
         case effects.HARBOR_RED:
-            return (player.landmarks[options.landmarkNames.HARBOR] ? card.income : 0) * profile.redFactor;
+            return (player.landmarks[options.landmarkNames.HARBOR] ? options.calcCardIncome(card, player, game) : 0) * profile.redFactor;
         case effects.TUNA:
             return (player.landmarks[options.landmarkNames.HARBOR] ? 7 : 0) * profile.blueFactor;
         case effects.FRENCHR:
@@ -464,10 +474,10 @@ const CPUEvaluation = Object.freeze({
 
         if (card.color === 'red') {
             if (isCurrentTurn) return 0;
-            if (card.effect === effects.HARBOR_RED) return capped(owner.landmarks[landmarkNames.HARBOR] ? card.income : 0);
+            if (card.effect === effects.HARBOR_RED) return capped(owner.landmarks[landmarkNames.HARBOR] ? options.calcCardIncome(card, owner, game) : 0);
             if (card.effect === effects.FRENCHR) {
                 return capped(roller.landmarks && roller.builtLandmarkCount() >= 2
-                    ? Math.min(card.income, roller.coins) : 0);
+                    ? Math.min(options.calcCardIncome(card, owner, game), roller.coins) : 0);
             }
             if (card.effect === effects.MEMBERBAR) {
                 return capped(roller.landmarks && roller.builtLandmarkCount() >= 3 ? roller.coins : 0);
@@ -488,10 +498,13 @@ const CPUEvaluation = Object.freeze({
         case effects.WINERY:
         case effects.FEWLANDMARK:
             return capped(options.calcCardIncome(card, owner, game));
-        case effects.STADIUM:
-            return capped(opponents.length * card.income + (opponents.length > 0 ? card.income : 0));
+        case effects.STADIUM: {
+            const income = CPUEvaluation.stadiumIncome(opponents, card.income);
+            // Keep the disruption bonus within one collectible payment.
+            return capped(income + Math.min(income, card.income));
+        }
         case effects.TV:
-            return capped(options.estimateTvValue(game, owner));
+            return capped(options.estimateTvValue(game, owner, CPUEvaluation.stadiumDebitBeforeTv(owner, effects)));
         case effects.PUBLISHER:
             return capped(options.estimatePublisherValue(game, owner));
         case effects.TAXOFFICE:
@@ -548,9 +561,11 @@ const CPUEvaluation = Object.freeze({
         case effects.FEWLANDMARK:
             return calcCardIncome(card, owner, game);
         case effects.STADIUM:
-            return opponents.length * card.income;
-        case effects.TV:
-            return opponents.reduce((best, target) => Math.max(best, Math.min(5, target.coins)), 0);
+            return CPUEvaluation.stadiumIncome(opponents, card.income);
+        case effects.TV: {
+            const debit = CPUEvaluation.stadiumDebitBeforeTv(owner, effects);
+            return opponents.reduce((best, target) => Math.max(best, Math.min(5, target.coins - debit)), 0);
+        }
         case effects.PUBLISHER:
             return opponents.reduce((total, target) => {
                 if (!target || target.coins <= 0) return total;
@@ -643,13 +658,13 @@ const CPUEvaluation = Object.freeze({
         return value;
     },
 
-    conditionalRedValue(card, game, player, effects) {
+    conditionalRedValue(card, game, player, effects, calcCardIncome) {
         if (!card || !game || !player) return 0;
         let total = 0;
         for (const target of game.players) {
             if (!target || target === player) continue;
             if (card.effect === effects.FRENCHR) {
-                if (target.builtLandmarkCount() >= 2) total += card.income;
+                if (target.builtLandmarkCount() >= 2) total += calcCardIncome(card, player, game);
                 continue;
             }
             if (card.effect === effects.MEMBERBAR) {

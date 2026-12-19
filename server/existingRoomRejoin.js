@@ -50,8 +50,15 @@ function executeExistingRoomRejoin(effects = {}) {
     const hostConnected = execute('isHostConnected');
     if (!hostConnected) {
         execute('setHostPlayer');
+        const persistence = execute('persistHostReselected');
+        if (persistence?.errorCode === 'CANONICAL_STATE_UNAVAILABLE') {
+            return Object.freeze({
+                ok: false,
+                errorMessage: persistence.errorCode,
+                executed: Object.freeze(executed.slice()),
+            });
+        }
         execute('emitHostChanged');
-        execute('persistHostReselected');
         execute('logHostReselected');
     }
     execute('touchRoom');

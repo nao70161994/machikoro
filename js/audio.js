@@ -3,10 +3,20 @@ let audioCtx = null;
 let winSoundPlayed = false;
 let soundVolume = 1;
 const soundEffectEnabled = { dice: true, coin: true, build: true, win: true };
+const activeSoundEffects = new Set();
+
+function stopSoundEffects(type) {
+    for (const effect of activeSoundEffects) {
+        if (type && effect.type !== type) continue;
+        effect.release();
+        effect.source.stop();
+    }
+}
 
 function setSoundVolume(value) {
     const normalized = Math.min(100, Math.max(0, Number(value) || 0));
     soundVolume = normalized / 100;
+    if (!soundVolume) stopSoundEffects();
     if (musicRequested) syncMusic();
     return normalized;
 }
@@ -14,6 +24,7 @@ function setSoundVolume(value) {
 function setSoundEffectEnabled(type, enabled) {
     if (!Object.prototype.hasOwnProperty.call(soundEffectEnabled, type)) return false;
     soundEffectEnabled[type] = enabled === true;
+    if (!soundEffectEnabled[type]) stopSoundEffects(type);
     return soundEffectEnabled[type];
 }
 
@@ -24,9 +35,27 @@ function getAudioCtx() {
 
 function playSound(type, options = {}) {
     try {
-        if (soundVolume <= 0 || soundEffectEnabled[type === 'landmark' ? 'build' : type] === false) return;
+        const category = type === 'landmark' ? 'build' : type;
+        if (soundVolume <= 0 || soundEffectEnabled[category] === false) return;
         const ctx = getAudioCtx();
-        if (ctx.state === 'suspended') ctx.resume();
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        function startEffect(source, gain, time = 0) {
+            source.connect(gain);
+            gain.connect(ctx.destination);
+            const effect = {
+                type: category,
+                source,
+                release() {
+                    activeSoundEffects.delete(effect);
+                    source.onended = null;
+                    source.disconnect();
+                    gain.disconnect();
+                },
+            };
+            source.onended = effect.release;
+            source.start(time);
+            activeSoundEffects.add(effect);
+        }
         switch (type) {
             case 'dice': {
                 const bufferSize = Math.floor(ctx.sampleRate * 0.08);
@@ -38,8 +67,7 @@ function playSound(type, options = {}) {
                 const g = ctx.createGain();
                 g.gain.setValueAtTime(0.5 * soundVolume, ctx.currentTime);
                 g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
-                src.connect(g); g.connect(ctx.destination);
-                src.start();
+                startEffect(src, g);
                 break;
             }
             case 'coin': {
@@ -48,13 +76,12 @@ function playSound(type, options = {}) {
                     const osc = ctx.createOscillator();
                     const g = ctx.createGain();
                     osc.type = 'sine';
-                    osc.connect(g); g.connect(ctx.destination);
                     const t = ctx.currentTime + i * 0.08;
                     osc.frequency.value = freq;
                     g.gain.setValueAtTime(0, t);
                     g.gain.linearRampToValueAtTime((options.large === true ? 0.13 : 0.15) * soundVolume, t + 0.02);
                     g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-                    osc.start(t); osc.stop(t + 0.2);
+                    startEffect(osc, g, t); osc.stop(t + 0.2);
                 });
                 break;
             }
@@ -62,12 +89,11 @@ function playSound(type, options = {}) {
                 const osc = ctx.createOscillator();
                 const g = ctx.createGain();
                 osc.type = 'triangle';
-                osc.connect(g); g.connect(ctx.destination);
                 osc.frequency.setValueAtTime(392, ctx.currentTime);
                 osc.frequency.exponentialRampToValueAtTime(523, ctx.currentTime + 0.1);
                 g.gain.setValueAtTime(0.2 * soundVolume, ctx.currentTime);
                 g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-                osc.start(); osc.stop(ctx.currentTime + 0.35);
+                startEffect(osc, g); osc.stop(ctx.currentTime + 0.35);
                 break;
             }
             case 'landmark':
@@ -76,13 +102,12 @@ function playSound(type, options = {}) {
                 notes.forEach((freq, i) => {
                     const osc = ctx.createOscillator();
                     const g = ctx.createGain();
-                    osc.connect(g); g.connect(ctx.destination);
                     osc.frequency.value = freq;
                     const t = ctx.currentTime + i * 0.12;
                     g.gain.setValueAtTime(0, t);
                     g.gain.linearRampToValueAtTime(0.2 * soundVolume, t + 0.04);
                     g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
-                    osc.start(t); osc.stop(t + 0.5);
+                    startEffect(osc, g, t); osc.stop(t + 0.5);
                 });
                 break;
             }

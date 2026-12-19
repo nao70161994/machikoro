@@ -8,12 +8,19 @@
 主な対象ファイル:
 
 - `server.js`: room lifecycle、Socket.IO event、action validation、mirror replay、snapshot compaction、server restart restore。
-- `js/online.js`: socket client、online game start、action replay、local restore bundle、pending action resend。
+- `js/online.js` は対戦開始、再参加、保存、再送に必要な処理を組み立て、`initSocket` から接続ごとに登録する。
+- `js/onlineSocketRegistry.js` はイベント名と登録順を管理し、交換済みソケットからの通知を入口で除外する。初回開始と再参加のキューは通常受信と同じ4つのハンドラを使う。
+- `js/onlineConnectionLifecycleRuntime.js` は接続、切断、ホスト移譲の判断と副作用の順序を管理する。切断時は進行中の復元を中止し、CPUの予約を無効化する。
+- `js/onlineReconnectRuntime.js` は試行回数とタイマーを保持する。再参加の要求時は接続状態の更新後にも送信可否を判定する。未接続で待機する間は回数を消費しない。
+- `js/onlineSessionNotices.js` は再参加、ホスト移譲、再戦、応援の通知を受ける。再戦では部屋と元の席を照合し、過去の世代を除外する。同世代の再送は受理し、セッション保存に成功した場合に限って応答する。
+- `js/onlineRejoinPreparationRuntime.js` は復元が重なったとき、前のキューから新たに受けたスナップショットより古い署名通知と過去のホスト世代を除外する。通常受信で署名対象の手数が保存内容と一致しない場合は、`js/onlineStorage.js` がその部屋の保存を不完全として扱う。
 - `js/storage.js`: online session resume entrypoint、resume button、local save / undo helper。
 - `js/main.js`: human action gate、CPU scheduling gate、online action send boundary。
-- `tests/online.test.js`: client online flow、rejoin、pending action、snapshot compaction。
+- `tests/online.test.js` はクライアントの通信、起動、アクション同期を確認する。
+- `tests/online-restore-bundle.test.js` は再参加、未確定の操作、履歴保存、圧縮、書き込み失敗後の復旧を確認する。両ファイルは `tests/helpers/online-runtime.js` のブラウザ環境を使う。
 - `tests/online-integration.test.js`: browser-global integration style online checks。
-- `tests/server.test.js`: server room lifecycle、validation、mirror replay、restore replacement。
+- `tests/server.test.js` はルームの管理、操作検証、ミラーの再生を確認する。
+- `tests/server-restore.test.js` は復元の署名検証、置換条件、履歴の圧縮を確認する。両ファイルは `tests/helpers/server-runtime.js` でルームの初期化と後片付けを行う。
 
 ## Current authority model
 
@@ -38,6 +45,8 @@
 - `onlineActionLog`: ローカルで再生できる accepted action log。
 - `onlineStateSnapshot`: 長期対戦で action log を畳み込む snapshot。
 - `onlinePendingAction`: 送信済みだが ack 前に切断した可能性がある action。
+
+復元候補を比較する際の進捗は、検証対象の snapshot の連番と、以降のログに含まれる既知の操作件数から算出する。操作名はクライアントとサーバーで共通の `GameActionContract` の登録を参照し、継承したプロパティや未知の操作を数えない。この進捗比較の後も、操作の内容と順序は別途検証する。待機室の席の有効期限と解放はサーバーで管理し、クライアントは期限に達した表示の秒数更新を止める。
 
 注意: client snapshot はサーバー再起動後の復元材料ですが、通常の live room では既存 room の token / host / rank 判定より優先しません。
 
@@ -130,7 +139,9 @@ After server restart の `recreateRoom` payload は client 由来の復元材料
 
 ## Restore rank
 
-Restore freshness is ordered by:
+既存ルームの置換候補を提示できるのは、サーバーが通知した現ホストと保存データのホストがともに自分で、対戦世代が一致する場合に限る。別の参加者がホストなら、手元の `hostEpoch` が高くても受け取った `rejoinData` を適用する。サーバーの署名・本人確認と置換可否の検証は引き続き必須。
+
+同じ対戦世代の新旧判定は次の順で行う。
 
 1. `hostEpoch`
 2. maximum known `actionSeq`

@@ -40,24 +40,33 @@ function writeScreenFixture(options = {}) {
     const games = options.games ?? 52;
     const candidate = modelResult('candidate', options.candidateScore ?? 0.5, options.candidateProfile || '攻撃型', ['テレビ局', '出版社'], games);
     const baseline = modelResult('baseline', options.baselineScore ?? 0.5, options.baselineProfile || '資産型', ['麦畑', 'パン屋'], games);
-    candidate.summaries.forEach((summary, index) => {
-        summary.rlWinRate = (options.candidateRates || [candidate.score, candidate.score])[index];
-    });
-    baseline.summaries.forEach((summary, index) => {
-        summary.rlWinRate = (options.baselineRates || [baseline.score, baseline.score])[index];
-    });
+    const suffix = options.scope === '2p' ? '2p' : '4p';
+    for (const model of [candidate, baseline]) {
+        if (suffix === '2p') {
+            model.summaries = ['weak', 'normal', 'strong', 'expert'].map(opponent => ({
+                ...model.summaries[0], opponent, modelInfo: { schemaVersion: 3, stateDim: 145 },
+            }));
+        }
+        const rates = model === candidate ? options.candidateRates : options.baselineRates;
+        model.summaries.forEach((summary, index) => {
+            summary.rlWinRate = rates?.[index] ?? model.score;
+        });
+    }
     const candidateSpecial = { path: candidate.path, summary: { passedChecks: options.candidateSpecial ?? 10, totalChecks: 10, failedScenarios: options.candidateFailedScenarios || [] } };
     const baselineSpecial = { path: baseline.path, summary: { passedChecks: options.baselineSpecial ?? 10, totalChecks: 10, failedScenarios: options.baselineFailedScenarios || [] } };
-    fs.writeFileSync(path.join(dir, 'js-lineups-4p.json'), JSON.stringify(options.reversedOrder ? [baseline, candidate] : [candidate, baseline]));
-    fs.writeFileSync(path.join(dir, 'special-pending-4p.json'), JSON.stringify(
+    fs.writeFileSync(path.join(dir, `js-lineups-${suffix}.json`), JSON.stringify(options.reversedOrder ? [baseline, candidate] : [candidate, baseline]));
+    fs.writeFileSync(path.join(dir, `special-pending-${suffix}.json`), JSON.stringify(
         options.reversedOrder ? [baselineSpecial, candidateSpecial] : [candidateSpecial, baselineSpecial]
     ));
-    fs.writeFileSync(path.join(dir, 'head-to-head-4p.json'), JSON.stringify({
+    fs.writeFileSync(path.join(dir, `head-to-head-${suffix}.json`), JSON.stringify({
         candidate: candidate.path,
         baseline: baseline.path,
         pairedSeats: options.pairedSeats !== false,
         maxSteps: options.maxSteps ?? 1200,
         entries: [{
+            lineup: suffix === '2p' ? ['candidate', 'baseline'] : ['candidate', 'baseline', 'normal', 'strong'],
+            candidateWinRate: 0.3,
+            baselineWinRate: 0.2,
             games,
             pairedBlockBootstrap: options.omitBootstrap ? undefined : {
                 valid: true,
@@ -268,17 +277,84 @@ runTest('review candidate screen: 強さを5pt以内で維持した別戦略を1
     }
 });
 
-runTest('review candidate screen: 100戦と300戦で次段階・採用を区別する', () => {
-    const cases = [
-        [100, 'advance-strength-300'],
-        [300, 'adopt-strength'],
-    ];
-    for (const [games, expected] of cases) {
-        const dir = writeScreenFixture({ games, candidateSignificant: true });
+runTest('review candidate screen: 2人戦だけがscreenで300戦への昇格・採用に進める', () => {
+    for (const [scope, games, expected] of [
+        ['2p', 50, 'advance-KIND-100'],
+        ['2p', 100, 'advance-KIND-300'],
+        ['2p', 300, 'adopt-KIND'],
+        ['mp', 100, 'advance-KIND-100'],
+        ['mp', 300, 'advance-KIND-100'],
+    ]) {
+        for (const kind of ['strength', 'diversity']) {
+            const dir = writeScreenFixture({ scope, games, candidateSignificant: kind === 'strength' });
+            try {
+                const review = buildReview({ scope, inputDir: dir });
+                assert.strictEqual(review.recommendation, expected.replace('KIND', kind));
+                assert.strictEqual(review.minimumGames, games);
+            } finally {
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
+        }
+    }
+});
+
+runTest('review candidate screen: 10ptの勝率差と5ptのスコア差は許容し、1勝分の超過を拒否する', () => {
+    for (const [options, expected] of [
+        [{ candidateRates: [0.30], baselineRates: [0.40], candidateSignificant: true }, 'advance-strength-100'],
+        [{ candidateRates: [0.29], baselineRates: [0.40], candidateSignificant: true }, 'reject-lineup-regression'],
+        [{ candidateScore: 0.50, baselineScore: 0.55 }, 'advance-diversity-100'],
+        [{ candidateScore: 0.49, baselineScore: 0.55 }, 'hold-inconclusive'],
+    ]) {
+        const dir = writeScreenFixture({ games: 100, ...options });
         try {
             assert.strictEqual(buildReview({ scope: 'mp', inputDir: dir }).recommendation, expected);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
+    }
+});
+
+runTest('review candidate screen: 比較条件や数値が不正な結果は直接優位でも採用しない', () => {
+    const cases = [
+        ['js-lineups', models => { models[0].summaries[0].games = 304; }],
+        ['js-lineups', models => { models[0].summaries[0].rlWins = 0; }],
+        ['js-lineups', models => { models[0].evaluationConfig.games = 304; }],
+        ['js-lineups', models => { delete models[1].summaries[0].rlWinRate; }],
+        ['js-lineups', models => { models[1].score = null; }],
+        ['js-lineups', models => { models[0].summaries[0].opponent = 'unknown'; }],
+        ['js-lineups', models => { for (const model of models) model.summaries[0].opponent = 'rl+normal+normal+strong'; }],
+        ['head-to-head', report => { report.entries[0].games = 304; }],
+        ['head-to-head', report => { report.entries[0].candidateWins = 0; }],
+        ['head-to-head', report => { report.totals.games = 304; }],
+        ['head-to-head', report => { report.entries[0].lineup.push('normal'); }],
+        ['head-to-head', report => { report.entries.push(report.entries[0]); }],
+        ['head-to-head', report => { report.entries[0].pairedBlockBootstrap.confidenceInterval.upper = 0.4; }],
+        ['head-to-head', report => { report.totals.directAdvantage.candidateAdvantageSignificant = null; }],
+        ['special-pending', models => { delete models[1].summary.passedChecks; }],
+    ];
+    for (const [prefix, mutate] of cases) {
+        const dir = writeScreenFixture({ scope: '2p', games: 300, candidateSignificant: true });
+        try {
+            const file = path.join(dir, prefix + '-2p.json');
+            const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+            mutate(data);
+            fs.writeFileSync(file, JSON.stringify(data));
+            assert.strictEqual(buildReview({ scope: '2p', inputDir: dir }).recommendation, 'reject-invalid-screen', String(mutate));
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }
+});
+
+runTest('review candidate screen: 配列形式と従来の対戦相手表記を編成で照合する', () => {
+    const dir = writeScreenFixture({ scope: '2p', games: 300, candidateSignificant: true });
+    try {
+        const file = path.join(dir, 'js-lineups-2p.json');
+        const models = JSON.parse(fs.readFileSync(file, 'utf8'));
+        for (const summary of models[0].summaries.reverse()) summary.lineup = ['rl', summary.opponent];
+        fs.writeFileSync(file, JSON.stringify(models));
+        assert.strictEqual(buildReview({ scope: '2p', inputDir: dir }).recommendation, 'adopt-strength');
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
     }
 });

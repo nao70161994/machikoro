@@ -82,3 +82,40 @@ runTest('生成する配布資産はHTMLの読込順とCSSの番号順を保持�
     assert.ok(read('style.css') === styles.map(name => read('styles/' + name)).join('\n'));
     assert.ok(packageJson.scripts['test:static'].includes('node scripts/sync-assets.js'));
 });
+
+runTest('各画面の型宣言を対応するESLintのスコープだけに反映する', () => {
+    const ts = require('typescript');
+    const fs = require('fs');
+    const path = require('path');
+    const contracts = ['browser', 'app-shell', 'main', 'online', 'storage', 'ui'];
+    const names = new Map();
+    const scopes = new Map();
+    for (const contract of contracts) {
+        const file = path.join(__dirname, '..', 'types', `checkjs-${contract}-globals.d.ts`);
+        const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
+        const declared = new Set();
+        for (const statement of source.statements) {
+            if (ts.isVariableStatement(statement)) {
+                for (const variable of statement.declarationList.declarations) declared.add(variable.name.text);
+            } else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
+                declared.add(statement.name.text);
+            }
+        }
+        const root = contract === 'app-shell' ? 'appShell' : contract;
+        const config = contract === 'browser' ? eslintConfig.find(entry => entry.files.includes('js/Card.js'))
+            : eslintConfig.find(entry => entry.files.length === 1 && entry.files[0] === `js/${root}.js`);
+        const globals = config.languageOptions.globals;
+        assert.ok(declared.size > 0);
+        for (const name of declared) assert.strictEqual(globals[name], 'readonly', `${root} needs ${name}`);
+        names.set(contract, declared);
+        scopes.set(contract, globals);
+    }
+    for (const [contract, globals] of scopes) {
+        for (const declared of names.values()) {
+            for (const name of declared) {
+                if (names.get(contract).has(name) || names.get('browser').has(name)) continue;
+                assert.ok(!Object.hasOwn(globals, name), `${name} leaked to ${contract}`);
+            }
+        }
+    }
+});

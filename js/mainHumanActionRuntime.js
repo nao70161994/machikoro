@@ -79,7 +79,6 @@ const MainHumanActionRuntime = (() => {
             if (!canRunHumanAction(dependencies.actions.ROLL_DICE)) return;
             const currentGame = gameState().game;
             if (currentGame.currentPlayer().landmarks[dependencies.landmarkNames.STATION]) {
-                dependencies.playSound('dice');
                 triggerHaptic('dice');
                 dependencies.runAction(
                     dependencies.actions.ROLL_DICE,
@@ -114,7 +113,7 @@ const MainHumanActionRuntime = (() => {
                         () => delayedGame.rollDice(forceDice, tunaDice)
                     );
                 },
-                600
+                dependencies.getRollDelay?.() ?? 600
             );
         }
 
@@ -148,13 +147,14 @@ const MainHumanActionRuntime = (() => {
                         () => delayedGame.selectDiceCount(useTwo, d1, d2, tunaDice)
                     );
                 },
-                600
+                dependencies.getRollDelay?.() ?? 600
             );
         }
 
         function onReroll() {
             if (!canRunHumanAction(dependencies.actions.REROLL_DICE)) return;
             const currentGame = gameState().game;
+            if (!currentGame.currentPlayer().landmarks[dependencies.landmarkNames.STATION]) dependencies.playSound('dice');
             triggerHaptic('dice');
             if (onlineState().isOnlineGame) {
                 dependencies.runAction(
@@ -342,7 +342,7 @@ const MainHumanActionRuntime = (() => {
             );
             if (!built) return;
             traceBuildFlow('landmark-applied', { landmarkName: name });
-            dependencies.playSound('landmark');
+            if (!gameState().game.checkWinner()) dependencies.playSound('landmark');
             triggerHaptic('build');
             dependencies.render();
             traceBuildFlow('landmark-rendered', { landmarkName: name });
@@ -385,6 +385,7 @@ const MainHumanActionRuntime = (() => {
                 finishTurn();
                 return;
             }
+            dependencies.holdAutoSkip?.();
             dependencies.showConfirm(message, finishTurn);
         }
 

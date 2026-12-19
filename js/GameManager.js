@@ -607,6 +607,8 @@ class GameManager {
                 })) continue;
 
                 const plan = this._blueIncomePlan(card, p, tunaDice);
+                // The roller supplies a single extra pair for every eligible tuna boat.
+                if (!tunaDice && plan.dice) tunaDice = plan.dice;
                 if (!plan.active) continue;
                 p.coins += plan.amount;
                 const coinResolution = this.coinResolution(card.name, [{ from: null, to: owner, amount: plan.amount }], cardIndex, owner);
@@ -1010,6 +1012,10 @@ class GameManager {
         return true;
     }
 
+    renovationReward() {
+        return 8;
+    }
+
     resolveRenovation(landmarkName) {
         /** @type {Player | undefined} */
         let current;
@@ -1030,7 +1036,7 @@ class GameManager {
             return false;
         }
         if (!current) return false;
-        const reward = 8 + (current.landmarks[LANDMARK_NAMES.SHOPPING_MALL] ? 1 : 0);
+        const reward = this.renovationReward();
         const transition = GamePendingTransition.renovationPlan(
             current.coins,
             current.landmarks,

@@ -3,6 +3,59 @@
 const UiModalRuntime = (() => {
     const TRACE_MODAL_IDS = Object.freeze(['rulesModal', 'cardSelectModal']);
 
+    function createConfirmRuntime({ controller, getDocument, canOpen, open, close,
+        closeMarket, showNotice, ensureScreenFocus }) {
+        function closeConfirm(accepted) {
+            const transition = controller.close(accepted);
+            close('confirmModal');
+            if (transition.cancelHandler) transition.cancelHandler();
+        }
+
+        function show(message, onOk, onCancel) {
+            const documentRef = getDocument();
+            const modal = documentRef.getElementById('confirmModal');
+            const messageEl = documentRef.getElementById('confirmMessage');
+            const okBtn = documentRef.getElementById('confirmOkBtn');
+            const cancelBtn = documentRef.getElementById('confirmCancelBtn');
+            if (!modal || !messageEl || !okBtn || !cancelBtn) {
+                showNotice('確認ダイアログを表示できません');
+                return false;
+            }
+            if (!canOpen('confirmModal')) return false;
+            if (documentRef.getElementById('cardboardMarketDialog')?.open) closeMarket();
+            messageEl.textContent = message;
+            if (!open('confirmModal')) return false;
+            controller.open(onCancel);
+
+            // A previous choice must not act on a later confirmation.
+            okBtn.onclick = function accept() {
+                if (okBtn.onclick !== accept || !controller.snapshot().awaiting) return;
+                closeConfirm(true);
+                try {
+                    onOk();
+                } finally {
+                    ensureScreenFocus();
+                }
+            };
+            cancelBtn.onclick = function cancel() {
+                if (cancelBtn.onclick !== cancel || !controller.snapshot().awaiting) return;
+                closeConfirm(false);
+            };
+            return true;
+        }
+
+        function reset() {
+            // A game reset discards the pending choice without accepting or cancelling it.
+            controller.close(true);
+            for (const id of ['confirmOkBtn', 'confirmCancelBtn']) {
+                const button = getDocument().getElementById(id);
+                if (button) button.onclick = null;
+            }
+        }
+
+        return Object.freeze({ show, close: closeConfirm, reset });
+    }
+
     function createRuntime(dependencies = {}) {
         const requiredObjects = [
             'closePlan', 'controller', 'domEffects', 'openPlan', 'policy',
@@ -178,6 +231,19 @@ const UiModalRuntime = (() => {
             try { dependencies.renderPending(); } catch (_) {}
         }
 
+        function pendingHasFocus() {
+            const currentDocument = dependencies.getDocument();
+            const active = currentDocument?.activeElement;
+            if (!active || !dependencies.domEffects.isModalVisible('pendingModal')) return false;
+            return !!currentDocument.getElementById('pendingModal')?.contains?.(active);
+        }
+
+        function restoreFocus() {
+            // Rendering a newly eligible pending action can move focus during close.
+            const lastFocus = dependencies.controller.getLastFocus();
+            if (typeof lastFocus?.focus === 'function' && !pendingHasFocus()) lastFocus.focus();
+        }
+
         function recordCloseTrace(id, beforeSnapshot) {
             dependencies.recordTrace('modal-close-ui-state', {
                 modalId: id,
@@ -197,11 +263,7 @@ const UiModalRuntime = (() => {
                     renderPendingSafely();
                 }
             }
-            const lastFocus = dependencies.controller.getLastFocus();
-            if (options.restoreFocus !== false && lastFocus &&
-                    typeof lastFocus.focus === 'function') {
-                lastFocus.focus();
-            }
+            if (options.restoreFocus !== false) restoreFocus();
             dependencies.controller.clearLastFocus();
             if (TRACE_MODAL_IDS.includes(id) && dependencies.canTrace()) {
                 recordCloseTrace(id, beforeSnapshot);
@@ -226,7 +288,7 @@ const UiModalRuntime = (() => {
                 restoreAppInert() { dependencies.domEffects.setAppInert(false); },
                 clearOrphanLocks() { dependencies.domEffects.clearOrphanLocks(); },
                 renderPending: renderPendingSafely,
-                restoreFocus() { dependencies.controller.getLastFocus().focus(); },
+                restoreFocus,
                 clearLastFocus() { dependencies.controller.clearLastFocus(); },
                 recordTrace(plan) { recordCloseTrace(plan.modalId, beforeSnapshot); },
             });
@@ -308,6 +370,7 @@ const UiModalRuntime = (() => {
             legacyClosePlan,
             legacyOpenPlan,
             open,
+            pendingHasFocus,
             recordViolation,
             runClose,
             runCloseLegacy,
@@ -319,7 +382,7 @@ const UiModalRuntime = (() => {
         });
     }
 
-    return Object.freeze({ TRACE_MODAL_IDS, createRuntime });
+    return Object.freeze({ TRACE_MODAL_IDS, createRuntime, createConfirmRuntime });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = UiModalRuntime;

@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 test.use({ serviceWorkers: 'block' });
 
-test('発動カードの合成ヒントは実演出条件だけで有効になり市場と静止時には残らない', async ({ page }) => {
+test('発動カードの合成ヒントは実演出条件だけで有効になり市場と静止時には残らない', { tag: ['@review-construction', '@review-profile'] }, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
@@ -55,6 +55,9 @@ test('発動カードの合成ヒントは実演出条件だけで有効にな�
             phase: GameRuntimeState.runtime.snapshot().game.phase };
     });
     expect(observations.phase).toBe('build');
+    const activated = page.locator('#cardboardSeats .cardboard-card-activated').first();
+    await expect(activated).toHaveCSS('transition-property', 'transform');
+    await expect(activated).not.toHaveCSS('box-shadow', 'none');
     for (const stage of ['idle', 'reviewed']) expect(observations[stage]).toEqual({ hint: 'auto', animation: 'none' });
     for (const stage of ['roll', 'additional', 'replay']) {
         expect(observations[stage]).toEqual({ hint: 'transform, opacity', animation: 'cardboard-card-activate' });

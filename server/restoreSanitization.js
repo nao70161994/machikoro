@@ -1,5 +1,7 @@
 'use strict';
 
+const GameActionContract = require('../js/actionContract');
+
 module.exports = function makeRestoreSanitization(options = {}) {
     const {
         isPlainObject,
@@ -26,7 +28,7 @@ module.exports = function makeRestoreSanitization(options = {}) {
         } else if (snapshotSeq > 0) {
             return { skip: true };
         }
-        if (!gameActionRegistry[entry.action]) return { invalid: true };
+        if (!GameActionContract.isKnownAction(entry.action, gameActionRegistry)) return { invalid: true };
         const normalized = {
             action: entry.action,
             data: canonicalizeActionData(entry.action, entry.data || {}),

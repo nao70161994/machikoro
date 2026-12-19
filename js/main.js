@@ -310,8 +310,13 @@ function validateImportedBackup(envelope) {
 }
 
 function exportAppBackup() {
+    const data = AppBackup.readSnapshot(mainClientStorageFacade);
+    if (!data) {
+        setAppBackupStatus('保存データを読み込めないため、書き出せませんでした。');
+        return false;
+    }
     const text = AppBackup.serializeEnvelope({
-        data: AppBackup.collect(key => safeMainStorageGet(key, null)),
+        data,
         createdAt: new Date().toISOString(),
         clientVersion: typeof window !== 'undefined' ? window.MACHIKORO_CLIENT_VERSION : '',
     });
@@ -347,16 +352,12 @@ async function importAppBackup(file) {
         return false;
     }
     showConfirm('現在のローカル保存・設定・統計をバックアップ内容で置き換えますか？', () => {
-        const before = Object.fromEntries(AppBackup.ALLOWED_KEYS.map(key =>
-            [key, safeMainStorageGet(key, null)]));
-        for (const key of AppBackup.ALLOWED_KEYS) safeMainStorageRemove(key);
-        const applied = AppBackup.apply(envelope, (key, value) => safeMainStorageSet(key, value));
-        if (!applied) {
-            for (const [key, value] of Object.entries(before)) {
-                if (typeof value === 'string') safeMainStorageSet(key, value);
-                else safeMainStorageRemove(key);
-            }
-            setAppBackupStatus('容量不足などにより復元できませんでした。');
+        const result = AppBackup.replace(envelope, mainClientStorageFacade);
+        if (!result.applied) {
+            setAppBackupStatus(result.restored
+                ? '復元できませんでした。元のデータは変更されていません。空き容量と保存設定を確認してください。'
+                : '復元に失敗し、元のデータをすべて戻せたか確認できません。保存データを確認してください。');
+            if (input) input.value = '';
             return;
         }
         setAppBackupStatus('復元しました。画面を再読み込みします。');
@@ -493,6 +494,8 @@ function updateGameActivityStatus(now = Date.now()) {
         hasGame: !!currentGame,
         hasWinner: !!(currentGame && currentGame.checkWinner && currentGame.checkWinner()),
         phase: currentGame && currentGame.phase || '',
+        builtThisTurn: currentGame?.builtThisTurn === true,
+        pendingIT: currentGame?.pendingIT === true,
         phases: GAME_PHASES,
         pendingPhase: GAME_PHASES.PENDING,
         currentPlayerIndex: currentGame ? currentGame.currentPlayerIndex : -1,
@@ -686,7 +689,18 @@ function cancelPendingLocalGameStart() {
     return localGameStartRuntime.cancelPendingStart();
 }
 
+function localSaveStartWarning() {
+    if (typeof getLocalSaveRepository !== 'function' || !getLocalSaveRepository().exists()) return '';
+    return '新しい対戦が自動保存されます。中断した対戦は履歴からも消えることがあります。';
+}
+
 function startQuickCpuGame() {
+    const warning = localSaveStartWarning();
+    if (warning) return showConfirm('新しいCPU戦を始めますか？\n' + warning, startQuickCpuGameNow);
+    return startQuickCpuGameNow();
+}
+
+function startQuickCpuGameNow() {
     const quickSettings = LocalPlayerSettings.normalizeSettings([
         { type: 'human', difficulty: 'normal', name: defaultLocalPlayerName(0) },
         { type: 'cpu', difficulty: 'normal', name: 'CPU（普通）' },
@@ -721,7 +735,7 @@ function reviewGameSetup() {
     });
     const message = [
         'この設定でゲームを開始しますか？',
-        '',
+        localSaveStartWarning(),
         `人数: ${setup.selectedCount}人`,
         ...players,
         `CPU速度: ${formatCpuSpeedLabel(speed || 1500)}`,
@@ -776,8 +790,8 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
 
 function restartGame() {
     const online = mainOnlineRuntimeSnapshot().isOnlineGame;
-    if (online && mainGameRuntimeSnapshot().game?.checkWinner()) {
-        return showConfirm('対戦結果を閉じてタイトルへ戻りますか？', () => localGameRestartRuntime.execute(true));
+    if (mainGameRuntimeSnapshot().game?.checkWinner?.()) {
+        return showConfirm('対戦結果を閉じてタイトルへ戻りますか？', () => localGameRestartRuntime.execute(online));
     }
     return localGameRestartRuntime.restart(online);
 }
@@ -790,7 +804,7 @@ function rematchLocalGame() {
         if (typeof resetGameLifecycleForRestart === 'function') {
             resetGameLifecycleForRestart('local-rematch-lifecycle-reset');
         }
-        startGameNow(setup.selectedCount, setup.playerSettings);
+        localGameStartRuntime.startNow(setup.selectedCount, setup.playerSettings, setup.cpuSpeed);
     });
 }
 
@@ -900,6 +914,7 @@ const localGameEngineRuntime = LocalGameEngineRuntime.createRuntime({
     isAuthorityEnabled: isLocalGameEngineAuthorityEnabled,
     isShadowEnabled: isLocalGameEngineShadowEnabled,
     pendingActionsFor: GameManager.serializedPendingActionsFor,
+    onCpuActionApplied: action => playCommittedTurnSound(action),
     render: () => render(),
     runtimeAdapter: GameEngineRuntimeAdapter,
     scheduleCpu: () => scheduleCPU(),
@@ -937,6 +952,21 @@ const MAIN_ACTIONS = (typeof GAME_ACTIONS !== 'undefined') ? GAME_ACTIONS : Obje
     NEXT_TURN: 'nextTurn',
     UNDO_BUILD: 'undoBuild',
 });
+
+// Local human commands play at input. CPU and server-confirmed actions
+// share this cue across themes, independently of redraws or restored logs.
+function playCommittedTurnSound(action) {
+    const online = mainOnlineRuntimeSnapshot();
+    const currentGame = mainGameRuntimeSnapshot().game;
+    if (!currentGame || online.isReplaying || currentGame.checkWinner()) return;
+    if (action === MAIN_ACTIONS.BUILD_CARD) playSound('build');
+    else if (action === MAIN_ACTIONS.BUILD_LANDMARK) playSound('landmark');
+    else if ((!online.isOnlineGame || online.myPlayerIndex !== currentGame.currentPlayerIndex) &&
+        currentGame.phase !== GAME_PHASES.SELECT_DICE &&
+        [MAIN_ACTIONS.ROLL_DICE, MAIN_ACTIONS.SELECT_DICE, MAIN_ACTIONS.REROLL_DICE].includes(action)) {
+        playSound('dice');
+    }
+}
 
 function canRunAction(action) {
     return mainHumanActionRuntime.canRunAction(action);
@@ -1084,6 +1114,8 @@ const mainHumanActionRuntime = MainHumanActionRuntime.createRuntime({
     document,
     decrementStock: (stock, card) => decrementMarketShopStock(mainGameRuntimeSnapshot().game, stock, card),
     getActionFlightState: () => mainOnlineActionFlightState(),
+    getRollDelay: () => typeof DesignTheme !== 'undefined'
+        ? DesignTheme.animationSpeed.rollDelay(document.documentElement?.dataset?.animationSpeed) : 600,
     getGameState: mainGameRuntimeSnapshot,
     getOnlineState: mainOnlineRuntimeSnapshot,
     getStockCount: (stock, card) => getShopStockCount(stock, card),
@@ -1099,6 +1131,7 @@ const mainHumanActionRuntime = MainHumanActionRuntime.createRuntime({
     scheduleCpu: () => scheduleCPU(),
     sendAction: (action, data) => sendAction(action, data),
     shopStock: SHOP_STOCK,
+    holdAutoSkip: () => mainAutoSkipRuntime.holdForTurn(),
     showConfirm: (message, callback) => showConfirm(message, callback),
     traceBuild(stage, details) {
         if (typeof recordFlowTrace === 'function') {
@@ -1279,7 +1312,6 @@ function openCardboardMarket() {
 const mainUiEventRuntime = MainUiEventRuntime.createRuntime({
     delegation: UiEventDelegation,
     document,
-    ensureCurrentScreenFocus: () => UiScreenFocus.ensureCurrentScreenFocus(document),
     formatCpuSpeedLabel,
     getWindow: () => typeof window !== 'undefined' ? window : null,
     rangeControl: UiRangeControl,
@@ -1335,10 +1367,10 @@ function drawCitySkyline() {
 }
 
 // ===== コイン獲得アニメーション =====
-function showCoinAnimation(playerIndex, diff) {
+function showCoinAnimation(playerIndex, diff, audible = true) {
     const useSunsetIcons = ['sunset', 'plaza'].includes(document.documentElement?.dataset?.design);
     const view = UiPlayerDisplay.buildCoinAnimationView(diff, useSunsetIcons);
-    if (view.playSound) playSound('coin', { large: view.className.includes('coin-gain-large') });
+    if (audible && view.playSound) playSound('coin', { large: view.className.includes('coin-gain-large') });
     const boxes = document.querySelectorAll('.player-box');
     if (!boxes[playerIndex]) return;
     const box = boxes[playerIndex];

@@ -50,3 +50,21 @@ runTest('setup preset HTMLは名前をescapeし適用・削除identityを保持�
     assert.ok(html.includes('data-preset-id="preset-1"'));
     assert.ok(!html.includes('<家族戦>'));
 });
+
+runTest('プリセットの書き出しと読み込みは手動で指定したRLモデルだけを引き継ぐ', () => {
+    const manual = { type: 'cpu', difficulty: 'rl', name: 'A', rlModelId: 'seed145', rlModelSelection: 'manual' };
+    const records = GameSetupPresets.upsert([], {
+        name: '4人戦', selectedCount: 4, playerSettings: [
+            { ...manual, rlModelSha256: 'cached' },
+            { ...manual, rlModelSelection: 'auto' },
+            { ...manual, type: 'human' },
+            { ...manual, difficulty: 'strong' },
+        ],
+    });
+    const [result] = GameSetupPresets.parse(JSON.stringify(records));
+    assert.deepStrictEqual(result.playerSettings[0], manual);
+    for (const setting of result.playerSettings.slice(1)) {
+        assert.strictEqual(setting.rlModelId, undefined);
+        assert.strictEqual(setting.rlModelSelection, undefined);
+    }
+});

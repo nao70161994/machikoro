@@ -230,6 +230,14 @@ runTest('勝利中のPWA通知は折り畳み結果末尾へ移り再描画と�
     assert.strictEqual(dock.hidden, false);
     assert.match(dock.children[0].textContent, /ホーム画面/);
     assert.strictEqual(document.getElementById('pwaInstallBanner'), install);
+    controller.setBannerVisible('pwaUpdateBanner', true);
+    assert.strictEqual(install.style.display, 'none');
+    assert.strictEqual(update.style.display, 'block');
+    assert.strictEqual(dock.open, true);
+    assert.match(dock.children[0].textContent, /更新/);
+    assert.ok(!body.classList.contains('pwa-banner-open'));
+    controller.setBannerVisible('pwaUpdateBanner', false);
+    controller.setBannerVisible('pwaInstallBanner', true);
     screen.style.display = 'none';
     mutation();
     assert.strictEqual(document.getElementById('pwaResultNotices'), undefined);

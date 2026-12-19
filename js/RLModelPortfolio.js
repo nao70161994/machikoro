@@ -52,6 +52,19 @@ const RLModelPortfolio = (() => {
             (Array.isArray(model.aliases) && model.aliases.includes(modelId))) || null;
     }
 
+    // Setup is editable. A count change can invalidate both a manual choice
+    // and a previously assigned automatic model. Saved games keep strict IDs.
+    function normalizeSetupModels(settings, playerCount) {
+        return settings.map(setting => {
+            if (setting.type !== 'cpu' || setting.difficulty !== 'rl') return setting;
+            const model = modelById(setting.rlModelId, playerCount);
+            if (!model || model.productionActive === false) {
+                return { ...setting, rlModelId: null, rlModelSelection: 'auto' };
+            }
+            return { ...setting, rlModelId: model.id };
+        });
+    }
+
     function assignModelIds(settings, playerCount) {
         const source = Array.from(settings || []).slice(0, Math.max(0, Number(playerCount) || 0));
         const eligible = eligibleModels(playerCount);
@@ -330,7 +343,13 @@ const RLModelPortfolio = (() => {
         const timeoutMs = Number.isFinite(options.timeoutMs) ? Math.max(0, options.timeoutMs) : 15000;
         const controller = typeof AbortController === "function" ? new AbortController() : null;
         /** @type {RequestInit} */
-        const fetchOptions = { cache: "force-cache" };
+        const fetchOptions = { cache: "no-cache" };
+        // Verify before the service worker can replace a known-good offline copy.
+        // The browser-side decoder still checks the expected size and SHA-256.
+        if (shouldVerifyArtifactIntegrity(model) && typeof globalThis.btoa === "function") {
+            const bytes = model.sha256.match(/../g).map(pair => parseInt(pair, 16));
+            fetchOptions.integrity = "sha256-" + globalThis.btoa(String.fromCharCode(...bytes));
+        }
         if (controller) fetchOptions.signal = controller.signal;
         const fetchPromise = fetch(model.path, fetchOptions)
             .then(response => {
@@ -489,6 +508,7 @@ const RLModelPortfolio = (() => {
         modelDiagnostics,
         eligibleLoadState,
         modelLoadState,
+        normalizeSetupModels,
         preloadEligibleModels,
         preloadModelsSequentially,
         preloadSelectedModels,

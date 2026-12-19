@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const {
     buildAcceptedActionEntry,
@@ -225,9 +226,7 @@ runTest('action socket handlerはparity一致時だけpure transition snapshot�
         reason: '',
     });
     assert.deepStrictEqual(subject.room.lastUndoState, { pure: true });
-    assert.ok(subject.calls.indexOf('shadow-compare') < subject.calls.indexOf('authority-select'));
-    assert.ok(subject.calls.indexOf('authority-select') < subject.calls.indexOf('authority-adopt'));
-    assert.ok(subject.calls.indexOf('authority-adopt') < subject.calls.indexOf('remember'));
+    assertOrder(subject.calls, 'shadow-compare', 'authority-select', 'authority-adopt', 'remember');
 });
 
 runTest('action socket handlerはpure snapshot採用失敗時にmutable結果で継続する', () => {

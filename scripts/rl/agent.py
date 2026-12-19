@@ -1,10 +1,13 @@
 # agent.py - GAE Actor-Critic エージェント
 
 import numpy as np
-from .network import PolicyValueNet, softmax
-from .encode import encode_state, encode_state_v2, action_mask, STATE_DIM, STATE_DIM_4P
+from .network import PolicyValueNet
+from .encode import encode_for_agent, STATE_DIM
 from .game_env import NUM_ACTIONS, ACT_BC_BASE, ACT_BC_SIZE, ACT_PASS
-from .cards import NUM_CARDS
+from .action_selection import (
+    business_distribution, business_gradients, gate_probabilities, select_training_action,
+)
+from .target_selection import masked_probabilities
 
 
 class RLAgent:
@@ -28,6 +31,7 @@ class RLAgent:
     def _reset_buf(self):
         self.states      = []
         self.actions     = []
+        self.exchanges   = []
         self.masks       = []
         self.target_kinds = []
         self.target_slots = []
@@ -41,80 +45,21 @@ class RLAgent:
         self.rare_pending_loss_weight = 1.0
 
     def _encode_env(self, env) -> np.ndarray:
-        player_count = len(getattr(env, "players", []))
-        if self.state_dim == STATE_DIM_4P:
-            return encode_state_v2(env)
-        if self.state_dim == STATE_DIM:
-            if player_count > 2:
-                raise ValueError(
-                    f"2-player RLAgent state_dim={STATE_DIM} cannot encode {player_count} players"
-                )
-            return encode_state(env)
-        raise ValueError(f"unsupported RLAgent state_dim: {self.state_dim}")
+        return encode_for_agent(env, self)
 
     def select_action(self, env, epsilon: float = 0.0) -> int:
         state = self._encode_env(env)
-        mask  = action_mask(env)
-        valid = np.where(mask > 0)[0]
-        bc_available = bool(mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].any())
-        if bc_available:
-            gate_enabled = int(getattr(self.net, "bc_skip_gate_version", 0)) > 0
-            if gate_enabled:
-                policy, give, take, value, policy_logits, _, _ = self.net.forward_bc_gate_details(state)
-            else:
-                give, take, value = self.net.forward_bc(state)
-                policy = np.zeros(NUM_ACTIONS, dtype=np.float32)
-            if epsilon > 0 and np.random.rand() < epsilon:
-                action = int(np.random.choice(valid))
-            else:
-                joint = mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].reshape(NUM_CARDS, NUM_CARDS)
-                give_mask = (joint.sum(axis=1) > 0).astype(np.float32)
-                take_mask = (joint.sum(axis=0) > 0).astype(np.float32)
-                give = give * give_mask
-                give /= give.sum() + 1e-9
-                take = take * take_mask
-                take /= take.sum() + 1e-9
-                give_idx = int(np.random.choice(NUM_CARDS, p=give))
-                take_idx = int(np.random.choice(NUM_CARDS, p=take))
-                exchange = ACT_BC_BASE + give_idx * NUM_CARDS + take_idx
-                if mask[exchange] <= 0:
-                    exchange = int(valid[valid != ACT_PASS][0])
-                action = exchange
-                if gate_enabled and mask[ACT_PASS] > 0:
-                    gate = softmax(np.asarray([
-                        policy_logits[ACT_PASS],
-                        policy_logits[exchange],
-                    ], dtype=np.float32))
-                    action = ACT_PASS if int(np.random.choice(2, p=gate)) == 0 else exchange
-            log_prob = 0.0
-        else:
-            policy, value = self.net.forward(state)
-            if epsilon > 0 and np.random.rand() < epsilon:
-                action = int(np.random.choice(valid))
-            else:
-                masked = policy * mask
-                s = masked.sum()
-                if s < 1e-9:
-                    action = int(np.random.choice(valid))
-                    masked = np.zeros(NUM_ACTIONS, dtype=np.float32)
-                    masked[action] = 1.0
-                else:
-                    masked = masked / s
-                    action = int(np.random.choice(NUM_ACTIONS, p=masked))
-            masked_p = policy * mask
-            masked_p = masked_p / (masked_p.sum() + 1e-9)
-            log_prob = float(np.log(masked_p[action] + 1e-9))
-
+        decision = select_training_action(env, self.net, state, epsilon)
         self.states.append(state)
-        self.actions.append(action)
-        self.masks.append(mask)
-        self.target_kinds.append(None)
-        self.target_slots.append(None)
-        self.target_masks.append(np.zeros(int(getattr(self.net, "target_slots", 0) or 0), dtype=np.float32))
-        self.log_probs.append(log_prob)
-        self.values.append(float(value))
-
-        return action
+        self.actions.append(decision.action)
+        self.exchanges.append(decision.exchange)
+        self.masks.append(decision.mask)
+        self.target_kinds.append(decision.target_kind)
+        self.target_slots.append(decision.target_slot)
+        self.target_masks.append(decision.target_mask)
+        self.log_probs.append(decision.log_prob)
+        self.values.append(float(decision.value))
+        return decision.action
 
     def store_transition(self, reward: float, next_env, done: bool):
         """
@@ -208,7 +153,6 @@ class RLAgent:
             n_valid  = int(mask.sum())
             is_bc = (ACT_BC_BASE <= action < ACT_BC_BASE + ACT_BC_SIZE)
             bc_available = bool(mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].any())
-            bc_gate_enabled = int(getattr(self.net, "bc_skip_gate_version", 0)) > 0
 
             if bc_available and n_valid > 1:
                 if is_bc:
@@ -216,64 +160,23 @@ class RLAgent:
                 elif action == ACT_PASS:
                     bc_skip_updates += 1
                 # ── ビジネスセンター: factored head で学習 ──
-                if bc_gate_enabled:
-                    policy, bc_give_p, bc_take_p, value, policy_logits, _, _ = self.net.forward_bc_gate_details(state)
-                else:
-                    bc_give_p, bc_take_p, value = self.net.forward_bc(state)
-                    policy = np.zeros(NUM_ACTIONS, dtype=np.float32)
-
-                # joint mask から per-axis mask を導出
-                bc_joint  = mask[ACT_BC_BASE:ACT_BC_BASE + ACT_BC_SIZE].reshape(NUM_CARDS, NUM_CARDS)
-                give_mask = (bc_joint.sum(axis=1) > 0).astype(np.float32)
-                take_mask = (bc_joint.sum(axis=0) > 0).astype(np.float32)
-
-                bc_give_m = bc_give_p * give_mask
-                bc_give_m /= (bc_give_m.sum() + 1e-9)
-                bc_take_m = bc_take_p * take_mask
-                bc_take_m /= (bc_take_m.sum() + 1e-9)
-
-                if is_bc:
-                    give_idx = (action - ACT_BC_BASE) // NUM_CARDS
-                    take_idx = (action - ACT_BC_BASE) % NUM_CARDS
-                    exchange_action = action
-                else:
-                    exchange_action = -1
-                    give_idx = 0
-                    take_idx = 0
-                    best_score = -1.0
-                    for candidate_give in range(NUM_CARDS):
-                        for candidate_take in range(NUM_CARDS):
-                            candidate = ACT_BC_BASE + candidate_give * NUM_CARDS + candidate_take
-                            score = bc_give_m[candidate_give] * bc_take_m[candidate_take]
-                            if mask[candidate] > 0 and score > best_score:
-                                best_score = score
-                                exchange_action = candidate
-                                give_idx = candidate_give
-                                take_idx = candidate_take
-
-                d_give = np.zeros_like(bc_give_m)
-                d_take = np.zeros_like(bc_take_m)
-                if is_bc:
-                    d_give = bc_give_m.copy()
-                    d_give[give_idx] -= 1.0
-                    d_give *= adv
-                    d_give *= give_mask
-                    d_give += self.entropy_coef * entropy_logit_grad(bc_give_m, give_mask)
-                    d_take = bc_take_m.copy()
-                    d_take[take_idx] -= 1.0
-                    d_take *= adv
-                    d_take *= take_mask
-                    d_take += self.entropy_coef * entropy_logit_grad(bc_take_m, take_mask)
+                joint, value, policy_logits = business_distribution(self.net, state, mask)
+                bc_gate_enabled = policy_logits is not None
+                # PASS must train against the proposal actually sampled before the gate.
+                proposal = self.exchanges[t] if t < len(self.exchanges) else None
+                exchange_action = action if is_bc else proposal
+                if exchange_action is None:  # Exploration or older episode data.
+                    exchange_action = ACT_BC_BASE + int(joint.argmax())
+                d_give, d_take = business_gradients(
+                    joint, action, adv, self.entropy_coef * entropy_logit_grad(joint, joint),
+                )
                 d_give *= rare_pending_loss_weight
                 d_take *= rare_pending_loss_weight
 
                 d_policy = np.zeros(NUM_ACTIONS, dtype=np.float32)
                 gate_probability = 1.0
-                if bc_gate_enabled and exchange_action >= 0:
-                    gate_pair = softmax(np.asarray([
-                        policy_logits[ACT_PASS],
-                        policy_logits[exchange_action],
-                    ], dtype=np.float32))
+                if bc_gate_enabled:
+                    gate_pair = gate_probabilities(policy_logits, exchange_action)
                     gate_policy = np.zeros(NUM_ACTIONS, dtype=np.float32)
                     gate_policy[ACT_PASS] = gate_pair[0]
                     gate_policy[exchange_action] = gate_pair[1]
@@ -300,9 +203,8 @@ class RLAgent:
                 if has_target:
                     target_update_steps += 1
                     bc_target_updates += 1
-                    target_probs, _, _ = self.net.forward_target_details(state, "bc")
-                    masked_target = target_probs * target_mask
-                    masked_target /= (masked_target.sum() + 1e-9)
+                    _, _, target_logits = self.net.forward_target_details(state, "bc")
+                    masked_target = masked_probabilities(target_logits, target_mask).astype(np.float32)
                     d_target = masked_target.copy()
                     d_target[int(target_slot)] -= 1.0
                     d_target *= adv
@@ -321,20 +223,16 @@ class RLAgent:
                         self.net.backward_bc(d_give, d_take, d_value)
 
                 if is_bc:
-                    total_pl += float(
-                        (-np.log(bc_give_m[give_idx] + 1e-9) * adv
-                        - np.log(bc_take_m[take_idx] + 1e-9) * adv) * rare_pending_loss_weight
-                    )
+                    probability = joint.flat[action - ACT_BC_BASE]
+                    total_pl += float(-np.log(probability + 1e-9) * adv * rare_pending_loss_weight)
                 if bc_gate_enabled:
                     total_pl += float(-np.log(gate_probability + 1e-9) * adv * rare_pending_loss_weight)
                 total_vl += float((value - g_t) ** 2)
 
             else:
                 # ── 通常行動 ──
-                policy, value = self.net.forward(state)
-                masked = policy * mask
-                s = masked.sum()
-                masked = masked / (s + 1e-9)
+                _, value, logits = self.net.forward_details(state)
+                masked = masked_probabilities(logits, mask).astype(np.float32)
 
                 # 強制行動（有効手が1つだけ）は方策勾配から除外
                 if n_valid > 1:
@@ -348,7 +246,7 @@ class RLAgent:
                     total_pl += float(-np.log(masked[action] + 1e-9) * adv)
                 else:
                     # 強制行動: 方策更新なし（価値関数の学習のみ）
-                    d_policy = np.zeros_like(policy)
+                    d_policy = np.zeros_like(masked)
 
                 # 価値損失 (MSE through tanh) は常に更新
                 d_value = (value - g_t) * (1.0 - value ** 2)
@@ -366,9 +264,8 @@ class RLAgent:
                         tv_target_updates += 1
                     elif target_kind == "mover":
                         mover_target_updates += 1
-                    target_probs, _, _ = self.net.forward_target_details(state, target_kind)
-                    masked_target = target_probs * target_mask
-                    masked_target /= (masked_target.sum() + 1e-9)
+                    _, _, target_logits = self.net.forward_target_details(state, target_kind)
+                    masked_target = masked_probabilities(target_logits, target_mask).astype(np.float32)
                     d_target = masked_target.copy()
                     d_target[int(target_slot)] -= 1.0
                     d_target *= adv

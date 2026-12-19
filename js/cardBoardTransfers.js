@@ -1,12 +1,19 @@
 'use strict';
+/* global UiPlayerDisplay */
 
 // Presentation only. The caller supplies newly resolved shared turn results,
 // including income confirmed after a reroll or harbor choice;
 // do not replay it after restore, Undo, theme changes, or a later build action.
 const CardBoardTransfers = (() => {
-    function participantName(events, index) {
-        return index === 'pool' ? '分配プール' : index === null ? '銀行'
-            : String(events.participantNames?.[index] || `席${index + 1}`);
+    function participantName(events, index, separator = ' · ') {
+        if (index === 'pool') return '分配プール';
+        if (index === null) return '銀行';
+        const names = Array.isArray(events.participantNames) ? events.participantNames : [];
+        if (!names[index]) return `席${index + 1}`;
+        const name = String(names[index]);
+        const duplicate = names.some((other, seat) => other === name && seat !== index);
+        const display = typeof UiPlayerDisplay !== 'undefined' ? UiPlayerDisplay : require('./uiPlayerDisplay');
+        return display.needsSeatPrefix(name, duplicate) ? `席${index + 1}${separator}${name}` : name;
     }
     function project(events) {
         const groups = new Map();
@@ -99,11 +106,29 @@ const CardBoardTransfers = (() => {
 
     // All-or-none: never leave only the winners visible when one label cannot fit.
     function placeNetBadges(owners, bounds, obstacles, searchBudget = 2000) {
-        const overlap = (a, b) => a.left < b.right + 2 && a.right > b.left - 2 && a.top < b.bottom + 2 && a.bottom > b.top - 2;
+        const overlapsRow = (top, bottom, b) => top < b.bottom + 2 && bottom > b.top - 2;
+        const overlap = (a, b) => a.left < b.right + 2 && a.right > b.left - 2 && overlapsRow(a.top, a.bottom, b);
         const distance = (rect, anchor) => Math.hypot((rect.left + rect.right) / 2 - (anchor.left + anchor.right) / 2,
             (rect.top + rect.bottom) / 2 - (anchor.top + anchor.bottom) / 2);
+        const h = 26;
+        // The raster and obstacles are identical for seats with the same
+        // badge width. Keep the cache local to this geometry measurement.
+        const grids = new Map();
+        function freeGrid(w) {
+            if (grids.has(w)) return grids.get(w);
+            const grid = [];
+            for (let top = bounds.top; top + h <= bounds.bottom; top += 12) {
+                const row = obstacles.filter(b => overlapsRow(top, top + h, b));
+                for (let left = bounds.left; left + w <= bounds.right; left += 12) {
+                    const rect = { left, top, right: left + w, bottom: top + h };
+                    if (!row.some(obstacle => overlap(rect, obstacle))) grid.push(rect);
+                }
+            }
+            grids.set(w, grid);
+            return grid;
+        }
         const candidates = owners.map(owner => {
-            const a = owner.anchor, w = owner.width, h = 26;
+            const a = owner.anchor, w = owner.width;
             const positions = [];
             for (const gap of [4, 12, 24]) {
                 positions.push([a.left, a.top - h - gap], [a.right - w, a.bottom + gap],
@@ -130,14 +155,13 @@ const CardBoardTransfers = (() => {
                 for (const left of xs) for (const top of [a.top, a.bottom - h]) addEdge(left, top);
                 for (const top of ys) for (const left of [a.left, a.right - w]) addEdge(left, top);
             }
-            // Search measured geometry, without further DOM reads.
-            for (let top = bounds.top; top + h <= bounds.bottom; top += 12) {
-                for (let left = bounds.left; left + w <= bounds.right; left += 12) positions.push([left, top]);
-            }
-            return positions.map(([left, top]) => ({ ...owner, left, top, right: left + w, bottom: top + h, height: h }))
+            // Keep projected positions first for equal-distance ties.
+            return positions.map(([left, top]) => ({ left, top, right: left + w, bottom: top + h }))
                 .filter(rect => rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top && rect.bottom <= bounds.bottom &&
-                    !obstacles.some(obstacle => overlap(rect, obstacle)) &&
-                    owners.every(other => other === owner || distance(rect, owner.anchor) <= distance(rect, other.anchor)))
+                    !obstacles.some(obstacle => overlap(rect, obstacle)))
+                .concat(freeGrid(w))
+                .filter(rect => owners.every(other => other === owner || distance(rect, owner.anchor) <= distance(rect, other.anchor)))
+                .map(rect => ({ ...owner, ...rect, height: h }))
                 .sort((left, right) => distance(left, owner.anchor) - distance(right, owner.anchor));
         });
         const order = owners.map((_, index) => index).sort((a, b) => candidates[a].length - candidates[b].length);
@@ -281,9 +305,7 @@ const CardBoardTransfers = (() => {
                 const text = `${events.incomplete ? '確認分 ' : ''}${amount}`;
                 const width = textWidth(text);
                 if (rosterFallback) {
-                    const name = participantName(events, entry.owner);
-                    const duplicate = events.participantNames?.some((other, index) => other === name && index !== entry.owner);
-                    const namedText = `${duplicate ? `席${entry.owner + 1} ` : ''}${name} ${text}`;
+                    const namedText = `${participantName(events, entry.owner, ' ')} ${text}`;
                     const insideRect = outer => hudBox.left >= outer.left && hudBox.right <= outer.right &&
                         hudBox.top >= outer.top && hudBox.bottom <= outer.bottom;
                     const hudVisible = valid(hudBox) && rosterClip && insideRect(rect) && insideRect(rosterClip);

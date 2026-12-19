@@ -16,7 +16,7 @@ const OnlineRejoinPreparationRuntime = (() => {
         }
         const requiredEffects = [
             'applyHostPayload', 'applyReconnectStatus', 'calculateRank', 'clearHostlessState',
-            'clearPending', 'clearQuarantine', 'clearRetry', 'getDefaultLandmarks',
+            'clearPending', 'clearQuarantine', 'clearRetry', 'clearRetryTimer', 'getDefaultCards', 'getDefaultLandmarks',
             'getOriginalPlayerIndex', 'incrementRestoreGeneration', 'invalidateCpuSchedule',
             'isActionLogPlanAuthorityEnabled', 'isPendingPlanAuthorityEnabled',
             'isPersistencePlanAuthorityEnabled', 'isQueueCarryRequired',
@@ -41,9 +41,24 @@ const OnlineRejoinPreparationRuntime = (() => {
             throw new TypeError('online rejoin preparation restore schema version is required');
         }
 
-        function beginRestore() {
+        // Only compare notices carried from a previous restore. A live signature
+        // mismatch must still reach storage so the incomplete bundle is isolated.
+        function supersededNotice(event, input) {
+            if (event.type !== 'hostChanged' && event.type !== 'playerRejoined') return false;
+            const notice = event.payload;
+            const epoch = input.hostEpoch ?? input.gameStartPayload?.hostEpoch;
+            if (event.type === 'hostChanged' && Number.isSafeInteger(epoch) &&
+                    Number.isSafeInteger(notice?.hostEpoch) && notice.hostEpoch < epoch) return true;
+            const sequence = input.stateSnapshot?.actionSeq;
+            return notice?.restoreAudit?.signed === true && Number.isSafeInteger(sequence) &&
+                Number.isSafeInteger(notice.snapshotSeq) && notice.snapshotSeq < sequence;
+        }
+
+        function beginRestore(input = {}) {
             const shouldCarry = dependencies.isQueueCarryRequired();
-            const carriedEvents = shouldCarry ? dependencies.readRestoreQueue().slice() : [];
+            const carriedEvents = shouldCarry
+                ? dependencies.readRestoreQueue().filter(event => !supersededNotice(event, input))
+                : [];
             const restoreGeneration = dependencies.incrementRestoreGeneration();
             dependencies.startRestore();
             dependencies.observeReconnect(dependencies.reconnectEvents.RESTORE_STARTED);
@@ -58,7 +73,7 @@ const OnlineRejoinPreparationRuntime = (() => {
                 })),
             });
             const pureTransition = dependencies.restoreQueueState.planCarry(
-                dependencies.readRestoreQueue(),
+                carriedEvents,
                 shouldCarry,
                 restoreGeneration
             );
@@ -68,7 +83,9 @@ const OnlineRejoinPreparationRuntime = (() => {
             );
             dependencies.recordQueueDiagnostic(selection);
             dependencies.replaceRestoreQueue(selection.transition.queue);
-            dependencies.clearRetry();
+            // Keep the attempt count until the rejoin is actually accepted.
+            // A failed local offer can itself trigger another rejoin.
+            dependencies.clearRetryTimer();
             dependencies.clearHostlessState();
             return restoreGeneration;
         }
@@ -92,9 +109,7 @@ const OnlineRejoinPreparationRuntime = (() => {
                     input.replayActionLog
                 )
                 : null;
-            const canOffer = ownsLocalHostBundle &&
-                (input.hostPlayerIndex === originalPlayerIndex ||
-                    localRank.hostEpoch > serverRank.hostEpoch);
+            const canOffer = ownsLocalHostBundle && input.hostPlayerIndex === originalPlayerIndex;
             const shouldOffer = canOffer && dependencies.restoreRank.isNewer(localRank, serverRank);
             const reasons = dependencies.restoreRank.localHostRestoreOfferReasons;
             const legacyPlan = Object.freeze({
@@ -198,7 +213,7 @@ const OnlineRejoinPreparationRuntime = (() => {
         }
 
         function prepare(input = {}) {
-            const restoreGeneration = beginRestore();
+            const restoreGeneration = beginRestore(input);
             const gameStartPayload = input.gameStartPayload;
             const replayActionLog = dependencies.normalizeActionLog(input.actionLog);
             const fullActionLog = dependencies.normalizeActionLog(input.fullActionLog);
@@ -216,7 +231,9 @@ const OnlineRejoinPreparationRuntime = (() => {
             if (offerSelection.plan.offer) {
                 dependencies.setReconnectFlag(true);
                 dependencies.setStatusText(LOCAL_OFFER_STATUS);
-                dependencies.sendLocalBundle(offerSelection.plan.bundle);
+                if (!dependencies.sendLocalBundle(offerSelection.plan.bundle)) {
+                    return Object.freeze({ ready: false, reason: 'local-bundle-send-failed', restoreGeneration });
+                }
                 return Object.freeze({ ready: false, reason: 'local-bundle-offered' });
             }
             gameStartPayload.schemaVersion = dependencies.restoreSchemaVersion;
@@ -239,7 +256,7 @@ const OnlineRejoinPreparationRuntime = (() => {
             const persistenceSelection = selectPersistencePlan({
                 acceptedPending: pendingResult.selection.plan.accepted,
                 cpuSpeed: gameStartPayload.cpuSpeed,
-                enabledCards: gameStartPayload.enabledCards,
+                enabledCards: gameStartPayload.enabledCards ?? dependencies.getDefaultCards(),
                 enabledLandmarks: gameStartPayload.enabledLandmarks,
                 hostPlayerIndex: input.hostPlayerIndex,
                 playerIndex: input.playerIndex,
@@ -267,25 +284,20 @@ const OnlineRejoinPreparationRuntime = (() => {
         function persistRestoreBundle(prepared) {
             try {
                 const storedActionLog = dependencies.readActionLog(prepared.gameStartPayload);
-                const legacyPlan = dependencies.payload.planRejoinActionLogPersistence(
-                    prepared.stateSnapshot,
-                    prepared.restoreAudit,
-                    storedActionLog,
-                    prepared.actionLog,
-                    prepared.fullActionLog
-                );
                 const selection = dependencies.payload.selectRejoinActionLogPersistencePlan(
                     prepared.stateSnapshot,
                     prepared.restoreAudit,
                     storedActionLog,
                     prepared.actionLog,
-                    legacyPlan,
+                    undefined,
                     { authorityEnabled: dependencies.isActionLogPlanAuthorityEnabled() },
                     prepared.fullActionLog
                 );
                 dependencies.recordDiagnostic('rejoinActionLogPlanSelection', selection);
                 if (selection.plan.persistBundle === false) {
-                    dependencies.markRestoreBundleIncomplete(prepared, storedActionLog);
+                    dependencies.markRestoreBundleIncomplete(
+                        prepared.restoredThroughSeq, storedActionLog[storedActionLog.length - 1]?.seq
+                    );
                     return false;
                 }
                 dependencies.writeRestoreJson(
@@ -315,7 +327,7 @@ const OnlineRejoinPreparationRuntime = (() => {
                 dependencies.clearRestoreBundleIncomplete();
                 return true;
             } catch (_) {
-                // Existing rejoin persistence is best effort.
+                dependencies.markRestoreBundleIncomplete(prepared.restoredThroughSeq, 0);
                 return false;
             }
         }

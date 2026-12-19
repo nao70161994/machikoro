@@ -8,13 +8,6 @@ function storageGameRuntimeSnapshot() {
 function storageOnlineRuntimeSnapshot() {
     return OnlineRuntimeState.runtime.snapshot();
 }
-function storageHasActiveOnlineContext(snapshot = storageOnlineRuntimeSnapshot()) {
-    let lobbyRequestPending = false;
-    try {
-        lobbyRequestPending = typeof _isOnlineFlowActive === 'function' && _isOnlineFlowActive();
-    } catch (_) {}
-    return OnlineRuntimeState.hasActiveContext(snapshot, { lobbyRequestPending });
-}
 const LOCAL_SAVE_SCHEMA_WRITE_ENABLED = typeof window !== 'undefined' &&
     window.MACHIKORO_LOCAL_SAVE_SCHEMA_WRITE_ENABLED === true;
 let localSaveRepository = null;
@@ -143,7 +136,7 @@ function clearOnlineSessionStorage() {
     clearOnlineRestoreBundleStorage();
 }
 
-function saveGameState() {
+function saveGameState({ verifyReadable = false } = {}) {
     const selection = GameSelectionState.runtime.snapshot();
     const gameState = storageGameRuntimeSnapshot();
     const onlineState = storageOnlineRuntimeSnapshot();
@@ -169,7 +162,16 @@ function saveGameState() {
             enabledCardsList: [...selection.enabledCards],
             enabledLandmarksList: [...selection.enabledLandmarks],
         }),
-        save: state => getLocalSaveRepository().save(state),
+        save: state => {
+            const repository = getLocalSaveRepository();
+            const written = repository.save(state);
+            if (!verifyReadable || !written.legacyWritten) return written;
+            // A previous shadow may still take precedence if it could not
+            // be replaced or removed. Verify the actual resume path.
+            const restored = repository.read(isValidSavedGameState);
+            const readable = restored.ok && JSON.stringify(restored.state) === JSON.stringify(state);
+            return { legacyWritten: readable };
+        },
     });
     if (!result.saved && !localSaveFailureNotified) {
         localSaveFailureNotified = true;
@@ -218,20 +220,25 @@ function onChangeLocalSaveGeneration(generationIndex) {
     return !!(decoded && decoded.ok);
 }
 
-function readOnlineSession() {
+function readOnlineSessionRecord() {
+    const raw = safeStorageGet(STORAGE_ONLINE_SESSION_KEY, false);
+    if (raw === false) return { status: 'unavailable', session: null };
+    if (raw === null) return { status: 'missing', session: null };
     try {
-        const storageFacade = getStorageOnlineStorageFacade();
-        const session = storageFacade && typeof storageFacade.readStorageJson === 'function'
-            ? storageFacade.readStorageJson(STORAGE_ONLINE_SESSION_KEY, null)
-            : JSON.parse(safeStorageGet(STORAGE_ONLINE_SESSION_KEY) || 'null');
-        return normalizeOnlineSessionPayload(session);
-    } catch(e) {
-        return null;
+        const session = normalizeOnlineSessionPayload(JSON.parse(raw));
+        if (session) return { status: 'valid', session };
+    } catch (_) {
+        // Only an observed, malformed value is eligible for cleanup.
     }
+    return { status: 'invalid', session: null, raw };
+}
+
+function readOnlineSession() {
+    return readOnlineSessionRecord().session;
 }
 
 function deleteSavedGame() {
-    showConfirm("セーブデータを削除しますか？", () => {
+    showConfirm("この端末の対戦の保存データをすべて削除しますか？\n最新の保存と過去の履歴がすべて消えます。元に戻せません。", () => {
         getLocalSaveRepository().remove();
         updateResumeButton();
     });
@@ -264,9 +271,12 @@ function cancelPendingOnlineReconnectTransport() {
 }
 
 function reconnectOnline() {
-    const session = readOnlineSession();
+    const record = readOnlineSessionRecord();
+    const session = record.session;
     if (!session) {
-        if (safeStorageGet(STORAGE_ONLINE_SESSION_KEY)) {
+        if (record.status === 'unavailable') {
+            showNotice('再接続データを読み取れませんでした。保存設定を確認して再試行してください。');
+        } else if (record.status === 'invalid' && safeStorageGet(STORAGE_ONLINE_SESSION_KEY) === record.raw) {
             safeStorageRemove(STORAGE_ONLINE_SESSION_KEY);
             ONLINE_RESTORE_BUNDLE_KEYS.forEach(safeStorageRemove);
             updateResumeButton();
@@ -287,21 +297,23 @@ function reconnectOnline() {
             else cancelPendingLocalResume();
             const status = document.getElementById('onlineStatus');
             if (status) status.textContent = 'オンライン機能を読み込んでいます…';
-            Promise.resolve(ready).then(loaded => {
-                if (generation !== reconnectTransportGeneration ||
-                    !storageOnlineRuntimeSnapshot().isReconnectingOnline ||
-                    JSON.stringify(readOnlineSession()) !== identity) return;
+            function finishTransport(loaded) {
+                if (generation !== reconnectTransportGeneration || !reconnectTransportPending) return;
                 reconnectTransportPending = false;
+                if (!storageOnlineRuntimeSnapshot().isReconnectingOnline) return;
                 setStorageOnlineReconnectLegacyFlag(false);
-                if (loaded) reconnectOnline();
-                else initSocket();
-            }).catch(() => {
-                if (generation !== reconnectTransportGeneration ||
-                    !storageOnlineRuntimeSnapshot().isReconnectingOnline) return;
-                reconnectTransportPending = false;
-                setStorageOnlineReconnectLegacyFlag(false);
-                initSocket();
-            });
+                if (JSON.stringify(readOnlineSession()) !== identity) {
+                    if (status) status.textContent = '保存された接続情報が変わったため、再接続を中止しました。';
+                    updateResumeButton();
+                } else if (loaded) {
+                    reconnectOnline();
+                    return;
+                } else {
+                    initSocket();
+                }
+                if (typeof refreshPwaUpdateState === 'function') refreshPwaUpdateState();
+            }
+            Promise.resolve(ready).then(finishTransport, () => finishTransport(false));
             return;
         }
     }
@@ -365,9 +377,24 @@ function cancelPendingLocalResume() {
     return localResumePreloadRuntime.cancel();
 }
 
+function restoreCpuSpeedControl(speed) {
+    const speedEl = document.getElementById('cpuSpeed');
+    if (speedEl) {
+        speedEl.value = String(speed);
+        const formatter = typeof formatCpuSpeedLabel === 'function'
+            ? formatCpuSpeedLabel
+            : value => (parseInt(value, 10) / 1000) + '秒';
+        UiRangeControl.applyValueView(
+            speedEl,
+            document.getElementById('speedLabel'),
+            UiRangeControl.buildValueView(String(speed), formatter)
+        );
+    }
+}
+
 function resumeGame(options = {}) {
     const onlineState = storageOnlineRuntimeSnapshot();
-    if (storageHasActiveOnlineContext(onlineState)) return false;
+    if (OnlineRuntimeState.hasActiveFlow(onlineState)) return false;
     const resumePending = localResumePreloadRuntime.snapshot().pending;
     if (!LocalResumePolicy.shouldInspectRepository({
         resumePending,
@@ -517,8 +544,19 @@ function resumeGame(options = {}) {
                 }
             },
             applySettings(plan) {
-                GameSetupState.runtime.setCpuSpeed(plan.cpuSpeed);
-                if (plan.enabledCards) replaceEnabledCardSelection(plan.enabledCards);
+                GameSetupState.runtime.replace({
+                    selectedCount: plan.playerCount,
+                    cpuSpeed: plan.cpuSpeed,
+                    playerSettings: plan.state.players.map((player, index) => {
+                        const cpu = plan.cpuCreationPlan[index];
+                        return cpu
+                            ? { type: 'cpu', name: player.name, difficulty: cpu.difficulty,
+                                rlModelId: cpu.options.rlModelId }
+                            : { type: 'human', name: player.name, difficulty: 'normal' };
+                    }),
+                });
+                // Legacy saves without a selection were validated against the full supply.
+                replaceEnabledCardSelection(plan.enabledCards ?? CARDS.map(card => card.name));
                 replaceEnabledLandmarkSelection(plan.enabledLandmarks);
                 replaceMarketRuleSelection(plan.marketRule);
             },
@@ -567,6 +605,7 @@ function resumeGame(options = {}) {
             resetPresentationState() {
                 GameRuntimeState.runtime.setPreviousCoins(null);
                 winSoundPlayed = false;
+                if (typeof resetStatsRecorded === 'function') resetStatsRecorded();
             },
             cancelAutoSkip,
             clearUndo() {
@@ -580,6 +619,7 @@ function resumeGame(options = {}) {
             scheduleCpu: scheduleCPU,
         });
         if (runtimeResult.ok !== true) throw new Error('Saved game hydration failed');
+        restoreCpuSpeedControl(runtimePlan.cpuSpeed);
         UiScreenFocus.focusGameOrPending(document, {
             pendingEligible: typeof isCurrentHumanUiTurn === 'function' &&
                 isCurrentHumanUiTurn(),
@@ -754,27 +794,8 @@ function saveSettings() {
             soundWinEnabled: document.getElementById('soundWinEnabled')?.checked,
             musicEnabled: document.getElementById('musicEnabled')?.checked,
         });
-        storage.setItem('selectedCount', values.selectedCount);
-        storage.setItem('playerSettings', values.playerSettings);
-        storage.setItem('tutorialEnabled', values.tutorialEnabled);
-        storage.setItem('tutorialLevel', values.tutorialLevel);
-        storage.setItem('accessibilityFontScale', values.accessibilityFontScale);
-        storage.setItem('accessibilityReducedMotion', values.accessibilityReducedMotion);
-        storage.setItem('accessibilityHighContrast', values.accessibilityHighContrast);
-        storage.setItem('accessibilityHaptics', values.accessibilityHaptics);
-        storage.setItem('hapticTurnEnabled', values.hapticTurnEnabled);
-        storage.setItem('hapticDiceEnabled', values.hapticDiceEnabled);
-        storage.setItem('hapticBuildEnabled', values.hapticBuildEnabled);
-        storage.setItem('hapticWinEnabled', values.hapticWinEnabled);
-        storage.setItem('soundVolume', values.soundVolume);
-        storage.setItem('soundDiceEnabled', values.soundDiceEnabled);
-        storage.setItem('soundCoinEnabled', values.soundCoinEnabled);
-        storage.setItem('soundBuildEnabled', values.soundBuildEnabled);
-        storage.setItem('soundWinEnabled', values.soundWinEnabled);
-        storage.setItem('musicEnabled', values.musicEnabled);
-        if (Object.prototype.hasOwnProperty.call(values, 'cpuSpeed')) {
-            storage.setItem('cpuSpeed', values.cpuSpeed);
-        }
+        // Missing controls (for example CPU speed) leave existing preferences intact.
+        for (const [key, value] of Object.entries(values)) storage.setItem(key, String(value));
     });
 }
 
@@ -853,47 +874,15 @@ function loadSettings() {
         const normalizeName = typeof normalizeLocalPlayerName === 'function'
             ? normalizeLocalPlayerName
             : ((name, index) => String(name || '').trim() || `プレイヤー${index + 1}`);
-        const values = StorageSettings.normalizeStoredSettings({
-            selectedCount: storage.getItem('selectedCount'),
-            playerSettings: storage.getItem('playerSettings'),
-            cpuSpeed: storage.getItem('cpuSpeed'),
-            tutorialEnabled: storage.getItem('tutorialEnabled'),
-            tutorialLevel: storage.getItem('tutorialLevel'),
-            accessibilityFontScale: storage.getItem('accessibilityFontScale'),
-            accessibilityReducedMotion: storage.getItem('accessibilityReducedMotion'),
-            accessibilityHighContrast: storage.getItem('accessibilityHighContrast'),
-            accessibilityHaptics: storage.getItem('accessibilityHaptics'),
-            hapticTurnEnabled: storage.getItem('hapticTurnEnabled'),
-            hapticDiceEnabled: storage.getItem('hapticDiceEnabled'),
-            hapticBuildEnabled: storage.getItem('hapticBuildEnabled'),
-            hapticWinEnabled: storage.getItem('hapticWinEnabled'),
-            soundVolume: storage.getItem('soundVolume'),
-            soundDiceEnabled: storage.getItem('soundDiceEnabled'),
-            soundCoinEnabled: storage.getItem('soundCoinEnabled'),
-            soundBuildEnabled: storage.getItem('soundBuildEnabled'),
-            soundWinEnabled: storage.getItem('soundWinEnabled'),
-            musicEnabled: storage.getItem('musicEnabled'),
-        }, normalizeName);
+        const preferences = Object.fromEntries(StorageSettings.preferenceKeys.map(key => [key, storage.getItem(key)]));
+        const values = StorageSettings.normalizeStoredSettings(preferences, normalizeName);
         GameSetupState.runtime.setSelectedCount(values.selectedCount);
         UiPlayerCount.applyView(
             document.getElementById('playerCount'),
             UiPlayerCount.buildView(values.selectedCount)
         );
         if (values.playerSettings) GameSetupState.runtime.setPlayerSettings(values.playerSettings);
-        if (values.cpuSpeed) {
-            const speedEl = document.getElementById('cpuSpeed');
-            if (speedEl) {
-                speedEl.value = values.cpuSpeed;
-                const formatter = typeof formatCpuSpeedLabel === 'function'
-                    ? formatCpuSpeedLabel
-                    : value => (parseInt(value, 10) / 1000) + '秒';
-                UiRangeControl.applyValueView(
-                    speedEl,
-                    document.getElementById('speedLabel'),
-                    UiRangeControl.buildValueView(values.cpuSpeed, formatter)
-                );
-            }
-        }
+        if (values.cpuSpeed) restoreCpuSpeedControl(values.cpuSpeed);
         UiTutorialSettings.runtime.replace(values);
         applyAccessibilitySettings(values);
     });
