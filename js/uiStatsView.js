@@ -36,12 +36,22 @@ function emptyStatsBucket() {
         totalFinalFacilities: 0, totalFinalLandmarks: 0, cardStats: {}, landmarkStats: {} };
 }
 
+function statsFilterSelection(stats, filter) {
+    if (!filter) return null;
+    // Older callers supplied only the label. New buttons always supply kind.
+    if (typeof filter !== 'string') return filter;
+    const kind = filter.startsWith('人数:') ? 'count'
+        : Object.hasOwn(stats.players, filter) ? 'player' : 'cpu';
+    return { kind, value: filter };
+}
+
 function statsBucket(stats, viewMode, playerFilter) {
-    if (playerFilter) {
-        if (playerFilter.startsWith('人数:')) {
-            return stats.playerCounts && stats.playerCounts[playerFilter.slice(3)] || emptyStatsBucket();
-        }
-        return stats.players[playerFilter] || stats.cpuTypes[playerFilter] || emptyStatsBucket();
+    const selected = statsFilterSelection(stats, playerFilter);
+    if (selected) {
+        const { kind, value } = selected;
+        if (kind === 'count') return stats.playerCounts?.[value.slice(3)] || emptyStatsBucket();
+        const group = kind === 'player' ? stats.players : stats.cpuTypes;
+        return Object.hasOwn(group, value) ? group[value] : emptyStatsBucket();
     }
     const filters = statsFilters(viewMode);
     if (filters.marketRule !== 'all') {
@@ -60,6 +70,12 @@ function buildFilterTabsHtml(stats, viewMode, playerFilter, escapeHtml) {
     const cpuLabels = Object.keys(stats.cpuTypes).sort((a, b) => a.localeCompare(b, 'ja'));
     const playerCounts = Object.keys(stats.playerCounts || {}).sort((a, b) => Number(a) - Number(b));
     const filters = statsFilters(viewMode);
+    const selected = statsFilterSelection(stats, playerFilter);
+    function filterButton(kind, value, title, group) {
+        const pressed = selected?.kind === kind && selected.value === value;
+        const classes = ['stats-player-btn', kind === 'cpu' ? 'cpu' : '', pressed ? 'active' : ''].filter(Boolean);
+        return `<button class="${classes.join(' ')}" data-action="setStatsPlayerFilter" data-filter-kind="${kind}" aria-label="${group}・${escape(title)}" data-player-name="${escape(value)}" aria-pressed="${pressed}">${escape(title)}</button>`;
+    }
     const modePressed = mode => !playerFilter && filters.mode === mode;
     const marketPressed = rule => !playerFilter && filters.marketRule === rule;
     return `
@@ -74,16 +90,13 @@ function buildFilterTabsHtml(stats, viewMode, playerFilter, escapeHtml) {
             <button class="stats-filter-btn ${marketPressed('ten-type') ? 'active' : ''}" data-action="setStatsMarketRule" data-market-rule="ten-type" aria-label="公式10種類市場" aria-pressed="${marketPressed('ten-type')}">公式10種</button>
         </div>
         ${playerNames.length ? `<div class="stats-filter-group-label">プレイヤー別</div><div class="stats-player-filters">
-            ${playerNames.map(name => `<button class="stats-player-btn ${playerFilter === name ? 'active' : ''}" data-action="setStatsPlayerFilter" data-player-name="${escape(name)}" aria-pressed="${playerFilter === name}">${escape(name)}</button>`).join('')}
+            ${playerNames.map(name => filterButton('player', name, name, 'プレイヤー別')).join('')}
         </div>` : ''}
         ${cpuLabels.length ? `<div class="stats-filter-group-label">CPU別</div><div class="stats-player-filters">
-            ${cpuLabels.map(name => `<button class="stats-player-btn cpu ${playerFilter === name ? 'active' : ''}" data-action="setStatsPlayerFilter" data-player-name="${escape(name)}" aria-pressed="${playerFilter === name}">${escape(name)}</button>`).join('')}
+            ${cpuLabels.map(name => filterButton('cpu', name, name, 'CPU別')).join('')}
         </div>` : ''}
         ${playerCounts.length ? `<div class="stats-filter-group-label">人数別</div><div class="stats-player-filters">
-            ${playerCounts.map(count => {
-                const value = `人数:${count}`;
-                return `<button class="stats-player-btn ${playerFilter === value ? 'active' : ''}" data-action="setStatsPlayerFilter" data-player-name="${value}" aria-pressed="${playerFilter === value}">${count}人戦</button>`;
-            }).join('')}
+            ${playerCounts.map(count => filterButton('count', `人数:${count}`, `${count}人戦`, '人数別')).join('')}
         </div>` : ''}
         ${playerFilter ? `<div class="stats-player-filters"><button class="stats-player-btn clear" data-action="setStatsPlayerFilter" data-player-name="">解除</button></div>` : ''}
     `;
@@ -153,7 +166,9 @@ function buildStatsHtml(stats, viewMode, playerFilter, escapeHtml) {
     }
     const bucket = statsBucket(stats, viewMode, playerFilter);
     const filters = statsFilters(viewMode);
-    const label = playerFilter || combinedStatsLabel(filters);
+    const selected = statsFilterSelection(stats, playerFilter);
+    const group = { player: 'プレイヤー別', cpu: 'CPU別', count: '人数別' };
+    const label = selected ? `${group[selected.kind]}・${selected.value}` : combinedStatsLabel(filters);
     const filterTabsHtml = buildFilterTabsHtml(stats, viewMode, playerFilter, escape);
     if (bucket.totalGames === 0) {
         return `

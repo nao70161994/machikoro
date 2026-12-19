@@ -134,3 +134,25 @@ test('初回の手渡し対戦を回転・建設前再開・再戦して2局終�
     }
     await expect(page.locator('#crashScreen')).toBeHidden();
 });
+
+test('同名の人間とCPUの統計を切り替えても選択席とフォーカスが一致する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await stubAds(page);
+    await page.goto('/');
+    await page.evaluate(() => {
+        const stats = createDefaultStats();
+        stats.players['CPU（普通）'] = { ...stats.all, totalGames: 1, wins: 1 };
+        stats.cpuTypes['CPU（普通）'] = { ...stats.all, totalGames: 1, wins: 0 };
+        localStorage.setItem('gameStats', JSON.stringify(stats));
+    });
+    await page.locator('#tabStats').click();
+    const panel = page.locator('#tabContentStats');
+    for (const [group, rate] of [['プレイヤー別', '100%'], ['CPU別', '0%']]) {
+        const button = panel.getByRole('button', { name: group + '・CPU（普通）', exact: true });
+        await button.click();
+        await expect(button).toBeFocused();
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(panel.locator('[aria-pressed="true"]')).toHaveCount(1);
+        await expect(panel.locator('.stats-big').nth(1)).toHaveText(rate);
+    }
+    await page.screenshot({ path: testInfo.outputPath('stats-filter.png'), scale: 'css' });
+});
