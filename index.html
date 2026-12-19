@@ -49,7 +49,6 @@
                     <img src="icons/sunset-city.svg" width="480" height="190" alt="" decoding="async">
                     <p>ひと振りから、あなたの街が育つ。</p>
                 </div>
-                <div class="title-logo-deco"><span>ボードゲーム</span></div>
                 <div class="title-buttons-row">
                     <button class="rules-btn" data-ui-action="showRules">ルール</button>
                 </div>
@@ -67,13 +66,19 @@
             </section>
 
             <div class="tab-bar" role="tablist" aria-label="ゲームモード">
-                <button class="tab-btn active" data-ui-action="switchTab" data-tab="local" id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">この端末</button>
+                <button class="tab-btn active" data-ui-action="switchTab" data-tab="local" id="tabLocal" role="tab" aria-selected="true" aria-controls="tabContentLocal" tabindex="0">ホーム</button>
                 <button class="tab-btn" data-ui-action="switchTab" data-tab="online" id="tabOnline" role="tab" aria-selected="false" aria-controls="tabContentOnline" tabindex="-1">オンライン</button>
                 <button class="tab-btn" data-ui-action="switchTab" data-tab="stats" id="tabStats" role="tab" aria-selected="false" aria-controls="tabContentStats" tabindex="-1">統計</button>
                 <button class="tab-btn" data-ui-action="switchTab" data-tab="tournament" id="tabTournament" role="tab" aria-selected="false" aria-controls="tabContentTournament" tabindex="-1">設定</button>
             </div>
 
             <div id="tabContentLocal" class="tab-content" role="tabpanel" aria-labelledby="tabLocal">
+                <div id="localSaveRemovalRetry" class="local-resume-notice" hidden>
+                    <div class="local-resume-copy">
+                        <p id="localSaveRemovalHelp">再開できない保存データが残っている可能性があります。もう一度削除できます。</p>
+                    </div>
+                    <button type="button" class="delete-save-btn" data-ui-action="deleteSavedGame" aria-label="保存データの全削除を再試行" aria-describedby="localSaveRemovalHelp">全削除</button>
+                </div>
                 <section id="resumeSection" class="local-resume-notice" aria-labelledby="localResumeHeading" style="display:none">
                     <div class="local-resume-copy">
                         <h2 id="localResumeHeading">中断したゲーム</h2>
@@ -88,12 +93,22 @@
                         <button id="btnDeleteSave" data-ui-action="deleteSavedGame" class="delete-save-btn" aria-label="保存データを全削除（最新とすべての履歴）">全削除</button>
                     </div>
                 </section>
-                <button type="button" class="setup-quick-play" data-ui-action="startQuickCpuGame">
-                    <img src="icons/dice-city-mark.svg" width="36" height="36" alt="" aria-hidden="true">
-                    <span class="setup-quick-play-copy"><strong>CPUとすぐ遊ぶ</strong><small>2人・普通のCPUで開始</small></span>
-                    <span class="setup-quick-play-arrow" aria-hidden="true">→</span>
-                </button>
-                <button type="button" class="setup-secondary-action shared-local-action" data-ui-action="switchTab" data-tab="local" data-open-local-setup="true">同じ端末で遊ぶ</button>
+                <div id="homePlayModes" role="group" aria-labelledby="homePlayHeading">
+                    <h2 id="homePlayHeading">だれと遊ぶ？</h2>
+                    <p class="home-save-note">ひとり・同じ端末で新しく始めると保存が上書きされます。</p>
+                    <button type="button" class="setup-quick-play" data-ui-action="startQuickCpuGame">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#cpu"></use></svg>
+                        <span class="setup-quick-play-copy"><strong>ひとり</strong><small>CPUとすぐ遊ぶ</small><small>2人・普通のCPU</small></span>
+                    </button>
+                    <button type="button" class="setup-secondary-action shared-local-action" data-ui-action="switchTab" data-tab="local" data-open-local-setup="true" aria-controls="customGameSetup">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#phone"></use></svg>
+                        <span><strong>同じ端末</strong><small>交代で遊ぶ</small></span>
+                    </button>
+                    <button type="button" class="setup-secondary-action" id="homeOnlineEntry" data-ui-action="switchTab" data-tab="online" data-open-online-entry="true" aria-controls="tabContentOnline">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#radio"></use></svg>
+                        <span><strong>オンライン</strong><small>招待・参加</small><small class="home-offline">オフライン</small></span>
+                    </button>
+                </div>
                 <details id="customGameSetup" class="local-game-setup">
                     <summary>
                         <span class="local-game-setup-copy"><strong>対戦設定</strong><small>人数・カード・市場ルールを選ぶ</small></span>
@@ -120,7 +135,7 @@
                             <button id="btnStart" class="setup-primary-cta" data-ui-action="reviewGameSetup">ゲーム開始</button>
                             <div id="localRlModelStatus" class="model-load-status" role="status" aria-live="polite"></div>
                         </div>
-                        <details class="setting-section play-flow-settings">
+                        <details id="localCpuSpeedSettings" class="setting-section play-flow-settings" hidden>
                             <summary>CPU速度</summary>
                             <div class="setting-section">
                                 <label class="setting-label" for="cpuSpeed">CPUの速さ（1操作ごとの待ち時間）<br><small>駅でサイコロの数を選ぶ待ち時間は最大0.6秒です。</small></label>
@@ -133,7 +148,7 @@
                         </details>
                         <details class="setting-section setup-presets">
                             <summary>ゲーム設定プリセット</summary>
-                            <p class="setting-help">人数・プレイヤー種別・CPU速度・使用カードをまとめて保存します。</p>
+                            <p class="setting-help">人数・プレイヤー種別・対戦の設定をまとめて保存します。</p>
                             <div class="setup-preset-create">
                                 <label for="setupPresetName">プリセット名</label>
                                 <input id="setupPresetName" class="text-input" type="text" maxlength="24" placeholder="例：家族4人戦">
@@ -146,30 +161,21 @@
             </div>
 
             <div id="tabContentOnline" class="tab-content" role="tabpanel" aria-labelledby="tabOnline" style="display:none">
-                <div class="setting-section">
-                    <label class="setting-label" for="playerNameInput">あなたの名前</label>
-                    <input id="playerNameInput" type="text" placeholder="名前を入力" maxlength="10" class="text-input" aria-describedby="playerNameInputError">
-                    <p class="entry-input-error" id="playerNameInputError" role="alert"></p>
-                </div>
-
                 <div class="online-tabs" role="tablist" aria-label="オンライン操作">
                     <button class="online-tab-btn active" data-ui-action="switchOnlineTab" data-online-tab="create" id="onlineTabCreate" role="tab" aria-selected="true" aria-controls="onlineCreate" tabindex="0">招待する</button>
                     <button class="online-tab-btn" data-ui-action="switchOnlineTab" data-online-tab="join" id="onlineTabJoin" role="tab" aria-selected="false" aria-controls="onlineJoin" tabindex="-1">招待で参加</button>
                 </div>
 
-                <button type="button" class="setup-secondary-action friend-local-action" data-ui-action="switchTab" data-tab="local" data-open-local-setup="true">同じ端末で遊ぶ</button>
-
-                <details class="setting-section online-readiness">
-                    <summary>接続前チェック <span id="onlineReadinessSummary" class="online-readiness-summary">未確認</span></summary>
-                    <p class="setting-help">通信・アプリ版・更新待ちの状態を、ルームへ入る前に確認します。</p>
-                    <button type="button" data-ui-action="checkOnlineReadiness">接続状態を確認</button>
-                    <div id="onlineReadinessStatus" role="status" aria-live="polite">未確認</div>
-                </details>
+                <div class="setting-section">
+                    <label class="setting-label" for="playerNameInput">あなたの名前</label>
+                    <input id="playerNameInput" type="text" placeholder="10文字まで" maxlength="10" autocomplete="nickname" class="text-input" aria-describedby="playerNameInputError">
+                    <p class="entry-input-error" id="playerNameInputError" role="alert"></p>
+                </div>
 
                 <div id="onlineCreate" role="tabpanel" aria-labelledby="onlineTabCreate">
                     <details id="onlineAdvancedSettings" class="online-advanced-settings">
                         <summary>
-                            <span class="online-advanced-copy"><strong>対戦設定</strong><small>対戦条件を変更</small></span>
+                            <span class="online-advanced-copy"><strong>対戦設定</strong></span>
                             <span class="online-advanced-current"><span id="onlineSetupCountSummary">2人</span><span class="online-advanced-separator" aria-hidden="true"> · </span><span id="onlineGameSelectionSummary">全カード・全ランドマーク・通常市場</span></span>
                         </summary>
                         <div class="online-advanced-content">
@@ -191,7 +197,7 @@
                             <details class="setting-section play-flow-settings online-cpu-speed-settings">
                                 <summary>CPUの速さを調整</summary>
                                 <div class="setting-section">
-                                    <label class="setting-label" for="onlineCpuSpeed">CPUの速さ（1操作ごとの待ち時間）</label>
+                                    <label class="setting-label" for="onlineCpuSpeed">CPUの速さ（1操作ごとの待ち時間）<br><small>空席をCPUで補充した場合も、この速さで進みます。</small></label>
                                     <div class="speed-setting">
                                         <input type="range" id="onlineCpuSpeed" min="100" max="3000" step="100" value="1500"
                                             data-ui-input="onlineCpuSpeed" aria-describedby="onlineSpeedLabel" aria-valuetext="1.5秒">
@@ -209,8 +215,8 @@
 
                 <div id="onlineJoin" role="tabpanel" aria-labelledby="onlineTabJoin" style="display:none">
                     <div class="setting-section">
-                        <label class="setting-label" for="roomIdInput">ルームID</label>
-                        <input id="roomIdInput" type="text" placeholder="6文字のルームID" maxlength="6"
+                        <label class="setting-label" for="roomIdInput">ルームID（英数字6文字）</label>
+                        <input id="roomIdInput" type="text" placeholder="例：ABC123" maxlength="6"
                             class="text-input" style="text-transform:uppercase" autocapitalize="characters"
                             spellcheck="false" autocomplete="off" enterkeyhint="join" aria-describedby="roomIdInputError">
                         <p class="entry-input-error" id="roomIdInputError" role="alert"></p>
@@ -223,6 +229,15 @@
                 </div>
                 <div id="onlineStatus" class="online-status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></div>
                 <div id="onlineWaitingPanel"></div>
+
+                <details class="setting-section online-readiness">
+                    <summary>接続前チェック <span id="onlineReadinessSummary" class="online-readiness-summary">未確認</span></summary>
+                    <p class="setting-help">通信・アプリ版・更新待ちの状態を、ルームへ入る前に確認します。</p>
+                    <button type="button" data-ui-action="checkOnlineReadiness">接続状態を確認</button>
+                    <div id="onlineReadinessStatus" role="status" aria-live="polite">未確認</div>
+                </details>
+
+                <button type="button" class="setup-secondary-action friend-local-action" data-ui-action="switchTab" data-tab="local" data-open-local-setup="true">同じ端末で遊ぶ</button>
             </div>
 
             <div id="tabContentStats" class="tab-content" role="tabpanel" aria-labelledby="tabStats" style="display:none">
@@ -626,7 +641,7 @@
             </div>
             <div class="modal-body">
                 <p style="color:#a7a9be;font-size:13px;margin-bottom:8px">使用するカードとランドマークを選んでください（麦畑・パン屋は必須、ランドマークは最低1つ必要です）</p>
-                <p id="cardSelectRoomHelp" class="setting-help" hidden>カード・ランドマークの変更後は全員が再度「準備完了」を押してください。市場ルールは部屋作成後には変更できません。</p>
+                <p id="cardSelectRoomHelp" class="setting-help" hidden>設定を変更したら、全員がもう一度「準備完了にする」を押してください。ルーム作成後は市場ルールを変更できません。</p>
                 <div class="card-set-section market-rule-section">
                     <label class="card-set-header" for="marketRuleSelect">
                         <span><span class="modal-heading-emoji" aria-hidden="true">🏪</span><svg class="modal-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#market"></use></svg> 市場ルール</span>
@@ -689,9 +704,9 @@
             <div class="confirm-modal-body">
                 <p id="confirmMessage"></p>
                 <div class="confirm-buttons">
-                    <button id="confirmCancelBtn" class="confirm-btn-cancel">キャンセル</button>
+                    <button id="confirmCancelBtn" type="button" class="confirm-btn-cancel">キャンセル</button>
                     <button id="confirmSuspendBtn" type="button" hidden>保存して中断</button>
-                    <button id="confirmOkBtn" class="confirm-btn-ok">はい</button>
+                    <button id="confirmOkBtn" type="button" class="confirm-btn-ok">はい</button>
                 </div>
             </div>
         </div>

@@ -79,21 +79,23 @@ function selectOnlineRoomIdText() {
 }
 
 async function copyOnlineRoomId(roomId, invite = false) {
+    const session = onlineSessionSnapshot();
+    const copy = onlineDomEffects.beginWaitingCopy(roomId);
+    if (!copy || session.myRoomId !== roomId || session.isOnlineGame) return;
+    const current = () => {
+        const latest = onlineSessionSnapshot();
+        return copy.isCurrent() && !latest.isOnlineGame && latest.myRoomId === roomId &&
+            latest.socket === session.socket && latest.reconnectToken === session.reconnectToken;
+    };
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
     if (invite) {
         const link = RoomQrCode.buildJoinUrl(roomId, window.location);
         if (!link) return;
         try {
             await clipboard.writeText(link);
-            onlineClientEffects.showNotice('招待リンクをコピーしました。');
+            if (current()) onlineClientEffects.showNotice('招待リンクをコピーしました。');
         } catch (_) {
-            const field = /** @type {HTMLInputElement | null} */ (document.querySelector('#onlineWaitingPanel .room-invite-fallback'));
-            if (field) {
-                field.value = link;
-                field.hidden = false;
-                field.focus();
-                field.select();
-            }
+            if (current()) copy.showLink(link);
         }
         return;
     }
@@ -101,8 +103,8 @@ async function copyOnlineRoomId(roomId, invite = false) {
         writeText: clipboard && typeof clipboard.writeText === 'function'
             ? value => clipboard.writeText(value)
             : null,
-        selectText: selectOnlineRoomIdText,
-        notify: message => onlineClientEffects.showNotice(message),
+        selectText: () => current() && selectOnlineRoomIdText(),
+        notify: message => { if (current()) onlineClientEffects.showNotice(message); },
     });
 }
 
@@ -123,7 +125,7 @@ function leaveOnlineLobby() {
     return getOnlineLobbyRequestRuntime().leave();
 }
 
-function completeOnlineLobbyLeave(roomId, message = `ルーム ${roomId} から退出しました。再参加する場合は参加ボタンを押してください。`) {
+function completeOnlineLobbyLeave(roomId, message = `ルーム ${roomId} から退出しました。再参加する場合は「参加する」を押してください。`) {
     onlineDomEffects.setInputValue(OnlineDomEffects.ids.roomId, roomId);
     _removeOnlineSessionStorageItem(roomId);
     resetOnlineState();
@@ -144,7 +146,7 @@ function removeOnlineLobbyPlayer(playerIndex) {
             roomId: session.myRoomId,
             playerIndex,
         }, session.socket);
-    });
+    }, undefined, { okLabel: '待機室から外す', intent: 'delete' });
 }
 
 function changeOnlineLobbySlots(delta) {
@@ -166,7 +168,7 @@ function startOnlineLobbyNow() {
         if (!onlineLobbySelectionRuntime.canStart() || latest.socket !== session.socket ||
             latest.myRoomId !== session.myRoomId) return false;
         return onlineSocketEffects.manageWaitingRoom({ roomId: session.myRoomId, action: 'start' }, session.socket);
-    });
+    }, undefined, { okLabel: 'CPUを加えて開始', intent: 'start' });
 }
 
 function beginOnlineCardSelection() {
@@ -2436,7 +2438,10 @@ function _registerOnlineHostlessEvents(socketEvents, keys) {
         getSocket: () => onlineSessionSnapshot().socket,
         confirmRestore: (payload, targetSocket) =>
             onlineSocketEffects.confirmHostlessRestore(payload, targetSocket),
-        showConfirmation: typeof showConfirm === 'function' ? showConfirm : null,
+        showConfirmation: typeof showConfirm === 'function'
+            ? (message, onOk, onCancel) => showConfirm(message, onOk, onCancel,
+                { okLabel: '暫定復元する', intent: 'start' })
+            : null,
         clearState: disposition => _hostlessRestoreState.clear(disposition),
         clearRetry: () => _clearRejoinRetry(),
         setReconnectFlag: value => setOnlineReconnectLegacyFlag(value),
@@ -2648,7 +2653,8 @@ function getOnlineLobbyRequestRuntime() {
     onlineLobbyRequestRuntime = OnlineLobbyRequestRuntime.createRuntime({
         getSession: onlineSessionSnapshot,
         hasActiveContext: OnlineRuntimeState.hasActiveContext,
-        confirmLeave: onOk => showConfirm('待機室から退出しますか？\n再参加にはルームIDが必要です', onOk),
+        confirmLeave: onOk => showConfirm('待機室から退出しますか？\n再参加には招待リンクかルームIDが必要です。', onOk,
+            undefined, { okLabel: '退出する', intent: 'delete' }),
         setLobbyStatusText: message => onlineDomEffects.setLobbyStatusText(message),
         leaveWaitingRoom: (roomId, socket, acknowledge, requestId) =>
             onlineSocketEffects.leaveWaitingRoom({ roomId, requestId }, socket, acknowledge),

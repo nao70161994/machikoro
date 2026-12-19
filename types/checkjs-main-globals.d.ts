@@ -106,14 +106,18 @@ declare var __machikoroSendLifecycleNotification: ((payload: unknown) => void) |
 declare var __machikoroSendTestErrorReport: ((payload: unknown) => void) | undefined;
 declare var _handleOnlineActionTimeout: (() => void) | undefined;
 declare var _readOnlineActionLog: (() => Array<{ action?: string }>) | undefined;
-declare var getLocalSaveRepository: (() => { exists: () => boolean; readHistory: () => unknown[] } | null) | undefined;
+declare var getLocalSaveRepository: (() => {
+    exists: () => boolean;
+    readHistory: () => unknown[];
+    read: () => { state: { players: unknown[]; turnCount: number } | null };
+} | null) | undefined;
 declare var readOnlineSession: (() => unknown) | undefined;
 declare var replaceEnabledCardSelection: ((values: string[]) => unknown) | undefined;
 declare var replaceEnabledLandmarkSelection: ((values: string[]) => unknown) | undefined;
 declare var replaceMarketRuleSelection: ((value: string) => unknown) | undefined;
 declare var syncCardSelectStateFromRuntime: (() => void) | undefined;
-declare var getEnabledCardSelection: (() => string[]) | undefined;
-declare var getEnabledLandmarkSelection: (() => string[]) | undefined;
+declare var getEnabledCardSelection: (() => Set<string>) | undefined;
+declare var getEnabledLandmarkSelection: (() => Set<string>) | undefined;
 declare var saveSettings: (() => void) | undefined;
 declare var isValidSavedGameState: ((state: unknown) => boolean) | undefined;
 declare var resetOnlineState: ((options?: { preservePendingAction?: boolean; refreshPwa?: boolean }) => void) | undefined;

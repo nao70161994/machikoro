@@ -554,7 +554,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
 
 /* ===== 確認ダイアログ ===== */
 .confirm-modal-content {
-    max-width: 300px;
+    max-width: 420px;
     max-height: 100%;
     display: flex;
     flex-direction: column;
@@ -636,13 +636,63 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmSus
 .confirm-btn-ok {
     flex: 1;
     padding: 11px;
-    background: linear-gradient(135deg, #c92f4b, #c73652);
+    background: #385774;
     border-radius: 10px;
     color: #fff;
     font-size: 15px;
     font-weight: 600;
-    border: none;
-    box-shadow: 0 4px 12px rgba(233,69,96,0.35);
+    border: 1px solid transparent;
+}
+
+#confirmModal .confirm-buttons > button {
+    min-height: 44px;
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
+}
+#confirmModal .confirm-buttons:not(:has(#confirmSuspendBtn:not([hidden]))) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+#confirmModal:is([data-confirm-intent="start"], [data-confirm-intent="overwrite"]) #confirmMessage {
+    text-align: start;
+}
+#confirmModal:is([data-confirm-intent="start"], [data-confirm-intent="overwrite"]) #confirmMessage::first-line {
+    font-weight: 700;
+}
+body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="start"] #confirmOkBtn {
+    background: #28654b;
+    border-color: #17482f;
+}
+body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="overwrite"] #confirmOkBtn {
+    background: #ffdd8d;
+    color: #442c09;
+    border-color: #8d5e12;
+}
+body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="delete"] #confirmSuspendBtn[hidden] + #confirmOkBtn {
+    background: #aa2940;
+    border-color: #812134;
+}
+body.accessibility-large-text #confirmModal :is(#confirmMessage, .confirm-buttons > button) {
+    font-size: max(17px, 1rem);
+    line-height: 1.5;
+}
+body.accessibility-high-contrast #confirmModal .confirm-modal-content,
+body.accessibility-high-contrast #confirmModal #confirmMessage,
+body.accessibility-high-contrast #confirmModal .confirm-buttons > button {
+    background: #000;
+    color: #fff;
+    box-shadow: none;
+}
+body.accessibility-high-contrast #confirmModal .confirm-buttons > button {
+    border: 2px solid currentColor;
+}
+@media (max-width: 380px), (max-height: 440px) {
+    #confirmModal .confirm-modal-body { padding: 14px 12px; gap: 12px; }
+}
+@media (max-width: 390px) {
+    body.accessibility-large-text #confirmModal .confirm-buttons:not(:has(#confirmSuspendBtn:not([hidden]))) {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* ===== カードラッパー（詳細ボタン用）===== */
@@ -973,10 +1023,6 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmMod
     border-color: #a8aa97;
     background: #e7e4d8;
     color: #344d3c;
-}
-html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmModal .confirm-btn-ok {
-    border: 1px solid #8c2832;
-    box-shadow: 0 3px 0 #6d252d;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardSelectModal select.text-input {
     border-color: #899780;

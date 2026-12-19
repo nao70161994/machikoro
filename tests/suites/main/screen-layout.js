@@ -52,6 +52,13 @@ runTest('ローカル保存の再開導線は新しいゲーム設定より先�
 
     assert.ok(localStart >= 0 && localEnd > localStart);
     assert.ok(resumeStart > localStart && resumeStart < localEnd);
+    const playModes = html.indexOf('<div id="homePlayModes"');
+    const soloAction = html.indexOf('data-ui-action="startQuickCpuGame"');
+    const onlineShortcut = html.indexOf('id="homeOnlineEntry"');
+    assert.ok(resumeStart < playModes && playModes < soloAction);
+    assert.ok(soloAction < sharedAction && sharedAction < onlineShortcut);
+    assert.ok(onlineShortcut < html.indexOf('<details id="customGameSetup"'));
+    assert.ok(html.slice(playModes, onlineShortcut).includes('保存が上書きされます'));
     assert.ok(resumeStart < sharedAction);
     assert.ok(sharedAction < playerCountSetting);
     assert.ok(playerCountSetting < startButton);

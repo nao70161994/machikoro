@@ -24,6 +24,7 @@ runTest('online room shareはroom IDと参加者をescapeして共有手順を�
     assert.ok(html.includes('data-room-id="AB&lt;12"'));
     assert.ok(html.includes('招待リンクをコピー'));
     assert.ok(html.includes('data-copy-invite="true"'));
+    assert.ok(html.includes('data-room-id="AB&lt;12" data-waiting-focus="invite-link" readonly hidden'));
     assert.ok(html.includes('参加席 <span>3席</span>'));
     assert.ok(html.includes('&lt;Bob&gt;</span>'));
     assert.ok(html.includes('data-seat-state="empty"'));
@@ -206,6 +207,8 @@ runTest('online room shareは本人の準備状態と参加者全員の状態を
     assert.ok(waiting.includes('data-seat-state="preparing"'));
     assert.ok(waiting.includes('data-ui-action="setOnlineLobbyReady" data-ready="true" aria-pressed="false"'));
     assert.ok(waiting.includes('準備完了にする'));
+    assert.ok(waiting.includes('<strong>&lt;Bob&gt;</strong>2席目 · 準備中'));
+    assert.ok(!waiting.includes('<Bob>'));
 
     const ready = OnlineRoomShare.buildWaitingHtml('ABC123', ['Alice', 'Bob'], {
         myPlayerIndex: 1,
@@ -284,7 +287,14 @@ runTest('待機テーブルは2〜10席を両側へ正確に分け空席と通�
         assert.strictEqual(html.includes('room-table-layout-roster'), count > 4);
         assert.ok(html.includes(`着席 1/${count}席 · 空席 ${count - 1}`));
         assert.strictEqual((html.match(/data-seat-self="true"/g) || []).length, 1);
-        assert.ok(html.includes('着席したら「準備完了にする」を押してください'));
+        assert.ok(html.includes('aria-describedby="roomReadyHelp"'));
+        assert.ok(html.includes('id="roomReadyHelp">参加枠が揃い、全員が準備完了になると自動開始します。'));
+        assert.ok(html.includes('data-waiting-focus="invite"'));
+        assert.ok(html.includes('data-waiting-focus="id"'));
+        const ready = html.indexOf('class="room-ready-btn"');
+        const invite = html.indexOf('class="room-invite-copy-btn');
+        const roster = html.indexOf('class="room-seat-list"');
+        assert.ok(ready >= 0 && ready < invite && invite < roster);
         assert.ok(html.includes('data-ui-action="setOnlineLobbyReady" data-ready="true"'));
         assert.ok(html.includes('data-ui-action="startOnlineLobbyNow"'));
         assert.ok(html.includes('class="room-game-table-art"'));

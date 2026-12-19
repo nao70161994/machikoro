@@ -59,6 +59,24 @@ runTest('integration: クイック開始は2人・普通CPU戦を確認モーダ
     assert.strictEqual(rt.__test.elements.confirmModal.style.display, 'none');
 });
 
+runTest('integration: クイック開始後に設定を読み直して人間に戻すと、CPU表示名を引き継がない', () => {
+    for (const names of [null, ['太郎', '花子']]) {
+        const rt = loadIntegrationRuntime();
+        if (names) rt.__test.setPlayerSettings(names.map(name => ({ type: 'human', difficulty: 'normal', name })));
+        rt.startQuickCpuGame();
+        const expected = names || ['プレイヤー1', 'プレイヤー2'];
+        const players = rt.__test.getGame().players;
+        assert.ok(players.some(player => player.name === expected[0]));
+        assert.ok(players.some(player => /^CPU（普通）・[12]$/.test(player.name)));
+        const title = loadIntegrationRuntime();
+        title.localStorage.setItem('playerSettings', rt.localStorage.getItem('playerSettings'));
+        title.loadSettings();
+        assert.strictEqual(title.GameSetupState.runtime.snapshot().playerSettings[1].type, 'cpu');
+        title.onChangePlayerType(1, 'human');
+        assert.deepStrictEqual(Array.from(title.GameSetupState.runtime.snapshot().playerSettings, setting => setting.name), expected);
+    }
+});
+
 runTest('integration: 中断は保存を検証して履歴を残し、建設済みの対局へ復帰する', () => {
     const rt = loadIntegrationRuntime();
     const game = rt.__test.startLocalGame();
@@ -178,6 +196,8 @@ runTest('integration: 保存削除confirm後に消えたopenerからgame status�
     rt.document.activeElement = opener;
 
     rt.deleteSavedGame();
+    assert.strictEqual(rt.__test.elements.confirmOkBtn.textContent, '保存と履歴を削除');
+    assert.strictEqual(rt.__test.elements.confirmModal.getAttribute('data-confirm-intent'), 'delete');
     rt.__test.elements.confirmOkBtn.onclick();
 
     assert.strictEqual(rt.localStorage.getItem('savedGame'), null);

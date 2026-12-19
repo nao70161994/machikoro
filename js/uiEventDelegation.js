@@ -81,9 +81,10 @@ const UiEventDelegation = (() => {
         if (!name) return null;
         let args = [];
         if (family === 'static') {
-            if (name === 'switchTab') args = element.dataset.openLocalSetup === 'true'
-                ? [element.dataset.tab, true] : [element.dataset.tab];
-            else if (name === 'changeCount') args = [parseInt(element.dataset.delta, 10)];
+            if (name === 'switchTab') {
+                const focusEntry = element.dataset.openLocalSetup === 'true' || element.dataset.openOnlineEntry === 'true';
+                args = focusEntry ? [element.dataset.tab, true] : [element.dataset.tab];
+            } else if (name === 'changeCount') args = [parseInt(element.dataset.delta, 10)];
             else if (name === 'switchOnlineTab') args = [element.dataset.onlineTab];
             else if (name === 'changeOnlineCount') args = [parseInt(element.dataset.delta, 10)];
             else if (name === 'copyOnlineRoomId' && element.dataset.copyInvite === 'true') args = [element.dataset.roomId, true];

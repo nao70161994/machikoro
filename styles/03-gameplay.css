@@ -517,6 +517,7 @@ button:not(:disabled):active {
     cursor: pointer;
     font-weight: 700;
 }
+.play-flow-settings[hidden] { display: none; }
 .play-flow-settings > summary,
 .utility-section > summary {
     min-height: 44px;

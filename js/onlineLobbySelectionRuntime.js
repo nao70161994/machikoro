@@ -85,7 +85,7 @@ const OnlineLobbySelectionRuntime = (() => {
             }, session.socket);
             if (sent) {
                 selectionBeforeEdit = null;
-                dependencies.setStatus('使用カードを反映しています。設定を確認して、全員がもう一度「準備完了」を押してください。');
+                dependencies.setStatus('使用カードを反映しています。設定を確認して、全員がもう一度「準備完了にする」を押してください。');
             }
             return sent;
         }

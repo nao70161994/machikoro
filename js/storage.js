@@ -12,6 +12,7 @@ const LOCAL_SAVE_SCHEMA_WRITE_ENABLED = typeof window !== 'undefined' &&
     window.MACHIKORO_LOCAL_SAVE_SCHEMA_WRITE_ENABLED === true;
 let localSaveRepository = null;
 let localSaveFailureNotified = false;
+let localSaveRemovalUnconfirmed = false;
 
 function getLocalSaveRepository() {
     if (localSaveRepository) return localSaveRepository;
@@ -178,6 +179,7 @@ function saveGameState({ verifyReadable = false } = {}) {
         showNotice('ゲームを保存できませんでした。このまま遊べますが、画面を閉じると進行を失う可能性があります。');
     } else if (result.saved) {
         localSaveFailureNotified = false;
+        localSaveRemovalUnconfirmed = false;
     }
     return result;
 }
@@ -194,16 +196,21 @@ function updateResumeButton() {
         availableGenerations.push(index);
         if (!decodedSave) decodedSave = decoded;
     }
+    // A shadow left without the current save must never become a resume candidate.
+    const retryOnly = !decodedSave && (localSaveRemovalUnconfirmed ||
+        (!localSaveExists && safeStorageGet(LocalSaveRepository.keys.versioned) !== null));
+    const retry = document.getElementById('localSaveRemovalRetry');
+    if (retry) retry.hidden = !retryOnly;
     const view = LocalResumeView.resumeSections(
-        localSaveExists,
+        localSaveExists && !retryOnly,
         readOnlineSession(),
         decodedSave && decodedSave.ok ? decodedSave.state : null
     );
     localResumeEffects.applyResumeSections(view);
     localResumeEffects.applyGenerationOptions(
-        LocalResumeView.generationOptions(previousCount,
-            availableGenerations.length ? availableGenerations : null)
+        LocalResumeView.generationOptions(previousCount, availableGenerations)
     );
+    return decodedSave !== null;
 }
 
 function onChangeLocalSaveGeneration(generationIndex) {
@@ -239,10 +246,16 @@ function readOnlineSession() {
 }
 
 function deleteSavedGame() {
+    if (localResumePreloadRuntime.snapshot().pending) cancelPendingLocalResume();
     showConfirm("この端末の対戦の保存データをすべて削除しますか？\n最新の保存と過去の履歴がすべて消えます。元に戻せません。", () => {
-        getLocalSaveRepository().remove();
-        updateResumeButton();
-    });
+        localSaveRemovalUnconfirmed = !getLocalSaveRepository().remove();
+        const canResume = updateResumeButton();
+        if (localSaveRemovalUnconfirmed) {
+            showNotice(canResume
+                ? '一部の保存データの削除を確認できませんでした。残った対戦は再開できます。'
+                : '一部の保存データの削除を確認できませんでした。再開できる対戦は見つかりません。');
+        }
+    }, undefined, { okLabel: '保存と履歴を削除', intent: 'delete' });
 }
 
 function deleteOnlineSession() {
@@ -257,7 +270,7 @@ function deleteOnlineSession() {
         clearOnlineSessionStorage();
         updateResumeButton();
         if (typeof refreshPwaUpdateState === 'function') refreshPwaUpdateState();
-    });
+    }, undefined, { okLabel: '再接続情報を削除', intent: 'delete' });
 }
 
 let reconnectTransportGeneration = 0;

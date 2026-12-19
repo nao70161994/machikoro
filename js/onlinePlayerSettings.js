@@ -111,7 +111,9 @@ const OnlinePlayerSettings = (() => {
             ${buildModelSelectHtml(setting, index, models)}
         </div>
     `).join('');
-        return rows + `<div class="player-setting-note">${rlSettingNote(playerCount)}</div>`;
+        return hasRlCpu(settings, playerCount)
+            ? rows + `<div class="player-setting-note">${rlSettingNote(playerCount)}</div>`
+            : rows;
     }
 
     function opponentDifficulties(settings) {
@@ -173,7 +175,7 @@ const OnlinePlayerSettings = (() => {
         }
         return Object.freeze({
             disabled: false,
-            textContent: state && state.status === 'failed' ? 'モデルを再試行' : 'ルームを作る',
+            textContent: state && state.status === 'failed' ? 'モデルを再試行' : '招待リンクを作る',
         });
     }
 

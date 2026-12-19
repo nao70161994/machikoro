@@ -678,6 +678,22 @@ html[data-design="cardboard"] #cardboardEventDetails > summary {
     white-space: nowrap;
 }
 
+/* Treat the camera controls as one secondary tool strip. */
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardCameraButtons {
+    border-radius: 7px;
+    background: #ffffff70;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardCameraButtons > button {
+    border-color: transparent;
+    border-radius: 4px;
+    color: var(--city-ink);
+    background: transparent;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardCameraButtons > button:is(:hover, :focus-visible, :active):enabled {
+    background: var(--city-paper);
+    border-color: #688b80;
+}
 html[data-design="cardboard"] #cardboardEventDetails {
     position: relative;
     flex: 0 0 auto;

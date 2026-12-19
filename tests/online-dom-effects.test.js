@@ -171,6 +171,58 @@ runTest('online待機室の更新中は同一ルームのQRを表示したまま
     assert.strictEqual(currentButton.getAttribute('aria-expanded'), null);
 });
 
+runTest('手動コピーの入力欄は同じ待機室の再描画でだけ選択とフォーカスを保持する', () => {
+    let field;
+    let active;
+    const panel = {
+        contains: target => !!target && target === field,
+        querySelector: selector => selector === '.room-invite-fallback' ? field : null,
+        querySelectorAll: selector => selector === '[data-waiting-details]' || !field ? [] : [field],
+        get innerHTML() { return field?.dataset.roomId || ''; },
+        set innerHTML(roomId) {
+            active = null;
+            field = roomId ? {
+                hidden: true, value: '', dataset: { roomId },
+                getAttribute: key => ({ 'data-waiting-focus': 'invite-link', 'data-room-id': roomId })[key] ?? null,
+                replaceWith(previous) { field = previous; },
+                select() { this.setSelectionRange(0, this.value.length, 'forward'); },
+                focus() { active = this; this.setSelectionRange(0, 0, 'none'); },
+                setSelectionRange(start, end, direction) {
+                    this.selectionStart = start;
+                    this.selectionEnd = end;
+                    this.selectionDirection = direction;
+                },
+            } : null;
+        },
+    };
+    const runtime = OnlineDomEffects.createRuntime({
+        getDocument: () => ({
+            activeElement: active,
+            getElementById: id => ({ onlineWaitingPanel: panel, onlineStatus: {} })[id],
+        }),
+    });
+    runtime.renderWaitingLobby('入室', 'ROOM01');
+    const request = runtime.beginWaitingCopy('ROOM01');
+    runtime.renderWaitingLobby('参加者が増えました', 'ROOM01');
+    assert.ok(request.isCurrent());
+    request.showLink('https://example.test/?room=ROOM01');
+    field.setSelectionRange(4, 10, 'backward');
+    runtime.renderWaitingLobby('準備を変更しました', 'ROOM01');
+    assert.strictEqual(active, field);
+    assert.strictEqual(field.hidden, false);
+    assert.strictEqual(field.value, 'https://example.test/?room=ROOM01');
+    assert.deepStrictEqual([field.selectionStart, field.selectionEnd, field.selectionDirection], [4, 10, 'backward']);
+    runtime.renderWaitingLobby('別室', 'ROOM02');
+    assert.strictEqual(request.isCurrent(), false);
+    assert.strictEqual(field.hidden, true);
+    assert.strictEqual(field.value, '');
+    assert.strictEqual(runtime.beginWaitingCopy('ROOM01'), null);
+    const old = runtime.beginWaitingCopy('ROOM02');
+    runtime.setStatusText('退出');
+    runtime.renderWaitingLobby('再参加', 'ROOM02');
+    assert.strictEqual(old.isCurrent(), false);
+});
+
 runTest('online DOM effectsは除外済み操作のfocusを安全なhost操作へ戻す', () => {
     const focusCalls = [];
     const oldRemove = {

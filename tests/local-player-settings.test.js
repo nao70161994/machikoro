@@ -34,6 +34,18 @@ runTest('local player settings HTMLは既存option・label・escape契約を維�
     assert.ok(!html.includes('value=""<&"'));
 });
 
+runTest('人間だけと通常CPUでは深層学習の説明を省き、選択肢は残す', () => {
+    for (const type of ['human', 'cpu']) {
+        const html = LocalPlayerSettings.buildSettingsHtml([
+            { type: 'human', name: 'A' }, { type, difficulty: 'normal', name: 'B' },
+        ], 2);
+        assert.ok(!html.includes('player-setting-note'));
+        assert.ok(!html.includes('data-ui-change="localRlModel"'));
+        assert.ok(html.includes('value="rl"'));
+        assert.strictEqual(html.includes('CPU（普通）として統計を記録'), type === 'cpu');
+    }
+});
+
 runTest('local player settingsはRL model選択方式を正規化する', () => {
     assert.deepStrictEqual(LocalPlayerSettings.normalizePlayerSetting({
         type: 'cpu', difficulty: 'rl', name: 'AI', modelId: 'legacy', rlModelSelection: 'manual',

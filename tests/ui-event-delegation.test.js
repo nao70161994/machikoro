@@ -179,3 +179,13 @@ runTest('札の詳細は押した席を引き継ぎ、卓外や市場の詳細�
     };
     assert.deepStrictEqual(UiEventDelegation.commandFromElement(landmark, 'player').args, ['駅', true, 9]);
 });
+
+runTest('ホームの遊び方ショートカットだけが選択先へのフォーカスを要求する', () => {
+    const command = options => UiEventDelegation.commandFromElement({
+        dataset: { uiAction: 'switchTab', ...options },
+    }, 'static');
+    assert.deepStrictEqual(command({ tab: 'local', openLocalSetup: 'true' }).args, ['local', true]);
+    assert.deepStrictEqual(command({ tab: 'online', openOnlineEntry: 'true' }).args, ['online', true]);
+    assert.deepStrictEqual(command({ tab: 'online' }).args, ['online']);
+    assert.deepStrictEqual(command({ tab: 'local' }).args, ['local']);
+});

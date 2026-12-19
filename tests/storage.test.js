@@ -7,6 +7,7 @@ function loadStorageRuntime(options = {}) {
     const { localStorage } = createStorage();
     const elements = {
         resumeSection: makeElement(),
+        localSaveRemovalRetry: makeElement({ hidden: true }),
         onlineResumeSection: makeElement(),
         onlineResumeDescription: makeElement(),
         titleScreen: makeElement(),
@@ -457,6 +458,70 @@ runTest('storage deleteSavedGame は確認後に savedGame を削除する', () 
     assert.strictEqual(rt.localStorage.getItem('savedGame'), null);
     assert.strictEqual(rt.localStorage.getItem('savedGameV1'), null);
     assert.strictEqual(rt.elements.resumeSection.style.display, 'none');
+    assert.strictEqual(rt.elements.localSaveRemovalRetry.hidden, true);
+    assert.deepStrictEqual(rt.alerts, []);
+});
+
+runTest('storage 保存削除の一部失敗は残った最新・履歴・単独の複製を区別し、再削除できる', () => {
+    const keys = ['savedGame', 'savedGameV1', 'savedGameHistoryV1'];
+    for (const blocked of keys) {
+        const rt = loadStorageRuntime({ localSaveSchemaWriteEnabled: true });
+        const repo = rt.getLocalSaveRepository();
+        repo.save(makeSavedGameState({ turnCount: 3 }));
+        repo.save(makeSavedGameState({ turnCount: 9 }));
+        const remove = rt.localStorage.removeItem;
+        const attempted = [];
+        rt.localStorage.removeItem = key => {
+            attempted.push(key);
+            if (key === blocked) throw new Error('blocked');
+            remove(key);
+        };
+        rt.deleteSavedGame();
+        assert.deepStrictEqual(attempted, keys);
+        for (const key of keys) assert.strictEqual(rt.localStorage.getItem(key) !== null, key === blocked);
+        const resumable = blocked !== 'savedGameV1';
+        assert.strictEqual(rt.elements.resumeSection.style.display, resumable ? 'flex' : 'none');
+        assert.strictEqual(rt.elements.localSaveRemovalRetry.hidden, resumable);
+        assert.match(rt.alerts[0], /削除を確認できません/);
+        if (resumable) {
+            const history = blocked === 'savedGameHistoryV1';
+            assert.match(rt.alerts[0], /残った対戦は再開できます/);
+            assert.strictEqual(rt.elements.localSaveGeneration.value, history ? '1' : '0');
+            assert.strictEqual(rt.elements.localSaveGenerationLabel.style.display, history ? 'flex' : 'none');
+            assert.strictEqual(rt.resumeGame(), true);
+            assert.strictEqual(rt.__test.getGame().turnCount, history ? 3 : 9);
+        } else {
+            assert.match(rt.alerts[0], /再開できる対戦は見つかりません/);
+            assert.strictEqual(rt.elements.localSaveGeneration.value, '');
+            assert.strictEqual(rt.resumeGame(), false);
+            rt.localStorage.removeItem = remove;
+            rt.deleteSavedGame();
+            assert.strictEqual(rt.elements.localSaveRemovalRetry.hidden, true);
+            assert.strictEqual(rt.localStorage.getItem(blocked), null);
+        }
+    }
+});
+
+runTest('storage 削除確認中にモデルの読み込みが完了しても保存対戦を再開しない', async () => {
+    const rt = loadStorageRuntime();
+    let finish, confirm;
+    rt.RLModelPortfolio = {
+        eligibleLoadState: () => ({ status: 'idle' }),
+        preloadEligibleModels: () => new Promise(resolve => { finish = resolve; }),
+    };
+    rt.showConfirm = (message, accept) => { confirm = accept; };
+    rt.localStorage.setItem('savedGame', JSON.stringify(makeSavedGameState()));
+    assert.strictEqual(rt.resumeGame(), true);
+    rt.deleteSavedGame();
+    assert.strictEqual(rt.elements.btnResume.disabled, false);
+    finish([]);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.strictEqual(rt.elements.btnResume.disabled, false);
+    assert.strictEqual(rt.renderCount || 0, 0);
+    assert.ok(rt.localStorage.getItem('savedGame'));
+    confirm();
+    assert.strictEqual(rt.localStorage.getItem('savedGame'), null);
 });
 
 runTest('storage deleteOnlineSession は確認後に onlineSession と復元bundleを削除する', () => {

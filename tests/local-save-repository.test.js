@@ -8,9 +8,10 @@ const { runTest } = require('./helpers/test-utils');
 function makeStorage(initial = {}) {
     const values = new Map(Object.entries(initial));
     return {
-        get(key, fallback = null) { return values.has(key) ? values.get(key) : fallback; },
+        // ClientStorage.get uses its fallback only when access fails.
+        get(key) { return values.has(key) ? values.get(key) : null; },
         set(key, value) { values.set(key, String(value)); return true; },
-        remove(key) { values.delete(key); },
+        remove(key) { values.delete(key); return true; },
         value(key) { return values.get(key) || null; },
     };
 }
@@ -190,11 +191,24 @@ runTest('local save repositoryの削除はlegacy・v1 shadow・旧世代を同�
     const storage = makeStorage({ savedGame: '{}', savedGameV1: '{}', savedGameHistoryV1: '[]' });
     const repository = LocalSaveRepository.create({ storage, versionedEnabled: true });
 
-    repository.remove();
+    assert.strictEqual(repository.remove(), true);
 
     assert.strictEqual(storage.value(LocalSaveRepository.keys.legacy), null);
     assert.strictEqual(storage.value(LocalSaveRepository.keys.versioned), null);
     assert.strictEqual(storage.value(LocalSaveRepository.keys.history), null);
+});
+
+runTest('local save repositoryは削除の拒否・例外・無反映を検出し、他のキーも削除する', () => {
+    for (const refusal of [() => false, () => { throw new Error('blocked'); }, () => true]) {
+        const storage = makeStorage({ savedGame: '{}', savedGameV1: '{}', savedGameHistoryV1: '[]' });
+        const remove = storage.remove;
+        storage.remove = key => key === 'savedGame' ? refusal() : remove(key);
+        const repository = LocalSaveRepository.create({ storage });
+        assert.strictEqual(repository.remove(), false);
+        assert.strictEqual(storage.value('savedGame'), '{}');
+        assert.strictEqual(storage.value('savedGameV1'), null);
+        assert.strictEqual(storage.value('savedGameHistoryV1'), null);
+    }
 });
 
 runTest('local save repositoryはON→OFF→ONでも最新の保存から復帰する', () => {

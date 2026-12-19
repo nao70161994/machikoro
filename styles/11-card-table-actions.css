@@ -566,8 +566,8 @@ html[data-design="cardboard"] #onlineWaitingPanel .room-share-panel {
     padding: clamp(12px, 2vw, 22px);
     border: 1px solid #c9ad62;
     border-radius: 18px;
-    background: linear-gradient(145deg, rgba(255, 251, 235, .98), rgba(239, 232, 198, .98));
-    box-shadow: 0 12px 30px rgba(34, 57, 43, .18), inset 0 1px #fff;
+    background: var(--city-paper);
+    box-shadow: none;
     color: #263d35;
 }
 html[data-design="cardboard"] #onlineWaitingPanel .room-share-state {

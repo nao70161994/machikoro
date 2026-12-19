@@ -1,13 +1,4 @@
 /* Local play, saved games and online entry */
-#titleScreen .shared-local-action {
-    display: block;
-    width: 100%;
-    min-height: 46px;
-    margin: 10px 0;
-    font-size: 1rem;
-    font-weight: 700;
-}
-
 #customGameSetup { scroll-margin-top: 8px; }
 
 #titleScreen .entry-input-error {
@@ -37,6 +28,13 @@
     padding-block: 12px;
     cursor: pointer;
     font-weight: 700;
+}
+
+#localSaveRemovalRetry:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: start;
 }
 
 #titleScreen #resumeSection .local-resume-copy .local-resume-market-details {
@@ -73,3 +71,334 @@
         letter-spacing: 1px;
     }
 }
+
+/* The tab bar stays available after leaving Home. Within Home the three
+   ways to play are siblings, immediately following any saved match. */
+#homePlayModes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+}
+#homePlayModes > :is(h2, p) {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: start;
+    line-height: 1.4;
+}
+#homePlayHeading { font-size: 18px; }
+#homePlayModes .home-save-note,
+#homePlayModes #homeOnlineEntry .home-offline { display: none; }
+#resumeSection[style*="display: flex"] + #homePlayModes .home-save-note {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+}
+#titleScreen:has(#offlineNotice[style*="display: block"]) #homeOnlineEntry .home-offline { display: block; }
+#titleScreen #homePlayModes > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    width: 100%;
+    min-height: 116px;
+    gap: 6px;
+    margin: 0;
+    padding: 12px 4px;
+    border: 1px solid currentColor;
+    border-radius: 14px;
+    box-shadow: none;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+#homePlayModes svg { width: 32px; height: 32px; flex-shrink: 0; }
+#homePlayModes button > span { display: grid; gap: 2px; align-items: center; }
+#homePlayModes button strong { font-size: 17px; }
+#homePlayModes button small { color: inherit; font-size: 12px; font-weight: 500; }
+#homePlayModes > button:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+
+body:not(.accessibility-high-contrast) #titleScreen #homePlayModes > .setup-secondary-action {
+    background: #203b4c;
+    border-color: #698491;
+    color: #fff9ea;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes > button {
+    border-color: #90ab96;
+    background: #fffcf2;
+    color: #193d34;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes > .setup-quick-play,
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #btnResume {
+    background: var(--city-action);
+    color: white;
+    border-color: var(--city-action-edge);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #resumeSection[style*="display: flex"] + #homePlayModes .setup-quick-play {
+    background: #fffcf2;
+    color: #193d34;
+    border-color: #90ab96;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes small { color: inherit; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes { color: #193d34; }
+/* A single page behind the skyline, navigation and play choices. */
+html[data-design="cardboard"] body.pwa-banner-open:not(.accessibility-high-contrast):has(#titleScreen:not([style*="display: none"])) {
+    background: var(--city-paper);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-brand-mark { filter: none; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #customGameSetup .setup-action-footer {
+    background: var(--city-paper);
+    border-color: transparent;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.player-select button, .game-content-settings button) {
+    color: var(--city-ink);
+    background: #fffdf5;
+    border: 1px solid #789582;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .player-setting {
+    border-block-color: #b2bfaa;
+    border-right-color: #b2bfaa;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen {
+    background: linear-gradient(#dcece5 0, var(--city-paper) min(40vh, 360px));
+    color: var(--city-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.tab-content, .title-about) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-about {
+    padding: 6px 10px;
+    border-top-color: #b2bfaa;
+    border-radius: 0;
+    color: var(--city-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-about :is(h2, p, summary) { color: inherit; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.legal-links, .title-about) a {
+    color: var(--city-action);
+    border-color: #789582;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #customGameSetup {
+    background: transparent;
+    border-color: #b2bfaa;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-buttons-row .rules-btn {
+    background: transparent;
+    border-color: #9ab29d;
+    color: #193d34;
+    box-shadow: none;
+}
+body.accessibility-high-contrast #titleScreen #homePlayModes > button {
+    color: white;
+    background: black;
+    border-color: white;
+}
+body.accessibility-high-contrast #titleScreen #homePlayModes small { color: white; }
+body.accessibility-large-text #homePlayModes button strong { font-size: 17px; }
+body.accessibility-large-text #homePlayModes button small { font-size: 14px; }
+
+/* Preserve the complete city silhouette, including the sun. The existing
+   sunset and plaza desktop panoramas keep their wide horizontal layout. */
+html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header {
+    border: 0;
+    box-shadow: none;
+    border-radius: 16px;
+}
+html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .sunset-hero {
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .sunset-hero img {
+    height: auto;
+    border-radius: 12px;
+    object-fit: contain;
+}
+html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .sunset-hero p {
+    border: 0;
+    padding: 10px 0 0;
+    font-size: 14px;
+}
+#titleScreen:has(#tabLocal.active) .title-buttons-row .rules-btn {
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+#titleScreen:has(#tabLocal.active) #tabContentLocal {
+    min-width: 0;
+    margin-bottom: 0;
+}
+#titleScreen:has(#tabLocal.active) #customGameSetup:not([open]) { margin-bottom: 0; }
+
+/* The narrow layout puts the logo and help on one line. The very short
+   landscape layout puts that same header in a column beside the controls. */
+@media (max-width: 759px), (max-height: 600px) {
+    #titleScreen:has(#tabLocal.active) > .title-content {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 6px;
+        align-self: stretch;
+        padding: 8px;
+        min-height: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header::after { display: none; }
+    #titleScreen:has(#tabLocal.active) .title-header .title-brand-lockup {
+        min-width: 0;
+        gap: 6px;
+        justify-content: start;
+        margin: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .title-brand-mark {
+        width: clamp(34px, 10vw, 44px);
+        height: auto;
+        filter: none;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header h1 {
+        font-size: clamp(22px, 6.4vw, 30px);
+        letter-spacing: .02em;
+        margin: 0;
+        line-height: 1.18;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    #titleScreen:has(#tabLocal.active) .title-logo-sub {
+        margin: 2px 0 0;
+        max-width: 116px;
+        letter-spacing: .25em;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header .title-buttons-row {
+        grid-column: 2;
+        grid-row: 1;
+        width: auto;
+        margin: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header .sunset-hero {
+        grid-column: 1 / -1;
+        position: static;
+        width: 100%;
+        margin: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header .sunset-hero img {
+        height: auto;
+        object-fit: contain;
+        transform: none;
+    }
+    #titleScreen:has(#tabLocal.active) .tab-bar {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr .8fr .8fr;
+        margin: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .tab-bar .tab-btn {
+        min-height: 44px;
+        padding-inline: 2px;
+    }
+    #titleScreen:has(#tabLocal.active) #tabContentLocal {
+        padding: 10px;
+        gap: 10px;
+    }
+}
+@media (max-width: 540px) {
+    #homePlayModes {
+        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #titleScreen #homePlayModes > button {
+        min-height: 58px;
+        flex-direction: row;
+        padding: 6px 4px;
+        text-align: left;
+    }
+    #homePlayModes svg { width: 24px; height: 24px; }
+    #homePlayModes button strong { font-size: 15px; }
+    #homePlayModes .setup-quick-play { grid-column: 1 / -1; }
+    #homePlayModes .setup-quick-play > span { grid-template-columns: auto auto; column-gap: 12px; }
+    #homePlayModes .setup-quick-play strong { grid-row: 1 / 3; }
+}
+@media (max-height: 640px) {
+    #titleScreen:has(#tabLocal.active) .title-header .sunset-hero p { display: none; }
+    #titleScreen:has(#tabLocal.active) #resumeSection.local-resume-notice { padding: 8px; }
+    #titleScreen:has(#tabLocal.active) #resumeSection .local-resume-copy > p:first-of-type { display: none; }
+}
+@media (max-width: 759px) and (max-height: 640px) {
+    #titleScreen:has(#tabLocal.active):has(#resumeSection[style*="display: flex"], #onlineResumeSection[style*="display: block"]) .sunset-hero {
+        display: none;
+    }
+}
+@media (min-width: 760px) and (max-height: 600px) {
+    html[data-design] body #titleScreen:has(#tabLocal.active) > .title-content {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        grid-template-areas: "hero resume" "hero tabs" "hero content" "about about" "ad ad" "legal legal";
+        align-content: start;
+        align-items: start;
+        margin: 0 auto;
+        padding-block: 6px;
+        gap: 6px 14px;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header {
+        align-self: start;
+        padding: 8px;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header h1 { font-size: 22px; }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) #resumeSection[style*="display: flex"] {
+        grid-template-columns: minmax(0, 1fr) minmax(220px, 1.1fr);
+    }
+    #titleScreen:has(#tabLocal.active) #onlineResumeSection { grid-area: resume; }
+    #titleScreen:has(#tabLocal.active) #homePlayModes > button { min-height: 86px; padding-block: 6px; }
+    #titleScreen:has(#tabLocal.active) #homePlayModes svg { width: 24px; height: 24px; }
+}
+@media (min-width: 760px) and (min-height: 601px) {
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding: 16px;
+        gap: 16px;
+    }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .sunset-hero {
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .title-buttons-row {
+        grid-column: 2;
+        grid-row: 1;
+        margin: 0;
+    }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-logo-sub { margin: 6px 0 0; }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-brand-lockup { margin: 0; gap: 8px; }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header h1 {
+        font-size: clamp(20px, 2.5vw, 34px);
+        letter-spacing: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) #tabContentLocal {
+        padding: 22px;
+        gap: 20px;
+    }
+}
+
+/* Stay within the title's existing PWA clearance at phone widths. */
+#pwaInstallBanner[style*="display: block"] {
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+}
+#pwaInstallBanner .pwa-banner-actions > button { min-width: 44px; min-height: 44px; }
+#pwaInstallBanner .pwa-banner-text { font-size: 13px; line-height: 1.35; }

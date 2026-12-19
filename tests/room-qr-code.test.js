@@ -34,5 +34,5 @@ runTest('room QRは同一originの参加URLをversion 4へ格納しqueryからro
     assert.ok(matrix.every(row => row.length === 33));
     const svg = RoomQrCode.buildSvg(url);
     assert.ok(svg.includes('viewBox="0 0 41 41"'));
-    assert.ok(svg.includes('aria-label="オンライン参加リンクのQRコード"'));
+    assert.ok(svg.includes('aria-label="オンライン招待リンクのQRコード"'));
 });

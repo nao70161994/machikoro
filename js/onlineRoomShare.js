@@ -59,6 +59,7 @@ const OnlineRoomShare = (() => {
         if (playerSlots.length === 0 && enabledCards.length === 0 && enabledLandmarks.length === 0) return '';
         const humanCount = playerSlots.filter(label => label === '人間').length;
         const cpuCount = playerSlots.length - humanCount;
+        const composition = cpuCount > 0 ? `人間${humanCount}・CPU${cpuCount}` : '全員人間';
         const marketLabel = value.marketRule === 'ten-type' ? '公式10種類市場' : '通常市場';
         const slots = playerSlots.map((label, index) => `${index + 1}. ${escapeText(label)}`).join(' / ');
         const cards = enabledCards.map(escapeText).join('、') || 'なし';
@@ -69,7 +70,7 @@ const OnlineRoomShare = (() => {
         return `<details class="room-setup-summary" data-waiting-details="setup">
             <summary id="roomSetupSummaryTitle" data-waiting-focus="setup">対戦設定 <span>${playerSlots.length}人 · 施設${enabledCards.length} · ランドマーク${enabledLandmarks.length}</span></summary>
             <dl>
-                <div><dt>人数構成</dt><dd>${playerSlots.length}人（人間${humanCount}・CPU${cpuCount}）</dd></div>
+                <div><dt>人数構成</dt><dd>${playerSlots.length}人（${composition}）</dd></div>
                 <div><dt>参加枠</dt><dd>${slots}</dd></div>
                 ${speed}
                 <div><dt>市場</dt><dd>${marketLabel}</dd></div>
@@ -94,7 +95,7 @@ const OnlineRoomShare = (() => {
             return '参加席を確認しています。';
         }
         if (participants.some(p => !p.connected)) return '再接続を待っている参加者がいます。';
-        if (participants.some(p => !p.ready)) return '全員が「準備完了」にすると開始できます。';
+        if (participants.some(p => !p.ready)) return '全員が「準備完了にする」を押すと開始できます。';
         if (participants.length >= slots.filter(slot => slot === '人間').length) {
             return '空席がありません。全員の準備が揃うと自動で開始します。';
         }
@@ -111,7 +112,8 @@ const OnlineRoomShare = (() => {
             : `<section class="room-market-rule standard" aria-label="この対戦の市場ルール"><strong>${marketSymbol}通常市場</strong><span>選択した施設をすべて公開します</span></section>`;
         const setupSummary = buildSetupSummaryHtml(options.setupSummary);
         const participants = Array.isArray(options.participants) ? options.participants : [];
-        const selfParticipant = participants.find(player => player.index === options.myPlayerIndex);
+        const selfParticipant = participants.find(player => Number.isInteger(player.index) &&
+            player.index >= 0 && player.index === options.myPlayerIndex);
         // The server indexes humans by their configured seat, with CPU seats between them.
         const seatIndexes = new Set(hasPlayerList ? players.map((_, index) => index) : []);
         for (const player of participants) {
@@ -146,15 +148,24 @@ const OnlineRoomShare = (() => {
             return `<li class="room-seat" data-seat-state="${state}" data-seat-index="${index}" data-seat-side="${side}"${self ? ' data-seat-self="true"' : ''}>${chair}<span class="room-seat-number" aria-label="席${index + 1}">${index + 1}</span><div class="room-seat-info"><span class="room-seat-name" title="${escapeText(displayName)}"${countdown}>${escapeText(displayName)}</span>${roles.length ? `<span class="room-seat-roles">${roles.map(role => `<span>${role}</span>`).join('')}</span>` : ''}</div><strong class="room-seat-state">${stateLabel}</strong>${remove}</li>`;
         }).join('');
         const occupied = orderedSeats.length - counts.empty;
-        const nextStep = selfParticipant && selfParticipant.ready === false
-            ? '着席したら「準備完了にする」を押してください。'
-            : counts.reconnecting > 0 ? '再接続を待っています。ホストは参加席を管理できます。'
-            : counts.empty > 0 ? 'ルームIDを共有して、空いている席へ参加してもらいましょう。'
-            : counts.preparing > 0 ? 'ほかの参加者が準備を完了するまでお待ちください。'
-            : '全員の準備が揃うと対戦が始まります。';
+        const preparing = selfParticipant?.ready === false;
+        const personal = selfParticipant ? `<div class="room-self-ready">
+            <span><strong>${escapeText(selfParticipant.name)}</strong>${selfParticipant.index + 1}席目 · ${preparing ? '準備中' : '準備完了'}</span>
+            <button type="button" class="room-ready-btn" data-ui-action="setOnlineLobbyReady" data-ready="${preparing}" aria-pressed="${!preparing}" aria-describedby="roomReadyHelp">${preparing ? '準備完了にする' : '準備を取り消す'}</button>
+        </div>` : '';
+        const nextStep = counts.reconnecting > 0 ? '再接続を待っています。'
+            : counts.empty > 0 ? '招待リンクかルームIDを友達に送ってください。'
+            : !preparing && counts.preparing > 0 ? 'ほかの参加者の準備を待っています。' : '';
         const tableArt = '<svg class="room-game-table-art" viewBox="0 0 240 160" aria-hidden="true" focusable="false"><ellipse cx="120" cy="91" rx="106" ry="60" fill="#284b4b" stroke="#b6a071" stroke-width="8"/><ellipse cx="120" cy="83" rx="98" ry="54" fill="#52756a" stroke="#d1bd89" stroke-width="3"/><path d="M40 87Q120 54 200 87M66 114Q120 87 174 114" fill="none" stroke="#b4be8b" stroke-width="3"/><path d="M69 77V62L84 51L99 62V77ZM150 78V60H173V78" fill="#d3c5a0" stroke="#3f6065" stroke-width="2"/><rect x="105" y="78" width="29" height="29" rx="5" fill="#f4dfac" stroke="#304f57" stroke-width="2"/><g fill="#3d5c61"><circle cx="112" cy="85" r="2"/><circle cx="127" cy="100" r="2"/><circle cx="119" cy="92" r="2"/></g></svg>';
         const readiness = seats
-            ? `<section class="room-readiness room-seats" aria-label="参加者の準備状態"><h4>参加席 <span>${seatIndexes.size}席</span></h4><p class="room-table-status">着席 ${occupied}/${orderedSeats.length}席 · 空席 ${counts.empty}${counts.cpu ? ` · CPU ${counts.cpu}` : ''}${counts.preparing ? ` · 準備中 ${counts.preparing}` : ''}${counts.reconnecting ? ` · 再接続待ち ${counts.reconnecting}` : ''}</p><div class="room-table-layout${orderedSeats.length > 4 ? ' room-table-layout-roster' : ''}" data-seat-count="${orderedSeats.length}" style="--room-table-columns:${tableColumns}"><div class="room-game-table">${tableArt}<span>このテーブルで対戦します</span></div><ul class="room-seat-list">${seats}</ul></div>${selfParticipant ? `<button type="button" class="room-ready-btn" data-ui-action="setOnlineLobbyReady" data-ready="${selfParticipant.ready === false ? 'true' : 'false'}" aria-pressed="${selfParticipant.ready === false ? 'false' : 'true'}">${selfParticipant.ready === false ? '準備完了にする' : '準備を取り消す'}</button>` : ''}<p class="room-table-next-step">${nextStep}</p><p class="room-ready-help">参加枠が揃い、全員が準備完了になると自動開始します。</p></section>`
+            ? `<section class="room-readiness room-seats" aria-label="参加者の準備状態">
+                <h4>参加席 <span>${seatIndexes.size}席</span></h4>
+                <p class="room-table-status">着席 ${occupied}/${orderedSeats.length}席 · 空席 ${counts.empty}${counts.cpu ? ` · CPU ${counts.cpu}` : ''}${counts.preparing ? ` · 準備中 ${counts.preparing}` : ''}${counts.reconnecting ? ` · 再接続待ち ${counts.reconnecting}` : ''}</p>
+                <div class="room-table-layout${orderedSeats.length > 4 ? ' room-table-layout-roster' : ''}" data-seat-count="${orderedSeats.length}" style="--room-table-columns:${tableColumns}">
+                    <div class="room-game-table">${tableArt}<span>このテーブルで対戦します</span></div>
+                    <ul class="room-seat-list">${seats}</ul>
+                </div>
+            </section>`
             : '<div class="waiting-players">プレイヤーを待っています...</div>';
         const blocked = startBlockReason(options);
         const management = options.isHost === true
@@ -162,16 +173,17 @@ const OnlineRoomShare = (() => {
             : '';
         return `<div class="room-share-panel">
             ${hasPlayerList ? '' : '<div class="room-share-state">ルームを作成しました！</div>'}
-            <div class="room-share-label">ルームID</div>
-            <div class="room-share-row">
-                <code class="room-id-display" data-room-id-value="${safeRoomId}" tabindex="0">${safeRoomId}</code>
-                <button type="button" class="room-id-copy-btn" data-ui-action="copyOnlineRoomId" data-room-id="${safeRoomId}">IDをコピー</button>
-            </div>
-            <button type="button" class="room-invite-copy-btn setup-primary-cta" data-ui-action="copyOnlineRoomId" data-room-id="${safeRoomId}" data-copy-invite="true">招待リンクをコピー</button>
-            <input class="room-invite-fallback text-input" aria-label="招待リンク" readonly hidden>
-            <p class="room-share-help">招待リンクまたはルームIDを友達に共有できます。</p>
+            ${personal}
+            ${seats ? '<p class="room-ready-help" id="roomReadyHelp">参加枠が揃い、全員が準備完了になると自動開始します。</p>' : ''}
+            <button type="button" class="room-invite-copy-btn setup-primary-cta" data-ui-action="copyOnlineRoomId" data-room-id="${safeRoomId}" data-copy-invite="true" data-waiting-focus="invite">招待リンクをコピー</button>
             <button type="button" class="room-qr-toggle" data-ui-action="toggleOnlineRoomQr" data-room-id="${safeRoomId}" aria-expanded="false">QRを表示</button>
+            <input class="room-invite-fallback text-input" aria-label="招待リンク" data-room-id="${safeRoomId}" data-waiting-focus="invite-link" readonly hidden>
             <div class="room-qr-container" data-room-qr-container aria-live="polite"></div>
+            <div class="room-share-row">
+                <code class="room-id-display" data-room-id-value="${safeRoomId}" tabindex="0" aria-label="ルームID ${safeRoomId}">${safeRoomId}</code>
+                <button type="button" class="room-id-copy-btn" data-ui-action="copyOnlineRoomId" data-room-id="${safeRoomId}" data-waiting-focus="id">IDをコピー</button>
+            </div>
+            ${nextStep ? `<p class="room-table-next-step">${nextStep}</p>` : ''}
             ${readiness}
             ${marketRule}
             ${setupSummary}

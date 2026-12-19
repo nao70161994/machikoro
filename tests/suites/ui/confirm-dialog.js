@@ -35,6 +35,18 @@ runTest('確認文の大きさを表示中だけ監視し、閉じる・リセ�
     }
 });
 
+runTest('削除・上書き・開始の名前と配色は次の確認へ持ち越さない', () => {
+    const { context, elements } = loadUiRuntime();
+    for (const [intent, okLabel] of [['delete', '保存と履歴を削除'], ['overwrite', '上書きして開始'],
+        ['start', 'この設定で開始'], ['default', 'はい']]) {
+        context.showConfirm('確認', () => assert.fail('キャンセルで確定した'), undefined,
+            intent === 'default' ? {} : { intent, okLabel });
+        assert.strictEqual(elements.confirmModal.getAttribute('data-confirm-intent'), intent);
+        assert.strictEqual(elements.confirmOkBtn.textContent, okLabel);
+        elements.confirmCancelBtn.onclick();
+    }
+});
+
 runTest('showConfirm はOKでcallbackを一度だけ呼びmodal lockを解除する', () => {
     const { context, elements } = loadUiRuntime();
     let okCount = 0;

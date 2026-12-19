@@ -47,7 +47,7 @@ const GameSetupState = (() => {
             const count = cpuCounts.get(difficulty) || 0;
             if (count > 0) labels.push(`CPU（${CPU_LABELS[difficulty]}）${count}人`);
         }
-        if (cpuSpeed !== STANDARD_CPU_SPEED) {
+        if (cpuCounts.size && cpuSpeed !== STANDARD_CPU_SPEED) {
             const speedLabel = typeof input.cpuSpeedLabel === 'string' && input.cpuSpeedLabel.trim()
                 ? input.cpuSpeedLabel.trim().slice(0, 24) : `${cpuSpeed}ms`;
             labels.push(`CPU速度 ${speedLabel}`);

@@ -1,0 +1,130 @@
+/* Keep both ways into the same room in keyboard and reading order. */
+#tabContentOnline { gap: 10px; }
+#tabContentOnline .setting-label {
+    font-size: .875em;
+    font-weight: 700;
+    letter-spacing: normal;
+}
+#tabContentOnline :is(#playerNameInput, #roomIdInput) { min-height: 44px; }
+#tabContentOnline .text-input:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+#tabContentOnline .online-tab-btn {
+    font-size: .9375em;
+    font-weight: 700;
+}
+#tabContentOnline .online-advanced-settings { margin: 0 0 10px; }
+#tabContentOnline .online-advanced-current { font-size: .8125em; }
+#onlineCreate .setup-action-footer {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+#onlineJoinSubmitButton {
+    width: 100%;
+    margin-top: 10px;
+}
+#tabContentOnline .online-readiness > summary {
+    min-height: 44px;
+    padding-block: 10px;
+    cursor: pointer;
+}
+#onlineStatus:empty { min-height: 0; }
+#onlineWaitingPanel:empty { display: none; }
+
+/* Keep the name, room ID and action visible together on first visit. */
+@media (max-width: 600px) {
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        min-height: 0;
+        padding: 8px;
+    }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) :is(.sunset-hero, .title-logo-sub, .title-logo-deco) {
+        display: none;
+    }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-brand-lockup { margin: 0; gap: 6px; }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-brand-mark { width: 34px; height: 34px; }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-header h1 {
+        margin: 0;
+        font-size: clamp(18px, 5.6vw, 24px);
+        letter-spacing: 1px;
+    }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-buttons-row { width: auto; margin: 0; }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .rules-btn { min-height: 44px; padding: 6px 10px; }
+    #tabContentOnline { padding: 10px; gap: 8px; }
+}
+
+/* Keep the invitation and QR actions on one row before the seat list. */
+#onlineWaitingPanel .room-share-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+#onlineWaitingPanel .room-share-panel > * { grid-column: 1 / -1; min-width: 0; }
+#onlineWaitingPanel .room-share-panel > .room-invite-copy-btn { grid-column: 1; }
+#onlineWaitingPanel .room-share-panel > .room-qr-toggle { grid-column: 2; }
+#onlineWaitingPanel .room-share-panel > :is(.room-invite-copy-btn, .room-qr-toggle) {
+    min-height: 44px;
+    width: 100%;
+    margin: 0;
+    padding-inline: 6px;
+    font-size: .875em;
+}
+#onlineWaitingPanel .room-self-ready {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+    font-size: .875em;
+    text-align: start;
+}
+#onlineWaitingPanel .room-self-ready strong {
+    display: block;
+    font-size: 1.125em;
+}
+#onlineWaitingPanel .room-ready-btn {
+    min-width: 0;
+    margin: 0;
+    padding-inline: 10px;
+    font-size: 1em;
+}
+#onlineWaitingPanel :is(.room-ready-help, .room-table-next-step, .room-seats) { margin: 0; }
+#onlineWaitingPanel .room-ready-help { font-size: .8125em; }
+#onlineWaitingPanel .room-id-display {
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    font-size: 1.375rem;
+    letter-spacing: .15em;
+}
+#onlineWaitingPanel .room-id-copy-btn { min-height: 44px; }
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentOnline .online-tabs {
+    background: #e4ebdf;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentOnline .online-tab-btn {
+    color: #365247;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentOnline .online-tab-btn.active {
+    color: var(--city-ink);
+    background: #fffdf5;
+    box-shadow: inset 0 -3px var(--city-gold);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #onlineStatus {
+    color: var(--city-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #onlineStatus[data-status-kind="error"] {
+    color: #962d1c;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #onlineWaitingPanel
+:is(.room-ready-btn[data-ready="false"], .room-id-copy-btn, .room-qr-toggle, .room-invite-copy-btn) {
+    background: var(--city-paper);
+    color: var(--city-ink);
+    border-color: #789582;
+}

@@ -401,45 +401,85 @@ runTest('main 開始前確認は人数・参加者・速度・選択内容を確
     rt.reviewGameSetup();
     assert.ok(message.includes('人数: 2人'));
     assert.ok(message.includes('花子（人間）'));
-    assert.ok(message.includes('CPU太郎'));
+    assert.ok(message.includes('2. CPU（強）'));
+    assert.ok(!message.includes('CPU太郎'), 'CPU席は以前の人間名を引き継がない');
     assert.ok(message.includes('CPU速度: 1.5秒'));
     assert.ok(message.includes('施設:'));
     assert.ok(message.includes('施設: 2種 / ランドマーク: 1種'));
     assert.ok(!message.includes('undefined'));
     assert.ok(message.includes('市場: 通常市場（全種類）'));
-    assert.ok(message.includes('標準設定との差分:'));
-    assert.ok(message.includes('・CPU（強）1人'));
+    assert.ok(!message.includes('標準設定との差分'));
+    assert.strictEqual(message.split('CPU（強）').length - 1, 1);
+    assert.ok(message.includes('未使用ランドマーク'));
+    assert.ok(message.includes('空港'));
     assert.ok(rt.__test.getGame());
 });
 
 runTest('main 中断データがある場合は新規対戦の自動保存を知らせ、同意前に開始しない', () => {
     for (const start of ['reviewGameSetup', 'startQuickCpuGame']) {
         const rt = loadMainRuntime();
-        rt.getLocalSaveRepository = () => ({ exists: () => true });
+        rt.getLocalSaveRepository = () => ({
+            exists: () => true,
+            read: () => ({ state: { players: [{}, {}, {}], turnCount: 9 } }),
+        });
         const prompts = [];
-        rt.showConfirm = (message, onOk) => prompts.push({ message, onOk });
+        rt.showConfirm = (message, onOk, onCancel, options) => prompts.push({ message, onOk, options });
         rt[start]();
         assert.strictEqual(prompts.length, 1);
+        assert.match(prompts[0].message, /^最新の保存（3人対戦・10ターン目）を上書きします。/);
         assert.match(prompts[0].message, /自動保存.*履歴からも消える/);
+        assert.strictEqual(prompts[0].options.okLabel, '上書きして開始');
+        assert.strictEqual(prompts[0].options.intent, 'overwrite');
         assert.ok(!rt.__test.getGame());
         prompts[0].onOk();
         assert.ok(rt.__test.getGame());
     }
 });
 
-runTest('main 開始前確認は標準設定なら変更なしと明示する', () => {
+runTest('main 人間だけの開始確認はCPU速度と空の差分を省き、変更した市場は明示する', () => {
     const rt = loadMainRuntime();
     let message = '';
-    rt.beforeConfirm = value => { message = value; };
+    rt.showConfirm = (text, onOk, onCancel, options) => {
+        message = text;
+        assert.strictEqual(options.okLabel, 'この設定で開始');
+        assert.strictEqual(options.intent, 'start');
+    };
     rt.__test.setSelectedCount(2);
     rt.__test.setPlayerSettings([
         { type: 'human', difficulty: 'normal', name: 'A' },
         { type: 'human', difficulty: 'normal', name: 'B' },
     ]);
+    rt.__test.elements.cpuSpeed.value = '500';
     rt.replaceEnabledCardSelection(rt.CARDS.map(card => card.name));
     rt.replaceEnabledLandmarkSelection(rt.Player.landmarkNames());
     rt.reviewGameSetup();
-    assert.ok(message.includes('・標準設定のまま'));
+    assert.ok(message.includes('人数: 2人'));
+    assert.ok(message.includes('1. A\n2. B'));
+    assert.ok(message.includes('通常市場'));
+    assert.doesNotMatch(message, /CPU|AI|標準設定|差分|未使用|上書き/);
+    rt.replaceMarketRuleSelection('ten-type');
+    rt.reviewGameSetup();
+    assert.match(message, /公式オプション（異なる10種類）/);
+    assert.ok(!rt.__test.getGame());
+});
+
+runTest('main 旧クイック開始のCPU名と同じ入力も変更せず、人間の席であることを明示する', () => {
+    const rt = loadMainRuntime();
+    rt.__test.setSelectedCount(2);
+    rt.__test.setPlayerSettings([
+        { type: 'human', difficulty: 'normal', name: 'プレイヤー1' },
+        { type: 'cpu', difficulty: 'normal', name: 'CPU（普通）' },
+    ]);
+    let message = '';
+    rt.showConfirm = text => { message = text; };
+    rt.onChangePlayerType(1, 'human');
+    rt.reviewGameSetup();
+    assert.match(message, /1\. プレイヤー1\n2\. CPU（普通）（人間）/);
+    assert.doesNotMatch(message, /CPU速度/);
+    assert.ok(rt.__test.elements.playerSettings.innerHTML.includes('value="CPU（普通）"'));
+    rt.onChangePlayerName(1, 'AI（深層学習）・2');
+    rt.reviewGameSetup();
+    assert.ok(message.includes('2. AI（深層学習）・2（人間）'));
 });
 
 runTest('main は参加URLのroom IDを入力してonline参加tabを開く', () => {
@@ -447,7 +487,7 @@ runTest('main は参加URLのroom IDを入力してonline参加tabを開く', ()
     assert.strictEqual(rt.elements.roomIdInput.value, 'ABC123');
     assert.strictEqual(rt.switchedTab, 'online');
     assert.strictEqual(rt.switchedOnlineTab, 'join');
-    assert.ok(rt.elements.onlineStatus.textContent.includes('ABC123'));
+    assert.strictEqual(rt.elements.onlineStatus.textContent, '招待リンクのルームIDは ABC123 です。');
 });
 
 runTest('main renderPlayerSettings は人間プレイヤーに名前入力欄を表示する', () => {
