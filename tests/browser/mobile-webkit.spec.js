@@ -1,7 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { stubAds, selectDesignTheme } = require('./helpers/title');
-const { spawn } = require('child_process');
-const path = require('path');
+const generation = require('./helpers/generation-server');
 const twa = require('../../scripts/twa-emulator-smoke');
 
 const MOBILE_CONTEXT = Object.freeze({
@@ -46,90 +45,19 @@ async function startLocalGame(page) {
     await page.locator('#confirmOkBtn').click();
 }
 
-async function startGenerationServer(port, buildHash) {
-    const repoRoot = path.join(__dirname, '..', '..');
-    const startedAt = Date.now();
-    const elapsed = () => Date.now() - startedAt;
-    const diagnostics = { port, buildHash, pid: null, lifecycle: [], polls: [], stdoutBytes: 0, stderrBytes: 0 };
-    const errorCodes = error => ({
-        name: typeof error?.name === 'string' ? error.name.slice(0, 80) : null,
-        code: typeof error?.code === 'string' ? error.code.slice(0, 80) : null,
-        causeCode: typeof error?.cause?.code === 'string' ? error.cause.code.slice(0, 80) : null,
-    });
-    const child = spawn(process.execPath, ['server.js'], {
-        cwd: repoRoot,
-        env: {
-            ...process.env,
-            PORT: String(port),
-            BUILD_HASH: buildHash,
-            NODE_ENV: 'test',
-            NTFY_TOPIC: '',
+function startGenerationServer(port, buildHash) {
+    return test.step(`起動してバージョンを照合 ${buildHash}`, () => generation.startGenerationServer(port, buildHash, {
+        async report(diagnostics) {
+            const name = `generation-server-${buildHash}-${port}-${diagnostics.outcome}`;
+            const file = test.info().outputPath(`${name}.json`);
+            await require('node:fs/promises').writeFile(file, JSON.stringify(diagnostics, null, 2));
+            await test.info().attach(name, { path: file, contentType: 'application/json' });
         },
-        stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    diagnostics.pid = child.pid ?? null;
-    child.on('spawn', () => diagnostics.lifecycle.push({ event: 'spawn', elapsedMs: elapsed() }));
-    child.on('error', error => diagnostics.lifecycle.push({ event: 'error', elapsedMs: elapsed(), ...errorCodes(error) }));
-    child.on('exit', (code, signal) => diagnostics.lifecycle.push({ event: 'exit', elapsedMs: elapsed(), code, signal }));
-    child.on('close', (code, signal) => diagnostics.lifecycle.push({ event: 'close', elapsedMs: elapsed(), code, signal }));
-    let output = '';
-    child.stdout.on('data', chunk => { output += chunk; diagnostics.stdoutBytes += chunk.length; });
-    child.stderr.on('data', chunk => { output += chunk; diagnostics.stderrBytes += chunk.length; });
-    const attachDiagnostics = async outcome => {
-        const safeHash = String(buildHash).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-        const name = `generation-server-${safeHash}-${port}-${outcome}`;
-        const file = test.info().outputPath(`${name}.json`);
-        await require('node:fs/promises').writeFile(file, JSON.stringify({ ...diagnostics, outcome, elapsedMs: elapsed(),
-            exitCode: child.exitCode, signalCode: child.signalCode }, null, 2));
-        await test.info().attach(name, { path: file, contentType: 'application/json' });
-    };
-    try {
-        for (let attempt = 0; attempt < 80; attempt++) {
-            if (child.exitCode !== null) throw new Error(`generation server exited: ${output}`);
-            const poll = { attempt, startedMs: elapsed(), elapsedMs: 0, status: null, hash: null,
-                stdoutBytes: diagnostics.stdoutBytes, stderrBytes: diagnostics.stderrBytes };
-            let ready = false;
-            try {
-                const response = await fetch(`http://127.0.0.1:${port}/api/version`, { cache: 'no-store' });
-                poll.status = response.status;
-                const payload = response.ok ? await response.json() : null;
-                poll.hash = typeof payload?.hash === 'string' ? payload.hash.slice(0, 160) : null;
-                ready = !!payload && payload.hash === buildHash;
-            } catch (error) {
-                poll.error = errorCodes(error);
-            }
-            poll.elapsedMs = elapsed() - poll.startedMs;
-            poll.stdoutBytes = diagnostics.stdoutBytes;
-            poll.stderrBytes = diagnostics.stderrBytes;
-            diagnostics.polls.push(poll);
-            if (ready) {
-                await attachDiagnostics('ready');
-                return child;
-            }
-            await new Promise(resolve => setTimeout(resolve, 100));
-        }
-        await stopGenerationServer(child);
-        throw new Error(`generation server did not start: ${output}`);
-    } catch (error) {
-        // A failed attachment must not strand a live child before it can be
-        // returned to the caller, or replace the original startup failure.
-        await stopGenerationServer(child);
-        await attachDiagnostics('failed').catch(() => {});
-        throw error;
-    }
+    }));
 }
 
-async function stopGenerationServer(child) {
-    if (!child || child.exitCode !== null) return;
-    const exited = new Promise(resolve => child.once('exit', resolve));
-    child.kill('SIGTERM');
-    const stopped = await Promise.race([
-        exited.then(() => true),
-        new Promise(resolve => setTimeout(resolve, 3000)),
-    ]);
-    if (stopped === true || child.exitCode !== null) return;
-    child.kill('SIGKILL');
-    await exited;
+function stopGenerationServer(server) {
+    return test.step('世代サーバーを停止', () => generation.stopGenerationServer(server));
 }
 
 async function expectPlayerSelectTapTargets(page, containerSelector, expectedCount) {
@@ -281,44 +209,53 @@ test('sunset対局の視覚順とキーボードフォーカス順をスマホ�
     await expectBoardTabOrder();
 });
 
-test('mobile WebKitでapp shellとService Workerが実動作する', async ({ browser }) => {
+test('mobile WebKitでapp shellとService Workerが実動作する', { tag: '@pr-browser' }, async ({ browser }) => {
     const port = 3322;
     const origin = `http://127.0.0.1:${port}`;
     let server = null;
     let context = null;
     try {
         server = await startGenerationServer(port, 'webkit-offline-v1');
-        context = await browser.newContext({
+        context = await test.step('WebKitコンテキストを作成', () => browser.newContext({
             ...MOBILE_CONTEXT,
             baseURL: origin,
             serviceWorkers: 'allow',
-        });
-        const page = await context.newPage();
+        }));
+        const page = await test.step('ページを作成', () => context.newPage());
         const errors = collectRuntimeErrors(page);
         await stubAds(page);
-        await page.goto(origin + '/');
+        await test.step('タイトルを読み込む', () => page.goto(origin + '/'));
         await expect(page.locator('#titleScreen')).toBeVisible();
         await page.locator('#tabOnline').click();
         await expect(page.locator('#tabContentOnline')).toBeVisible();
-        await expect.poll(() => page.evaluate(async () => {
-            const registration = await navigator.serviceWorker.getRegistration();
-            return !!registration;
-        })).toBe(true);
-        await expect.poll(() => page.evaluate(async () => {
-            await navigator.serviceWorker.ready;
-            const response = await caches.match(new URL('/icons/interface-ui.svg', location.origin).href);
-            return !!response && response.ok;
-        })).toBe(true);
-        await expect.poll(() => page.evaluate(async () => {
-            const response = await caches.match(new URL('/icons/dice-city-wordmark.svg', location.origin).href);
-            return !!response && response.ok;
-        })).toBe(true);
-        await expect.poll(() => page.evaluate(async () => {
-            const response = await caches.match(new URL('/icons/facility-art.svg', location.origin).href);
-            return !!response && response.ok;
-        })).toBe(true);
-        await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-
+        await test.step('Service Workerの登録', async () => {
+            await expect.poll(() => page.evaluate(async () => {
+                const registration = await navigator.serviceWorker.getRegistration();
+                return !!registration;
+            })).toBe(true);
+        });
+        await test.step('Service Workerの起動', async () => {
+            await expect.poll(() => page.evaluate(async () => {
+                const registration = await navigator.serviceWorker.getRegistration();
+                return registration?.active?.state;
+            })).toBe('activated');
+            await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+        });
+        await test.step('キャッシュとページの制御', async () => {
+            await expect.poll(() => page.evaluate(async () => {
+                const response = await caches.match(new URL('/icons/interface-ui.svg', location.origin).href);
+                return !!response && response.ok;
+            })).toBe(true);
+            await expect.poll(() => page.evaluate(async () => {
+                const response = await caches.match(new URL('/icons/dice-city-wordmark.svg', location.origin).href);
+                return !!response && response.ok;
+            })).toBe(true);
+            await expect.poll(() => page.evaluate(async () => {
+                const response = await caches.match(new URL('/icons/facility-art.svg', location.origin).href);
+                return !!response && response.ok;
+            })).toBe(true);
+            await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+        });
         // Block only the uncached network route. A response here means WebKit did
         // not serve the previously verified precache entry through its worker.
         let networkFallbackRequested = false;
@@ -326,24 +263,26 @@ test('mobile WebKitでapp shellとService Workerが実動作する', async ({ br
             networkFallbackRequested = true;
             return route.fulfill({ status: 503, body: 'network fallback blocked' });
         });
-        const cachedAsset = await page.evaluate(async () => {
-            const response = await fetch('/icons/facility-art.svg');
-            return { ok: response.ok, body: await response.text() };
+        await test.step('ネットワーク遮断時のキャッシュ応答', async () => {
+            const cachedAsset = await page.evaluate(async () => {
+                const response = await fetch('/icons/facility-art.svg');
+                return { ok: response.ok, body: await response.text() };
+            });
+            expect(cachedAsset.ok).toBe(true);
+            expect(cachedAsset.body).toContain('<svg');
+            expect(networkFallbackRequested).toBe(false);
         });
-        expect(cachedAsset.ok).toBe(true);
-        expect(cachedAsset.body).toContain('<svg');
-        expect(networkFallbackRequested).toBe(false);
         expect(errors).toEqual([]);
     } finally {
         try {
-            if (context) await context.close();
+            if (context) await test.step('WebKitコンテキストを閉じる', () => context.close());
         } finally {
             await stopGenerationServer(server);
         }
     }
 });
 
-test('mobile WebKitでService Worker二世代の待機・適用・cache移行が実動作する', async ({ browser }) => {
+test('mobile WebKitでService Worker二世代の待機・適用・cache移行が実動作する', { tag: '@pr-browser' }, async ({ browser }) => {
     test.setTimeout(120000);
     const port = 3321;
     const origin = `http://127.0.0.1:${port}`;
@@ -351,21 +290,22 @@ test('mobile WebKitでService Worker二世代の待機・適用・cache移行が
     let context = null;
     try {
         server = await startGenerationServer(port, 'webkit-e2e-v1');
-        context = await browser.newContext({
+        context = await test.step('WebKitコンテキストを作成', () => browser.newContext({
             ...MOBILE_CONTEXT,
             baseURL: origin,
             serviceWorkers: 'allow',
-        });
-        const page = await context.newPage();
+        }));
+        const page = await test.step('ページを作成', () => context.newPage());
         const errors = collectRuntimeErrors(page);
         await stubAds(page);
-        await page.goto(origin + '/');
+        await test.step('タイトルを読み込む', () => page.goto(origin + '/'));
         await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
         await expect.poll(() => page.evaluate(() => caches.keys())).toContain('machikoro-webkit-e2e-v1');
         await startLocalGame(page);
         await expect(page.locator('#gameScreen')).toBeVisible();
 
         await stopGenerationServer(server);
+        server = null;
         server = await startGenerationServer(port, 'webkit-e2e-v2');
         await page.evaluate(async () => {
             const registration = await navigator.serviceWorker.getRegistration();
@@ -399,7 +339,7 @@ test('mobile WebKitでService Worker二世代の待機・適用・cache移行が
         expect(errors).toEqual([]);
     } finally {
         try {
-            if (context) await context.close();
+            if (context) await test.step('WebKitコンテキストを閉じる', () => context.close());
         } finally {
             await stopGenerationServer(server);
         }

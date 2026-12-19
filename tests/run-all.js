@@ -254,6 +254,7 @@ const TEST_GROUPS = {
         'app-shell-observation-runtime.test.js',
         'pwa-update-inline.test.js',
         'sw.test.js',
+        'generation-server.test.js',
         'confetti.test.js',
         'stats.test.js',
         'ui-stats-view.test.js',
@@ -666,6 +667,7 @@ const TEST_GROUPS = {
         'pwa-update-inline.test.js',
         'static-assets.test.js',
         'sw.test.js',
+        'generation-server.test.js',
     ],
     release: [
         'release-e2e.test.js',
