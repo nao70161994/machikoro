@@ -37,7 +37,7 @@ head が無いモデルでは Python / JS ともに heuristic で対象を選ぶ
 - 対象選択
   - [game_env.py](../../scripts/rl/game_env.py)
   - `_target_opponent_index()` が脅威度最大の相手 index を返す
-  - head が無い場合は `pending_tv`, `pending_biz`, `pending_mover` がこの相手を使う
+  - 引越し屋の相手が未指定の場合は `_mover_target_index()` が渡す施設の価値と全相手の脅威度から選ぶ
   - head がある場合は slot -> actual player index 変換で対象を差し替える
 - 行動空間
   - `ACT_TV_TARGET` は 1 行動だけ
@@ -49,7 +49,7 @@ head が無いモデルでは Python / JS ともに heuristic で対象を選ぶ
 
 - RL ランタイム
   - [js/RLCPU.js](../../js/RLCPU.js)
-  - `_selectOpponentIndex()` が head 無しモデル向け fallback の相手を返す
+  - 引越し屋の対象層がなければ `_selectMoverTargetIndex()` が全相手から選ぶ
   - `chooseTVTarget()`, `chooseBusinessMove()`, `chooseMoverMove()` は optional target head があれば head の対象を使い、無ければ fallback を使う
 - ルール本体
   - [js/GameManager.js](../../js/GameManager.js)
@@ -194,7 +194,7 @@ pending ごとに target mask を持つ。
 既存モデルを壊さないため、JS/Python ともに以下を残す。
 
 - target head が無い model:
-  - 現行 heuristic (`_target_opponent_index`, `_selectOpponentIndex`) を使う
+  - 効果別に対象を選ぶ。引越し屋は渡す施設を選んだ後で対象を決定し、同点なら先の席を優先する
 - target head がある model:
   - target mask つきで head を選ぶ
 

@@ -27,7 +27,10 @@ function modelResult(id, score, profile, cardNames, games = 50) {
             primary: profile,
             normalized: { interaction: profile === '攻撃型' ? 0.8 : 0.2, engine: profile === '資産型' ? 0.8 : 0.3, landmarkRush: 0.4 },
         },
-        evaluationConfig: { pairedSeats: true, maxSteps: 1200 },
+        evaluationConfig: {
+            pairedSeats: true, maxSteps: 1200,
+            seed: 2101, baseSeed: 2101, sharedSeeds: true, independentSeeds: false,
+        },
         summaries: [
             { opponent: 'rl+normal+normal+strong', games, rlWinRate: score, exhausted: 0, rlTargetStats: null, modelInfo: { schemaVersion: 3, stateDim: 353 } },
             { opponent: 'rl+strong+strong+strong', games, rlWinRate: score, exhausted: 0, rlTargetStats: null, modelInfo: { schemaVersion: 3, stateDim: 353 } },
@@ -316,6 +319,13 @@ runTest('review candidate screen: 10ptの勝率差と5ptのスコア差は許容
 
 runTest('review candidate screen: 比較条件や数値が不正な結果は直接優位でも採用しない', () => {
     const cases = [
+        ['js-lineups', models => { Object.assign(models[1].evaluationConfig, { seed: 5101, baseSeed: 5101 }); }],
+        ['js-lineups', models => { models[0].evaluationConfig.baseSeed = 5101; }],
+        ['js-lineups', models => { models[1].evaluationConfig.independentSeeds = true; }],
+        ['js-lineups', models => { models[0].evaluationConfig.sharedSeeds = false; }],
+        ['js-lineups', models => { delete models[0].evaluationConfig.independentSeeds; }],
+        ['js-lineups', models => { delete models[1].evaluationConfig.seed; }],
+        ['js-lineups', models => { for (const model of models) Object.assign(model.evaluationConfig, { seed: '2101', baseSeed: '2101' }); }],
         ['js-lineups', models => { models[0].summaries[0].games = 304; }],
         ['js-lineups', models => { models[0].summaries[0].rlWins = 0; }],
         ['js-lineups', models => { models[0].evaluationConfig.games = 304; }],
@@ -353,7 +363,9 @@ runTest('review candidate screen: 配列形式と従来の対戦相手表記を�
         const models = JSON.parse(fs.readFileSync(file, 'utf8'));
         for (const summary of models[0].summaries.reverse()) summary.lineup = ['rl', summary.opponent];
         fs.writeFileSync(file, JSON.stringify(models));
-        assert.strictEqual(buildReview({ scope: '2p', inputDir: dir }).recommendation, 'adopt-strength');
+        const review = buildReview({ scope: '2p', inputDir: dir });
+        assert.strictEqual(review.seedCoverage, true);
+        assert.strictEqual(review.recommendation, 'adopt-strength');
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }

@@ -1334,6 +1334,75 @@ runTest('RLCPU: online build はローカル適用せず sendAction へ送る', 
     assert.strictEqual(sent.length, 1);
 });
 
+runTest('RLCPU: 引越し屋の対象と譲渡後の全席が対象層の有無に応じてPythonと一致する', () => {
+    const context = loadRLRuntime();
+    const { RLCPU, CARDS } = context;
+    const cases = [
+        { name: 'パン屋', expected: 4 },
+        { name: '貸金業', expected: 1 },
+        { name: '改装屋', owned: 'active', expected: 3 },
+        { name: '改装屋', owned: 'dormant', expected: 4 },
+        { name: 'パン屋', coins: [5, 5, 5, 5], expected: 1 },
+        { name: 'パン屋', logits: [0, 5, 0], expected: 2 },
+    ];
+    const traces = JSON.parse(runPython(`
+import json
+from scripts.rl.agent import RLAgent
+from scripts.rl.cards import CARD_INDEX
+from scripts.rl.encode import STATE_DIM_4P
+from scripts.rl.export_match_trace import _play_trace
+from scripts.rl.game_env import ACT_MOVER_BASE, MachikoroEnv, PHASE_PENDING
+
+traces = []
+for case in ${JSON.stringify(cases)}:
+    env = MachikoroEnv(player_count=5)
+    env.phase = PHASE_PENDING
+    env.pending_mover = 1
+    name = case["name"]
+    if name != "パン屋":
+        env._add_one_card(env.players[0], name)
+    if case.get("owned"):
+        env._add_one_card(env.players[3], name, dormant=case["owned"] == "dormant")
+    for player, coins in zip(env.players[1:], case.get("coins", [20, 10, 5, 1])):
+        player.coins = coins
+    logits = case.get("logits", [])
+    agent = RLAgent(hidden=2, state_dim=STATE_DIM_4P, target_slots=len(logits))
+    agent.net.policy_head.W[:] = 0
+    agent.net.policy_head.b[:] = 0
+    agent.net.policy_head.b[ACT_MOVER_BASE + CARD_INDEX[name]] = 10
+    if logits:
+        agent.net.mover_target_head.W[:] = 0
+        agent.net.mover_target_head.b[:] = logits
+    trace = _play_trace(env, ["rl"] * 5, agent, 1, None, [], None)[0]
+    traces.append([trace["before"], trace["chosenAction"], trace["after"]])
+print(json.dumps(traces))
+`));
+    cases.forEach(({ name, expected, logits }, index) => {
+        const [before, chosen, after] = traces[index];
+        const game = buildGameFromFixtureSetup(context, before);
+        const model = logits ? buildTargetHeadModel(context, 353, { mover: logits })
+            : buildParityModelWithStateDim(context, 353);
+        const action = RLCPU.ACTIONS.MOVER_BASE + CARDS.findIndex(card => card.name === name);
+        model.layers.policyHead.bias[action] = 10;
+        const move = new RLCPU(model).chooseMoverMove(game);
+        assert.strictEqual(game.currentPlayer().cards[move.cardIndex].name, name);
+        assert.strictEqual(move.targetIndex, expected);
+        assert.strictEqual(chosen.action, action);
+        assert.strictEqual(chosen.targetIndex, move.targetIndex);
+        game.resolveMover(move.cardIndex, move.targetIndex);
+        const actual = serializeGameSetup(game, context);
+        assert.strictEqual(actual.players[0].coins, before.players[0].coins + 4);
+        assert.strictEqual(actual.pendingMover, 0);
+        assert.strictEqual(actual.phase, after.phase);
+        actual.players.forEach((player, seat) => {
+            const { cardDormantOrder, ...recorded } = after.players[seat];
+            assert.deepStrictEqual(JSON.parse(JSON.stringify(player)), recorded);
+            assert.deepStrictEqual(Array.from(game.players[seat].cards, card =>
+                game.players[seat].isDormant(card)), cardDormantOrder);
+        });
+    });
+});
+
 runTest('RLCPU: テレビ局の対象外スコア・同点・残高なしでPythonと対象席が一致する', () => {
     const context = loadRLRuntime();
     const { RLCPU, GameManager, GAME_PHASES, LANDMARK_NAMES } = context;

@@ -42,7 +42,10 @@ function modelResult(id, options = {}) {
                 ? { interaction: 0.8, engine: 0.2, landmarkRush: 0.3 }
                 : { interaction: 0.2, engine: 0.8, landmarkRush: 0.3 },
         },
-        evaluationConfig: { pairedSeats: options.pairedSeats !== false, maxSteps: options.maxSteps ?? 1200 },
+        evaluationConfig: {
+            pairedSeats: options.pairedSeats !== false, maxSteps: options.maxSteps ?? 1200,
+            seed: 5101, baseSeed: 5101, sharedSeeds: true, independentSeeds: false,
+        },
         summaries,
     };
 }
@@ -52,6 +55,7 @@ function writePromotionFixture(options = {}) {
     const candidate = modelResult('candidate', options);
     const baseline = modelResult('baseline', options);
     if (options.changeModels) options.changeModels(candidate.summaries, baseline.summaries);
+    if (options.changeSeeds) options.changeSeeds(candidate.evaluationConfig, baseline.evaluationConfig);
     fs.writeFileSync(path.join(dir, 'js-lineups-3p4p5p10p.json'), JSON.stringify(
         options.reversedOrder ? [baseline, candidate] : [candidate, baseline]
     ));
@@ -118,8 +122,28 @@ runTest('昇格判定は同人数の追加構成と集計欄の枯渇を見落�
     }
 });
 
+runTest('昇格判定は対JSの乱数条件が不一致・独立・不明なら直接優位でも採用しない', () => {
+    for (const changeSeeds of [
+        candidate => Object.assign(candidate, { seed: 2101, baseSeed: 2101 }),
+        (candidate, baseline) => { baseline.baseSeed = 2101; },
+        candidate => { candidate.independentSeeds = true; },
+        (candidate, baseline) => { delete baseline.sharedSeeds; },
+        candidate => { delete candidate.baseSeed; },
+        (candidate, baseline) => {
+            for (const config of [candidate, baseline]) config.seed = config.baseSeed = 0.5;
+        },
+    ]) {
+        withFixture({ games: 300, candidateSignificant: true, reversedOrder: true, changeSeeds }, review => {
+            assert.strictEqual(review.recommendation, 'reject-invalid-promotion');
+            assert.strictEqual(review.seedCoverage, false);
+            assert.match(review.reasons.join(' '), /seed/);
+        });
+    }
+});
+
 runTest('review candidate promotion: 100戦以上の全人数帯直接優位を300戦へ進める', () => {
     withFixture({ games: 120, candidateSignificant: true }, review => {
+        assert.strictEqual(review.seedCoverage, true);
         assert.strictEqual(review.recommendation, 'advance-strength-300');
         assert.strictEqual(review.stage, 100);
         assert.deepStrictEqual(review.rows.map(row => row.playerCount), PLAYER_COUNTS);
