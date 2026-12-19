@@ -191,6 +191,9 @@ for (const count of [2, 4]) {
             const status = '#winnerRematchStatus';
             for (const page of pages) {
                 await expect(page.locator(agree)).toBeVisible();
+                await expect(page.locator(agree)).toBeInViewport({ ratio: 0.99 });
+                await expect(page.locator('.winner-panorama')).toHaveAccessibleName('完成した街。駅');
+                await expect(page.locator('.winner-last-build')).toHaveText('駅');
                 await expect(page.locator(agree)).toHaveText('再戦を提案する');
                 await expect(page.locator(decline)).toBeHidden();
             }

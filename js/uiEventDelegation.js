@@ -131,6 +131,13 @@ const UiEventDelegation = (() => {
         } else if (family === 'player') {
             if (name === 'showCardDetail') args = [element.dataset.cardName];
             else if (name === 'showLandmarkDetail') args = [element.dataset.landmarkName, true];
+            // Pointer activation does not always focus its button (notably in
+            // WebKit). Carry the seat from the actual card, including seat 0.
+            const seat = element.closest?.('.cardboard-player[data-player-index]');
+            const owner = Number(seat?.dataset?.playerIndex);
+            if (args.length && Number.isInteger(owner) && owner >= 0) {
+                args = [args[0], name === 'showLandmarkDetail', owner];
+            }
         }
         return Object.freeze({ family, name, args: Object.freeze(args) });
     }

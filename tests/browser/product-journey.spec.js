@@ -103,6 +103,9 @@ test('初回の手渡し対戦を回転・建設前再開・再戦して2局終�
         await market.locator('[data-action="buildLandmark"][data-landmark-name="駅"]').click();
         if (await page.locator('#confirmModal').isVisible()) await page.locator('#confirmOkBtn').click();
         await expect(page.locator('.winner-decisive-landmark')).toContainText('駅');
+        await expect(page.locator('.winner-panorama')).toHaveAccessibleName('完成した街。駅');
+        await expect(page.locator('.winner-last-build')).toHaveText('駅');
+        await expect(page.locator('#winnerRematchButton')).toBeInViewport({ ratio: 0.99 });
         await capture('winner-' + round);
         const stats = await page.evaluate(() => loadStats());
         expect(stats.all.totalGames).toBe(round * 2);

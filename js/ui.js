@@ -511,6 +511,7 @@ function _render() {
     const leaveHelp = document.getElementById("onlineLeaveHelp");
     if (leaveHelp) leaveHelp.hidden = !online;
     const currentGame = uiGameRuntimeSnapshot().game;
+    if (currentGame && cardDetailFocusOrigin?.seat) refreshCardDetailOwner(currentGame, cardDetailFocusOrigin.seat);
     const renderPlan = !currentGame
         ? UiRenderRuntime.plan()
         : UiRenderRuntime.plan({
@@ -579,7 +580,7 @@ function renderWinnerState(winner) {
         ),
         enabledLandmarks,
         landmarkCost: name => Player.landmarkCost(name),
-        panoramaHtml: designTheme === 'cardboard' ? UiBuildMenu.renderWinnerPanorama(winner, enabledLandmarks) : '',
+        renderWinnerPanorama: UiBuildMenu.renderWinnerPanorama,
         townHtml: designTheme === 'cardboard'
             ? UiCardBoard.buildPlayerHtml(winner, {
                 winnerCollection: true, index: winnerIdx, players: currentGame.players,
@@ -1962,7 +1963,7 @@ function runUiModalCloseEffects(id, options, beforeSnapshot,
 
 function closeAccessibleModal(id, options = {}) {
     uiModalRuntime.close(id, options);
-    if (id === 'cardDetailModal') finishCardDetailClose();
+    if (id === 'cardDetailModal') finishCardDetailClose(options.restoreFocus !== false);
     if (id !== 'hotseatHandoffOverlay' && visibleBlockingModalIds().length === 0) {
         const handoff = hotseatHandoffController.snapshot();
         if (handoff.visible) applyHotseatHandoff(handoff);
@@ -2148,7 +2149,20 @@ function buildCardDetailContent(card) {
     });
 }
 
-function showCardDetail(name, isLandmark = false) {
+// Resolve the seat against the current game. Online actions can replace the
+// player object or move the last copy while someone reads its effect.
+function refreshCardDetailOwner(game, seat) {
+    const label = document.getElementById('cardDetailOwner');
+    const owner = game.players[seat.index];
+    if (!label || !owner) return;
+    const status = seat.isLandmark
+        ? owner.landmarks?.[seat.name] ? '建設済' : '未建設'
+        : `所有 ×${owner.cards.filter(card => card.name === seat.name).length}`;
+    const text = `席${seat.index + 1} · ${owner.name} · ${status}`;
+    if (label.textContent !== text) label.textContent = text;
+}
+
+function showCardDetail(name, isLandmark = false, ownerIndex = -1) {
     const modal = document.getElementById('cardDetailModal');
     const title = document.getElementById('cardDetailTitle');
     const body = document.getElementById('cardDetailBody');
@@ -2167,7 +2181,14 @@ function showCardDetail(name, isLandmark = false) {
     const forecast = game?.phase === GAME_PHASES.BUILD && !game.builtThisTurn &&
         (isLandmark || getShopStockCount(SHOP_STOCK, CARDS.find(card => card.name === name)) > 0)
         ? plazaIncomePreviewPanel?.buildForecast(game, name, isLandmark) : '';
-    body.innerHTML = content.html + (forecast || '');
+    const seat = Number.isInteger(ownerIndex) && ownerIndex >= 0 && game?.players?.[ownerIndex]
+        ? { index: ownerIndex, name, isLandmark } : null;
+    const context = seat ? '<p id="cardDetailOwner" aria-live="polite" aria-atomic="true"></p>' : '';
+    body.innerHTML = context + content.html + (forecast || '');
+    if (seat) {
+        refreshCardDetailOwner(game, seat);
+        modal.setAttribute('aria-describedby', 'cardDetailOwner');
+    } else modal.removeAttribute('aria-describedby');
     const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cardDetailReturnsToMarket = typeof CardBoardField !== 'undefined' &&
         typeof CardBoardField.suspendMarketForDetail === 'function' && CardBoardField.suspendMarketForDetail();
@@ -2179,9 +2200,9 @@ function showCardDetail(name, isLandmark = false) {
         CardBoardField.resumeMarketAfterDetail(target);
         cardDetailReturnsToMarket = false;
     }
-    cardDetailFocusOrigin = opened && target
-        ? { target, action: target.dataset?.action, cardName: target.dataset?.cardName,
-            landmarkName: target.dataset?.landmarkName }
+    cardDetailFocusOrigin = opened && (target || seat)
+        ? { target, seat, action: target?.dataset?.action, cardName: target?.dataset?.cardName,
+            landmarkName: target?.dataset?.landmarkName }
         : null;
     return opened;
 }
@@ -2190,7 +2211,25 @@ function closeCardDetail() {
     closeAccessibleModal('cardDetailModal');
 }
 
-function finishCardDetailClose() {
+function restoreSeatDetailFocus(seat) {
+    const panel = document.querySelector(`#cardboardSeats .cardboard-player[data-player-index="${seat.index}"]`);
+    const selector = seat.isLandmark ? '.cardboard-landmark' : '.cardboard-card';
+    const field = seat.isLandmark ? 'landmarkName' : 'cardName';
+    const buttons = /** @type {NodeListOf<HTMLButtonElement> | undefined} */ (panel?.querySelectorAll(selector));
+    const card = Array.from(buttons || []).find(button =>
+        button.dataset[field] === seat.name && !button.disabled && button.getClientRects().length);
+    if (card) {
+        card.focus({ preventScroll: true });
+        return;
+    }
+    // If this seat no longer owns the card, never jump to another player's
+    // matching card or a buy button in the market.
+    const roster = /** @type {HTMLElement | null} */ (document.querySelector(
+        `#cardboardRoster [data-cardboard-player-index="${seat.index}"]`));
+    if (roster?.getClientRects().length) roster.focus();
+}
+
+function finishCardDetailClose(restoreFocus) {
     const origin = cardDetailFocusOrigin;
     cardDetailFocusOrigin = null;
     if (document.getElementById('cardDetailModal')?.style.display !== 'none') return;
@@ -2206,7 +2245,14 @@ function finishCardDetailClose() {
         }
         if (CardBoardField.resumeMarketAfterDetail(origin?.target)) return;
     }
-    if (pendingFocused || !origin || origin.target?.isConnected) return;
+    if (pendingFocused || !origin || !restoreFocus) return;
+    if (origin.seat) {
+        if (!hotseatHandoffController.snapshot().visible && !visibleBlockingModalIds().length) {
+            restoreSeatDetailFocus(origin.seat);
+        }
+        return;
+    }
+    if (origin.target?.isConnected) return;
     const replacement = Array.from(/** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('button[data-action]'))).find(element =>
         element.dataset.action === origin.action && element.dataset.cardName === origin.cardName &&
         element.dataset.landmarkName === origin.landmarkName && !element.disabled &&

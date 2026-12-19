@@ -164,3 +164,18 @@ runTest('ui event delegationはcommand effectを名前で一度だけ実行す�
     assert.strictEqual(UiEventDelegation.executeCommand(command, {}), false);
     assert.strictEqual(UiEventDelegation.executeCommand(null, {}), false);
 });
+
+runTest('札の詳細は押した席を引き継ぎ、卓外や市場の詳細は従来の引数を保つ', () => {
+    const card = {
+        dataset: { action: 'showCardDetail', cardName: '森林' },
+        closest: selector => selector === '.cardboard-player[data-player-index]' ? { dataset: { playerIndex: '0' } } : null,
+    };
+    assert.deepStrictEqual(UiEventDelegation.commandFromElement(card, 'player').args, ['森林', false, 0]);
+    assert.deepStrictEqual(UiEventDelegation.commandFromElement(card, 'build').args, ['森林']);
+    assert.deepStrictEqual(UiEventDelegation.commandFromElement({ dataset: card.dataset }, 'player').args, ['森林']);
+    const landmark = {
+        dataset: { action: 'showLandmarkDetail', landmarkName: '駅' },
+        closest: () => ({ dataset: { playerIndex: '9' } }),
+    };
+    assert.deepStrictEqual(UiEventDelegation.commandFromElement(landmark, 'player').args, ['駅', true, 9]);
+});

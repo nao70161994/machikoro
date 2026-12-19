@@ -98,3 +98,93 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardTab
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-card :is(.cardboard-dice, .cardboard-count-value) {
     font-family: "Table Numerals", sans-serif;
 }
+
+/* Keep information for the whole table out of the camera transform. Use
+   the existing hint row so the viewport and the cards keep their size. */
+#cardboardOverviewFacts { display: none; }
+html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardOverviewFacts {
+    display: flex;
+    align-items: center;
+    order: -1;
+    min-width: 0;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardViewHint > strong,
+html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardViewHint:has(.cardboard-overview-reach, .cardboard-overview-sources) > span {
+    display: none;
+}
+#cardboardOverviewFacts > b {
+    flex: 0 0 auto;
+    padding-inline: 5px;
+    border-radius: 4px;
+    color: #fff;
+    background: #16594c;
+}
+#cardboardOverviewFacts .cardboard-overview-reach {
+    background: #ffdf89;
+    color: #69350d;
+}
+#cardboardOverviewFacts .cardboard-overview-sources {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+#cardboardOverviewFacts .cardboard-overview-sources:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+body.accessibility-high-contrast #cardboardOverviewFacts > b {
+    color: #000;
+    background: #fff;
+}
+body.accessibility-high-contrast #cardboardOverviewFacts .cardboard-overview-reach {
+    background: #ffe66d;
+}
+@media (max-width: 360px) {
+    /* The menu already reserves a 44px row alongside this hint. */
+    html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardViewHint {
+        height: auto;
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+    html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardViewHint > span {
+        flex-basis: 100%;
+    }
+    html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardOverviewFacts {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+    #cardboardOverviewFacts .cardboard-overview-sources { flex-basis: 100%; }
+}
+
+/* The reading camera uses a scale of at least .85 on card selection. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats .cardboard-player-reading .cardboard-card .cardboard-name {
+    font-size: 15px;
+    justify-content: center;
+}
+html[data-design="cardboard"] #cardboardSeats .cardboard-player-reading .cardboard-card[data-card-cost]::before {
+    content: "建設 " attr(data-card-cost);
+    position: absolute;
+    top: 30px;
+    right: 3px;
+    z-index: 1;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: #fff3c9;
+    color: #46300c;
+    font-size: 15px;
+    line-height: 19px;
+    font-weight: 800;
+    white-space: nowrap;
+    pointer-events: none;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardSeats .cardboard-player-reading .cardboard-card[data-card-cost]::before {
+    color: #000;
+    background: #ffe66d;
+}

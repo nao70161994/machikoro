@@ -458,3 +458,55 @@ test('相手手番の市場は手元の残金とランドマークを表示し�
     await expect(station).toHaveText('建設4コイン');
     await expect(market.locator('.compact-market-buy:enabled')).toHaveCount(0);
 });
+
+test('建てたランドマークが手元の街に残り、取り消しと中断・再開に追従する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.evaluate(() => {
+        startGameNow(2, [{ type: 'human', name: 'みなと' }, { type: 'human', name: 'ひかり' }]);
+        acceptHotseatHandoff();
+    });
+    const home = page.locator('#cardboardHomeTown');
+    const market = page.locator('#cardboardMarketDialog');
+    await expect(home).toBeHidden();
+    await page.locator('#btnRoll').click();
+    const buildHarbor = async () => {
+        await expect(market).toBeVisible();
+        await page.locator('#cardboardMarketLandmarksTab').click();
+        await market.locator('[data-action="buildLandmark"][data-landmark-name="港"]').click();
+        await expect(market).toBeHidden();
+        await expect(home).toBeInViewport({ ratio: 1 });
+        await expect(home.locator('[data-building="港"] svg')).toBeVisible();
+        await expect(home.locator('[data-building]')).toHaveCount(1);
+        await expect(home).toHaveAccessibleName(/の街を見る。完成したランドマークは港$/);
+        await expect(page.locator('#btnSkip')).toBeEnabled();
+    };
+    await buildHarbor();
+    await home.click();
+    await expect(page.locator('#cardboardTownDescription')).toContainText('完成ランドマーク：港');
+    await page.locator('#cardboardTownClose').click();
+    await expect(home).toBeFocused();
+    await page.locator('#btnUndoShortcut').click();
+    await page.locator('#confirmOkBtn').click();
+    await expect(home).toBeHidden();
+    if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
+    await buildHarbor();
+    await page.locator('#cardboardMoreMenu > summary').click();
+    await page.locator('#cardboardExit').click();
+    await page.locator('#confirmSuspendBtn').click();
+    await page.locator('#btnResume').click();
+    await expect(page.locator('#gameScreen')).toBeVisible();
+    await page.evaluate(() => acceptHotseatHandoff());
+    for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+        await page.setViewportSize(size);
+        await expect(home.locator('[data-building="港"] svg')).toBeVisible();
+        await expect(home).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('#btnSkip')).toBeInViewport({ ratio: 1 });
+        expect(await home.evaluate(element => {
+            const town = element.getBoundingClientRect();
+            const end = document.getElementById('btnSkip').getBoundingClientRect();
+            return town.height >= 44 && (town.bottom <= end.top || town.right <= end.left);
+        })).toBe(true);
+        await page.screenshot({ path: testInfo.outputPath('town-resumed-' + size.width + '.png'), scale: 'css' });
+    }
+});
