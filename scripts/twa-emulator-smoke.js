@@ -102,8 +102,10 @@ async function exerciseMarket(page, screenshotPath) {
     assert.ok(cardBounds && cardBounds.width > 0 && cardBounds.height > 0,
         'the first affordable market card has no visible hit target');
     await marketCard.click();
-    const undo = market.locator('.undo-btn:visible');
-    await undo.waitFor();
+    await page.locator('#cardboardMarketDialog').waitFor({ state: 'hidden' });
+    const undo = page.locator('#btnUndoShortcut');
+    await undo.waitFor({ state: 'visible' });
+    assert.ok(await page.locator('#btnSkip').isEnabled(), 'end turn unavailable after construction');
     const built = await marketState(page);
     assert.strictEqual(built.humanPlayerIndex, buildBaseline.humanPlayerIndex);
     assert.deepStrictEqual(built.names, [...buildBaseline.names, selectedCard.name].sort(),

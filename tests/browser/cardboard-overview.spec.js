@@ -148,21 +148,33 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }
         await expect(launch).toBeFocused();
         await expect(camera).toHaveAttribute('data-table-scale', scale);
         expect(await snapshot(page)).toEqual(before);
+        await cameraCommand(page, 'overview');
+        await expect(camera).toHaveAttribute('data-table-mode', 'overview');
         await launch.click();
         await landmarks.click();
         await dialog.locator('[data-action="buildLandmark"][data-landmark-name="駅"]').click();
         await expect.poll(() => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.players[0].landmarks['駅'])).toBe(true);
-        await expect(dialog.locator('[data-action="buildLandmark"][data-landmark-name="駅"]')).toBeDisabled();
-        await expect(dialog.locator('[data-action="buildLandmark"][data-landmark-name="駅"]')).toContainText('建設済');
-        await page.keyboard.press('Escape');
         // Like facility purchases, successful construction deliberately focuses
         // the newly owned card. Returning restores the pre-market overview.
         await expect(dialog).toBeHidden();
         await expect(camera).toHaveAttribute('data-table-mode', 'free');
+        await expect(camera).toHaveAttribute('data-table-own-view', 'true');
+        await expect(camera.locator('.cardboard-player-self [data-landmark-name="駅"]')).toBeInViewport();
+        await expect(page.locator('#btnUndoShortcut')).toBeEnabled();
+        await expect(page.locator('#btnSkip')).toBeFocused();
         await expect(page.locator('[data-cardboard-camera="back"]')).toBeEnabled();
         await cameraCommand(page, 'back');
         await expect(camera).toHaveAttribute('data-table-mode', 'overview');
         await expectWholeTable(page, 4);
+        const built = await snapshot(page);
+        await launch.click();
+        await landmarks.click();
+        const station = dialog.locator('[data-action="buildLandmark"][data-landmark-name="駅"]');
+        await expect(station).toBeDisabled();
+        await expect(station).toContainText('建設済');
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        expect(await snapshot(page)).toEqual(built);
     });
 }
 
@@ -766,6 +778,9 @@ for (const viewport of [{width:390,height:844},{width:844,height:390}]) {
         const before=await page.evaluate(()=>{const player=GameRuntimeState.runtime.snapshot().game.players[0];return{count:player.cards.length,coins:player.coins};});
         const ownerName=await page.evaluate(()=>GameRuntimeState.runtime.snapshot().game.players[0].name);
         await purchase.click();
+        await expect(page.locator('#cardboardTableViewport')).toHaveAttribute('data-table-own-view', 'true');
+        await expect(page.locator('#btnUndoShortcut')).toBeEnabled();
+        await expect(page.locator('#btnSkip')).toBeFocused();
         await expect.poll(()=>page.evaluate(()=>GameRuntimeState.runtime.snapshot().game.players[0].cards.length)).toBe(before.count+1);
         expect(await page.evaluate(()=>GameRuntimeState.runtime.snapshot().game.players[0].coins)).toBeLessThan(before.coins);
         await expect(page.locator('#cardboardCurrentResult')).toContainText(ownerName);

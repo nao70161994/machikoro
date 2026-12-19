@@ -11,6 +11,21 @@ const UiTurnReceipt = (() => {
         return '';
     }
 
+    // The visible balance belongs to the viewer, including on another player's roll.
+    // Keep an unresolved or incomplete receipt distinct from a valid zero.
+    function marketResult(receipt, index, pending) {
+        const dice = receipt.dice;
+        if (!dice) return { roll: '', income: '' };
+        const value = dice.harbor ? `${dice.base}→${dice.effective}` : dice.effective ?? dice.base;
+        const roll = `出目 ${value}`;
+        if (pending) return { roll, income: '収支未確定' };
+        if (!Number.isInteger(index)) return { roll, income: '' };
+        if (receipt.incomplete || !receipt.turnContextKnown) return { roll, income: '収支は内訳へ' };
+        const balance = receipt.balances.find(entry => entry.index === index);
+        const net = balance ? balance.income - balance.payment : 0;
+        return { roll, income: `収支 ${net > 0 ? '+' : ''}${net}` };
+    }
+
     // Derive a static caption from settled transfers, without replaying any effects.
     function momentLabel(receipt, game, buildPhase, landmarkCost) {
         const index = game.currentPlayerIndex;
@@ -179,7 +194,7 @@ const UiTurnReceipt = (() => {
             : receipt.unparsed.length || receipt.incomplete ? '今回の記録' : '今回の出来事';
         return `<section class="plaza-event-receipt" aria-label="今回の出目と確認できた収支">${headline}${dice}${incomeSpotlight}${featuredHtml}${totalsHtml}${hasDetails ? `<details class="plaza-receipt-details"><summary>${detailsLabel}${receipt.incomplete ? '（一部未集計）' : ''}</summary>${incomplete}<ul class="plaza-important-events">${important}</ul><ul class="plaza-receipt-balances">${balances}</ul><ul class="plaza-receipt-activations">${activations}${omitted}${fallback}</ul></details>` : ''}</section>`;
     }
-    return Object.freeze({ buildHtml: buildReceiptHtml, pendingIncomeLabel, momentLabel });
+    return Object.freeze({ buildHtml: buildReceiptHtml, pendingIncomeLabel, momentLabel, marketResult });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = UiTurnReceipt;
 if (typeof window !== 'undefined') window.UiTurnReceipt = UiTurnReceipt;

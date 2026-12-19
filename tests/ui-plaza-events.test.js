@@ -637,3 +637,15 @@ runTest('テレビ局の対象は同名でも確定した送金元から見出�
     assert.ok(render({ ...entry, message: '📺 街から3コイン奪いました' }).includes('📺 街から3コイン奪いました'));
     assert.strictEqual(entry.message, message);
 });
+
+runTest('市場は自席の収支と港の出目を示し、収支未確定や不足をゼロと区別する', () => {
+    const event = { turnContextKnown: true, dice: { base: 10, effective: 12, harbor: true },
+        balances: [{ index: 1, income: 4, payment: 1 }, { index: 2, income: 0, payment: 2 }] };
+    assert.deepStrictEqual(UiTurnReceipt.marketResult(event, 1), { roll: '出目 10→12', income: '収支 +3' });
+    assert.strictEqual(UiTurnReceipt.marketResult(event, 0).income, '収支 0');
+    assert.strictEqual(UiTurnReceipt.marketResult(event, 2).income, '収支 -2');
+    assert.strictEqual(UiTurnReceipt.marketResult(event, null).income, '');
+    assert.strictEqual(UiTurnReceipt.marketResult(event, 1, '振り直し').income, '収支未確定');
+    assert.strictEqual(UiTurnReceipt.marketResult({ ...event, incomplete: true }, 1).income, '収支は内訳へ');
+    assert.strictEqual(UiTurnReceipt.marketResult({}, 1).roll, '');
+});

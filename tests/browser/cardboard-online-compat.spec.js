@@ -184,6 +184,44 @@ test('4テーマ混在オンラインは途中切替と再接続でも同じ正�
         expect(rolled.currentPlayerIndex).toBe(beforeBuild.currentPlayerIndex);
         expect(rolled.turnCount).toBe(beforeBuild.turnCount);
         expect(rolled.dice).toBe(beforeBuild.dice);
+        // Now the shuffled actor is on cardboard. Check the actual pre-ACK
+        // dialog state without delaying or synthesizing a server action.
+        const watching = pages.find(page => page !== active);
+        await selectTheme(watching, 'cardboard');
+        const otherMarket = watching.locator('#cardboardMarketDialog');
+        await watching.locator('#cardboardPurchaseMarket').click();
+        await expect(otherMarket).toBeVisible();
+        if (!(await purchaseMarket.isVisible())) await active.locator('#cardboardPurchaseMarket').click();
+        await active.evaluate(() => {
+            const socket = onlineSessionSnapshot().socket;
+            function beforeAccept(name) {
+                if (name !== 'actionAccepted') return;
+                socket.offAny(beforeAccept);
+                const second = document.querySelector('#cardboardMarketDialog [data-action="buildCard"][data-card-name="牧場"]');
+                second.click();
+                window.purchaseBeforeAccept = {
+                    open: document.getElementById('cardboardMarketDialog').open,
+                    built: GameRuntimeState.runtime.snapshot().game.builtThisTurn,
+                };
+            }
+            socket.prependAny(beforeAccept);
+        });
+        await purchaseMarket.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
+        await expect(purchaseMarket).toBeHidden();
+        expect(await active.evaluate(() => window.purchaseBeforeAccept)).toEqual({ open: true, built: false });
+        await expect(active.locator('#btnUndoShortcut')).toBeEnabled();
+        await expect(active.locator('#btnSkip')).toBeEnabled();
+        const rebuilt = await synchronized();
+        expect(rebuilt.seq).toBeGreaterThan(rolled.seq);
+        expect(withoutHistory(rebuilt.state)).toEqual(withoutHistory(built.state));
+        await expect(otherMarket).toBeVisible();
+        await watching.locator('#cardboardMarketClose').click();
+        await selectTheme(watching, themes[pages.indexOf(watching)]);
+        await active.locator('#btnUndoShortcut').click();
+        await active.locator('#confirmOkBtn').click();
+        await expect.poll(async () => (await snapshot(active)).seq).toBeGreaterThan(rebuilt.seq);
+        rolled = await synchronized();
+        expect(withoutHistory(rolled.state)).toEqual(withoutHistory(beforeBuild.state));
         const beforeRotation = await synchronized();
         await active.setViewportSize({ width: 844, height: 390 });
         await expect(active.locator('#gameScreen')).toBeVisible();

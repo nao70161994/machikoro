@@ -390,16 +390,20 @@
             <div id="cardboardRoster"></div>
             <div id="cardboardSeats">
                 <div id="cardboardCenter">
-                    <div id="cardboardActionSlot"></div>
+                    <div id="cardboardActionSlot">
+                        <p id="cardboardOpeningGuide" hidden></p>
+                    </div>
                     <div id="cardboardDiceReceipt" role="region" aria-label="出目と発動結果" aria-live="off" tabindex="0"></div>
                     <div id="cardboardMarket" role="region" aria-label="共有市場" tabindex="-1"></div>
                 </div>
             </div>
         </div>
-        <dialog id="cardboardMarketDialog" aria-modal="true" aria-labelledby="cardboardMarketDialogHeading">
+        <dialog id="cardboardMarketDialog" aria-modal="true" aria-labelledby="cardboardMarketDialogHeading" aria-describedby="marketTurnSummary">
             <header class="cardboard-market-dialog-header">
-                <h2 id="cardboardMarketDialogHeading">市場で建設<small>ⓘ で詳細・建設後の試算</small></h2>
+                <h2 id="cardboardMarketDialogHeading"><span id="marketMode">市場</span><small>絵で詳細・試算</small></h2>
+                <button type="button" id="marketPass" data-ui-action="onSkip" hidden disabled>建設を見送る</button>
                 <button type="button" id="cardboardMarketClose">盤面へ戻る</button>
+                <div id="marketTurnSummary"><span id="marketRolled"></span><span id="marketIncome"></span><strong id="marketWallet"></strong><span id="marketGoal"></span></div>
             </header>
             <nav id="cardboardMarketSections" aria-label="建設する種類">
                 <button type="button" id="cardboardMarketFacilitiesTab" aria-pressed="true">施設</button>
@@ -464,7 +468,7 @@
             <div id="diceChoose"></div>
             <div class="buttons">
                 <button id="cardboardCheer" type="button" hidden disabled aria-controls="tableReactions">応援する</button>
-                <button id="btnRoll" data-ui-action="onRoll"><span class="dice-roll-emoji" aria-hidden="true">🎲</span><svg class="dice-roll-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4" fill="#fff1d4" stroke="#806143" stroke-width="1.5"/><circle cx="8" cy="8" r="1.7" fill="#344858"/><circle cx="16" cy="8" r="1.7" fill="#344858"/><circle cx="12" cy="12" r="1.7" fill="#344858"/><circle cx="8" cy="16" r="1.7" fill="#344858"/><circle cx="16" cy="16" r="1.7" fill="#344858"/></svg><span>サイコロを振る</span></button>
+                <button id="btnRoll" data-ui-action="onRoll" aria-describedby="cardboardOpeningGuide"><span class="dice-roll-emoji" aria-hidden="true">🎲</span><svg class="dice-roll-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4" fill="#fff1d4" stroke="#806143" stroke-width="1.5"/><circle cx="8" cy="8" r="1.7" fill="#344858"/><circle cx="16" cy="8" r="1.7" fill="#344858"/><circle cx="12" cy="12" r="1.7" fill="#344858"/><circle cx="8" cy="16" r="1.7" fill="#344858"/><circle cx="16" cy="16" r="1.7" fill="#344858"/></svg><span>サイコロを振る</span></button>
                 <button id="btnReroll" data-ui-action="onReroll" hidden style="display:none"><span class="game-control-emoji" aria-hidden="true">📡</span><svg class="game-control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#radio"></use></svg><span>電波塔で振り直す</span></button>
                 <button id="btnBuildShortcut" class="build-shortcut-btn" data-ui-action="focusBuildMenu"
                     aria-controls="buildMenu" hidden style="display:none"><span class="game-control-emoji" aria-hidden="true">🏗️</span><svg class="game-control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="icons/interface-ui.svg#build"></use></svg><span>市場で建設</span></button>

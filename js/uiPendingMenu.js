@@ -209,7 +209,9 @@ const UiPendingMenu = (() => {
         const cur = game.currentPlayer();
         const canSave = cur.coins >= 1;
         const coinMark = pendingCoinMarkHtml(useSunsetIcons);
-        return `<div class="pending-box">${pendingHeadingHtml('startup', '💻', 'ITベンチャー：1コイン積立しますか？', useSunsetIcons)}<p>現在の積立：${cur.itVentureCoins}コイン　所持：${coinMark}${cur.coins}</p><button data-action="resolveIT" data-do-save="true" ${canSave ? "" : "disabled"}>積立する（→積立${cur.itVentureCoins + 1}コイン）</button><button data-action="resolveIT" data-do-save="false">スキップ</button></div>`;
+        const heading = canSave ? 'ITベンチャー：1コイン積立しますか？' : 'ITベンチャーの積立には1コイン必要です';
+        const skip = canSave ? 'スキップ' : '積み立てずに進む';
+        return `<div class="pending-box">${pendingHeadingHtml('startup', '💻', heading, useSunsetIcons)}<p>現在の積立：${cur.itVentureCoins}コイン　所持：${coinMark}${cur.coins}</p><button data-action="resolveIT" data-do-save="true" ${canSave ? "" : "disabled"}>積立する（→積立${cur.itVentureCoins + 1}コイン）</button><button data-action="resolveIT" data-do-save="false">${skip}</button></div>`;
     }
 
     const renderers = Object.freeze([

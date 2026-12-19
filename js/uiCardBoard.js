@@ -87,7 +87,8 @@ const UiCardBoard = (() => {
         if (!card || !Number.isSafeInteger(card.cost) || card.cost < 0) return '';
         const { escape, art } = helpers(options);
         const { label } = constructionProgress(player, { name: card.name });
-        return `<span class="cardboard-build-notice-art">${art(card.name, false, card.category)}</span><span class="cardboard-build-notice-copy"><span class="cardboard-build-notice-owner">${escape(playerLabel(player, options.players, options.playerIndex))}が建設</span><strong>${escape(card.name)}</strong><span class="cardboard-build-notice-price">建設費 ${card.cost}コイン · ${escape(label)}</span></span>`;
+        const balance = Number.isSafeInteger(player.coins) ? ` · 残り${player.coins}コイン` : '';
+        return `<span class="cardboard-build-notice-art">${art(card.name, false, card.category)}</span><span class="cardboard-build-notice-copy"><span class="cardboard-build-notice-owner">${escape(playerLabel(player, options.players, options.playerIndex))}が建設${balance}</span><strong>${escape(card.name)}</strong><span class="cardboard-build-notice-price">建設費 ${card.cost}コイン · ${escape(label)}</span></span>`;
     }
 
     function landmarkNames(player, options) {
@@ -224,9 +225,10 @@ const UiCardBoard = (() => {
         if (!candidates.length) return '';
         const next = candidates.reduce((best, candidate) => candidate.cost < best.cost ? candidate : best);
         const shortage = Math.max(0, next.cost - (Number(player.coins) || 0));
-        const status = shortage > 0 ? `あと${shortage}コイン` : '建設可能';
-        const description = `次のランドマーク：${escape(next.name)}（${next.cost}コイン・${status}）`;
-        const compact = shortage > 0 ? `あと${shortage}` : '建設可';
+        const canBuild = options.canBuildLandmark === true;
+        const status = shortage > 0 ? `・あと${shortage}コイン` : canBuild ? '・建設可能' : '';
+        const description = `次のランドマーク：${escape(next.name)}（${next.cost}コイン${status}）`;
+        const compact = shortage > 0 ? `あと${shortage}` : canBuild ? '建設可' : `${next.cost}コイン`;
         return `<p class="cardboard-next-landmark" title="${description}"><span class="cardboard-goal-description">${description}</span><span class="cardboard-goal-compact" aria-hidden="true">${escape(next.name)} · ${compact}</span></p>`;
     }
 
@@ -257,7 +259,7 @@ const UiCardBoard = (() => {
                 const effectSummary = effectText ? options.getEffectText(card, true) : '';
                 const effectHtml = effectText ? `<span class="cardboard-effect" title="${escape(effectText)}" data-effect-short="${escape(effectSummary)}" data-effect-overview="${escape(overviewEffectLabel(effectSummary))}">${escape(effectText)}</span>` : '';
                 const activationStepClass = event ? ` cardboard-activation-step-${Math.min(event.order, 4)}` : '';
-                const eventHtml = event ? `<span class="cardboard-activation" data-short-label="#${event.order + 1} ${event.net > 0 ? '+' : ''}${event.net}·${event.count}">発動${event.order + 1}番目 · 確認済み：${event.net > 0 ? '+' : ''}${event.net}コイン · 発動${event.count}回</span>` : '';
+                const eventHtml = event ? `<span class="cardboard-activation" data-short-label="${event.net > 0 ? '+' : ''}${event.net}コイン · ${event.order + 1}番目 · ${event.count}回">発動${event.order + 1}番目 · 確認済み：${event.net > 0 ? '+' : ''}${event.net}コイン · 発動${event.count}回</span>` : '';
                 const cardTitle = `${card.name} · ${colorNames[color] || '不明'} ${card.category} · 出目 ${dice.join('・') || '—'} · 所有 ×${count}${effectText ? ` · ${effectText}` : ''}${dormant ? ` · 休業 ${dormant}枚` : ''}${event ? ` · 今回 ${event.net > 0 ? '+' : ''}${event.net}コイン、${event.count}回発動` : ''}`;
                 const accessibleLabel = [
                     card.name,

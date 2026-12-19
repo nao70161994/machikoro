@@ -313,6 +313,41 @@ runTest('最初の手番で実在庫から発動条件を比較し、建設後�
     assert.strictEqual(player.coins, coins + 1);
 });
 
+runTest('勝利条件と出目の短い案内は実際の目標数と各人の初手に合わせる', () => {
+    const rt = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new rt.GameManager(4);
+    const options = {
+        ...makeOptions(), game, enabledLandmarks: game.enabledLandmarks,
+        phases: rt.GAME_PHASES, normalEffect: rt.CARD_EFFECTS.NORMAL,
+        cardIncome: (card, owner) => rt.GameManager.calcCardIncome(card, owner, game),
+    };
+    const message = extra => UiTutorial.getMessage({ ...options, ...extra });
+    assert.deepStrictEqual(message().opening, {
+        goal: 'ランドマーク6つで勝利', income: '1で麦畑、2・3でパン屋から収入',
+    });
+    game.currentPlayerIndex = game.turnCount = 3;
+    options.enabledLandmarks = new Set(['役所', '駅']);
+    assert.strictEqual(message().opening.goal, 'ランドマーク「駅」で勝利');
+    assert.strictEqual(message({ isOnlineGame: true, myPlayerIndex: 3 }).opening.goal, message().opening.goal);
+    assert.strictEqual(message({ isOnlineGame: true, myPlayerIndex: 0 }).opening, undefined);
+    assert.strictEqual(message({ currentCpuPlayerAt: () => ({}) }).opening, undefined);
+    assert.strictEqual(message({ tutorialLevel: 'advanced' }).opening, undefined);
+    game.currentPlayer().makeDormant(game.currentPlayer().cards[0]);
+    assert.doesNotMatch(message().opening.income, /麦畑|パン屋/);
+    game.turnCount = 4;
+    assert.strictEqual(message().opening, undefined);
+});
+
+runTest('ITベンチャーのガイドは所持0コインで積立を勧めない', () => {
+    for (const tutorialLevel of ['beginner', 'advanced']) {
+        const options = makeOptions({ tutorialLevel, current: { name: 'Alice', coins: 0 },
+            game: { phase: 'pending', pendingIT: true } });
+        assert.match(UiTutorial.getMessage(options).body, /1コイン必要.*積み立てずに進/);
+        options.game.currentPlayer().coins = 1;
+        assert.doesNotMatch(UiTutorial.getMessage(options).body, /積み立てずに/);
+    }
+});
+
 runTest('特別な効果やランドマークの建設を定額収入と誤案内しない', () => {
     const rt = require('./helpers/runtime-loaders').loadGameRuntime();
     const game = new rt.GameManager(2);

@@ -377,26 +377,6 @@ html body:not(.accessibility-high-contrast) :is(
     html[data-design="cardboard"] #cardboardMarket .compact-market-facilities {
         grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
     }
-
-    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-buy {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        height: auto;
-        padding: 0 0 3px;
-    }
-
-    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-art {
-        flex: 0 0 auto;
-        width: 100%;
-        height: 84px;
-    }
-
-    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-dice { font-size: 18px; }
-    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-name { padding: 4px 6px; font-size: 14px; }
-    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-price { font-size: 12px; }
-    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-stock { font-size: 10px; }
-    html[data-design="cardboard"] #cardboardMarket .compact-market-item:not(.compact-market-landmark) > .compact-market-detail { top: 40px; right: 4px; }
 }
 
 /* Spacious desktop seats can show long names without stealing the town area. */
@@ -1445,102 +1425,64 @@ html[data-design="cardboard"] .compact-market-browse-guidance[hidden] {
     display: none;
 }
 
+/* The same controls move into the dialog. On the measured table reserve
+   44px for construction and the remaining 86px for the printed face. */
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-item {
-    flex: none;
     width: 160px;
     height: 132px;
     min-height: 132px;
     padding: 0;
     margin: 0;
 }
-
-html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-buy {
-    display: flex;
-    position: relative;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    padding: 0;
-    box-sizing: border-box;
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-detail {
+    grid-template-rows: minmax(0, 1fr) 50px 18px;
+    align-content: stretch;
+    flex: 1 1 0;
 }
-
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-dice {
-    position: static;
-    flex: 0 0 24px;
-    width: auto;
-    padding: 2px 5px;
-    font-size: 20px;
+    grid-row: 1;
+    padding: 0 5px;
+    font-size: 16px;
+    line-height: 1;
+    white-space: nowrap;
 }
-
-html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-kind {
-    display: block;
-    position: static;
-    width: auto;
-    height: auto;
-    min-height: 13px;
-    padding: 1px 5px;
-    clip-path: none;
-    font-size: 10px;
-    line-height: 1.1;
-}
-
-html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-art {
-    display: block;
-    position: static;
-    flex: 0 0 68px;
-    width: 100%;
-    height: 68px;
-    min-height: 68px;
-}
-
-html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-art svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-
-html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-name {
-    display: block;
-    position: static;
-    min-height: 30px;
-    padding: 2px 5px;
-    overflow: visible;
-    white-space: normal;
-    font-size: 15px;
-    line-height: 1.15;
-}
-
-html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-price {
-    display: block;
-    position: static;
-    flex: 0 0 auto;
-    min-height: 18px;
-    padding: 1px 5px;
-    font-size: 12px;
-    line-height: 1.2;
-}
-
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-stock {
-    display: block;
-    position: static;
-    flex: 0 0 auto;
-    padding: 1px 5px 3px;
-    font-size: 11px;
-    line-height: 1.2;
+    grid-area: 1 / 2;
+    padding: 0 4px;
+    font-size: 0;
+    color: #fff;
+    white-space: nowrap;
 }
-
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-stock::before {
-    display: none;
+    content: attr(data-short-stock);
+    font-size: 10px;
+    line-height: 1;
 }
-
-html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-item > .compact-market-detail {
-    top: 24px;
-    right: 2px;
-    width: 44px;
-    height: 44px;
-    min-height: 44px;
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-kind {
+    position: absolute;
+    top: 20px;
+    left: 3px;
+    z-index: 1;
+    padding: 1px 2px;
+    font-size: 9px;
+    background: #fff9e9de;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-art { grid-row: 2; height: 50px; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-name {
+    grid-row: 3;
+    padding: 0 4px;
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-buy { height: 44px; }
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-price-reason { font-size: 10px; line-height: 14px; }
+/* Keep all dice ranges visible even when a refill and a match coincide. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardSeats #cardboardMarket .compact-market-roll-match .compact-market-dice::after {
+    position: absolute;
+    z-index: 1;
+    top: 20px;
+    right: 3px;
 }
 
 /* Turn actions outside the camera transform. */
@@ -1557,6 +1499,32 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardAct
     border: 0;
     background: transparent;
     box-shadow: none;
+}
+
+/* Keep the opening prompt in normal flow next to the action, outside the moving table. */
+html[data-design="cardboard"] #cardboardOpeningGuide:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1em;
+    margin: 0;
+    padding: 3px 6px;
+    border-radius: 6px;
+    color: #193d34;
+    background: #fff8e3;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+html[data-design="cardboard"] body.accessibility-large-text #cardboardOpeningGuide:not([hidden]) {
+    font-size: 15px;
+}
+
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardOpeningGuide:not([hidden]) {
+    color: #fff;
+    background: #000;
 }
 
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .game-action-panel {

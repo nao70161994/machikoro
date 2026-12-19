@@ -365,6 +365,17 @@ function getTutorialMessage() {
 
 const tutorialDisclosureState = new WeakMap();
 
+function renderOpeningGuide(opening) {
+    const guide = document.getElementById('cardboardOpeningGuide');
+    if (!guide) return;
+    const show = opening && document.documentElement?.dataset?.design === 'cardboard';
+    const html = show
+        ? `<strong>${escapeHtml(opening.goal)}</strong><span>${escapeHtml(opening.income)}</span>`
+        : '';
+    if (guide.innerHTML !== html) guide.innerHTML = html;
+    guide.hidden = !show;
+}
+
 function renderTutorial() {
     safeRenderStep('syncTutorialControls', () => syncTutorialControls());
     const box = document.getElementById("tutorialBox");
@@ -372,11 +383,13 @@ function renderTutorial() {
     const tutorial = tutorialSettingsSnapshot();
     const currentGame = uiGameRuntimeSnapshot().game;
     if (!tutorial.tutorialEnabled || !currentGame || currentGame.checkWinner()) {
+        renderOpeningGuide(null);
         box.style.display = "none";
         box.innerHTML = "";
         return;
     }
     const message = getTutorialMessage();
+    renderOpeningGuide('opening' in message ? message.opening : null);
     box.style.display = "block";
     const session = uiGameRuntimeSnapshot().cpuPlayers;
     const previous = tutorialDisclosureState.get(session);
@@ -1246,7 +1259,13 @@ function renderPlayers() {
         if (preview.innerHTML !== html) preview.innerHTML = html;
         preview.hidden = !html;
     }
+    const input = uiInputRuntime.snapshot(gameState, onlineState);
+    const canBuild = currentGame.phase === GAME_PHASES.BUILD && !currentGame.builtThisTurn &&
+        !hasPendingBuildChoice(currentGame) && !input.isReplaying && !input.inputBlocked;
     if (typeof CardBoardField !== 'undefined') CardBoardField.render({
+        canShowAction: canShowUiAction,
+        canBuildLandmark: canBuild && input.canShow('buildLandmark'),
+        canPass: canBuild && input.canShow('nextTurn'),
         rollForecast,
         game: currentGame,
         playerSettings: settings,
@@ -1348,7 +1367,9 @@ function buildBuildMenuHtml(current, canBuildCardAction, canBuildLandmarkAction,
         typeof MarketSupply.consumePendingHighlightNames === 'function'
         ? MarketSupply.consumePendingHighlightNames(currentGame && currentGame.marketSupply)
         : [];
-    return buildMarketController.buildHtml(currentGame, current, canBuildCardAction, canBuildLandmarkAction, {
+    const browsing = compact && !canBuildCardAction && !canBuildLandmarkAction;
+    const viewer = browsing ? currentGame.players[primarySeatForDisplay(currentGame, uiOnlineRuntimeSnapshot())] : null;
+    return buildMarketController.buildHtml(currentGame, viewer || current, canBuildCardAction, canBuildLandmarkAction, {
         highlightedCardNames, compareCardsForDisplay, renderBuildCardButton, renderLandmarkBuildButton,
         undoBtn: buildUndoBuildButtonHtml(), escapeHtml, getEffectText, getLandmarkEffectText,
         renderCompact: compact ? UiCompactMarket.buildHtml : null,

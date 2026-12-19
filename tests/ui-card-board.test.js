@@ -152,13 +152,20 @@ runTest('確認できた施設発動だけを一致した所有者へ示し0を�
     assert.ok(html.includes('data-cardboard-activation-net="3"'));
     assert.ok(html.includes('data-cardboard-activation-count="2"'));
     assert.ok(html.includes('今回、施設連鎖の1番目、確認できた純収支 +3コイン、発動 2回'));
-    assert.ok(html.includes('data-short-label="#1 +3·2"'));
+    assert.ok(html.includes('data-short-label="+3コイン · 1番目 · 2回"'));
     assert.ok(html.includes('data-short-label="休1 稼1"'));
     assert.ok(!UiCardBoard.buildPlayerHtml(player, options).includes('cardboard-activation'));
     const zero = UiCardBoard.buildPlayerHtml(player, { ...options, events: { activations: [
         { facility: true, subject: '森林', from: 1, to: null, amount: 0, count: 1 },
     ], incomplete: true } });
     assert.ok(zero.includes('確認済み：0コイン'));
+    assert.ok(zero.includes('data-short-label="0コイン · 1番目 · 1回"'));
+    const payment = UiCardBoard.buildPlayerHtml(player, { ...options, events: { activations: [
+        { facility: true, subject: '麦畑', from: null, to: 2, amount: 1 },
+        { facility: true, subject: '森林', owner: 1, from: 1, to: 2, amount: 2, activation: 'shared' },
+        { facility: true, subject: '森林', owner: 1, from: 1, to: 3, amount: 1, activation: 'shared' },
+    ] } });
+    assert.ok(payment.includes('data-short-label="-3コイン · 2番目 · 1回"'));
     assert.ok(zero.includes('確認できた分のみ'));
     assert.strictEqual(JSON.stringify(events), before);
 });
@@ -345,11 +352,11 @@ runTest('短い経済効果は完全な説明と分離しescapeして描画す�
 });
 
 runTest('通常施設の建設イベントは所有者・アート・名前・実定義の建設費を安全に示す', () => {
-    const fixture = { name: '<主>', cards: [{ name: '<施設>', category: '工業', cost: 3 }] };
+    const fixture = { name: '<主>', coins: 8, cards: [{ name: '<施設>', category: '工業', cost: 3 }] };
     const before = JSON.stringify(fixture);
     const html = UiCardBoard.buildFacilityConstructionNoticeHtml(fixture, { ...options, name: '<施設>' });
     assert.ok(html.includes('data-test-art="facility"'));
-    assert.ok(html.includes('&lt;主&gt;が建設'));
+    assert.ok(html.includes('&lt;主&gt;が建設 · 残り8コイン'));
     assert.ok(html.includes('&lt;施設&gt;'));
     assert.ok(html.includes('建設費 3コイン'));
     assert.strictEqual(UiCardBoard.buildFacilityConstructionNoticeHtml(fixture, { name: '未所有' }), '');
@@ -436,6 +443,19 @@ runTest('自分の見出し内に最安の未建設目標と不足額を安全�
     assert.match(html, /<header[^>]*>.*次のランドマーク：&lt;港&gt;（12コイン・あと3コイン）.*&lt;港&gt; · あと3.*<\/header>/);
     assert.ok(!html.includes('<港>'));
     assert.ok(!UiCardBoard.buildPlayerHtml(player, { ...settings, selfIndex: 0 }).includes('cardboard-next-landmark'));
+});
+
+runTest('投骰前・建設済みの目標には価格を表示し、今建てられる時だけ建設可と示す', () => {
+    const settings = { ...options, landmarkCost: () => 2 };
+    const before = UiCardBoard.buildPlayerHtml(player, settings);
+    assert.ok(before.includes('次のランドマーク：港（2コイン）'));
+    assert.ok(before.includes('港 · 2コイン'));
+    assert.ok(!before.includes('建設可'));
+    const buy = UiCardBoard.buildPlayerHtml(player, { ...settings, canBuildLandmark: true });
+    assert.ok(buy.includes('港 · 建設可'));
+    const short = UiCardBoard.buildPlayerHtml({ ...player, coins: 1 }, { ...settings, canBuildLandmark: true });
+    assert.ok(short.includes('港 · あと1'));
+    assert.ok(!short.includes('建設可'));
 });
 
 runTest('席のランドマーク進捗と入金時の表情はプレイヤーごとに分離する', () => {

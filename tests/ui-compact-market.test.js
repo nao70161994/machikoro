@@ -49,8 +49,8 @@ runTest('小型市場は既存市場と同じ在庫・有効カード・並び�
 
 runTest('市場の購入ボタン名に色・分類・出目・可否・在庫・効果を含める', () => {
     const html = UiCompactMarket.buildFacilitiesHtml(fixture());
-    assert.ok(html.includes('aria-label="パン屋。緑、飲食店。出目2・3。2コインで建設可能。残り3枚。+1 &lt;コイン&gt;"'));
-    assert.ok(html.includes('aria-label="テレビ局。紫、大施設。出目6。あと4コイン、建設7コイン。残り4枚。+1 &lt;コイン&gt;"'));
+    assert.ok(html.includes('aria-label="パン屋。緑、飲食店。出目2・3。2コインで建設可能。残り3枚。自分の手番、+1 &lt;コイン&gt;"'));
+    assert.ok(html.includes('aria-label="テレビ局。紫、大施設。出目6。あと4コイン、建設7コイン。残り4枚。自分の手番、+1 &lt;コイン&gt;"'));
     assert.ok(html.includes('compact-market-purple compact-market-unavailable'));
 });
 
@@ -91,7 +91,7 @@ runTest('ランドマークの建設と詳細を同じ定義・設定・価格�
     assert.ok(!html.includes('data-landmark-name="港"'));
     const blocked = UiCompactMarket.buildLandmarksHtml({ ...options, canBuildLandmarkAction: false });
     assert.ok(blocked.includes('data-action="buildLandmark" data-landmark-name="駅" disabled'));
-    assert.ok(blocked.includes('aria-label="駅、現在は建設できません。ランドマークの効果"'));
+    assert.ok(blocked.includes('aria-label="駅、現在は建設できません、建設4コイン。ランドマークの効果"'));
 });
 
 runTest('小型市場は状態を変更せず既存filter・Undo・補充状態を表示する', () => {
@@ -140,19 +140,65 @@ runTest('建設できない間も建設可フィルタで市場一覧と無効�
     assert.ok(!html.includes('現在建設できる施設はありません'));
 });
 
-runTest('市場の金額は収益ではなく建設価格と視覚的にも明示する', () => {
+runTest('施設とランドマークの絵は詳細、価格は別の購入ボタンで、効果を一覧にも表示する', () => {
+    const options = fixture({
+        getEffectText: (card, compact) => compact ? '短縮<効果>' : '全説明<効果>',
+        shopStock: { ...fixture().shopStock, 'カフェ': 1 },
+    });
+    const cards = UiCompactMarket.buildFacilitiesHtml(options);
+    const goals = UiCompactMarket.buildLandmarksHtml(options);
+    for (const [html, detail, buy, count] of [
+        [cards, 'showCardDetail', 'buildCard', 4],
+        [goals, 'showLandmarkDetail', 'buildLandmark', 2],
+    ]) {
+        const pairs = [...html.matchAll(/<article[^>]*>([\s\S]*?)<\/article>/g)];
+        assert.strictEqual(pairs.length, count);
+        for (const [, item] of pairs) {
+            const buttons = [...item.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)];
+            assert.strictEqual(buttons.length, 2);
+            const [, info, face] = buttons[0];
+            const [, purchase, price] = buttons[1];
+            assert.ok(info.includes(`data-action="${detail}"`) && !info.includes(' disabled'));
+            assert.ok(info.includes('aria-haspopup="dialog"'));
+            assert.ok(face.includes('compact-market-art') && face.includes('class="compact-market-effect"'));
+            assert.ok(purchase.includes(`data-action="${buy}"`));
+            assert.ok(!price.includes('compact-market-art') && price.includes('compact-market-price'));
+        }
+    }
+    for (const trigger of ['誰の手番でも', '相手の手番', '自分の手番']) {
+        assert.ok(cards.includes(`<b>${trigger}</b> 短縮&lt;効果&gt;`));
+    }
+    assert.ok(cards.includes('全説明&lt;効果&gt;'));
+    assert.ok(goals.includes('class="compact-market-effect">ランドマークの効果</span>'));
+});
+
+runTest('閲覧時は価格と詳細を保ち、建設できない理由を資金不足と混同しない', () => {
+    const options = fixture({ canBuildCardAction: false, canBuildLandmarkAction: false });
+    const cards = UiCompactMarket.buildFacilitiesHtml(options);
+    const goals = UiCompactMarket.buildLandmarksHtml(options);
+    for (const html of [cards, goals]) {
+        assert.ok(html.includes(' disabled'));
+        assert.ok(!html.includes('compact-market-unavailable'));
+        assert.ok(!html.includes('data-build-status="unavailable"'));
+        assert.ok(!html.includes('compact-market-price-reason'));
+        assert.ok(!html.includes('can-afford'));
+    }
+    assert.ok(cards.includes('class="compact-market-price-cost">建設7コイン</span>'));
+    assert.ok(goals.includes('class="compact-market-price-cost">建設4コイン</span>'));
+    assert.ok(goals.includes('class="compact-market-price">建設済</span>'));
+});
+
+runTest('建設操作は価格を動詞とともに示し、不足額・所有済みも省略しない', () => {
     const html = UiCompactMarket.buildFacilitiesHtml(fixture());
-    assert.ok(html.includes('class="compact-market-price-cost">建設2コイン</span>'));
-    assert.ok(html.includes('建設7コイン'));
-    assert.ok(!html.includes('class="compact-market-price-full">2コイン'));
-    assert.ok(html.includes('<span>あと4コイン</span><span>建設7コ</span>'));
+    assert.ok(html.includes('class="compact-market-price-cost">2コインで建設</span>'));
+    assert.ok(html.includes('class="compact-market-price-cost">建設7コイン</span><span class="compact-market-price-reason">あと4コイン</span>'));
     const owned = UiCompactMarket.buildFacilitiesHtml(fixture({ current: {
         coins: 30, countCardIncludingDormant: () => 1 } }));
-    assert.ok(owned.replace(/<[^>]*>/g, '').includes('所有済み・建設7コイン'));
+    assert.ok(owned.includes('建設7コイン</span><span class="compact-market-price-reason">所有済み</span>'));
     const landmarks = UiCompactMarket.buildLandmarksHtml(fixture());
-    assert.ok(landmarks.includes('あと1コイン・建設4コイン'));
-    assert.ok(landmarks.includes('class="compact-market-price-full">建設済'));
-    assert.ok(UiCompactMarket.buildLandmarksHtml(fixture({ currentCoins: 4 })).includes('class="compact-market-price-full">建設4コイン'));
+    assert.ok(landmarks.includes('建設4コイン</span><span class="compact-market-price-reason">あと1コイン</span>'));
+    assert.ok(landmarks.includes('class="compact-market-price">建設済</span>'));
+    assert.ok(UiCompactMarket.buildLandmarksHtml(fixture({ currentCoins: 4 })).includes('class="compact-market-price-cost">4コインで建設</span>'));
 });
 
 runTest('市場の種類数は有効セット内の在庫ありだけを数え山札と目標を含めない', () => {
@@ -188,7 +234,7 @@ runTest('大型施設とランドマークの不足額は小型市場と同じ�
     assert.ok(renderLandmark(3, false, false).includes('class="card-shortage">あと1コイン'));
     assert.ok(!renderLandmark(3, true, false).includes('class="card-shortage"'));
     assert.ok(!renderLandmark(4, false, true).includes('class="card-shortage"'));
-    assert.ok(UiCompactMarket.buildLandmarksHtml(options).includes('<span>あと1コイン</span>'));
+    assert.ok(UiCompactMarket.buildLandmarksHtml(options).includes('class="compact-market-price-reason">あと1コイン</span>'));
 });
 
 runTest('市場は拡大縮小後の表示領域で上下左右の見切れを判定し、大きなボタンも操作できる', () => {

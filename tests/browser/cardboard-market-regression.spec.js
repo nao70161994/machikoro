@@ -193,6 +193,9 @@ test('横卓の発動収支と休業枚数は上席でもカード内に収ま�
     });
     const top = page.locator('#cardboardSeats [data-seat-position="top"] .cardboard-card');
     await expect(top.locator('.cardboard-activation')).toContainText('コイン');
+    await expect(top.locator('.cardboard-activation')).toHaveAttribute('data-short-label', /^\+1コイン · \d+番目 · 1回$/);
+    expect(await top.locator('.cardboard-activation').evaluate(element =>
+        getComputedStyle(element, '::before').content.includes(element.dataset.shortLabel))).toBe(true);
     await expect(top.locator('.cardboard-dormant')).toContainText('休業 1枚');
     expect(await top.evaluate(card => {
         const box = card.getBoundingClientRect();
@@ -291,7 +294,12 @@ test('市場の全38施設は4画面で価格と在庫と建設不可理由を�
             const contains = (outer, inner) => inner.width > 0 && inner.height > 0 &&
                 inner.left >= outer.left && inner.right <= outer.right && inner.top >= outer.top && inner.bottom <= outer.bottom;
             for (const item of items) {
-                const name = item.querySelector('.compact-market-buy').dataset.cardName;
+                const buy = item.querySelector('.compact-market-buy');
+                const detail = item.querySelector('.compact-market-detail');
+                const name = buy.dataset.cardName;
+                if (detail.offsetHeight < 44 || buy.offsetHeight < 44 || detail.getBoundingClientRect().bottom > buy.getBoundingClientRect().top + 0.5) {
+                    errors.push(`${name}: detail and purchase need separate 44px targets`);
+                }
                 const bounds = item.getBoundingClientRect();
                 const cost = item.querySelector('.compact-market-price-cost');
                 const reason = item.querySelector('.compact-market-price-reason');
@@ -310,6 +318,8 @@ test('市場の全38施設は4画面で価格と在庫と建設不可理由を�
                 if (item.querySelector('.compact-market-art').offsetWidth !== item.querySelector('.compact-market-buy').clientWidth) errors.push(`${name}: art lost full card width`);
                 if (item.querySelector('.compact-market-art').offsetHeight !== 50 || getComputedStyle(item.querySelector('.compact-market-name')).fontSize !== '13px') errors.push(`${name}: art/name changed`);
                 if (!contains(bounds, nameRect) || nameRect.bottom > costRect.top) errors.push(`${name}: name clipped or overlaps cost ${JSON.stringify({ name: nameRect.toJSON(), cost: costRect.toJSON(), card: bounds.toJSON() })}`);
+                const dice = item.querySelector('.compact-market-dice');
+                if (!contains(bounds, dice.getBoundingClientRect()) || textRect(dice).right > stockRect.left) errors.push(`${name}: dice clipped or overlaps stock`);
                 if (!contains(bounds, costRect) || !contains(bounds, stockRect)) errors.push(`${name}: cost/stock clipped`);
                 if (costRect.right > stockRect.left && costRect.left < stockRect.right && costRect.bottom > stockRect.top && costRect.top < stockRect.bottom) errors.push(`${name}: price overlaps stock`);
                 if (reason && (getComputedStyle(reason).fontSize !== '10px' || !contains(bounds, textRect(reason)) || textRect(reason).top < costRect.bottom)) errors.push(`${name}: reason clipped or overlaps cost ${JSON.stringify({ font: getComputedStyle(reason).fontSize, lineHeight: getComputedStyle(reason).lineHeight, cost: costRect.toJSON(), reason: textRect(reason).toJSON(), card: bounds.toJSON() })}`);
@@ -323,6 +333,72 @@ test('市場の全38施設は4画面で価格と在庫と建設不可理由を�
         expect(await facilities.locator('.compact-market-price-reason').filter({ hasText: /あと\d+コイン/ }).count()).toBeGreaterThan(0);
         await page.screenshot({ path: testInfo.outputPath(`market-footer-${viewport.width}.png`) });
     }
+    expect(await state(page)).toEqual(before);
+});
+
+test('市場の絵で効果を読み、ドラッグでは建てず、価格ボタンだけで購入する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await prepare(page);
+    const before = await state(page);
+    await page.locator('#cardboardPurchaseMarket').click();
+    const market = page.locator('#cardboardMarketDialog');
+    const face = market.locator('.compact-market-detail[data-card-name="麦畑"]');
+    const buy = market.locator('.compact-market-buy[data-card-name="麦畑"]');
+    const art = face.locator('.compact-market-art');
+    await expect(face.locator('.compact-market-effect')).toBeVisible();
+    const ranch = market.locator('.compact-market-detail[data-card-name="牧場"]');
+    await expect(ranch.locator('.compact-market-effect')).toContainText('誰の手番でも +1コイン');
+    for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(size);
+        await expect(face).toBeInViewport({ ratio: 1 });
+        await expect(ranch).toBeInViewport({ ratio: 1 });
+        await expect(buy).toBeInViewport({ ratio: 1 });
+        await expect(market.locator('.compact-market-buy[data-card-name="牧場"]')).toBeInViewport({ ratio: 1 });
+    }
+    await expect(face.locator('.compact-market-effect')).toContainText('誰の手番でも +1コイン');
+    await expect(face.locator('.compact-market-stock')).toBeVisible();
+    await expect(buy).toHaveText('1コインで建設');
+    await expect(buy).toHaveAccessibleName(/麦畑.*1コインで建設/);
+    await expect(market.locator('.compact-market-detail[data-card-name="パン屋"] .compact-market-effect')).toContainText('自分の手番');
+    await expect(market.locator('.compact-market-detail[data-card-name="カフェ"] .compact-market-effect')).toContainText('相手の手番');
+    await page.screenshot({ path: testInfo.outputPath('market-prices-and-effects.png'), scale: 'css' });
+    const faceBox = await art.boundingBox();
+    const buyBox = await buy.boundingBox();
+    expect(buyBox.height).toBeGreaterThanOrEqual(44);
+    await page.mouse.move(faceBox.x + faceBox.width / 2, faceBox.y + faceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(buyBox.x + buyBox.width / 2, buyBox.y + buyBox.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator('#cardDetailModal')).toBeHidden();
+    expect(await state(page)).toEqual(before);
+    await art.click();
+    await expect(page.locator('#cardDetailTitle')).toHaveText('麦畑');
+    await page.keyboard.press('Escape');
+    await expect(face).toBeFocused();
+    expect(await state(page)).toEqual(before);
+    await buy.click();
+    const after = await state(page);
+    expect(after.builtThisTurn).toBe(true);
+    expect(after.shopStock['麦畑']).toBe(before.shopStock['麦畑'] - 1);
+});
+
+test('投げる前に市場を閲覧しても価格と詳細が読め、全品が不足表示にならない', async ({ page }) => {
+    await prepare(page);
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.phase = GAME_PHASES.ROLL;
+        game.currentPlayer().coins = 0;
+        render();
+    });
+    const before = await state(page);
+    await page.locator('#cardboardPurchaseMarket').click();
+    const dialog = page.locator('#cardboardMarketDialog');
+    const shelf = dialog.locator('.compact-market-facilities');
+    await expect(shelf.locator('.compact-market-buy:enabled')).toHaveCount(0);
+    await expect(shelf.locator('.compact-market-unavailable, .compact-market-price-reason')).toHaveCount(0);
+    await expect(shelf.locator('.compact-market-item').first()).toHaveCSS('border-top-style', 'solid');
+    await expect(shelf.locator('.compact-market-price').first()).toContainText('建設');
+    await shelf.locator('.compact-market-art').first().click();
+    await expect(page.locator('#cardDetailModal')).toBeVisible();
     expect(await state(page)).toEqual(before);
 });
 
@@ -412,7 +488,9 @@ test('市場の固定見出しは選択カードに覆われず、隠れた詳�
     await info.evaluate(button => {
         const dialog = button.closest('dialog');
         const header = dialog.querySelector('.cardboard-market-dialog-header');
-        dialog.scrollTop += button.getBoundingClientRect().top - header.getBoundingClientRect().top - 6;
+        // Details now occupy the entire card face. Hide the face completely
+        // and keep its lower right corner beneath the sticky close button.
+        dialog.scrollTop += button.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom + 4;
     });
     const header = page.locator('.cardboard-market-dialog-header');
     const bottom = await header.evaluate(element => element.getBoundingClientRect().bottom);
@@ -421,8 +499,11 @@ test('市場の固定見出しは選択カードに覆われず、隠れた詳�
     // Playwright click (even trial) scrolls the dialog and reveals the card.
     expect(await info.evaluate(button => {
         const rect = button.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-        return Boolean(hit?.closest('#cardboardMarketClose'));
+        const close = document.getElementById('cardboardMarketClose').getBoundingClientRect();
+        const x = (Math.max(rect.left, close.left) + Math.min(rect.right, close.right)) / 2;
+        const y = (Math.max(rect.top, close.top) + Math.min(rect.bottom, close.bottom)) / 2;
+        return x > rect.left && x < rect.right && y > rect.top && y < rect.bottom &&
+            Boolean(document.elementFromPoint(x, y)?.closest('#cardboardMarketClose'));
     })).toBe(true);
     await page.keyboard.press('Enter');
     await expect(page.locator('#cardDetailModal')).toBeHidden();

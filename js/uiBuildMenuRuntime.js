@@ -65,8 +65,11 @@ const UiBuildMenuRuntime = (() => {
             const actionState = market.prepareActions(currentGame, compactMarketViewport);
             const marketHtml = buildHtml(current, actionState.canBuildCardAction, actionState.canBuildLandmarkAction, compact);
             const board = compact && getCardBoard();
-            if (board) board.updateMarket(marketHtml);
-            else UiBuildMenu.updateBuildMenuHtml(buildMenu, marketHtml);
+            if (board) {
+                // A completed purchase restores focus on the board. Do not
+                // reopen a disclosure or focus the now disabled buy button.
+                if (board.updateMarket(marketHtml) === true) return;
+            } else UiBuildMenu.updateBuildMenuHtml(buildMenu, marketHtml);
             UiBuildMenu.applyBuildActionFocusPlan(focusPlan, {
                 findIdentity(identity) {
                     if (!identity || typeof buildMenu.querySelectorAll !== 'function') return null;

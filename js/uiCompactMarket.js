@@ -6,53 +6,85 @@ const UiCompactMarket = (() => {
     const buildMenu = typeof UiBuildMenu !== 'undefined' ? UiBuildMenu : require('./uiBuildMenu');
     const colorNames = Object.freeze({ blue: '青', green: '緑', red: '赤', purple: '紫' });
 
+    const triggerNames = Object.freeze({
+        blue: '誰の手番でも', green: '自分の手番', red: '相手の手番', purple: '自分の手番',
+    });
+
+    // The shared policy decides whether the purchase is legal. Only show
+    // affordability warnings when this player can actually choose a purchase.
+    function purchaseLabel(cost, coins, canBuild, { browsing, built = false, owned = false }, escape) {
+        const price = `建設${escape(cost)}コイン`;
+        if (built) return { status: '建設済', html: '建設済', unavailable: false };
+        const unavailable = !canBuild && !browsing;
+        const shortage = unavailable && coins < cost;
+        const reason = shortage ? `あと${escape(cost - coins)}コイン` : unavailable && owned ? '所有済み' : '';
+        const status = canBuild ? `${escape(cost)}コインで建設可能`
+            : shortage ? `${reason}、${price}`
+                : reason ? `紫施設はすでに所有済みのため建設できません、${price}`
+                    : `現在は建設できません、${price}`;
+        const costLabel = canBuild ? `${escape(cost)}コインで建設` : price;
+        const html = `<span class="compact-market-price-cost">${costLabel}</span>` +
+            (reason ? `<span class="compact-market-price-reason">${reason}</span>` : '');
+        return { status, html, unavailable };
+    }
+
+    function purchaseButton(action, identity, canBuild, label, price) {
+        return `<button type="button" class="compact-market-buy${canBuild ? ' can-afford' : ''}" data-action="${action}" ${identity}${canBuild ? '' : ' disabled'} aria-label="${label}"><span class="compact-market-price"${price.unavailable ? ' data-build-status="unavailable"' : ''}>${price.html}</span></button>`;
+    }
+
     function renderFacility(card, stock, canBuildThis, highlighted, options) {
         const { escapeHtml, getEffectText } = options;
         const escape = value => escapeHtml(String(value));
         const name = escape(card.name);
+        const identity = `data-card-name="${name}"`;
         const matchesRoll = Number.isInteger(options.activeDiceValue) &&
             Array.isArray(card.diceNums) && card.diceNums.includes(options.activeDiceValue);
         const color = buildMenu.safeCardColorName(card.color);
         const colorName = colorNames[color] || '不明';
+        const trigger = triggerNames[color] || '';
         const art = options.renderFacilityArt || buildMenu.renderFacilityArt;
         const effect = escape(getEffectText(card));
-        const status = canBuildThis ? `${escape(card.cost)}コインで建設可能`
-            : options.current?.coins < card.cost ? `あと${escape(card.cost - options.current.coins)}コイン、建設${escape(card.cost)}コイン`
-                : card.color === 'purple' && options.current?.countCardIncludingDormant?.(card.name) > 0
-                    ? '紫施設はすでに所有済みのため建設できません' : '現在は建設できません';
-        const coins = Number(options.current?.coins) || 0;
-        const shortAffordability = !canBuildThis && coins < card.cost
-            ? `<span>あと${escape(card.cost - coins)}コイン</span><span>建設${escape(card.cost)}コ</span>`
-            : !canBuildThis && card.color === 'purple' && options.current?.countCardIncludingDormant?.(card.name) > 0
-                ? `<span>所有済み</span><span>建設${escape(card.cost)}コ</span>` : '';
-        const priceReason = !canBuildThis && coins < card.cost
-            ? `あと${escape(card.cost - coins)}コイン`
-            : !canBuildThis && card.color === 'purple' && options.current?.countCardIncludingDormant?.(card.name) > 0
-                ? '所有済み' : '';
-        const affordability = `${priceReason ? `<span class="compact-market-price-reason">${priceReason}</span><span class="compact-market-price-separator">・</span>` : ''}<span class="compact-market-price-cost">建設${escape(card.cost)}コイン</span>`;
-        const compactStatus = shortAffordability
-            ? `<span class="compact-market-price-short" aria-hidden="true">${shortAffordability}</span>` : '';
-        return `<article class="compact-market-item compact-market-${color}${canBuildThis ? '' : ' compact-market-unavailable'}${highlighted ? ' compact-market-refilled' : ''}${matchesRoll ? ' compact-market-roll-match' : ''}"><button type="button" class="compact-market-buy${canBuildThis ? ' can-afford' : ''}" data-action="buildCard" data-card-name="${name}"${canBuildThis ? '' : ' disabled'} aria-label="${name}。${colorName}、${escape(card.category)}。出目${escape(card.diceNums.join('・'))}${matchesRoll ? `。今回の出目${escape(options.activeDiceValue)}に一致。今建設しても、この出目では発動しません` : ''}。${status}。残り${escape(stock)}枚。${effect}"><span class="compact-market-dice" aria-label="発動する出目 ${escape(card.diceNums.join('・'))}">${escape(card.diceNums.join('・'))}</span><span class="compact-market-kind"><span class="card-family-mark" data-category="${escape(card.category)}" aria-hidden="true"></span>${colorName} · ${escape(card.category)}</span><span class="compact-market-art" aria-hidden="true">${art(card.name, false, card.category)}</span><strong class="compact-market-name">${name}</strong><span class="compact-market-price${compactStatus ? ' compact-market-price-has-short' : ''}"${canBuildThis ? '' : ' data-build-status="unavailable"'}><span class="compact-market-price-full">${affordability}</span>${compactStatus}</span><span class="compact-market-effect visually-hidden">${effect}</span><span class="compact-market-stock" data-short-stock="残${escape(stock)}${highlighted ? ' · 補充' : ''}">残り${escape(stock)}枚${highlighted ? ' · 補充' : ''}</span></button><button type="button" class="compact-market-detail" data-action="showCardDetail" data-card-name="${name}" aria-label="${name}の詳細を開く"><span aria-hidden="true">i</span></button></article>`;
+        const summary = escape(getEffectText(card, true));
+        const price = purchaseLabel(card.cost, options.current?.coins, canBuildThis, {
+            browsing: !options.canBuildCardAction,
+            owned: card.color === 'purple' && options.current?.countCardIncludingDormant?.(card.name) > 0,
+        }, escape);
+        const dice = escape(card.diceNums.join('・'));
+        const matchNotice = matchesRoll ? `。今回の出目${escape(options.activeDiceValue)}に一致。今建設しても、この出目では発動しません` : '';
+        const label = `${colorName}、${escape(card.category)}。出目${dice}${matchNotice}。${price.status}。残り${escape(stock)}枚。${trigger}、${effect}`;
+        const refill = highlighted ? ' · 補充' : '';
+        return `<article class="compact-market-item compact-market-${color}${price.unavailable ? ' compact-market-unavailable' : ''}${highlighted ? ' compact-market-refilled' : ''}${matchesRoll ? ' compact-market-roll-match' : ''}">
+            <button type="button" class="compact-market-detail" data-action="showCardDetail" ${identity} aria-haspopup="dialog" aria-label="${name}の詳細を開く。${label}">
+                <span class="compact-market-dice">${dice}</span>
+                <span class="compact-market-kind"><span class="card-family-mark" data-category="${escape(card.category)}" aria-hidden="true"></span>${colorName} · ${escape(card.category)}</span>
+                <span class="compact-market-stock" data-short-stock="残${escape(stock)}${refill}">残り${escape(stock)}枚${refill}</span>
+                <span class="compact-market-art" aria-hidden="true">${art(card.name, false, card.category)}</span>
+                <strong class="compact-market-name">${name}</strong>
+                <span class="compact-market-effect"><b>${trigger}</b> ${summary}</span>
+            </button>
+            ${purchaseButton('buildCard', identity, canBuildThis, `${name}。${label}`, price)}
+        </article>`;
     }
 
     function renderLandmark(name, built, cost, canBuildThis, options) {
         const { escapeHtml, getLandmarkEffectText } = options;
         const escape = value => escapeHtml(String(value));
         const safeName = escape(name);
+        const identity = `data-landmark-name="${safeName}"`;
         const effect = escape(getLandmarkEffectText(name));
         const renderArt = options.renderFacilityArt || buildMenu.renderFacilityArt;
-        const status = built ? '建設済'
-            : canBuildThis ? `${escape(cost)}コインで建設可能`
-                : options.currentCoins < cost ? `あと${escape(cost - options.currentCoins)}コイン、建設${escape(cost)}コイン` : '現在は建設できません';
-        const currentCoins = Number(options.currentCoins) || 0;
-        const priceLabel = built ? '建設済' : !canBuildThis && currentCoins < cost
-            ? `あと${escape(cost - currentCoins)}コイン・建設${escape(cost)}コイン`
-            : `建設${escape(cost)}コイン`;
-        const compactPrice = !built && !canBuildThis && currentCoins < cost
-            ? `<span>あと${escape(cost - currentCoins)}コイン</span><span>建設${escape(cost)}コ</span>` : '';
-        const compactStatus = compactPrice
-            ? `<span class="compact-market-price-short" aria-hidden="true">${compactPrice}</span>` : '';
-        return `<article class="compact-market-item compact-market-landmark${built ? ' compact-market-built' : !canBuildThis ? ' compact-market-unavailable' : ''}"><button type="button" class="compact-market-buy${canBuildThis ? ' can-afford' : ''}" data-action="buildLandmark" data-landmark-name="${safeName}"${canBuildThis ? '' : ' disabled'} aria-label="${safeName}、${status}。${effect}"><span class="compact-market-art" aria-hidden="true">${renderArt(name, true)}</span><strong class="compact-market-name">${safeName}</strong><span class="compact-market-price${compactStatus ? ' compact-market-price-has-short' : ''}"${canBuildThis || built ? '' : ' data-build-status="unavailable"'}><span class="compact-market-price-full">${priceLabel}</span>${compactStatus}</span><span class="compact-market-effect visually-hidden">${effect}</span></button><button type="button" class="compact-market-detail" data-action="showLandmarkDetail" data-landmark-name="${safeName}" aria-label="${safeName}の詳細を開く"><span aria-hidden="true">i</span></button></article>`;
+        const price = purchaseLabel(cost, options.currentCoins, canBuildThis, {
+            browsing: !options.canBuildLandmarkAction, built,
+        }, escape);
+        const label = `${price.status}。${effect}`;
+        return `<article class="compact-market-item compact-market-landmark${built ? ' compact-market-built' : price.unavailable ? ' compact-market-unavailable' : ''}">
+            <button type="button" class="compact-market-detail" data-action="showLandmarkDetail" ${identity} aria-haspopup="dialog" aria-label="${safeName}の詳細を開く。${label}">
+                <span class="compact-market-art" aria-hidden="true">${renderArt(name, true)}</span>
+                <strong class="compact-market-name">${safeName}</strong>
+                <span class="compact-market-effect">${effect}</span>
+            </button>
+            ${purchaseButton('buildLandmark', identity, canBuildThis, `${safeName}、${label}`, price)}
+        </article>`;
     }
 
     function buildFacilityListing(options) {
