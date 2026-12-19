@@ -870,3 +870,46 @@ runTest('strong tempo: 緑/紫は相手ではなく自分の駅状況で出目�
     assert.ok(oneDieLow > twoDiceLow);
     assert.ok(oneDieHigh < twoDiceHigh);
 });
+
+runTest('出版社の収入予測は休業中の飲食店と商店も数えて支払者の残高で上限を設ける', () => {
+    const cpu = new CPU('expert');
+    for (const coins of [1, 5]) {
+        const game = new GameManager(2);
+        const [owner, target] = game.players;
+        const publisher = createCardByName('出版社');
+        owner.cards = [publisher];
+        target.cards = ['カフェ', 'コンビニ', '森林'].map(name => createCardByName(name));
+        target.dormantCards = target.cards.slice();
+        target.coins = coins;
+        const prediction = cpu._cardSelfIncomeValue(publisher, game, owner, owner, 7);
+        assert.strictEqual(prediction, Math.min(coins, 2));
+        assert.strictEqual(cpu._estimatePublisherValue(game, owner), prediction * 2);
+        const before = owner.coins;
+        game.rollDice(7);
+        assert.strictEqual(owner.coins - before, prediction);
+    }
+});
+
+runTest('素材の休業は工場・市場の依存評価と相乗効果による購入を妨げない', () => {
+    for (const [name, materials] of [
+        ['チーズ工場', ['牧場', '牧場']], ['家具工場', ['森林', '鉱山']],
+        ['ワイナリー', ['ブドウ園', 'ブドウ園']], ['フラワーショップ', ['花畑', '花畑']],
+        ['青果市場', ['麦畑', '麦畑', '麦畑']],
+    ]) {
+        const cpu = new CPU('strong');
+        const game = new GameManager(2);
+        const player = game.currentPlayer();
+        player.cards = materials.map(material => createCardByName(material));
+        player.coins = 10;
+        const card = createCardByName(name);
+        const value = () => cpu._cardDependencyValue(card, player, game);
+        const before = value();
+        assert.ok(before > 0, name);
+        player.dormantCards = player.cards.slice();
+        assert.strictEqual(value(), before, name);
+        let selected;
+        cpu._buyCard = choice => { selected = choice.name; return true; };
+        assert.ok(cpu._trySynergy(player, game, { [name]: 1 }), name);
+        assert.strictEqual(selected, name);
+    }
+});

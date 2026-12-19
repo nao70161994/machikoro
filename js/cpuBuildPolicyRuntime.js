@@ -368,10 +368,10 @@ const CPUBuildPolicyRuntime = Object.freeze({
             return false;
         };
 
-        if (try_("チーズ工場",  5, current.countCard("牧場") >= 2)) return true;
-        if (try_("家具工場",    3, current.countCard("森林") + current.countCard("鉱山") >= 2)) return true;
-        if (try_("ワイナリー",  3, current.countCard("ブドウ園") >= 2)) return true;
-        if (try_("フラワーショップ", 1, current.countCard("花畑") >= 2)) return true;
+        if (try_("チーズ工場",  5, current.countCardIncludingDormant("牧場") >= 2)) return true;
+        if (try_("家具工場",    3, current.countCardIncludingDormant("森林") + current.countCardIncludingDormant("鉱山") >= 2)) return true;
+        if (try_("ワイナリー",  3, current.countCardIncludingDormant("ブドウ園") >= 2)) return true;
+        if (try_("フラワーショップ", 1, current.countCardIncludingDormant("花畑") >= 2)) return true;
         if (try_("青果市場",    2, current.cards.filter(c => c.category === CARD_CATEGORIES.FARM).length >= 3)) return true;
         if (try_("食品倉庫",    2, current.cards.filter(c => c.color === "red").length >= 3)) return true;
         const crowdAttackReady = game.players.length < 4 || cpu._estimateStableIncome(game, current) >= 12 || current.builtLandmarkCount() >= 4;

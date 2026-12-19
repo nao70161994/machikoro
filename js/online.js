@@ -2637,8 +2637,9 @@ function getOnlineLobbyRequestRuntime() {
     onlineLobbyRequestRuntime = OnlineLobbyRequestRuntime.createRuntime({
         getSession: onlineSessionSnapshot,
         confirmLeave: onOk => showConfirm('待機室から退出しますか？\n再参加にはルームIDが必要です', onOk),
-        leaveWaitingRoom: (roomId, socket, acknowledge) =>
-            onlineSocketEffects.leaveWaitingRoom({ roomId }, socket, acknowledge),
+        setLobbyStatusText: message => onlineDomEffects.setLobbyStatusText(message),
+        leaveWaitingRoom: (roomId, socket, acknowledge, requestId) =>
+            onlineSocketEffects.leaveWaitingRoom({ roomId, requestId }, socket, acknowledge),
         completeLeave: completeOnlineLobbyLeave,
         applyButtonView: (id, view) => onlineDomEffects.applyButtonView(id, view),
         cancelPendingReconnect: () => {

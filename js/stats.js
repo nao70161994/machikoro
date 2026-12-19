@@ -14,6 +14,7 @@ const StatsViewApi = typeof module !== 'undefined' && module.exports
 let _statsRecorded = false;
 let _statsViewMode = 'all';
 let _statsMarketFilter = 'all';
+/** @type {string | {kind: string, value: string}} */
 let _statsPlayerFilter = '';
 
 function escapeStatsHtml(value) {
@@ -36,7 +37,7 @@ function createDefaultStats() {
         all: createEmptyStatsBucket(),
         local: createEmptyStatsBucket(),
         online: createEmptyStatsBucket(),
-        players: {},
+        players: Object.create(null),
         cpuTypes: {},
         playerCounts: {},
         marketRules: {
@@ -87,7 +88,7 @@ function normalizeStats(raw) {
     const base = createDefaultStats();
     if (!raw || typeof raw !== 'object') return base;
     if (raw.all && raw.local && raw.online) {
-        const players = {};
+        const players = Object.create(null);
         const cpuTypes = {};
         const playerCounts = {};
         const marketRules = {
@@ -129,7 +130,7 @@ function normalizeStats(raw) {
         all: cloneStatsBucket(legacy),
         local: cloneStatsBucket(legacy),
         online: createEmptyStatsBucket(),
-        players: {},
+        players: Object.create(null),
         cpuTypes: {},
         playerCounts: {},
         marketRules: {
@@ -230,14 +231,6 @@ function updateNamedStats(stats, target, player, won, game) {
     updateStatsBucket(ensurePlayerStatsBucket(stats, target.bucketKey), player, won, game);
 }
 
-function getFilteredStatsBucket(stats, filterName) {
-    if (!filterName) return null;
-    if (stats.players[filterName]) return stats.players[filterName];
-    if (stats.cpuTypes[filterName]) return stats.cpuTypes[filterName];
-    if (filterName.startsWith('人数:')) return stats.playerCounts[filterName.slice(3)] || createEmptyStatsBucket();
-    return createEmptyStatsBucket();
-}
-
 // ゲーム終了時に呼び出す（ui.js の render から）
 function recordGameStats(winner, game, cpuPlayers) {
     if (_statsRecorded) return;
@@ -287,7 +280,7 @@ function statsFilterFocusIdentity(action, dataset = {}) {
         return Object.freeze({ action, value: dataset.marketRule });
     }
     if (action === 'setStatsPlayerFilter' && dataset.playerName) {
-        return Object.freeze({ action, value: dataset.playerName });
+        return Object.freeze({ action, kind: dataset.filterKind, value: dataset.playerName });
     }
     if (action === 'setStatsPlayerFilter') {
         return Object.freeze({ action: 'setStatsViewMode', value: _statsViewMode });
@@ -326,7 +319,7 @@ function restoreStatsFilterFocus(identity) {
         }
         if (identity.action === 'setStatsViewMode') return element.dataset.statsMode === identity.value;
         if (identity.action === 'setStatsMarketRule') return element.dataset.marketRule === identity.value;
-        return element.dataset.playerName === identity.value;
+        return element.dataset.filterKind === identity.kind && element.dataset.playerName === identity.value;
     });
     if (!canRestoreStatsFilterFocus(target)) return false;
     target.focus({ preventScroll: true });
@@ -342,7 +335,7 @@ function handleStatsClick(event) {
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
     if (action === 'setStatsViewMode') setStatsViewMode(button.dataset.statsMode);
     else if (action === 'setStatsMarketRule') setStatsMarketRule(button.dataset.marketRule);
-    else if (action === 'setStatsPlayerFilter') setStatsPlayerFilter(button.dataset.playerName || '');
+    else if (action === 'setStatsPlayerFilter') setStatsPlayerFilter(button.dataset.playerName || '', button.dataset.filterKind);
     else if (action === 'clearStats') clearStats();
     restoreStatsFilterFocus(focusIdentity);
 }
@@ -387,8 +380,8 @@ function setStatsMarketRule(rule) {
     renderStats();
 }
 
-function setStatsPlayerFilter(playerName) {
-    _statsPlayerFilter = playerName || '';
+function setStatsPlayerFilter(playerName, kind = '') {
+    _statsPlayerFilter = playerName && kind ? { kind, value: playerName } : playerName || '';
     renderStats();
 }
 

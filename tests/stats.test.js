@@ -431,3 +431,29 @@ runTest('recordGameStats は reset なしで二重記録しない', () => {
 if (process.exitCode) {
     throw new Error('statsテストで失敗が発生しました');
 }
+
+runTest('同名の人間・CPU・人数フィルターはフォーカスと勝率と選択状態を混同しない', () => {
+    const name = 'CPU（普通）';
+    const focused = [];
+    const buttons = ['player', 'cpu', 'player', 'count'].map((kind, i) => ({
+        dataset: { action: 'setStatsPlayerFilter', filterKind: kind, playerName: i < 2 ? name : '人数:2' },
+        focus() { focused.push(i); },
+    }));
+    const rt = loadStatsRuntime({ filterButtons: buttons });
+    const stats = rt.createDefaultStats();
+    const bucket = wins => ({ ...rt.createEmptyStatsBucket(), totalGames: 4, wins });
+    stats.players[name] = bucket(4);
+    stats.cpuTypes[name] = bucket(0);
+    stats.players['人数:2'] = bucket(3);
+    stats.playerCounts['2'] = bucket(1);
+    rt.localStorage.setItem('gameStats', JSON.stringify(stats));
+    for (const [i, button] of buttons.entries()) {
+        rt.handleStatsClick({ target: button });
+        const html = rt.__test.statsEl.innerHTML;
+        const label = ['プレイヤー別・CPU（普通）', 'CPU別・CPU（普通）', 'プレイヤー別・人数:2', '人数別・2人戦'][i];
+        assert.ok(html.includes(`aria-label="${label}" data-player-name="${button.dataset.playerName}" aria-pressed="true"`));
+        assert.strictEqual(html.match(/aria-pressed="true"/g).length, 1);
+        assert.ok(html.includes(`class="stats-big">${[100, 0, 75, 25][i]}%</div>`));
+        assert.strictEqual(focused.at(-1), i);
+    }
+});
