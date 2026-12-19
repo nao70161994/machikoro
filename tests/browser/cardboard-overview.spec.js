@@ -1627,22 +1627,43 @@ test('終盤の所属名は端の空白を使いカードを覆わず全文を�
     await cameraCommand(page, 'overview');
     await expectWholeTable(page, 2);
     await expect.poll(() => page.locator('#cardboardOwnerLabels > .cardboard-owner-label').count()).toBe(2);
-    const geometry = await page.locator('#cardboardOwnerLabels > .cardboard-owner-label').evaluateAll(labels => {
-        const viewport = document.getElementById('cardboardTableViewport').getBoundingClientRect();
+    const measureOwners = command => {
+        const table = document.getElementById('cardboardTableViewport');
+        if (command) {
+            // Measure in the click task, before a native scroll event or RAF
+            // can hide a one-frame mismatch between the table and its labels.
+            if (!table.scrollLeft && !table.scrollTop) throw new Error('拡大した卓の移動が必要');
+            const button = document.querySelector(`[data-cardboard-camera="${command}"]`);
+            if (!button || button.disabled) throw new Error(`カメラ操作不可 ${command}`);
+            button.click();
+            if (table.dataset.tableMode !== 'overview') throw new Error('全体表示に復帰していない');
+        }
+        const labels = [...document.querySelectorAll('#cardboardOwnerLabels > .cardboard-owner-label')];
+        const viewport = table.getBoundingClientRect();
         const obstacles = [...document.querySelectorAll('#cardboardTableViewport .cardboard-card, #cardboardTableViewport .cardboard-landmark, #cardboardCenter')].map(element => element.getBoundingClientRect());
         return labels.map(label => {
             const bounds = label.getBoundingClientRect();
             const range = document.createRange();
             range.selectNodeContents(label);
             const text = range.getBoundingClientRect();
-            return { name: label.textContent,
+            return { name: label.textContent, bounds: bounds.toJSON(), viewport: viewport.toJSON(),
                 complete: text.left >= bounds.left && text.right <= bounds.right && text.top >= bounds.top && text.bottom <= bounds.bottom,
                 contained: bounds.left >= viewport.left && bounds.right <= viewport.right && bounds.top >= viewport.top && bounds.bottom <= viewport.bottom,
                 overlaps: obstacles.some(rect => bounds.left < rect.right && bounds.right > rect.left && bounds.top < rect.bottom && bounds.bottom > rect.top) };
         });
-    });
-    expect(geometry.map(label => label.name).sort()).toEqual(['CPU（弱）・1', 'プレイヤー1'].sort());
-    expect(geometry.every(label => label.complete && label.contained && !label.overlaps), JSON.stringify(geometry)).toBe(true);
+    };
+    const checkOwners = geometry => {
+        expect(geometry.map(label => label.name).sort()).toEqual(['CPU（弱）・1', 'プレイヤー1'].sort());
+        expect(geometry.every(label => label.complete && label.contained && !label.overlaps), JSON.stringify(geometry)).toBe(true);
+    };
+    checkOwners(await page.evaluate(measureOwners, null));
+    for (const command of ['overview', 'back']) {
+        await cameraCommand(page, 'readable');
+        await expect(page.locator('#cardboardTableViewport')).toHaveAttribute('data-table-mode', 'free');
+        checkOwners(await page.evaluate(measureOwners, command));
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+        checkOwners(await page.evaluate(measureOwners, null));
+    }
     expect(await snapshot(page)).toEqual(before);
     await page.screenshot({ path: testInfo.outputPath('owner-edge-320.png') });
 });

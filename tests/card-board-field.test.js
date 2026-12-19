@@ -768,6 +768,35 @@ runTest('所属名はlocal layout gridで確定してから同じ描画座標を
     assert.strictEqual(JSON.stringify({ origin, input }), before);
 });
 
+runTest('全体表示・ズーム・復帰の名札はスクロールの確定位置で一度だけ同期する', () => {
+    const { makeElement } = require('./helpers/test-utils');
+    const paints = [];
+    const viewport = makeElement({
+        dataset: {}, scrollLeft: 75, scrollTop: 180, clientWidth: 300, clientHeight: 350,
+        scrollTo({ left, top }) {
+            this.scrollLeft = Math.floor(left);
+            this.scrollTop = Math.floor(top);
+        },
+        addEventListener() {}, removeEventListener() {},
+    });
+    const world = makeElement({ dataset: {}, offsetWidth: 800, offsetHeight: 900 });
+    const camera = require('../js/cardTableCamera').create({
+        viewport, world, canvas: makeElement(),
+        onPaint() { paints.push([viewport.scrollLeft, viewport.scrollTop]); },
+    });
+    camera.fit();
+    assert.deepStrictEqual(paints.splice(0), [[0, 0]]);
+    camera.zoomBy(2);
+    const zoomed = camera.captureView();
+    assert.ok(zoomed.left > 0 && zoomed.top > 0);
+    assert.deepStrictEqual(paints.splice(0), [[zoomed.left, zoomed.top]]);
+    camera.fit();
+    assert.deepStrictEqual(paints.splice(0), [[0, 0]]);
+    assert.strictEqual(camera.restoreView(zoomed), true);
+    assert.deepStrictEqual(paints, [[zoomed.left, zoomed.top]]);
+    camera.destroy();
+});
+
 runTest('ピンチで残った誤タップ防止がキーボード操作を消費しない', () => {
     const { makeElement } = require('./helpers/test-utils');
     const handlers = {};
