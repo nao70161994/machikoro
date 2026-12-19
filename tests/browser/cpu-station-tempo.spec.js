@@ -71,7 +71,16 @@ for (const [count, viewport] of [
                 const sample = () => {
                     const current = read();
                     trace.frames.push([current.ms, current.stage]);
-                    if (trace.steps.at(-1).stage !== current.stage) trace.steps.push(current);
+                    if (trace.steps.at(-1).stage !== current.stage) {
+                        const phase = document.querySelector('#status .cardboard-phase-indicator');
+                        const box = phase?.getBoundingClientRect();
+                        trace.steps.push({
+                            ...current, label: phase?.textContent, accessible: phase?.getAttribute('aria-label'),
+                            inViewport: !!box && box.width > 0 && box.height > 0 &&
+                                box.right > 0 && box.left < innerWidth && box.bottom > 0 && box.top < innerHeight &&
+                                getComputedStyle(phase).visibility === 'visible',
+                        });
+                    }
                     if (current.stage !== 'winner') requestAnimationFrame(sample);
                 };
                 requestAnimationFrame(sample);
@@ -90,6 +99,10 @@ for (const [count, viewport] of [
             expect(results[0]).toMatchObject({ active: 'dice', detail: '個数を選択', dice: 0 });
             expect(results[1]).toMatchObject({ active: 'build', detail: '出目 ' + results[1].dice });
             expect(steps.map(entry => entry.stage)).toEqual(['roll', 'selectDice', 'build', 'winner']);
+            expect(steps[1]).toMatchObject({
+                label: '今：サイコロ', accessible: '現在の段階：サイコロ、個数を選択', inViewport: true,
+            });
+            expect(steps[2]).toMatchObject({ label: '今：建設', inViewport: true });
             expect(steps[2].dice).toBe(results[1].dice);
             expect(steps.every(entry => entry.actor === 0)).toBe(true);
             expect([1, 2]).toContain(steps[2].dice);
