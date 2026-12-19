@@ -125,9 +125,17 @@ WebKitの画像は `tests/browser/repository-review.spec.js` の出力。CIの�
 
 [追加修正 #123](https://github.com/nao70161994/machikoro/pull/123)では、移動前のスクロール位置 (75, 180) で名前札を配置してから卓だけを (0, 0) に戻す順序を単体試験で再現。全体表示・ズーム・復帰で、移動先の座標が決まってから配置するようにした。[WebKitの回帰試験](../../tests/browser/cardboard-overview.spec.js)では表示中の要素を取得する処理と測定をまとめ、「全体」と「戻る」の操作直後と次の描画でも両名の全文表示、枠内、カードとの非重複、対局状態の維持を確認する。許容値は変えていない。[リリース回帰](https://github.com/nao70161994/machikoro/actions/runs/50537854936)・[テーマ別画像と操作](https://github.com/nao70161994/machikoro/actions/runs/50537854920)・[夜間回帰](https://github.com/nao70161994/machikoro/actions/runs/50537823267)で再検証した。
 
+### 24連戦での表示負荷（06・11）
+
+[記録PRの最初のリリース回帰](https://github.com/nao70161994/machikoro/actions/runs/50542120481/job/155952118066)では、Chromiumの844×390・4人卓で24局の再戦にかかる時間が144秒の上限を超えた。初回と再試行のスタイル再計算は101.5秒と101.1秒。紙吹雪の確認までに制限時間を使い切っていた。同じゲーム実装の[直前のmain](https://github.com/nao70161994/machikoro/actions/runs/50540395671)では70.7秒で、実行環境による幅がある。
+
+[追加修正 #125](https://github.com/nao70161994/machikoro/pull/125)で、タイトル・対局・2種類の再開欄・オフライン案内を対象に、`:has()` の表示判定と盤面配置の `style` 属性を分離した。端末のChromiumで終盤の列数を1回変更した際、スタイル再計算の対象は4,677要素から251要素になった。カード72枚の各席の寸法、列数、倍率は一致。[同じ24局のCI](https://github.com/nao70161994/machikoro/actions/runs/50544353388/job/155959055668)は初回で成功し、スタイル再計算は61.3秒だった。計192回の席移動のうち終盤96回の応答中央値は81ms、200ms超は0件。紙吹雪の停止後は描画用の画素数、粒子数とも0。制限時間、再戦数、描画・解放の判定は維持した。
+
+[変更後のWebKitの記録](https://github.com/nao70161994/machikoro/actions/runs/50544353388)を第4段階と比較した。ホーム4サイズ、保存時、招待作成と参加、通常開始と10人の上書き確認の計9枚がファイル単位で一致。準備画面は試験用の部屋IDが異なり、操作と配置は目視で一致した。
+
 ### 最終版の検証範囲
 
-名前札の修正を含む [main `e0eff5d3`](https://github.com/nao70161994/machikoro/commit/e0eff5d39acc37eed3df36afa0901017610dfcd4) で[リリース回帰](https://github.com/nao70161994/machikoro/actions/runs/50540395671)と[夜間回帰](https://github.com/nao70161994/machikoro/actions/runs/50540411891)を実施。受入結果の表には各段階でのChromiumの操作、単体試験、WebKit試験も含む。ゲームルール、施設やランドマークの価格・効果、勝利条件、CPUの判断と配布モデルは変更していない。
+名前札と再計算の修正を含む [main `cdeae6f1`](https://github.com/nao70161994/machikoro/commit/cdeae6f1d3c5a08294b65e0b7af855190c9a6c37) で[リリース回帰](https://github.com/nao70161994/machikoro/actions/runs/50546470912)と[夜間回帰](https://github.com/nao70161994/machikoro/actions/runs/50546526822)を実施。受入結果の表には各段階でのChromiumの操作、単体試験、WebKit試験も含む。ゲームルール、施設やランドマークの価格・効果、勝利条件、CPUの判断と配布モデルは変更していない。
 
 ### 通常速度での対局
 
@@ -135,14 +143,14 @@ WebKitの画像は `tests/browser/repository-review.spec.js` の出力。CIの�
 
 | 人数 | 画面 | 勝利時のターン表示 | 操作 | クリック | 対局記録 |
 |---|---|---|---|---|---|
-| 2 | 320×568 | 57 | 147 | 237 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540417775) |
-| 2 | 390×844 | 100 | 274 | 404 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540414654) |
-| 2 | 844×390 | 58 | 137 | 216 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540414654) |
-| 2 | 1440×900 | 81 | 206 | 326 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540417775) |
-| 4 | 320×568 | 72 | 78 | 128 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540423127) |
-| 4 | 390×844 | 90 | 105 | 175 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540420765) |
-| 4 | 844×390 | 70 | 87 | 144 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540420765) |
-| 4 | 1440×900 | 89 | 90 | 151 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540423127) |
+| 2 | 320×568 | 42 | 95 | 157 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50546545704) |
+| 2 | 390×844 | 62 | 138 | 224 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50546529988) |
+| 2 | 844×390 | 57 | 148 | 232 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50546529988) |
+| 2 | 1440×900 | 74 | 192 | 297 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50546545704) |
+| 4 | 320×568 | 124 | 132 | 210 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50546562138) |
+| 4 | 390×844 | 76 | 79 | 133 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50546556730) |
+| 4 | 844×390 | 75 | 99 | 158 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50546556730) |
+| 4 | 1440×900 | 110 | 125 | 198 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50546562138) |
 
 8対局すべてで勝利画面に到達し、ページの未処理例外は0件。相手の街を正面から確認し、全体表示に戻ったときの倍率・角度と対局状態が閲覧前と一致した。幅320の終盤は[2人卓](assets/ui-journey/final-2p-320.png)と[4人卓](assets/ui-journey/final-4p-320.png)で所属名を確認。横持ちの4人戦でも[相手の札を正面表示](assets/ui-journey/final-4p-844-upright.png)し、[勝者と最後の一棟、街、再戦](assets/ui-journey/final-4p-844-winner.png)が最初の画面に収まった。
 
