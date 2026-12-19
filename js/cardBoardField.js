@@ -1408,6 +1408,11 @@ const CardBoardField = (() => {
                     button.dataset.landmarkName === marketFocus.landmarkName &&
                     button.dataset.cardFilter === marketFocus.cardFilter);
                 focusVisible(target || node('gameDesignThemeSelect'));
+            } else if (active?.id === 'gameDesignThemeSelect' ||
+                    (!enabled() && facts?.game?.builtThisTurn && ['btnSkip', 'btnUndoShortcut'].includes(active?.id))) {
+                // A purchase focuses End Turn. After a theme switch keep the
+                // next key press in settings, away from the live turn controls.
+                focusVisible(node('gameDesignThemeSelect'));
             } else if (active?.isConnected) active.focus({ preventScroll: true });
         });
     }

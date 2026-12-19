@@ -1372,7 +1372,12 @@ html[data-design="cardboard"] #cardboardMarketDialog .compact-market-effect {
     overflow-wrap: anywhere;
 }
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-effect b { font-weight: 700; white-space: nowrap; }
-html[data-design="cardboard"] #cardboardMarketDialog .compact-market-buy { font-size: 14px; }
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-buy {
+    /* Leave clearance from the rounded clipping edge, even on fractional rows. */
+    margin: 2px;
+    border-radius: 7px;
+    font-size: 14px;
+}
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-buy.can-afford .compact-market-price { font-size: 15px; }
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-item:has(:is(.compact-market-buy, .compact-market-detail):focus-visible) { z-index: 4; outline: 3px solid #123c67; outline-offset: 1px; }
 html[data-design="cardboard"] #cardboardMarketDialog :is(.compact-market-filter-disclosure, .compact-market-goal-disclosure)[open] { position: static; width: auto; max-height: none; padding: 0; transform: none; overflow: visible; border: 0; background: transparent; box-shadow: none; }
