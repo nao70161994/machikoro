@@ -289,7 +289,7 @@ runTest('広告 placeholder は許可された画面だけに配置される', (
     assert.ok(rules.includes('勝利'));
     assert.ok(rules.includes('ランドマークをすべて建設'));
     assert.ok(rules.includes('はじめて遊ぶ方へ'));
-    for (const label of ['この端末', 'CPUとすぐ遊ぶ', '対戦設定', 'ゲーム開始', 'オンライン',
+    for (const label of ['ホーム', 'ひとり', 'CPUとすぐ遊ぶ', '同じ端末', '対戦設定', 'ゲーム開始', 'オンライン',
         '招待する', '招待リンクを作る', '招待で参加', '参加する']) {
         assert.ok(html.includes('>' + label + '<'), '対戦画面のラベル: ' + label);
         assert.ok(rules.includes('「' + label + '」'), 'ルール案内のラベル: ' + label);

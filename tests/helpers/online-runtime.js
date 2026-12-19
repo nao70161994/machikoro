@@ -147,9 +147,9 @@ function loadOnlineRuntime(options = {}) {
             });
         }
         const alert = () => {};
-        const showNotice = () => {};
-        function showConfirm(message, onOk, onCancel) {
-            confirmRequests.push({ message, onOk, onCancel });
+        const showNotice = __onlineRuntimeOptions.onNotice || (() => {});
+        function showConfirm(message, onOk, onCancel, options) {
+            confirmRequests.push({ message, onOk, onCancel, options });
             return true;
         }
     `, context);

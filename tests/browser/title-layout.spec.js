@@ -38,6 +38,9 @@ async function openTitleWithSaveHistory(page, viewport) {
 for (const viewport of VIEWPORTS) {
     test(`タイトル背景と保存再開UIは全幅で操作できる ${viewport.name}`, async ({ page }, testInfo) => {
         await openTitleWithSaveHistory(page, viewport);
+        await expect(page.locator('#homePlayModes .home-save-note')).toContainText('保存が上書きされます');
+        expect(await page.locator('#btnResume').evaluate(button =>
+            button.getBoundingClientRect().bottom <= document.getElementById('homePlayModes').getBoundingClientRect().top)).toBe(true);
         const details = page.locator('#localResumeMarketDetails');
         await expect(details).toContainText('2人対戦');
         await expect(details).toContainText('1ターン目');
@@ -138,10 +141,18 @@ for (const viewport of VIEWPORTS) {
         await page.locator('#btnDeleteSave').click();
         await expect(page.locator('#confirmModal')).toBeVisible();
         await expect(page.locator('#confirmMessage')).toContainText('最新の保存と過去の履歴がすべて消えます');
+        await expect(page.locator('#confirmOkBtn')).toHaveText('保存と履歴を削除');
+        await expect(page.locator('#confirmOkBtn')).toHaveCSS('background-color', 'rgb(170, 41, 64)');
+        await page.screenshot({ path: testInfo.outputPath(`delete-save-${viewport.name}.png`), scale: 'css' });
+        await expect(page.locator('#confirmCancelBtn')).toBeFocused();
         await page.locator('#confirmCancelBtn').click();
         await expect(page.locator('#confirmModal')).toBeHidden();
         await page.locator('[data-ui-action="startQuickCpuGame"]').click();
         await expect(page.locator('#confirmMessage')).toContainText('新しい対戦が自動保存されます');
+        await expect(page.locator('#confirmMessage')).toContainText('最新の保存（2人対戦・1ターン目）を上書き');
+        await expect(page.locator('#confirmOkBtn')).toHaveText('上書きして開始');
+        await expect(page.locator('#confirmOkBtn')).toHaveCSS('background-color', 'rgb(255, 221, 141)');
+        await expect(page.locator('#confirmCancelBtn')).toBeFocused();
         await page.screenshot({ path: testInfo.outputPath(`resume-warning-${viewport.name}.png`), scale: 'css' });
         await page.locator('#confirmCancelBtn').click();
         await expect(page.locator('#confirmModal')).toBeHidden();
@@ -315,6 +326,73 @@ test('設定で有効にしたBGMは操作後に再開し音量ゼロで止ま�
     await expect.poll(state).toEqual({ enabled: true, playing: false });
 });
 
+test('削除できなかった複製だけでは再開を案内せず、再読み込み後も全削除をやり直せる', {
+    tag: ['@pr-browser', '@mobile-a11y'],
+}, async ({ page }) => {
+    await openTitleWithSaveHistory(page, { width: 320, height: 568 });
+    const retry = page.getByRole('button', { name: '保存データの全削除を再試行' });
+    await expect(page.locator('#localSaveRemovalRetry')).toBeHidden();
+    await page.evaluate(() => {
+        localStorage.setItem('savedGameV1', localStorage.getItem('savedGame'));
+        const removeItem = Storage.prototype.removeItem;
+        Storage.prototype.removeItem = function (key) {
+            if (key === 'savedGameV1') throw new Error('blocked');
+            return removeItem.call(this, key);
+        };
+    });
+    await page.locator('#btnDeleteSave').click();
+    await page.locator('#confirmOkBtn').click();
+    await expect(page.locator('#resumeSection')).toBeHidden();
+    await expect(page.locator('#noticeToastMessage')).toContainText('再開できる対戦は見つかりません');
+    await expect(retry).toBeVisible();
+    await page.reload();
+    await expect(page.locator('#resumeSection')).toBeHidden();
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await expect(page.locator('#confirmOkBtn')).toHaveText('保存と履歴を削除');
+    await page.locator('#confirmOkBtn').click();
+    await expect(page.locator('#localSaveRemovalRetry')).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('savedGameV1'))).toBeNull();
+});
+
+test('同じ端末の対戦はCPU席の設定だけを切り替え、削除後は通常の開始確認に戻る', {
+    tag: ['@pr-browser', '@mobile-a11y'],
+}, async ({ page }, testInfo) => {
+    await openTitleWithSaveHistory(page, { width: 320, height: 568 });
+    await page.locator('#btnDeleteSave').click();
+    const ok = page.locator('#confirmOkBtn');
+    const cancel = page.locator('#confirmCancelBtn');
+    await expect(ok).toHaveText('保存と履歴を削除');
+    await ok.click();
+    await expect(page.locator('#resumeSection')).toBeHidden();
+    expect(await page.evaluate(() =>
+        ['savedGame', 'savedGameV1', 'savedGameHistoryV1'].every(key => localStorage.getItem(key) === null))).toBe(true);
+    await page.locator('#customGameSetup > summary').click();
+    const second = page.locator('[data-ui-change="localPlayerType"][data-player-index="1"]');
+    await page.locator('[data-ui-change="localPlayerType"][data-player-index="0"]').selectOption('human');
+    await second.selectOption('normal');
+    await expect(page.locator('#localCpuSpeedSettings')).toBeVisible();
+    await expect(page.locator('#playerSettings .player-setting-cpu-label')).toContainText('CPU（普通）');
+    await expect(page.locator('#playerSettings .player-setting-note')).toHaveCount(0);
+    await second.selectOption('human');
+    await expect(page.locator('#localCpuSpeedSettings')).toBeHidden();
+    await expect(page.locator('#playerSettings .player-setting-cpu-label, #playerSettings .player-setting-note')).toHaveCount(0);
+    const start = page.locator('#btnStart');
+    await start.click();
+    await expect(page.locator('#confirmMessage')).not.toContainText(/CPU|AI|標準設定|上書き/);
+    await expect(ok).toHaveText('この設定で開始');
+    await expect(ok).toHaveCSS('background-color', 'rgb(40, 101, 75)');
+    await expect(cancel).toBeFocused();
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath('start-human-320.png'), scale: 'css' });
+    await cancel.click();
+    await expect(start).toBeFocused();
+    await expect(page.locator('#gameScreen')).toBeHidden();
+    await start.click();
+    await ok.click();
+    await expect(page.locator('#gameScreen')).toBeVisible();
+});
+
 test('横持ち10人戦の開始確認は上書き警告を最初から全文表示する', {
     tag: ['@pr-browser', '@mobile-a11y'],
 }, async ({ page, browserName }, testInfo) => {
@@ -327,6 +405,11 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     const increase = page.locator('[data-ui-action="changeCount"][data-delta="1"][aria-controls="playerCount"]');
     for (let count = 2; count < 10; count++) await increase.click();
     await expect(page.locator('#playerCount')).toHaveText('10人');
+    for (let index = 0; index < 10; index++) {
+        await page.locator(`[data-ui-change="localPlayerType"][data-player-index="${index}"]`).selectOption('human');
+        await page.locator(`[data-ui-input="localPlayerName"][data-player-index="${index}"]`).fill(`なかよし商店街の仲間${index + 1}`);
+    }
+    await page.evaluate(() => document.body.classList.add('accessibility-large-text'));
     const start = page.locator('#btnStart');
     const modal = page.locator('#confirmModal');
     const message = page.locator('#confirmMessage');
@@ -337,6 +420,11 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     await page.keyboard.press('Enter');
     await expect(modal).toBeVisible();
     await expect(message).toContainText('人数: 10人');
+    await expect(message).toContainText('10. なかよし商店街の仲間10');
+    await expect(message).not.toContainText(/CPU|AI|標準設定/);
+    await expect(message).toContainText('最新の保存（2人対戦・1ターン目）を上書き');
+    await expect(ok).toHaveText('上書きして開始');
+    await expect(ok).toBeInViewport({ ratio: 1 });
     await expect(modal).toHaveAccessibleName(new RegExp(warning));
     await expect(page.locator('#titleScreen')).toHaveJSProperty('inert', true);
     const fullText = (await message.innerText()).replace(/\s+/g, ' ').trim();
@@ -347,7 +435,7 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
         const dialogs = nodes.filter(node => !node.ignored && node.role?.value === 'dialog');
         expect(dialogs.map(node => node.name.value.replace(/\s+/g, ' ').trim())).toEqual([fullText]);
         const buttons = nodes.filter(node => !node.ignored && node.role?.value === 'button');
-        expect(buttons.map(node => node.name.value)).toEqual(['キャンセル', 'はい']);
+        expect(buttons.map(node => node.name.value)).toEqual(['キャンセル', '上書きして開始']);
         expect(buttons[0].properties.some(p => p.name === 'focused' && p.value.value === true)).toBe(true);
         await expect(modal.getByRole('button')).toHaveCount(2);
     }
@@ -390,9 +478,11 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     await page.keyboard.press('End');
     await expect.poll(() => message.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await expect(cancel).toBeInViewport({ ratio: 1 });
-    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
         await page.setViewportSize(viewport);
         await expect(modal).toHaveAccessibleName(fullText);
+        await expect(ok).toBeInViewport({ ratio: 1 });
+        expect(await message.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         await expect(cancel).toBeInViewport({ ratio: 1 });
         await expect.poll(() => modal.evaluate(el => el.contains(document.activeElement))).toBe(true);
     }
@@ -420,6 +510,11 @@ test('開始確認を開いたまま回転しても長文だけにTabで移動�
     const portrait = { width: 390, height: 844 };
     await openTitleWithSaveHistory(page, portrait);
     await page.locator('#customGameSetup > summary').click();
+    // The shorter two-seat summary fits both ways. Use a long list to exercise
+    // the transition between scrollable and non-scrollable text on rotation.
+    const increase = page.locator('[data-ui-action="changeCount"][data-delta="1"][aria-controls="playerCount"]');
+    for (let count = 2; count < 7; count++) await increase.click();
+    await expect(page.locator('#playerCount')).toHaveText('7人');
     await page.locator('#btnStart').click();
     const message = page.locator('#confirmMessage');
     const cancel = page.locator('#confirmCancelBtn');
@@ -453,3 +548,57 @@ test('開始確認を開いたまま回転しても長文だけにTabで移動�
     await expect(page.locator('#confirmModal')).toBeHidden();
     await expect(page.locator('#resumeSection')).toBeVisible();
 });
+
+for (const design of ['cardboard', 'sunset', 'plaza', 'classic']) {
+    test(`初回の3入口は追加案内があっても押せて、設定とオンラインの選択先にフォーカスが移る ${design}`,
+        { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.addInitScript(theme => localStorage.setItem('machikoroDesignTheme', theme), design);
+        await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
+        await page.goto('/');
+        await expect(page.locator('html')).toHaveAttribute('data-design', design);
+        const modes = page.locator('#homePlayModes');
+        await expect(modes.locator('button strong')).toHaveText(['ひとり', '同じ端末', 'オンライン']);
+        await expect(modes.locator('.home-save-note')).toBeHidden();
+        await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })));
+        await expect(page.locator('#pwaInstallBanner')).toBeVisible();
+        const targets = () => modes.evaluate(group => {
+            const banner = document.getElementById('pwaInstallBanner').getBoundingClientRect();
+            const title = document.getElementById('titleScreen');
+            const bottom = Math.min(banner.top, title.getBoundingClientRect().bottom, innerHeight);
+            const problems = [];
+            if (title.scrollTop || scrollY) problems.push('初期位置から移動');
+            if (document.documentElement.scrollWidth > innerWidth + 1 || title.scrollWidth > title.clientWidth + 1) problems.push('横にはみ出し');
+            for (const button of [...group.querySelectorAll('button'), document.querySelector('.title-header .rules-btn')]) {
+                const box = button.getBoundingClientRect();
+                const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                if (box.height < 44 || box.top < 0 || box.bottom > bottom || box.left < 0 || box.right > innerWidth ||
+                    button.scrollWidth > button.clientWidth + 1 || button.scrollHeight > button.clientHeight + 1 ||
+                    !button.contains(hit)) problems.push({ name: button.innerText, rect: box.toJSON(), bottom });
+            }
+            return problems;
+        });
+        for (const { width, height } of VIEWPORTS) {
+            await page.setViewportSize({ width, height });
+            await expect.poll(targets, { message: design + ' ' + width + '×' + height }).toEqual([]);
+            if (design === 'cardboard') {
+                const city = page.locator('.title-header .sunset-hero img');
+                await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 249, 233)');
+                await expect(city).toBeVisible();
+                expect(await city.evaluate(element => getComputedStyle(element).objectFit)).toBe('contain');
+                await page.screenshot({ path: testInfo.outputPath(`home-install-${width}-${height}.png`), scale: 'css', animations: 'disabled' });
+            }
+        }
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.evaluate(() => document.body.classList.add('accessibility-high-contrast', 'accessibility-large-text'));
+        await expect.poll(targets).toEqual([]);
+        await page.locator('#homeOnlineEntry').press('Enter');
+        await expect(page.locator('#tabOnline')).toBeFocused();
+        await expect(page.locator('#tabContentOnline')).toBeVisible();
+        await page.locator('#tabLocal').click();
+        await page.locator('.shared-local-action').press('Enter');
+        await expect(page.locator('#customGameSetup')).toHaveJSProperty('open', true);
+        await expect(page.locator('#customGameSetup > summary')).toBeFocused();
+        await expect(page.locator('#pwaInstallBanner')).toBeVisible();
+    });
+}

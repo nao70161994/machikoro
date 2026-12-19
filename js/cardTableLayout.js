@@ -186,6 +186,12 @@ const CardTableLayout = (() => {
             const compactOpponents = oppositeOnly && shallow;
             const gap = compactOpponents ? 16 : 24;
             const padding = compactOpponents ? 12 : 24;
+            // Make room for upright owner names in the actual four-seat layout.
+            // Use up to a two-line label (38 CSS px) at either edge, keeping
+            // the established 276px minimum for the cards when space permits.
+            const labelMargin = !readingSeat && panels.length === 4 && viewportWidth <= 312 && viewportHeight <= 440
+                ? Math.min(38, Math.max(0, (viewportHeight - 276) / 2)) : 0;
+            const packingHeight = viewportHeight - 2 * labelMargin;
             // A tall screen needs a narrower centre, otherwise its width
             // determines the fit scale and leaves most of the height unused.
             const sides = assignSeats(panels, state.selfIndex);
@@ -340,7 +346,7 @@ const CardTableLayout = (() => {
                             (strips.left.depth ? strips.left.depth + gap : 0) + (strips.right.depth ? strips.right.depth + gap : 0);
                         const height = padding * 2 + Math.max(marketBox.height, strips.left.along, strips.right.along) +
                             (strips.top.depth ? strips.top.depth + gap : 0) + (strips.bottom.depth ? strips.bottom.depth + gap : 0);
-                        const score = Math.min(viewportWidth / width, viewportHeight / height);
+                        const score = Math.min(viewportWidth / width, packingHeight / height);
                         const plan = { market: marketColumns, rows: rowsFor(marketColumns), side: sideColumns, end: endColumns };
                         if (previous && previous.market === plan.market && previous.rows === plan.rows &&
                             previous.side === plan.side && previous.end === plan.end) {
@@ -368,7 +374,7 @@ const CardTableLayout = (() => {
                     const boxes = panels.map(panel => ownerSize(panel, Math.min(columns, Math.max(1, countFor(panel))), rail));
                     const width = padding * 2 + Math.max(marketBox.width, ...boxes.map(box => box.nativeWidth));
                     const height = padding * 2 + marketBox.height + gap * 2 + boxes.reduce((sum, box) => sum + box.nativeHeight, 0);
-                    return Math.min(viewportWidth / width, viewportHeight / height);
+                    return Math.min(viewportWidth / width, packingHeight / height);
                 };
                 const baseline = scoreFor(chosen.end, false);
                 let bestScore = baseline;
@@ -408,7 +414,7 @@ const CardTableLayout = (() => {
                     crossStrips.left.width + crossStrips.right.width + gap * 2;
                 const crossHeight = padding * 2 + Math.max(crossMarket.height, crossStrips.left.height, crossStrips.right.height) +
                     crossStrips.top.height + crossStrips.bottom.height + gap * 2;
-                const crossScore = Math.min(viewportWidth / crossWidth, viewportHeight / crossHeight);
+                const crossScore = Math.min(viewportWidth / crossWidth, packingHeight / crossHeight);
                 const pinwheelMarkets = wide ? marketColumnCandidates({ wide, shallow, playerCount: panels.length,
                     reading: !!readingSeat, maximumCardCount: Math.max(...panels.map(countFor)), visibleMarketCards }) : [2, 3];
                 const pinwheelSides = densePortraitFour ? [3, 4, 6, 8] : [1, 2, 3, 4, 6, 8];
@@ -429,7 +435,7 @@ const CardTableLayout = (() => {
                         }
                         const geometry = computePinwheelGeometry({ top: dimensions.top, right: dimensions.right, bottom: dimensions.bottom,
                             left: dimensions.left, market: marketBox, gap, padding });
-                        const score = Math.min(viewportWidth / geometry.width, viewportHeight / geometry.height);
+                        const score = Math.min(viewportWidth / geometry.width, packingHeight / geometry.height);
                         const plan = { packing: 'pinwheel', market: marketColumns, rows, side: sideColumns, end: endColumns };
                         if (previousPinwheel && previousPinwheel.market === marketColumns && previousPinwheel.rows === rows &&
                             previousPinwheel.side === sideColumns && previousPinwheel.end === endColumns) {
@@ -476,7 +482,7 @@ const CardTableLayout = (() => {
                         height = padding * 2 + Math.max(marketBox.height, dimensions.left.height, dimensions.right.height) +
                             dimensions.top.height + dimensions.bottom.height + gap * 2;
                     }
-                    return Math.min(viewportWidth / width, viewportHeight / height);
+                    return Math.min(viewportWidth / width, packingHeight / height);
                 };
                 const baseline = scoreFor(chosen.end, false, chosen.packing);
                 // A taller printed footer can change the best facility-only
@@ -583,12 +589,17 @@ const CardTableLayout = (() => {
                 bottom: sizes.get(sides.bottom[0]), left: sizes.get(sides.left[0]),
                 market: { width: marketWidth, height: marketHeight }, gap, padding,
             }) : null;
+            // Convert both name margins to world coordinates. The market and
+            // all four owners move together, so fitting and restoring the view
+            // use exactly the same measured bounds, including on a pinwheel.
+            const contentHeight = pinGeometry?.height ?? height;
+            const insetY = Math.ceil(contentHeight * labelMargin / packingHeight);
             setStyle(world, 'width', `${pinGeometry?.width ?? width}px`);
-            setStyle(world, 'height', `${pinGeometry?.height ?? height}px`);
+            setStyle(world, 'height', `${contentHeight + 2 * insetY}px`);
             const centerLeft = padding + leftSpace;
             const centerTop = padding + topSpace;
             const marketX = pinGeometry?.rects.market.x ?? centerLeft + (middleWidth - marketWidth) / 2;
-            const marketY = pinGeometry?.rects.market.y ?? centerTop + (middleHeight - marketHeight) / 2;
+            const marketY = insetY + (pinGeometry?.rects.market.y ?? centerTop + (middleHeight - marketHeight) / 2);
             setStyle(market, 'left', `${marketX}px`);
             setStyle(market, 'top', `${marketY}px`);
             const marketScale = marketAtHome && panels.length <= 4 && !readingSeat
@@ -609,7 +620,7 @@ const CardTableLayout = (() => {
                     const crossY = vertical ? centerTop + offset
                         : side === 'top' ? padding + top.depth - size.height : centerTop + middleHeight + gap;
                     const x = pinGeometry?.rects[side].x ?? crossX;
-                    const y = pinGeometry?.rects[side].y ?? crossY;
+                    const y = insetY + (pinGeometry?.rects[side].y ?? crossY);
                     ownerGeometry.push([Number(panel.dataset.playerIndex), x, y, size.nativeWidth, size.nativeHeight, angles[side], panel.style.getPropertyValue('--table-owner-columns')]);
                     const translations = { bottom: [0, 0], left: [size.nativeHeight, 0],
                         top: [size.nativeWidth, size.nativeHeight], right: [0, size.nativeWidth] };

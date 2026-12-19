@@ -1492,7 +1492,7 @@ function showTurnAnnouncer(name, isCPU, playerIndex) {
     });
 }
 
-function switchTab(tab, openLocalSetup = false) {
+function switchTab(tab, focusEntry = false) {
     const view = UiTabView.buildMainTabView(tab);
     UiTabEffects.applyMainTabView({
         localContent: document.getElementById("tabContentLocal"),
@@ -1504,7 +1504,14 @@ function switchTab(tab, openLocalSetup = false) {
         tournamentButton: document.getElementById("tabTournament"),
         statsButton: document.getElementById("tabStats"),
     }, view);
-    if (tab === 'local' && openLocalSetup) {
+    if (tab === 'online' && focusEntry) {
+        // The home shortcut disappears with its panel. Keep keyboard focus
+        // on the selected tab, above the form and the offline notice.
+        const online = document.getElementById('tabOnline');
+        online?.focus();
+        online?.scrollIntoView?.({ block: 'start' });
+    }
+    if (tab === 'local' && focusEntry) {
         const setup = document.getElementById('customGameSetup');
         if (setup instanceof HTMLDetailsElement) {
             setup.open = true;

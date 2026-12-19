@@ -15,7 +15,7 @@ const MAX_PREVIOUS_SAVES = 2;
  * @typedef {Object} LocalSaveStorage
  * @property {(key: string, fallback?: unknown) => unknown} get
  * @property {(key: string, value: unknown) => boolean} set
- * @property {(key: string) => void} remove
+ * @property {(key: string) => boolean} remove
  */
 
 /**
@@ -121,9 +121,16 @@ function createLocalSaveRepository(options) {
     }
 
     function remove() {
-        storage.remove(LOCAL_SAVE_KEYS.legacy);
-        storage.remove(LOCAL_SAVE_KEYS.versioned);
-        storage.remove(LOCAL_SAVE_KEYS.history);
+        let confirmed = true;
+        for (const key of Object.values(LOCAL_SAVE_KEYS)) {
+            try {
+                if (storage.remove(key) !== true || storage.get(key, false) !== null) confirmed = false;
+            } catch (_) {
+                // A blocked key must not prevent removal of the other generations.
+                confirmed = false;
+            }
+        }
+        return confirmed;
     }
 
     function exists() {

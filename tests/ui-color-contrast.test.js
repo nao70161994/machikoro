@@ -66,7 +66,10 @@ runTest('カード色badgeとON toggleはdark textで4.5:1以上を保つ', () =
 runTest('確認OKとcrash primaryはwhite textで全背景色4.5:1以上を保つ', () => {
     const foreground = '#ffffff';
     const contracts = Object.freeze({
-        '.confirm-btn-ok': Object.freeze(['#c92f4b', '#c73652']),
+        '.confirm-btn-ok': Object.freeze(['#385774']),
+        '#confirmSuspendBtn:not([hidden])': Object.freeze(['#225e49']),
+        'body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="start"] #confirmOkBtn': Object.freeze(['#28654b']),
+        'body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="delete"] #confirmSuspendBtn[hidden] + #confirmOkBtn': Object.freeze(['#aa2940']),
         '.crash-btn-primary': Object.freeze(['#b91c1c']),
     });
     for (const [selector, backgrounds] of Object.entries(contracts)) {
@@ -78,6 +81,13 @@ runTest('確認OKとcrash primaryはwhite textで全背景色4.5:1以上を保�
                 `${selector} ${background} contrast`);
         }
     }
+});
+
+runTest('上書き開始は警告色の背景と濃い文字で4.5:1以上を保つ', () => {
+    const rule = ruleFor('body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="overwrite"] #confirmOkBtn');
+    assert.ok(rule.includes('background: #ffdd8d;'));
+    assert.ok(rule.includes('color: #442c09;'));
+    assert.ok(contrastRatio('#442c09', '#ffdd8d') >= 4.5);
 });
 
 runTest('主要な赤い操作buttonはwhite textで4.5:1以上を保つ', () => {

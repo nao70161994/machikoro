@@ -72,7 +72,7 @@ runTest('onChangeOnlinePlayerType はRL解除時に部屋作成ボタンを戻�
     rt.onChangeOnlinePlayerType(1, 'normal');
 
     assert.strictEqual(rt.elements.onlineCreateSubmitButton.disabled, false);
-    assert.strictEqual(rt.elements.onlineCreateSubmitButton.textContent, 'ルームを作る');
+    assert.strictEqual(rt.elements.onlineCreateSubmitButton.textContent, '招待リンクを作る');
     assert.strictEqual(rt.elements.onlineRlModelStatus.textContent, '');
 });
 
@@ -84,6 +84,12 @@ runTest('renderOnlinePlayerSettings は学習AIの選択方針を説明する', 
     localRt.renderOnlinePlayerSettings();
 
     assert.ok(localRt.elements.onlinePlayerSettings.innerHTML.includes('2人用の複数モデルからランダム'));
+    for (const type of ['normal', 'human']) {
+        localRt.onChangeOnlinePlayerType(0, type);
+        const html = localRt.elements.onlinePlayerSettings.innerHTML;
+        assert.doesNotMatch(html, /player-setting-note|モデル欄|基準CPU/);
+        assert.ok(html.includes('value="rl"'));
+    }
 
     localRt.setOnlineSelectedCount(5);
     localRt.setOnlinePlayerSettings([

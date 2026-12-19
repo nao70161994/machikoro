@@ -142,7 +142,9 @@ const LocalPlayerSettings = (() => {
             ${buildModelSelectHtml(setting, index, models)}`}
         </div>
     `).join('');
-        return rows + `<div class="player-setting-note">${rlSettingNote(playerCount)}</div>`;
+        return hasRlCpu(settings, playerCount)
+            ? rows + `<div class="player-setting-note">${rlSettingNote(playerCount)}</div>`
+            : rows;
     }
 
     function opponentDifficulties(settings) {

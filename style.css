@@ -2219,6 +2219,7 @@ button:not(:disabled):active {
     cursor: pointer;
     font-weight: 700;
 }
+.play-flow-settings[hidden] { display: none; }
 .play-flow-settings > summary,
 .utility-section > summary {
     min-height: 44px;
@@ -4220,7 +4221,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
 
 /* ===== 確認ダイアログ ===== */
 .confirm-modal-content {
-    max-width: 300px;
+    max-width: 420px;
     max-height: 100%;
     display: flex;
     flex-direction: column;
@@ -4302,13 +4303,66 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmSus
 .confirm-btn-ok {
     flex: 1;
     padding: 11px;
-    background: linear-gradient(135deg, #c92f4b, #c73652);
+    background: #385774;
     border-radius: 10px;
     color: #fff;
     font-size: 15px;
     font-weight: 600;
-    border: none;
-    box-shadow: 0 4px 12px rgba(233,69,96,0.35);
+    border: 1px solid transparent;
+}
+
+#confirmModal .confirm-buttons > button {
+    min-height: 44px;
+    text-align: center;
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
+}
+#confirmModal .confirm-buttons:not(:has(#confirmSuspendBtn:not([hidden]))) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+#confirmModal:is([data-confirm-intent="start"], [data-confirm-intent="overwrite"]) #confirmMessage {
+    text-align: start;
+}
+#confirmModal:is([data-confirm-intent="start"], [data-confirm-intent="overwrite"]) #confirmMessage::first-line {
+    font-weight: 700;
+}
+body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="start"] #confirmOkBtn {
+    color: #fff;
+    background: #28654b;
+    border-color: #17482f;
+}
+body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="overwrite"] #confirmOkBtn {
+    background: #ffdd8d;
+    color: #442c09;
+    border-color: #8d5e12;
+}
+body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="delete"] #confirmSuspendBtn[hidden] + #confirmOkBtn {
+    color: #fff;
+    background: #aa2940;
+    border-color: #812134;
+}
+body.accessibility-large-text #confirmModal :is(#confirmMessage, .confirm-buttons > button) {
+    font-size: max(17px, 1rem);
+    line-height: 1.5;
+}
+body.accessibility-high-contrast #confirmModal .confirm-modal-content,
+body.accessibility-high-contrast #confirmModal #confirmMessage,
+body.accessibility-high-contrast #confirmModal .confirm-buttons > button {
+    background: #000;
+    color: #fff;
+    box-shadow: none;
+}
+body.accessibility-high-contrast #confirmModal .confirm-buttons > button {
+    border: 2px solid currentColor;
+}
+@media (max-width: 380px), (max-height: 440px) {
+    #confirmModal .confirm-modal-body { padding: 14px 12px; gap: 12px; }
+}
+@media (max-width: 390px) {
+    body.accessibility-large-text #confirmModal .confirm-buttons:not(:has(#confirmSuspendBtn:not([hidden]))) {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* ===== カードラッパー（詳細ボタン用）===== */
@@ -4639,10 +4693,6 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmMod
     border-color: #a8aa97;
     background: #e7e4d8;
     color: #344d3c;
-}
-html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmModal .confirm-btn-ok {
-    border: 1px solid #8c2832;
-    box-shadow: 0 3px 0 #6d252d;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardSelectModal select.text-input {
     border-color: #899780;
@@ -10162,10 +10212,9 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cityCanvas { display: none; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-header {
     padding: 20px 16px 14px;
-    border: 1px solid #75927c;
-    border-radius: 18px;
-    background: linear-gradient(155deg, #fffdf5f2, #eef2dfed);
-    box-shadow: 0 10px 32px #173a2e30, inset 0 1px #fff;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .sunset-hero {
     display: grid;
@@ -10247,22 +10296,26 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
     color: #fff;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .tab-bar {
-    border-color: #789582;
-    background: #e7eddd;
+    min-height: 54px;
+    border-color: transparent;
+    border-radius: 10px;
+    background: #e2ebdc;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .tab-btn { color: #435b4c; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .tab-btn.active {
-    border-color: #8ba184;
+    border-color: transparent;
     background: #fffdf5;
-    color: #244c39;
+    color: var(--city-ink);
+    font-weight: 700;
+    box-shadow: inset 0 -3px var(--city-gold);
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .tab-content,
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .design-switcher,
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .local-game-setup {
-    border-color: #789582;
-    background: #fffdf5ed;
-    color: var(--cardboard-ink);
-    box-shadow: 0 4px 14px #173a2e18;
+    border-color: #b2bfaa;
+    background: var(--city-paper);
+    color: var(--city-ink);
+    box-shadow: none;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.setting-label, .design-switcher-summary, .design-switcher-controls label, .local-game-setup > summary) {
     color: #365a40;
@@ -10409,16 +10462,22 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaIns
     max-width: 760px;
     border: 1px solid #789582;
     border-radius: 14px 14px 0 0;
-    background: linear-gradient(155deg, #fffdf5, #eef2df);
-    color: #183447;
-    box-shadow: 0 -8px 28px #173a2e2b;
+    background: #fffdf5;
+    color: var(--city-ink);
+    box-shadow: 0 -3px 12px #173a2e14;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaInstallBanner, #pwaUpdateBanner) .pwa-banner-text { color: #365247; }
-html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaInstallBanner, #pwaUpdateBanner) .pwa-banner-btn {
-    border: 1px solid #17482f;
-    background: #28654b;
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #pwaUpdateBanner .pwa-banner-btn {
+    border: 1px solid var(--city-action-edge);
+    background: var(--city-action);
     color: #fff;
 }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #pwaInstallBanner .pwa-banner-btn {
+    border: 1px solid #789582;
+    background: #e2ebdc;
+    color: var(--city-ink);
+}
+#pwaInstallBanner .pwa-banner-icon { display: none; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaInstallBanner, #pwaUpdateBanner) .pwa-banner-dismiss {
     border: 1px solid #9d9481;
     background: #f6f1e4;
@@ -12285,8 +12344,8 @@ html[data-design="cardboard"] #onlineWaitingPanel .room-share-panel {
     padding: clamp(12px, 2vw, 22px);
     border: 1px solid #c9ad62;
     border-radius: 18px;
-    background: linear-gradient(145deg, rgba(255, 251, 235, .98), rgba(239, 232, 198, .98));
-    box-shadow: 0 12px 30px rgba(34, 57, 43, .18), inset 0 1px #fff;
+    background: var(--city-paper);
+    box-shadow: none;
     color: #263d35;
 }
 html[data-design="cardboard"] #onlineWaitingPanel .room-share-state {
@@ -13980,6 +14039,22 @@ html[data-design="cardboard"] #cardboardEventDetails > summary {
     white-space: nowrap;
 }
 
+/* Treat the camera controls as one secondary tool strip. */
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardCameraButtons {
+    border-radius: 7px;
+    background: #ffffff70;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardCameraButtons > button {
+    border-color: transparent;
+    border-radius: 4px;
+    color: var(--city-ink);
+    background: transparent;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardCameraButtons > button:is(:hover, :focus-visible, :active):enabled {
+    background: var(--city-paper);
+    border-color: #688b80;
+}
 html[data-design="cardboard"] #cardboardEventDetails {
     position: relative;
     flex: 0 0 auto;
@@ -14864,6 +14939,7 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardAct
     padding-inline: 2px;
     text-align: center;
     white-space: normal;
+    text-wrap: balance;
     line-height: 1.25;
 }
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons:has(#btnUndoShortcut:not([hidden])) #btnSkip {
@@ -16158,6 +16234,7 @@ html[data-design="cardboard"] {
     --city-paper: #fff9e9;
     --city-ink: #244c42;
     --city-action: #28654b;
+    --city-gold: #b48229;
     --city-action-edge: #17482f;
 }
 
@@ -16720,15 +16797,6 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) .cardboard-
 }
 
 /* Local play, saved games and online entry */
-#titleScreen .shared-local-action {
-    display: block;
-    width: 100%;
-    min-height: 46px;
-    margin: 10px 0;
-    font-size: 1rem;
-    font-weight: 700;
-}
-
 #customGameSetup { scroll-margin-top: 8px; }
 
 #titleScreen .entry-input-error {
@@ -16758,6 +16826,13 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) .cardboard-
     padding-block: 12px;
     cursor: pointer;
     font-weight: 700;
+}
+
+#localSaveRemovalRetry:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: start;
 }
 
 #titleScreen #resumeSection .local-resume-copy .local-resume-market-details {
@@ -16794,6 +16869,338 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) .cardboard-
         letter-spacing: 1px;
     }
 }
+
+/* The tab bar stays available after leaving Home. Within Home the three
+   ways to play are siblings, immediately following any saved match. */
+#homePlayModes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+}
+#homePlayModes > :is(h2, p) {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: start;
+    line-height: 1.4;
+}
+#homePlayHeading { font-size: 18px; }
+#homePlayModes .home-save-note,
+#homePlayModes #homeOnlineEntry .home-offline { display: none; }
+#resumeSection[style*="display: flex"] + #homePlayModes .home-save-note {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+}
+#titleScreen:has(#offlineNotice[style*="display: block"]) #homeOnlineEntry .home-offline { display: block; }
+#titleScreen #homePlayModes > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    width: 100%;
+    min-height: 116px;
+    gap: 6px;
+    margin: 0;
+    padding: 12px 4px;
+    border: 1px solid currentColor;
+    border-radius: 14px;
+    box-shadow: none;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+#homePlayModes svg { width: 32px; height: 32px; flex-shrink: 0; }
+#homePlayModes button > span { display: grid; gap: 2px; align-items: center; }
+#homePlayModes button strong { font-size: 17px; }
+#homePlayModes button small { color: inherit; font-size: 12px; font-weight: 500; }
+#homePlayModes > button:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+
+body:not(.accessibility-high-contrast) #titleScreen #homePlayModes > .setup-secondary-action {
+    background: #203b4c;
+    border-color: #698491;
+    color: #fff9ea;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes > button {
+    border-color: #90ab96;
+    background: #fffcf2;
+    color: #193d34;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes > .setup-quick-play,
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #btnResume {
+    background: var(--city-action);
+    color: white;
+    border-color: var(--city-action-edge);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #resumeSection[style*="display: flex"] + #homePlayModes .setup-quick-play {
+    background: #fffcf2;
+    color: #193d34;
+    border-color: #90ab96;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes small { color: inherit; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes { color: #193d34; }
+/* A single page behind the skyline, navigation and play choices. */
+html[data-design="cardboard"]:has(body:not(.accessibility-high-contrast) > #titleScreen:not([style*="display: none"])) {
+    /* Include the strip reserved between the scroll area and a short PWA banner. */
+    background: var(--city-paper);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-brand-mark { filter: none; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #customGameSetup .setup-action-footer {
+    background: var(--city-paper);
+    border-color: transparent;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.player-select button, .game-content-settings button) {
+    color: var(--city-ink);
+    background: #fffdf5;
+    border: 1px solid #789582;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .player-setting {
+    border-block-color: #b2bfaa;
+    border-right-color: #b2bfaa;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen {
+    background: linear-gradient(#dcece5 0, var(--city-paper) min(40vh, 360px));
+    color: var(--city-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.tab-content, .title-about) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-about {
+    padding: 6px 10px;
+    border-top-color: #b2bfaa;
+    border-radius: 0;
+    color: var(--city-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-about :is(h2, p, summary) { color: inherit; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.legal-links, .title-about) a {
+    color: var(--city-action);
+    border-color: #789582;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #customGameSetup {
+    background: transparent;
+    border-color: #b2bfaa;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-buttons-row .rules-btn {
+    background: transparent;
+    border-color: #9ab29d;
+    color: #193d34;
+    box-shadow: none;
+}
+body.accessibility-high-contrast #titleScreen #homePlayModes > button {
+    color: white;
+    background: black;
+    border-color: white;
+}
+body.accessibility-high-contrast #titleScreen #homePlayModes small { color: white; }
+body.accessibility-large-text #homePlayModes button strong { font-size: 17px; }
+body.accessibility-large-text #homePlayModes button small { font-size: 14px; }
+
+/* Preserve the complete city silhouette, including the sun. The existing
+   sunset and plaza desktop panoramas keep their wide horizontal layout. */
+html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header {
+    border: 0;
+    box-shadow: none;
+    border-radius: 16px;
+}
+html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .sunset-hero {
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .sunset-hero img {
+    height: auto;
+    border-radius: 12px;
+    object-fit: contain;
+}
+html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .sunset-hero p {
+    border: 0;
+    padding: 10px 0 0;
+    font-size: 14px;
+}
+#titleScreen:has(#tabLocal.active) .title-buttons-row .rules-btn {
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+#titleScreen:has(#tabLocal.active) #tabContentLocal {
+    min-width: 0;
+    margin-bottom: 0;
+}
+#titleScreen:has(#tabLocal.active) #customGameSetup:not([open]) { margin-bottom: 0; }
+
+/* The narrow layout puts the logo and help on one line. The very short
+   landscape layout puts that same header in a column beside the controls. */
+@media (max-width: 759px), (max-height: 600px) {
+    #titleScreen:has(#tabLocal.active) > .title-content {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 6px;
+        align-self: stretch;
+        padding: 8px;
+        min-height: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header::after { display: none; }
+    #titleScreen:has(#tabLocal.active) .title-header .title-brand-lockup {
+        min-width: 0;
+        gap: 6px;
+        justify-content: start;
+        margin: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .title-brand-mark {
+        width: clamp(34px, 10vw, 44px);
+        height: auto;
+        filter: none;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header h1 {
+        font-size: clamp(22px, 6.4vw, 30px);
+        letter-spacing: .02em;
+        margin: 0;
+        line-height: 1.18;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    #titleScreen:has(#tabLocal.active) .title-logo-sub {
+        margin: 2px 0 0;
+        max-width: 116px;
+        letter-spacing: .25em;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header .title-buttons-row {
+        grid-column: 2;
+        grid-row: 1;
+        width: auto;
+        margin: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header .sunset-hero {
+        grid-column: 1 / -1;
+        position: static;
+        width: 100%;
+        margin: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header .sunset-hero img {
+        height: auto;
+        object-fit: contain;
+        transform: none;
+    }
+    #titleScreen:has(#tabLocal.active) .tab-bar {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr .8fr .8fr;
+        margin: 0;
+    }
+    #titleScreen:has(#tabLocal.active) .tab-bar .tab-btn {
+        min-height: 44px;
+        padding-inline: 2px;
+    }
+    #titleScreen:has(#tabLocal.active) #tabContentLocal {
+        padding: 10px;
+        gap: 10px;
+    }
+}
+@media (max-width: 540px) {
+    #homePlayModes {
+        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #titleScreen #homePlayModes > button {
+        min-height: 58px;
+        flex-direction: row;
+        padding: 6px 4px;
+        text-align: left;
+    }
+    #homePlayModes svg { width: 24px; height: 24px; }
+    #homePlayModes button strong { font-size: 15px; }
+    #homePlayModes .setup-quick-play { grid-column: 1 / -1; }
+    #homePlayModes .setup-quick-play > span { grid-template-columns: auto auto; column-gap: 12px; }
+    #homePlayModes .setup-quick-play strong { grid-row: 1 / 3; }
+}
+@media (max-height: 640px) {
+    #titleScreen:has(#tabLocal.active) .title-header .sunset-hero p { display: none; }
+    #titleScreen:has(#tabLocal.active) #resumeSection.local-resume-notice { padding: 8px; }
+    #titleScreen:has(#tabLocal.active) #resumeSection .local-resume-copy > p:first-of-type { display: none; }
+}
+@media (max-width: 759px) and (max-height: 640px) {
+    #titleScreen:has(#tabLocal.active):has(#resumeSection[style*="display: flex"], #onlineResumeSection[style*="display: block"]) .sunset-hero {
+        display: none;
+    }
+}
+@media (min-width: 760px) and (max-height: 600px) {
+    html[data-design] body #titleScreen:has(#tabLocal.active) > .title-content {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        grid-template-areas: "hero resume" "hero tabs" "hero content" "about about" "ad ad" "legal legal";
+        align-content: start;
+        align-items: start;
+        margin: 0 auto;
+        padding-block: 6px;
+        gap: 6px 14px;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header {
+        align-self: start;
+        padding: 8px;
+    }
+    #titleScreen:has(#tabLocal.active) .title-header h1 { font-size: 22px; }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) #resumeSection[style*="display: flex"] {
+        grid-template-columns: minmax(0, 1fr) minmax(220px, 1.1fr);
+    }
+    #titleScreen:has(#tabLocal.active) #onlineResumeSection { grid-area: resume; }
+    #titleScreen:has(#tabLocal.active) #homePlayModes > button { min-height: 86px; padding-block: 6px; }
+    #titleScreen:has(#tabLocal.active) #homePlayModes svg { width: 24px; height: 24px; }
+}
+@media (min-width: 760px) and (min-height: 601px) {
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding: 16px;
+        gap: 16px;
+    }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .sunset-hero {
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .title-buttons-row {
+        grid-column: 2;
+        grid-row: 1;
+        margin: 0;
+    }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-logo-sub { margin: 6px 0 0; }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-brand-lockup { margin: 0; gap: 8px; }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header h1 {
+        font-size: clamp(20px, 2.5vw, 34px);
+        letter-spacing: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) #tabContentLocal {
+        padding: 22px;
+        gap: 20px;
+    }
+}
+
+/* Stay within the title's existing PWA clearance at phone widths. */
+#pwaInstallBanner[style*="display: block"] {
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+}
+#pwaInstallBanner .pwa-banner-actions > button { min-width: 44px; min-height: 44px; }
+#pwaInstallBanner .pwa-banner-text { font-size: 13px; line-height: 1.35; }
 
 /* Market opens a dialog. The adjacent camera group only moves the table. */
 html[data-design="cardboard"] #cardboardCameraButtons > [data-cardboard-camera="back"]:disabled {
@@ -17380,6 +17787,138 @@ html[data-design="cardboard"] #cardboardSeats .cardboard-player-reading .cardboa
 html[data-design="cardboard"] body.accessibility-high-contrast #cardboardSeats .cardboard-player-reading .cardboard-card[data-card-cost]::before {
     color: #000;
     background: #ffe66d;
+}
+
+/* Keep both ways into the same room in keyboard and reading order. */
+#tabContentOnline { gap: 10px; }
+#tabContentOnline .setting-label {
+    font-size: .875em;
+    font-weight: 700;
+    letter-spacing: normal;
+}
+#tabContentOnline :is(#playerNameInput, #roomIdInput) { min-height: 44px; }
+#tabContentOnline .text-input:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+#tabContentOnline .online-tab-btn {
+    font-size: .9375em;
+    font-weight: 700;
+}
+#tabContentOnline .online-advanced-settings { margin: 0 0 10px; }
+#tabContentOnline .online-advanced-current { font-size: .8125em; }
+#tabContentOnline :is(.online-advanced-current, .room-share-help, .room-ready-help) { text-wrap: balance; }
+#onlineCreate .setup-action-footer {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+#onlineJoinSubmitButton {
+    width: 100%;
+    margin-top: 10px;
+}
+#tabContentOnline .online-readiness > summary {
+    min-height: 44px;
+    padding-block: 10px;
+    cursor: pointer;
+}
+#onlineStatus:empty { min-height: 0; }
+#onlineWaitingPanel:empty { display: none; }
+
+/* Keep the name, room ID and action visible together on first visit. */
+@media (max-width: 600px) {
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        min-height: 0;
+        padding: 8px;
+    }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) :is(.sunset-hero, .title-logo-sub, .title-logo-deco) {
+        display: none;
+    }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-brand-lockup { margin: 0; gap: 6px; }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-brand-mark { width: 34px; height: 34px; }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-header h1 {
+        margin: 0;
+        font-size: clamp(18px, 5.6vw, 24px);
+        letter-spacing: 1px;
+    }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .title-buttons-row { width: auto; margin: 0; }
+    #titleScreen:has(#tabOnline[aria-selected="true"]) .rules-btn { min-height: 44px; padding: 6px 10px; }
+    #tabContentOnline { padding: 10px; gap: 8px; }
+}
+
+/* Keep the invitation and QR actions on one row before the seat list. */
+#onlineWaitingPanel .room-share-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+#onlineWaitingPanel .room-share-panel > * { grid-column: 1 / -1; min-width: 0; }
+#onlineWaitingPanel .room-share-panel > .room-invite-copy-btn { grid-column: 1; }
+#onlineWaitingPanel .room-share-panel > .room-qr-toggle { grid-column: 2; }
+#onlineWaitingPanel .room-share-panel > :is(.room-invite-copy-btn, .room-qr-toggle) {
+    min-height: 44px;
+    width: 100%;
+    margin: 0;
+    padding-inline: 6px;
+    font-size: .875em;
+}
+#onlineWaitingPanel .room-self-ready {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+    font-size: .875em;
+    text-align: start;
+}
+#onlineWaitingPanel .room-self-ready strong {
+    display: block;
+    font-size: 1.125em;
+}
+#onlineWaitingPanel .room-ready-btn {
+    min-width: 0;
+    margin: 0;
+    padding-inline: 10px;
+    font-size: 1em;
+}
+#onlineWaitingPanel :is(.room-ready-help, .room-table-next-step, .room-seats) { margin: 0; }
+#onlineWaitingPanel .room-ready-help { font-size: .8125em; }
+#onlineWaitingPanel .room-id-display {
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    font-size: 1.375rem;
+    letter-spacing: .15em;
+}
+#onlineWaitingPanel .room-id-copy-btn { min-height: 44px; }
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentOnline .online-tabs {
+    background: #e4ebdf;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentOnline .online-tab-btn {
+    color: #365247;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #tabContentOnline .online-tab-btn.active {
+    color: var(--city-ink);
+    background: #fffdf5;
+    box-shadow: inset 0 -3px var(--city-gold);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #onlineStatus {
+    color: var(--city-ink);
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #onlineStatus[data-status-kind="error"] {
+    color: #962d1c;
+}
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #onlineWaitingPanel
+:is(.room-ready-btn[data-ready="false"], .room-id-copy-btn, .room-qr-toggle, .room-invite-copy-btn) {
+    background: var(--city-paper);
+    color: var(--city-ink);
+    border-color: #789582;
 }
 
 #tableReactions[hidden], #reactionNotice:empty { display: none !important; }

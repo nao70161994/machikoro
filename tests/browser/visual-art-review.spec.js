@@ -343,7 +343,8 @@ test('夕暮れのルール説明は専用UI記号とランドマークアート
 
 test('クイック開始から2人のCPU戦へ進める', async ({ page }) => {
     await prepareSunset(page);
-    await expect(page.locator('#tabLocal')).toHaveText('この端末');
+    await expect(page.locator('#tabLocal')).toHaveText('ホーム');
+    await expect(page.locator('#homePlayModes button strong')).toHaveText(['ひとり', '同じ端末', 'オンライン']);
     await expect(page.locator('#tabOnline')).toHaveText('オンライン');
     await expect(page.locator('.setup-quick-play')).toContainText('CPUとすぐ遊ぶ');
     await expect(page.locator('#customGameSetup')).toHaveJSProperty('open', false);

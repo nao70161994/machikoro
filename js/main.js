@@ -284,7 +284,7 @@ function deleteSetupPreset(presetId) {
         safeMainStorageSet(GameSetupPresets.STORAGE_KEY,
             JSON.stringify(GameSetupPresets.remove(records, presetId)));
         renderSetupPresetList();
-    });
+    }, undefined, { okLabel: 'プリセットを削除', intent: 'delete' });
 }
 
 function setAppBackupStatus(message) {
@@ -370,7 +370,7 @@ async function importAppBackup(file) {
             if (typeof window !== 'undefined' && window.location &&
                     typeof window.location.reload === 'function') window.location.reload();
         }, 100);
-    }, () => { if (input) input.value = ''; });
+    }, () => { if (input) input.value = ''; }, { okLabel: '上書きして復元', intent: 'overwrite' });
     return true;
 }
 
@@ -695,20 +695,36 @@ function cancelPendingLocalGameStart() {
 }
 
 function localSaveStartWarning() {
-    if (typeof getLocalSaveRepository !== 'function' || !getLocalSaveRepository().exists()) return '';
-    return '新しい対戦が自動保存されます。中断した対戦は履歴からも消えることがあります。';
+    const repository = typeof getLocalSaveRepository === 'function' ? getLocalSaveRepository() : null;
+    if (!repository?.exists()) return '';
+    // A new game writes the latest slot, even if an older generation is selected for resume.
+    const latest = repository.read?.()?.state;
+    const count = Array.isArray(latest?.players) ? latest.players.length : 0;
+    const turn = latest?.turnCount;
+    const target = count >= 2 && count <= 10 && Number.isSafeInteger(turn) && turn >= 0 && turn < Number.MAX_SAFE_INTEGER
+        ? `最新の保存（${count}人対戦・${turn + 1}ターン目）を上書きします。`
+        : 'この端末に中断した対戦があります。';
+    return target + '\n新しい対戦が自動保存されます。中断した対戦は履歴からも消えることがあります。';
+}
+
+function confirmLocalGameStart(warning, details, onStart) {
+    return showConfirm([warning, details].filter(Boolean).join('\n\n'), onStart, undefined, warning
+        ? { okLabel: '上書きして開始', intent: 'overwrite' }
+        : { okLabel: 'この設定で開始', intent: 'start' });
 }
 
 function startQuickCpuGame() {
     const warning = localSaveStartWarning();
-    if (warning) return showConfirm('新しいCPU戦を始めますか？\n' + warning, startQuickCpuGameNow);
+    if (warning) return confirmLocalGameStart(warning, '新しい対戦　2人・CPU（普通）', startQuickCpuGameNow);
     return startQuickCpuGameNow();
 }
 
 function startQuickCpuGameNow() {
+    // Seat names are reused for humans after a reload. The game assigns CPU labels separately.
+    const [first, second] = gameSetupSnapshot().playerSettings;
     const quickSettings = LocalPlayerSettings.normalizeSettings([
-        { type: 'human', difficulty: 'normal', name: defaultLocalPlayerName(0) },
-        { type: 'cpu', difficulty: 'normal', name: 'CPU（普通）' },
+        { type: 'human', difficulty: 'normal', name: first?.name ?? defaultLocalPlayerName(0) },
+        { type: 'cpu', difficulty: 'normal', name: second?.name ?? defaultLocalPlayerName(1) },
     ], 2);
     return startGameNow(2, quickSettings);
 }
@@ -721,36 +737,29 @@ function reviewGameSetup() {
     const marketRule = GameSelectionState.runtime.snapshot().marketRule === 'ten-type'
         ? '公式オプション（異なる10種類）'
         : '通常市場（全種類）';
-    const players = setup.playerSettings.slice(0, setup.selectedCount).map((setting, index) => {
-        const name = String(setting && setting.name || '').trim() || `プレイヤー${index + 1}`;
-        if (!setting || setting.type !== 'cpu') return `${index + 1}. ${name}（人間）`;
-        return `${index + 1}. ${name}（${getLocalCpuLabel(setting.difficulty || 'normal')}）`;
+    const settings = LocalPlayerSettings.normalizeSettings(setup.playerSettings, setup.selectedCount);
+    const hasCpu = settings.some(setting => setting.type === 'cpu');
+    const players = settings.map((setting, index) => {
+        // Old quick games saved a CPU label as a name. The same name can also be user-entered.
+        const showHuman = hasCpu || /^(?:CPU|AI)(?:[（(・\s]|$)/i.test(setting.name);
+        const label = setting.type === 'cpu' ? getLocalCpuLabel(setting.difficulty)
+            : setting.name + (showHuman ? '（人間）' : '');
+        return `${index + 1}. ${label}`;
     });
-    const speed = document.getElementById('cpuSpeed')?.value;
-    const differences = GameSetupState.standardDifferenceLabels({
-        selectedCount: setup.selectedCount,
-        playerSettings: setup.playerSettings,
-        cpuSpeed: Number(speed || 1500),
-        cpuSpeedLabel: formatCpuSpeedLabel(speed || 1500),
-        enabledCards: Array.from(cards),
-        allCards: CARDS.map(card => card.name),
-        enabledLandmarks: Array.from(landmarks),
-        allLandmarks,
-        marketRule: GameSelectionState.runtime.snapshot().marketRule,
+    const speed = document.getElementById('cpuSpeed')?.value || setup.cpuSpeed;
+    // Player rows, counts and market already identify the other settings.
+    const omittedLandmarks = GameSetupState.standardDifferenceLabels({
+        enabledLandmarks: Array.from(landmarks), allLandmarks,
     });
-    const message = [
-        'この設定でゲームを開始しますか？',
-        localSaveStartWarning(),
-        `人数: ${setup.selectedCount}人`,
+    const details = [
+        `人数: ${setup.selectedCount}人（順番は抽選）`,
         ...players,
-        `CPU速度: ${formatCpuSpeedLabel(speed || 1500)}`,
-        `施設: ${Array.from(cards).length}種 / ランドマーク: ${Array.from(landmarks).length}種`,
+        hasCpu ? `CPU速度: ${formatCpuSpeedLabel(speed)}` : '',
+        `施設: ${cards.size}種 / ランドマーク: ${landmarks.size}種`,
+        ...omittedLandmarks,
         `市場: ${marketRule}`,
-        '',
-        '標準設定との差分:',
-        ...(differences.length > 0 ? differences.map(label => `・${label}`) : ['・標準設定のまま']),
-    ].join('\n');
-    return showConfirm(message, () => startGame());
+    ].filter(Boolean).join('\n');
+    return confirmLocalGameStart(localSaveStartWarning(), details, () => startGame());
 }
 
 const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
@@ -798,7 +807,8 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
 function restartGame() {
     const online = mainOnlineRuntimeSnapshot().isOnlineGame;
     if (mainGameRuntimeSnapshot().game?.checkWinner?.()) {
-        return showConfirm('対戦結果を閉じてタイトルへ戻りますか？', () => localGameRestartRuntime.execute(online));
+        return showConfirm('対戦結果を閉じてタイトルへ戻りますか？', () => localGameRestartRuntime.execute(online),
+            undefined, { okLabel: 'タイトルへ戻る' });
     }
     return localGameRestartRuntime.restart(online);
 }
@@ -812,7 +822,7 @@ function rematchLocalGame() {
             resetGameLifecycleForRestart('local-rematch-lifecycle-reset');
         }
         localGameStartRuntime.startNow(setup.selectedCount, setup.playerSettings, setup.cpuSpeed);
-    });
+    }, undefined, { okLabel: '同じ設定で再戦', intent: 'start' });
 }
 
 const localGameInitializer = LocalGameInitializer.createRuntime({
@@ -1276,7 +1286,7 @@ function clearCpuTournamentHistory() {
     showConfirm('CPU大会の履歴をすべて削除しますか？', () => {
         cpuTournamentHistoryRepository.clear();
         renderCpuTournamentHistory();
-    });
+    }, undefined, { okLabel: '大会履歴を削除', intent: 'delete' });
 }
 
 function resolveMainUiEffect(name) {
@@ -1441,7 +1451,7 @@ function applyRoomJoinLinkFromLocation() {
     if (typeof switchTab === 'function') switchTab('online');
     if (typeof switchOnlineTab === 'function') switchOnlineTab('join');
     const status = document.getElementById('onlineStatus');
-    if (status) status.textContent = `参加リンクからルーム ${roomId} を入力しました。名前を確認して参加してください。`;
+    if (status) status.textContent = `招待リンクのルームIDは ${roomId} です。`;
     return true;
 }
 

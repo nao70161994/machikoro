@@ -6,6 +6,7 @@ const OnlineDomEffects = (() => {
         : globalThis.OnlineRoomShare;
     const ids = Object.freeze({
         createButton: 'onlineCreateSubmitButton',
+        entry: 'tabContentOnline',
         cpuSpeed: 'onlineCpuSpeed',
         connectivityPanel: 'gameConnectivityPanel',
         gameStatus: 'onlineGameStatus',
@@ -30,6 +31,7 @@ const OnlineDomEffects = (() => {
     function createRuntime(options = {}) {
         const getDocument = typeof options.getDocument === 'function' ? options.getDocument : () => null;
         let waitingCountdownTimer = null;
+        let waitingCopyGeneration = 0;
         let pendingApproval = null;
 
         function element(id) {
@@ -177,14 +179,37 @@ const OnlineDomEffects = (() => {
             return focusWithoutScroll(safeHostControl) || focusWithoutScroll(status);
         }
 
+        function beginWaitingCopy(roomId) {
+            const currentField = () => element(ids.waitingPanel)?.querySelector?.('.room-invite-fallback');
+            const field = currentField();
+            if (!field || field.dataset.roomId !== roomId) return null;
+            const generation = ++waitingCopyGeneration;
+            // The field is retained across seat updates but replaced on re-entry,
+            // even if the new room has the same ID.
+            return {
+                isCurrent: () => generation === waitingCopyGeneration && field === currentField(),
+                showLink(link) {
+                    field.value = link;
+                    field.hidden = false;
+                    field.focus();
+                    field.select();
+                },
+            };
+        }
+
         function renderWaitingLobby(statusText, html) {
             const documentRef = getDocument();
             const panel = element(ids.waitingPanel);
             const status = element(ids.status);
             if (!panel || !status) return false;
             const identity = focusedControlIdentity(panel, documentRef);
+            const entering = !panel.innerHTML && documentRef && !documentRef.hidden &&
+                (documentRef.activeElement === documentRef.body || element(ids.entry)?.contains?.(documentRef.activeElement));
             const disclosureStates = new Map(Array.from(panel.querySelectorAll?.('[data-waiting-details]') || [])
                 .map(details => [details.getAttribute('data-waiting-details'), details.open === true]));
+            const oldInvite = panel.querySelector?.('.room-invite-fallback');
+            const selection = oldInvite && documentRef?.activeElement === oldInvite
+                ? [oldInvite.selectionStart, oldInvite.selectionEnd, oldInvite.selectionDirection] : null;
             const oldQrButton = panel.querySelector?.('.room-qr-toggle');
             const oldQrContainer = panel.querySelector?.('[data-room-qr-container]');
             const oldQrRoomId = oldQrButton?.getAttribute?.('data-room-id');
@@ -200,6 +225,9 @@ const OnlineDomEffects = (() => {
                 const key = details.getAttribute('data-waiting-details');
                 if (disclosureStates.has(key)) details.open = disclosureStates.get(key);
             }
+            const nextInvite = panel.querySelector?.('.room-invite-fallback');
+            const keepInvite = oldInvite?.dataset?.roomId && oldInvite.dataset.roomId === nextInvite?.dataset?.roomId;
+            if (keepInvite) nextInvite.replaceWith(oldInvite);
             const nextQrButton = panel.querySelector?.('.room-qr-toggle');
             const nextQrContainer = panel.querySelector?.('[data-room-qr-container]');
             if (oldQrWasVisible && oldQrNodes.length && nextQrButton && nextQrContainer &&
@@ -210,7 +238,14 @@ const OnlineDomEffects = (() => {
                 nextQrButton.textContent = 'QRを隠す';
             }
             scheduleWaitingReservationCountdown();
-            restoreWaitingControlFocus(panel, identity, status);
+            // A long setup may have been scrolled to its last setting. Begin at
+            // the room announcement, then let Tab reach readiness. Later seat
+            // updates must preserve the exact control in use.
+            if (entering && status.getClientRects?.().length) {
+                focusWithoutScroll(status);
+                status.scrollIntoView?.({ block: 'nearest' });
+            } else restoreWaitingControlFocus(panel, identity, status);
+            if (keepInvite && selection) oldInvite.setSelectionRange(...selection);
             return true;
         }
 
@@ -311,6 +346,7 @@ const OnlineDomEffects = (() => {
         }
 
         return Object.freeze({
+            beginWaitingCopy,
             bindTableReactions,
             receiveTableReaction,
             applyButtonView,

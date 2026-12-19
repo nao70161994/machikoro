@@ -40,7 +40,7 @@ declare var OnlineSocketRegistry: typeof import("../js/onlineSocketRegistry");
 declare var ClientEventRuntime: typeof import("../js/clientEventRuntime");
 declare function escapeHtml(value: unknown): string;
 declare var isOnlineGame: boolean | undefined;
-declare function showConfirm(message: string, onConfirm: () => void, onCancel?: () => void, options?: { okLabel?: string; onSuspend?: () => void }): void;
+declare function showConfirm(message: string, onConfirm: () => void, onCancel?: () => void, options?: { okLabel?: string; intent?: 'start' | 'overwrite' | 'delete'; onSuspend?: () => void }): void;
 declare var UiWinnerEffects: typeof import("../js/uiWinnerEffects");
 declare var UiGameStatusEffects: typeof import("../js/uiGameStatusEffects");
 declare var UiTutorialSettings: typeof import("../js/uiTutorialSettings");

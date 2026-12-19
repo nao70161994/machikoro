@@ -11,6 +11,7 @@ function createHarness(options = {}) {
     const elements = {
         btnStart: makeElement(),
         cpuSpeed: makeElement({ value: '1500' }),
+        localCpuSpeedSettings: makeElement(),
         gameScreen: makeElement(),
         localRlModelStatus: makeElement(),
         playerCount: makeElement(),
@@ -67,6 +68,22 @@ function createHarness(options = {}) {
     });
     return { calls, elements, getState: () => state, runtime };
 }
+
+runTest('人数と席の種類を変更した時だけ必要なCPU設定を表示し、速度は保持する', () => {
+    const { runtime, elements } = createHarness();
+    elements.cpuSpeed.value = '700';
+    runtime.renderPlayerSettings();
+    assert.strictEqual(elements.localCpuSpeedSettings.hidden, false);
+    runtime.changePlayerType(1, 'human');
+    assert.strictEqual(elements.localCpuSpeedSettings.hidden, true);
+    assert.ok(!elements.playerSettings.innerHTML.includes('player-setting-note'));
+    runtime.changeCount(1);
+    runtime.changePlayerType(2, 'strong');
+    assert.strictEqual(elements.localCpuSpeedSettings.hidden, false);
+    assert.strictEqual(elements.cpuSpeed.value, '700');
+    runtime.changeCount(-1);
+    assert.strictEqual(elements.localCpuSpeedSettings.hidden, true);
+});
 
 runTest('local開始とquick開始は古い保存resumeの完了を無効化する', () => {
     const ResumeState = require('../js/localResumePreloadState');

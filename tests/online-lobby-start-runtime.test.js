@@ -160,7 +160,8 @@ runTest('online lobby start runtimeはhostへ参加者管理metadataを渡す', 
     assert.ok(harness.calls[0][2].includes('<span>ホスト</span><span>あなた</span>'));
     assert.ok(harness.calls[0][2].includes('data-ui-action="setOnlineLobbyReady" data-ready="true"'));
     assert.ok(harness.calls[0][2].includes('対戦設定'));
-    assert.ok(harness.calls[0][2].includes('2人（人間2・CPU0）'));
+    assert.ok(harness.calls[0][2].includes('2人（全員人間）'));
+    assert.ok(!harness.calls[0][2].includes('CPU速度'));
     assert.ok(harness.calls[0][2].includes('麦畑、パン屋'));
 });
 

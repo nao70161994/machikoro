@@ -40,6 +40,7 @@ const UiModalRuntime = (() => {
             if (documentRef.getElementById('cardboardMarketDialog')?.open) closeMarket();
             messageEl.textContent = message;
             okBtn.textContent = options.okLabel || 'はい';
+            modal.setAttribute('data-confirm-intent', options.intent || 'default');
             if (suspendBtn) {
                 suspendBtn.hidden = !options.onSuspend;
                 suspendBtn.onclick = null;

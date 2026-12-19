@@ -355,7 +355,7 @@ function applyClearStats() {
 
 function clearStats() {
     if (typeof showConfirm === 'function') {
-        showConfirm('統計をリセットしますか？', applyClearStats);
+        showConfirm('統計をリセットしますか？', applyClearStats, undefined, { okLabel: '統計をリセット', intent: 'delete' });
         return;
     }
     applyClearStats();

@@ -78,6 +78,7 @@ runTest('hostless確認modalは承認と明示拒否を別payloadで返す', () 
     handlers.hostlessRestoreConfirmation({ roomId: 'ROOM01', candidateCount: 2 });
     let confirmation = runtime.getConfirmRequests().pop();
     assert.match(confirmation.message, /2人/);
+    assert.deepStrictEqual({ ...confirmation.options }, { okLabel: '暫定復元する', intent: 'start' });
     confirmation.onCancel();
     assert.deepStrictEqual(JSON.parse(JSON.stringify(runtime.getSocketEmits().pop())), {
         name: 'confirmHostlessRestore',

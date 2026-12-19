@@ -106,7 +106,7 @@ runTest('showCreateRoom は作成中の連打でcreateRoomを重複送信しな�
     rt.getSocketHandlers().roomCreated({ roomId: 'ROOM01', playerIndex: 0, reconnectToken: 'token-1' });
 
     assert.strictEqual(rt.elements.onlineCreateSubmitButton.disabled, false);
-    assert.strictEqual(rt.elements.onlineCreateSubmitButton.textContent, 'ルームを作る');
+    assert.strictEqual(rt.elements.onlineCreateSubmitButton.textContent, '招待リンクを作る');
 });
 
 runTest('オンライン待機要求はtimeoutとdisconnectで操作可能に戻る', () => {
@@ -142,6 +142,120 @@ runTest('roomCreated はゲーム開始前から再接続資格情報を保存�
     assert.strictEqual(session.reconnectToken, 'token-1');
 });
 
+runTest('招待リンクのコピー失敗は再入室や新しいコピーの後に手動欄を開かない', async () => {
+    const rt = loadOnlineRuntime();
+    const panel = rt.document.getElementById('onlineWaitingPanel');
+    let field;
+    let reject;
+    rt.navigator = { clipboard: { writeText: () => new Promise((resolve, fail) => { reject = fail; }) } };
+    rt.window.location = { origin: 'https://example.test', pathname: '/' };
+    panel.querySelector = selector => selector === '.room-invite-fallback' ? field : null;
+    const makeField = roomId => ({
+        dataset: { roomId }, value: '', hidden: true,
+        focus() { this.focused = true; }, select() { this.selected = true; },
+    });
+    for (const change of ['other-room', 'same-room', 'session', 'started', 'copy', 'none']) {
+        rt.setOnlineState({ myRoomId: 'ROOM01', reconnectToken: 'first', isOnlineGame: false });
+        field = makeField('ROOM01');
+        const pending = rt.copyOnlineRoomId('ROOM01', true);
+        const fail = reject;
+        if (change === 'other-room') field = makeField('ROOM02');
+        if (change === 'same-room') field = makeField('ROOM01');
+        if (change === 'session') rt.setOnlineState({ reconnectToken: 'second' });
+        if (change === 'started') rt.setOnlineState({ isOnlineGame: true });
+        if (change === 'copy') {
+            const write = rt.navigator.clipboard.writeText;
+            rt.navigator.clipboard.writeText = async () => {};
+            await rt.copyOnlineRoomId('ROOM01', true);
+            rt.navigator.clipboard.writeText = write;
+        }
+        fail(new Error('コピーできません'));
+        await pending;
+        const current = change === 'none';
+        assert.strictEqual(field.hidden, !current, change);
+        assert.strictEqual(field.value, current ? 'https://example.test/?room=ROOM01' : '', change);
+        assert.strictEqual(Boolean(field.focused && field.selected), current, change);
+    }
+});
+
+function prepareLobbyRemoval() {
+    const notices = [];
+    const rt = loadOnlineRuntime({ onNotice: message => notices.push(message) });
+    rt.document.getElementById('playerNameInput').value = 'Alice';
+    rt.showCreateRoom();
+    const handlers = rt.getSocketHandlers();
+    const room = { roomId: 'ROOM01', hostPlayerIndex: 0, playerIndex: 0, reconnectToken: 'token' };
+    handlers.roomCreated(room);
+    const update = (name = 'Bob') => handlers.playerList(['Alice', name, 'CPU（普通）', '待機中...'], {
+        hostPlayerIndex: 0,
+        participants: [
+            { index: 0, name: 'Alice', ready: true, connected: true },
+            { index: 1, name, ready: false, connected: false },
+        ],
+    });
+    return { rt, handlers, room, update, notices };
+}
+
+runTest('待機室から外す確認は実行内容を示し決定前には送信しない', () => {
+    const { rt, update } = prepareLobbyRemoval();
+    assert.strictEqual(rt.removeOnlineLobbyPlayer(1), false);
+    update('<Bob>');
+    const before = rt.getSocketEmits().length;
+    for (const index of [0, 2, 3, -1, '1']) assert.strictEqual(rt.removeOnlineLobbyPlayer(index), false);
+    assert.strictEqual(rt.removeOnlineLobbyPlayer(1), true);
+    const confirmation = rt.getConfirmRequests().at(-1);
+    assert.strictEqual(confirmation.message, '2席目の「<Bob>」を待機室から外しますか？');
+    assert.deepStrictEqual({ ...confirmation.options }, { okLabel: '待機室から外す', intent: 'delete' });
+    assert.strictEqual(rt.getSocketEmits().length, before);
+    confirmation.onOk();
+    assert.strictEqual(rt.getSocketEmits().at(-1).name, 'removeWaitingPlayer');
+    assert.deepStrictEqual({ ...rt.getSocketEmits().at(-1).payload }, { roomId: 'ROOM01', playerIndex: 1 });
+});
+
+runTest('待機室の同じ席が同名で更新されても確認をやり直し、新しい相手だけを外せる', () => {
+    const { rt, update, notices } = prepareLobbyRemoval();
+    update();
+    for (const name of ['Bob', 'Carol']) {
+        assert.strictEqual(rt.removeOnlineLobbyPlayer(1), true);
+        const pending = rt.getConfirmRequests().at(-1);
+        update(name);
+        assert.strictEqual(pending.onOk(), false);
+        assert.match(notices.pop(), /参加者を確認して、もう一度/);
+        assert.ok(!rt.getSocketEmits().some(event => event.name === 'removeWaitingPlayer'));
+    }
+    assert.strictEqual(rt.removeOnlineLobbyPlayer(1), true);
+    const current = rt.getConfirmRequests().at(-1);
+    assert.match(current.message, /「Carol」/);
+    current.onOk();
+    assert.strictEqual(rt.getSocketEmits().filter(event => event.name === 'removeWaitingPlayer').length, 1);
+});
+
+runTest('待機室の接続・権限変更や対局開始後に古い除外確認を送信しない', () => {
+    const { rt, handlers, room, update, notices } = prepareLobbyRemoval();
+    const socket = rt.getOnlineState().socket;
+    const original = rt.onlineSessionSnapshot();
+    for (const change of [
+        () => rt.setOnlineState({ myRoomId: 'ROOM02' }),
+        () => rt.setOnlineState({ reconnectToken: 'other' }),
+        () => rt.setOnlineState({ socket: { ...socket } }),
+        () => { socket.connected = false; },
+        () => rt.setOnlineState({ isRoomHost: false }),
+        () => rt.setOnlineState({ isOnlineGame: true }),
+        () => handlers.roomJoined(room),
+        () => { handlers.disconnect(); rt.setOnlineState({ isReconnectingOnline: false }); },
+    ]) {
+        rt.setOnlineState(original);
+        socket.connected = true;
+        update();
+        assert.strictEqual(rt.removeOnlineLobbyPlayer(1), true);
+        const pending = rt.getConfirmRequests().at(-1);
+        change();
+        assert.strictEqual(pending.onOk(), false);
+        assert.match(notices.pop(), /もう一度/);
+        assert.ok(!rt.getSocketEmits().some(event => event.name === 'removeWaitingPlayer'));
+    }
+});
+
 runTest('待機室退出は確認後にsocketと資格情報を片付けroom IDを再参加欄へ残す', () => {
     const rt = loadOnlineRuntime();
     rt.document.getElementById('playerNameInput').value = 'Alice';
@@ -152,6 +266,7 @@ runTest('待機室退出は確認後にsocketと資格情報を片付けroom ID�
     assert.strictEqual(rt.leaveOnlineLobby(), true);
     const confirmation = rt.getConfirmRequests().at(-1);
     assert.match(confirmation.message, /待機室から退出/);
+    assert.deepStrictEqual({ ...confirmation.options }, { okLabel: '退出する', intent: 'delete' });
     confirmation.onOk();
 
     assert.ok(rt.getSocketEmits().some(entry => entry.name === 'leaveWaitingRoom' &&
@@ -162,7 +277,7 @@ runTest('待機室退出は確認後にsocketと資格情報を片付けroom ID�
     assert.strictEqual(rt.document.getElementById('roomIdInput').value, 'ROOM01');
     assert.strictEqual(rt.document.getElementById('roomIdInput').focused, true);
     assert.deepStrictEqual({ ...rt.document.getElementById('roomIdInput').focusOptions }, { preventScroll: true });
-    assert.match(rt.elements.onlineStatus.textContent, /再参加する場合は参加ボタン/);
+    assert.match(rt.elements.onlineStatus.textContent, /再参加する場合は「参加する」/);
 });
 
 runTest('待機室退出の拒否・無応答・期限後の成功は復帰情報を削除しない', () => {
@@ -259,6 +374,7 @@ runTest('所属中の作成・他室参加を拒否し、本人とホストの�
         assert.strictEqual(rt.startOnlineLobbyNow(), host);
         if (host) {
             const pending = rt.getConfirmRequests().at(-1);
+            assert.deepStrictEqual({ ...pending.options }, { okLabel: 'CPUを加えて開始', intent: 'start' });
             assert.strictEqual(rt.setOnlineLobbyReady(false), true);
             pending.onOk();
             assert.strictEqual(rt.startOnlineLobbyNow(), false);

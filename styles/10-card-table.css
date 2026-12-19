@@ -16,10 +16,9 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cityCanvas { display: none; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-header {
     padding: 20px 16px 14px;
-    border: 1px solid #75927c;
-    border-radius: 18px;
-    background: linear-gradient(155deg, #fffdf5f2, #eef2dfed);
-    box-shadow: 0 10px 32px #173a2e30, inset 0 1px #fff;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .sunset-hero {
     display: grid;
@@ -101,22 +100,26 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
     color: #fff;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .tab-bar {
-    border-color: #789582;
-    background: #e7eddd;
+    min-height: 54px;
+    border-color: transparent;
+    border-radius: 10px;
+    background: #e2ebdc;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .tab-btn { color: #435b4c; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .tab-btn.active {
-    border-color: #8ba184;
+    border-color: transparent;
     background: #fffdf5;
-    color: #244c39;
+    color: var(--city-ink);
+    font-weight: 700;
+    box-shadow: inset 0 -3px var(--city-gold);
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .tab-content,
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .design-switcher,
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .local-game-setup {
-    border-color: #789582;
-    background: #fffdf5ed;
-    color: var(--cardboard-ink);
-    box-shadow: 0 4px 14px #173a2e18;
+    border-color: #b2bfaa;
+    background: var(--city-paper);
+    color: var(--city-ink);
+    box-shadow: none;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen :is(.setting-label, .design-switcher-summary, .design-switcher-controls label, .local-game-setup > summary) {
     color: #365a40;
@@ -263,16 +266,22 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaIns
     max-width: 760px;
     border: 1px solid #789582;
     border-radius: 14px 14px 0 0;
-    background: linear-gradient(155deg, #fffdf5, #eef2df);
-    color: #183447;
-    box-shadow: 0 -8px 28px #173a2e2b;
+    background: #fffdf5;
+    color: var(--city-ink);
+    box-shadow: 0 -3px 12px #173a2e14;
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaInstallBanner, #pwaUpdateBanner) .pwa-banner-text { color: #365247; }
-html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaInstallBanner, #pwaUpdateBanner) .pwa-banner-btn {
-    border: 1px solid #17482f;
-    background: #28654b;
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #pwaUpdateBanner .pwa-banner-btn {
+    border: 1px solid var(--city-action-edge);
+    background: var(--city-action);
     color: #fff;
 }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #pwaInstallBanner .pwa-banner-btn {
+    border: 1px solid #789582;
+    background: #e2ebdc;
+    color: var(--city-ink);
+}
+#pwaInstallBanner .pwa-banner-icon { display: none; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaInstallBanner, #pwaUpdateBanner) .pwa-banner-dismiss {
     border: 1px solid #9d9481;
     background: #f6f1e4;

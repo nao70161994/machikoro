@@ -235,6 +235,7 @@ runTest('PWA と TWA の更新検知に必要な安全弁がある', () => {
     assert.ok(html.includes('for="cpuSpeed"'));
     assert.ok(html.includes('aria-describedby="speedLabel"'));
     assert.ok(html.includes('for="onlineCpuSpeed"'));
+    assert.ok(html.includes('空席をCPUで補充した場合も、この速さで進みます。'));
     assert.ok(html.includes('aria-describedby="onlineSpeedLabel"'));
     assert.ok(html.includes('class="setting-section play-flow-settings online-cpu-speed-settings"'));
     assert.ok(html.includes('<summary>CPUの速さを調整</summary>'));

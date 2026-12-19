@@ -28,6 +28,12 @@ runTest('game setup stateは標準設定との差分だけを表示用labelへ�
     }), []);
 
     assert.deepStrictEqual(GameSetupState.standardDifferenceLabels({
+        selectedCount: 2,
+        playerSettings: [{ type: 'human' }, { type: 'human' }, { type: 'cpu', difficulty: 'rl' }],
+        cpuSpeed: 500,
+    }), []);
+
+    assert.deepStrictEqual(GameSetupState.standardDifferenceLabels({
         selectedCount: 4,
         playerSettings: [
             { type: 'human' },

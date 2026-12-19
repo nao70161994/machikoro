@@ -2127,3 +2127,44 @@ test('閲覧中の交換で所有枚数が変わっても、詳細を閉じる�
     await expect(page.locator('#cardboardRoster [data-cardboard-player-index="1"]')).toBeFocused();
     await expect(otherCafe).not.toBeFocused();
 });
+
+// Reproduce the 320x568 four-seat WebKit match at turn 14, before rolling.
+// The overview must use the same physical extent as the return from reading.
+test('320幅の中盤で4人の名前を保ち、相手の正面から卓の実寸に合う縮尺へ戻る', { tag: '@pr-card-table' }, async ({ page }) => {
+    await prepare(page, { width: 320, height: 568 }, 4, false);
+    await page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.currentPlayerIndex = 2;
+        game.turnCount = 14;
+        const additions = [['引越し屋', '寿司屋', '森林'], ['ITベンチャー', '貸金業', '改装屋'], ['コーン畑', 'コーン畑'], ['麦畑']];
+        game.players.forEach((player, index) => {
+            player.name = index === 2 ? 'プレイヤー1' : 'CPU（弱）・' + (index + 1);
+            player.cards = ['麦畑', 'パン屋', ...additions[index]].map(createCardByName);
+            player.landmarks[LANDMARK_NAMES.STATION] = index > 0;
+            player.landmarks[LANDMARK_NAMES.HARBOR] = index === 0 || index === 3;
+        });
+        game.log = [];
+        game.addLog(LOG_TYPES.SYSTEM, '👤 プレイヤー1のターン');
+        render();
+        acceptHotseatHandoff();
+    });
+    const camera = page.locator('#cardboardTableViewport');
+    const expectFit = async () => {
+        await expectWholeTable(page, 4);
+        await expect(camera).toHaveAttribute('data-table-mode', 'overview');
+        await expect(page.locator('.cardboard-owner-label')).toHaveCount(4);
+        await expect.poll(() => camera.evaluate(view => {
+            const world = view.querySelector('#cardboardSeats');
+            const scale = Math.min(view.clientWidth / world.offsetWidth, view.clientHeight / world.offsetHeight);
+            return Math.abs(Number(view.dataset.tableScale) - scale);
+        })).toBeLessThanOrEqual(0.0006);
+    };
+    await cameraCommand(page, 'overview');
+    await expectFit();
+    const scale = await camera.getAttribute('data-table-scale');
+    await page.locator('#cardboardRoster [data-cardboard-player-index="3"]').click();
+    await expect(camera).toHaveAttribute('data-table-focus-player', '3');
+    await cameraCommand(page, 'back');
+    await expectFit();
+    await expect(camera).toHaveAttribute('data-table-scale', scale);
+});

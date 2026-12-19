@@ -226,7 +226,7 @@ const RoomQrCode = (() => {
         matrix.forEach((row, y) => row.forEach((dark, x) => {
             if (dark) path.push(`M${x + quiet} ${y + quiet}h1v1h-1z`);
         }));
-        const label = normalize(text) ? `ルームID ${normalize(text)} のQRコード` : 'オンライン参加リンクのQRコード';
+        const label = normalize(text) ? `ルームID ${normalize(text)} のQRコード` : 'オンライン招待リンクのQRコード';
         return `<svg class="room-qr-svg" role="img" aria-label="${label}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path.join('')}" fill="#000"/></svg>`;
     }
 

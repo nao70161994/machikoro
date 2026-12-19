@@ -146,6 +146,10 @@ const LocalGameStartRuntime = (() => {
             const normalized = setupRuntime.setPlayerSettings(
                 current?.normalizeSetupModels?.(players, setup.selectedCount) ?? players
             );
+            const speedSettings = document.getElementById('localCpuSpeedSettings');
+            if (speedSettings) {
+                speedSettings.hidden = !normalized.playerSettings.some(setting => setting.type === 'cpu');
+            }
             const target = document.getElementById('playerSettings');
             if (target) {
                 target.innerHTML = playerSettings.buildSettingsHtml(
