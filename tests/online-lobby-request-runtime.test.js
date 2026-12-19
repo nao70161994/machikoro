@@ -266,6 +266,21 @@ runTest('create/join wait for transport and emit exactly once after retry succee
     }
 });
 
+runTest('再接続中と通信の読込中に所属が確定した場合は新たな作成・参加で現在の部屋を上書きしない', async () => {
+    for (const method of ['join', 'showCreate']) {
+        const session = { isReconnectingOnline: true };
+        let loaded = false;
+        const harness = createLobbyHarness({ session, ensureSocketReady: () => loaded || Promise.resolve(true) });
+        assert.strictEqual(harness.runtime[method](), false);
+        session.isReconnectingOnline = false;
+        assert.strictEqual(harness.runtime[method](), true);
+        session.myRoomId = 'ROOM01';
+        loaded = true;
+        await Promise.resolve();
+        assert.ok(!harness.calls.some(call => ['setHost', 'setPlayerName', 'joinRoom', 'createRoom'].includes(call[0])));
+    }
+});
+
 runTest('cancelled transport preparation never sends a late lobby request', async () => {
     let resolveLoad;
     const pending = new Promise(resolve => { resolveLoad = resolve; });

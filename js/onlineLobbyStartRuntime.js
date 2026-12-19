@@ -126,7 +126,8 @@ const OnlineLobbyStartRuntime = (() => {
         }
 
         function handleRoomCreated({ roomId, playerIndex, reconnectToken, hostPlayerIndex }) {
-            dependencies.finishLobbyRequest('create');
+            // A delayed success establishes membership even if the other request is now pending.
+            dependencies.finishLobbyRequest();
             dependencies.clearRejoinRetry();
             dependencies.setReconnectFlag(false);
             acceptLobbyRoom({ roomId, playerIndex, reconnectToken, hostPlayerIndex });
@@ -138,7 +139,7 @@ const OnlineLobbyStartRuntime = (() => {
         }
 
         function handleRoomJoined({ roomId, playerIndex, reconnectToken, hostPlayerIndex }) {
-            dependencies.finishLobbyRequest('join');
+            dependencies.finishLobbyRequest();
             dependencies.clearRejoinRetry();
             dependencies.setReconnectFlag(false);
             acceptLobbyRoom({ roomId, playerIndex, reconnectToken, hostPlayerIndex });

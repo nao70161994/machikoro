@@ -1431,6 +1431,7 @@ bindCpuResumeScheduler();
 
 function applyRoomJoinLinkFromLocation() {
     if (typeof RoomQrCode === 'undefined' || typeof window === 'undefined') return false;
+    if (OnlineRuntimeState.hasActiveContext()) return false;
     const roomId = RoomQrCode.parseJoinRoomId(window.location);
     const input = document.getElementById('roomIdInput');
     if (!roomId || !input) return false;

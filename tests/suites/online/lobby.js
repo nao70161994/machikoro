@@ -195,6 +195,64 @@ runTest('待機室退出はゲーム開始後とroom identityなしでは実行�
     assert.strictEqual(rt.getConfirmRequests().length, 0);
 });
 
+runTest('所属中の作成・他室参加を拒否し、本人とホストの権限を維持して退出後だけ参加する', () => {
+    for (const host of [true, false]) {
+        const rt = loadOnlineRuntime();
+        rt.document.getElementById('playerNameInput').value = 'Alice';
+        rt.document.getElementById('roomIdInput').value = 'ROOM01';
+        if (host) rt.showCreateRoom();
+        else rt.joinRoom();
+        rt.getSocketHandlers()[host ? 'roomCreated' : 'roomJoined']({
+            roomId: 'ROOM01', playerIndex: host ? 0 : 1, hostPlayerIndex: 0, reconnectToken: 'first',
+        });
+        const saved = rt.localStorage.getItem('onlineSession');
+        const entries = () => rt.getSocketEmits().filter(event => ['createRoom', 'joinRoom'].includes(event.name));
+        rt.document.getElementById('playerNameInput').value = 'Bob';
+        rt.document.getElementById('roomIdInput').value = 'ROOM02';
+        rt.joinRoom();
+        rt.showCreateRoom();
+        rt.emitCreateRoom('Bob');
+        assert.strictEqual(entries().length, 1);
+        assert.strictEqual(rt.onlineSessionSnapshot().myPlayerName, 'Alice');
+        assert.strictEqual(rt.onlineSessionSnapshot().myRoomId, 'ROOM01');
+        assert.strictEqual(rt.getOnlineState().isRoomHost, host);
+        assert.strictEqual(rt.localStorage.getItem('onlineSession'), saved);
+        assert.strictEqual(rt.changeOnlineLobbySlots(1), host);
+        assert.strictEqual(rt.startOnlineLobbyNow(), host);
+        if (host) {
+            rt.getConfirmRequests().at(-1).onOk();
+            assert.deepStrictEqual(Array.from(rt.getSocketEmits()).filter(event => event.name === 'manageWaitingRoom')
+                .map(event => event.payload.action), ['slots', 'start']);
+        }
+        rt.leaveOnlineLobby();
+        rt.getConfirmRequests().at(-1).onOk();
+        rt.document.getElementById('roomIdInput').value = 'ROOM02';
+        rt.joinRoom();
+        assert.strictEqual(entries().at(-1).payload.roomId, 'ROOM02');
+    }
+});
+
+runTest('送信済みの応答待ちに別要求を送らず、期限後の遅延成功でも後続のタイマーを残さない', () => {
+    const rt = loadOnlineRuntime();
+    rt.document.getElementById('playerNameInput').value = 'Alice';
+    rt.document.getElementById('roomIdInput').value = 'ROOM02';
+    rt.showCreateRoom();
+    rt.joinRoom();
+    assert.strictEqual(rt.getSocketEmits().some(event => event.name === 'joinRoom'), false);
+    rt.getTimeoutHandlers().find(entry => entry.ms === 15000).handler();
+    rt.joinRoom();
+    assert.strictEqual(rt.getOnlineLobbyState().joinPending, true);
+    const lateTimer = rt.getTimeoutHandlers().filter(entry => entry.ms === 15000).at(-1);
+    rt.getSocketHandlers().roomCreated({
+        roomId: 'ROOM01', playerIndex: 0, hostPlayerIndex: 0, reconnectToken: 'first',
+    });
+    assert.strictEqual(rt.getOnlineLobbyState().joinPending, false);
+    lateTimer.handler();
+    rt.handleAppError('ルームが見つかりません');
+    assert.strictEqual(rt.changeOnlineLobbySlots(1), true);
+    assert.match(rt.document.getElementById('onlineWaitingPanel').innerHTML, /leaveOnlineLobby/);
+});
+
 runTest('joinRoom は createRoom 失敗後に残った host 状態を落とす', () => {
     const rt = loadOnlineRuntime();
     rt.document.getElementById('playerNameInput').value = 'Bob';
