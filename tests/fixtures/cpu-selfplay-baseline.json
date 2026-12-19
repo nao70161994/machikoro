@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "ee922cf80998d89ba441379af28c9a8969490c87",
+  "sourceCommit": "b0827785230b0c6ab66fff6c1cef9aa4c5c2f44d",
   "maxSteps": 1800,
   "difficulties": [
     "weak",
@@ -136,8 +136,8 @@
       "difficulty": "normal",
       "playerCount": 7,
       "seed": 1771,
-      "winner": 2,
-      "turns": 163,
+      "winner": 0,
+      "turns": 147,
       "exhausted": false
     },
     {
@@ -209,7 +209,7 @@
       "playerCount": 7,
       "seed": 1772,
       "winner": 4,
-      "turns": 158,
+      "turns": 151,
       "exhausted": false
     },
     {
@@ -225,15 +225,15 @@
       "playerCount": 9,
       "seed": 1792,
       "winner": 7,
-      "turns": 169,
+      "turns": 160,
       "exhausted": false
     },
     {
       "difficulty": "strong",
       "playerCount": 10,
       "seed": 1802,
-      "winner": 8,
-      "turns": 178,
+      "winner": 2,
+      "turns": 182,
       "exhausted": false
     },
     {
@@ -249,7 +249,7 @@
       "playerCount": 3,
       "seed": 1733,
       "winner": 0,
-      "turns": 90,
+      "turns": 93,
       "exhausted": false
     },
     {
@@ -273,7 +273,7 @@
       "playerCount": 6,
       "seed": 1763,
       "winner": 1,
-      "turns": 115,
+      "turns": 97,
       "exhausted": false
     },
     {
@@ -281,23 +281,23 @@
       "playerCount": 7,
       "seed": 1773,
       "winner": 5,
-      "turns": 159,
+      "turns": 145,
       "exhausted": false
     },
     {
       "difficulty": "expert",
       "playerCount": 8,
       "seed": 1783,
-      "winner": 6,
-      "turns": 238,
+      "winner": 2,
+      "turns": 226,
       "exhausted": false
     },
     {
       "difficulty": "expert",
       "playerCount": 9,
       "seed": 1793,
-      "winner": 4,
-      "turns": 265,
+      "winner": 3,
+      "turns": 282,
       "exhausted": false
     },
     {
@@ -305,7 +305,7 @@
       "playerCount": 10,
       "seed": 1803,
       "winner": 7,
-      "turns": 287,
+      "turns": 327,
       "exhausted": false
     }
   ]
