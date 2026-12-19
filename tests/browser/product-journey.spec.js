@@ -135,24 +135,44 @@ test('初回の手渡し対戦を回転・建設前再開・再戦して2局終�
     await expect(page.locator('#crashScreen')).toBeHidden();
 });
 
-test('同名の人間とCPUの統計を切り替えても選択席とフォーカスが一致する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+test('同名の人間・CPU・人数の統計を切り替えても選択席とフォーカスが一致する', {
+    tag: ['@pr-browser', '@mobile-a11y'],
+}, async ({ page, browserName }, testInfo) => {
     await stubAds(page);
     await page.goto('/');
     await page.evaluate(() => {
         const stats = createDefaultStats();
-        stats.players['CPU（普通）'] = { ...stats.all, totalGames: 1, wins: 1 };
-        stats.cpuTypes['CPU（普通）'] = { ...stats.all, totalGames: 1, wins: 0 };
+        const bucket = wins => ({ ...stats.all, totalGames: 4, wins });
+        stats.players['CPU（普通）'] = bucket(4);
+        stats.cpuTypes['CPU（普通）'] = bucket(0);
+        stats.players['人数:2'] = bucket(3);
+        stats.playerCounts['2'] = bucket(1);
         localStorage.setItem('gameStats', JSON.stringify(stats));
     });
     await page.locator('#tabStats').click();
     const panel = page.locator('#tabContentStats');
-    for (const [group, rate] of [['プレイヤー別', '100%'], ['CPU別', '0%']]) {
-        const button = panel.getByRole('button', { name: group + '・CPU（普通）', exact: true });
+    const ax = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+    for (const [name, rate] of [
+        ['プレイヤー別・CPU（普通）', '100%'], ['CPU別・CPU（普通）', '0%'],
+        ['プレイヤー別・人数:2', '75%'], ['人数別・2人戦', '25%'],
+    ]) {
+        const button = panel.getByRole('button', { name, exact: true });
         await button.click();
         await expect(button).toBeFocused();
         await expect(button).toHaveAttribute('aria-pressed', 'true');
         await expect(panel.locator('[aria-pressed="true"]')).toHaveCount(1);
         await expect(panel.locator('.stats-big').nth(1)).toHaveText(rate);
+        await expect(panel.locator('.stats-mode-label')).toHaveText(name + 'の成績');
+        await expect(button).toHaveAccessibleDescription('勝率 ' + rate);
+        await expect(panel.locator('[aria-pressed="false"][aria-describedby]')).toHaveCount(0);
+        if (ax) {
+            const { nodes } = await ax.send('Accessibility.getFullAXTree');
+            const selected = nodes.filter(node => !node.ignored && node.role?.value === 'button' &&
+                node.properties.some(p => p.name === 'pressed' && String(p.value.value) === 'true'));
+            expect(selected.map(node => node.name.value)).toEqual([name]);
+            expect(selected[0].description.value).toBe('勝率 ' + rate);
+            expect(selected[0].properties.some(p => p.name === 'focused' && p.value.value === true)).toBe(true);
+        }
     }
     await page.screenshot({ path: testInfo.outputPath('stats-filter.png'), scale: 'css' });
 });

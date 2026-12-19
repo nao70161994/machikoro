@@ -64,17 +64,25 @@ function statsBucket(stats, viewMode, playerFilter) {
     return stats[filters.mode] || emptyStatsBucket();
 }
 
-function buildFilterTabsHtml(stats, viewMode, playerFilter, escapeHtml) {
+function statsFilterDisplay(kind, value) {
+    const group = { player: 'プレイヤー別', cpu: 'CPU別', count: '人数別' };
+    const title = kind === 'count' ? `${value.slice(3)}人戦` : value;
+    return { title, label: `${group[kind]}・${title}` };
+}
+
+function buildFilterTabsHtml(stats, viewMode, playerFilter, escapeHtml, hasResult = false) {
     const escape = requireFunction(escapeHtml, 'escapeHtml');
     const playerNames = Object.keys(stats.players).sort((a, b) => a.localeCompare(b, 'ja'));
     const cpuLabels = Object.keys(stats.cpuTypes).sort((a, b) => a.localeCompare(b, 'ja'));
     const playerCounts = Object.keys(stats.playerCounts || {}).sort((a, b) => Number(a) - Number(b));
     const filters = statsFilters(viewMode);
     const selected = statsFilterSelection(stats, playerFilter);
-    function filterButton(kind, value, title, group) {
+    function filterButton(kind, value) {
+        const { title, label } = statsFilterDisplay(kind, value);
         const pressed = selected?.kind === kind && selected.value === value;
         const classes = ['stats-player-btn', kind === 'cpu' ? 'cpu' : '', pressed ? 'active' : ''].filter(Boolean);
-        return `<button class="${classes.join(' ')}" data-action="setStatsPlayerFilter" data-filter-kind="${kind}" aria-label="${group}・${escape(title)}" data-player-name="${escape(value)}" aria-pressed="${pressed}">${escape(title)}</button>`;
+        const description = pressed && hasResult ? ' aria-describedby="statsWinRateLabel statsWinRate"' : '';
+        return `<button class="${classes.join(' ')}" data-action="setStatsPlayerFilter" data-filter-kind="${kind}" aria-label="${escape(label)}" data-player-name="${escape(value)}" aria-pressed="${pressed}"${description}>${escape(title)}</button>`;
     }
     const modePressed = mode => !playerFilter && filters.mode === mode;
     const marketPressed = rule => !playerFilter && filters.marketRule === rule;
@@ -90,13 +98,13 @@ function buildFilterTabsHtml(stats, viewMode, playerFilter, escapeHtml) {
             <button class="stats-filter-btn ${marketPressed('ten-type') ? 'active' : ''}" data-action="setStatsMarketRule" data-market-rule="ten-type" aria-label="公式10種類市場" aria-pressed="${marketPressed('ten-type')}">公式10種</button>
         </div>
         ${playerNames.length ? `<div class="stats-filter-group-label">プレイヤー別</div><div class="stats-player-filters">
-            ${playerNames.map(name => filterButton('player', name, name, 'プレイヤー別')).join('')}
+            ${playerNames.map(name => filterButton('player', name)).join('')}
         </div>` : ''}
         ${cpuLabels.length ? `<div class="stats-filter-group-label">CPU別</div><div class="stats-player-filters">
-            ${cpuLabels.map(name => filterButton('cpu', name, name, 'CPU別')).join('')}
+            ${cpuLabels.map(name => filterButton('cpu', name)).join('')}
         </div>` : ''}
         ${playerCounts.length ? `<div class="stats-filter-group-label">人数別</div><div class="stats-player-filters">
-            ${playerCounts.map(count => filterButton('count', `人数:${count}`, `${count}人戦`, '人数別')).join('')}
+            ${playerCounts.map(count => filterButton('count', `人数:${count}`)).join('')}
         </div>` : ''}
         ${playerFilter ? `<div class="stats-player-filters"><button class="stats-player-btn clear" data-action="setStatsPlayerFilter" data-player-name="">解除</button></div>` : ''}
     `;
@@ -167,9 +175,8 @@ function buildStatsHtml(stats, viewMode, playerFilter, escapeHtml) {
     const bucket = statsBucket(stats, viewMode, playerFilter);
     const filters = statsFilters(viewMode);
     const selected = statsFilterSelection(stats, playerFilter);
-    const group = { player: 'プレイヤー別', cpu: 'CPU別', count: '人数別' };
-    const label = selected ? `${group[selected.kind]}・${selected.value}` : combinedStatsLabel(filters);
-    const filterTabsHtml = buildFilterTabsHtml(stats, viewMode, playerFilter, escape);
+    const label = selected ? statsFilterDisplay(selected.kind, selected.value).label : combinedStatsLabel(filters);
+    const filterTabsHtml = buildFilterTabsHtml(stats, viewMode, playerFilter, escape, bucket.totalGames > 0);
     if (bucket.totalGames === 0) {
         return `
             ${filterTabsHtml}
@@ -194,8 +201,8 @@ function buildStatsHtml(stats, viewMode, playerFilter, escapeHtml) {
                 <div class="stats-ov-label">延べ参加席数</div>
             </div>
             <div class="stats-overview-item">
-                <div class="stats-big">${winRate}%</div>
-                <div class="stats-ov-label">勝率</div>
+                <div id="statsWinRate" class="stats-big">${winRate}%</div>
+                <div id="statsWinRateLabel" class="stats-ov-label">勝率</div>
             </div>
             <div class="stats-overview-item">
                 <div class="stats-big">${avgTurns}</div>

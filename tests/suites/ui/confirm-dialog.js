@@ -21,9 +21,15 @@ runTest('確認文の大きさを表示中だけ監視し、閉じる・リセ�
         message.clientHeight = 200;
         callback();
         assert.strictEqual(message.tabIndex, 0);
+        elements.confirmCancelBtn.focus = () => { context.document.activeElement = elements.confirmCancelBtn; };
+        context.document.activeElement = message;
         message.clientHeight = 300;
         callback();
         assert.strictEqual(message.tabIndex, -1);
+        assert.strictEqual(context.document.activeElement, elements.confirmCancelBtn);
+        context.document.activeElement = elements.confirmOkBtn;
+        callback();
+        assert.strictEqual(context.document.activeElement, elements.confirmOkBtn);
         close();
         assert.strictEqual(observed, null);
     }

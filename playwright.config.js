@@ -26,6 +26,12 @@ module.exports = defineConfig({
             },
         },
         {
+            name: 'chromium-mobile-accessibility',
+            testMatch: /(?:title-layout|product-journey)\.spec\.js/,
+            grep: /@mobile-a11y/,
+            use: { ...devices['Pixel 7'], browserName: 'chromium', serviceWorkers: 'block' },
+        },
+        {
             name: 'chromium-desktop',
             testMatch: /(?:seeded-browser-match|plaza-online|facility-image-offline)\.spec\.js/,
             use: {

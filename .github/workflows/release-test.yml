@@ -95,7 +95,7 @@ jobs:
               npx playwright test title-layout.spec.js --project=mobile-webkit --workers=1 && npx playwright test cardboard-online-compat.spec.js --project=mobile-webkit --workers=1 && npx playwright test winner-notices.spec.js --project=mobile-webkit --workers=1 && npx playwright test --grep '@pr-receipts' --project=mobile-webkit --workers=1 && npx playwright test --grep '@pr-browser' --project=mobile-webkit --workers=1
           - shard: seeded-two
             command: >-
-              npx playwright test seeded-browser-match.spec.js --project=chromium-desktop --workers=1
+              npx playwright test seeded-browser-match.spec.js --project=chromium-desktop --workers=1 && npx playwright test --project=chromium-mobile-accessibility --workers=1 --output=test-results/mobile-accessibility
           - shard: seeded-four
             command: >-
               CARDBOARD_MATCH_PLAYER_COUNT=4 CARDBOARD_MATCH_DESIGN=plaza CARDBOARD_MATCH_VIEWPORT=plaza-landscape npx playwright test seeded-browser-match.spec.js --project=chromium-desktop --workers=1
