@@ -2,7 +2,13 @@
 
 const OnlineLobbySelectionRuntime = (() => {
     /** @typedef {{ enabledCards: string[], enabledLandmarks: string[], marketRule?: string }} Selection */
-    /** @typedef {{ isOnlineGame: boolean, isRoomHost: boolean, myRoomId: string | null, socket: { connected?: boolean } | null }} Session */
+    /**
+     * @typedef {{
+     *   isOnlineGame: boolean, isRoomHost: boolean, isReconnectingOnline: boolean,
+     *   myRoomId: string | null, myOriginalPlayerIndex: number, reconnectToken: string,
+     *   socket: { connected?: boolean } | null,
+     * }} Session
+     */
     /**
      * @typedef {{
      *   getSession: () => Session,
@@ -32,6 +38,24 @@ const OnlineLobbySelectionRuntime = (() => {
         let selectionBeforeEdit = null;
         /** @type {Session | null} */
         let startableSession = null;
+        /** @type {Map<number, { name: string, session: Session }>} */
+        const removalTargets = new Map();
+
+        function invalidateLobby() {
+            invalidateStart();
+            removalTargets.clear();
+        }
+
+        function removalTarget(index) {
+            const target = removalTargets.get(index);
+            const session = dependencies.getSession();
+            if (!target || !session.isRoomHost || session.isOnlineGame || session.isReconnectingOnline ||
+                !session.socket || session.socket.connected === false || session.socket !== target.session.socket ||
+                !session.myRoomId || session.myRoomId !== target.session.myRoomId ||
+                session.myOriginalPlayerIndex !== target.session.myOriginalPlayerIndex ||
+                session.reconnectToken !== target.session.reconnectToken) return null;
+            return target;
+        }
 
         function invalidateStart() {
             startableSession = null;
@@ -93,6 +117,16 @@ const OnlineLobbySelectionRuntime = (() => {
         function sync(lobbyState, startable = false) {
             const session = dependencies.getSession();
             startableSession = startable && session.isRoomHost && !session.isOnlineGame ? session : null;
+            // Seat numbers and names can both be reused. Each list supersedes all pending confirmations.
+            removalTargets.clear();
+            if (session.isRoomHost && !session.isOnlineGame && lobbyState?.hostPlayerIndex === session.myOriginalPlayerIndex &&
+                Array.isArray(lobbyState?.participants)) {
+                for (const { index, name } of lobbyState.participants) {
+                    if (Number.isInteger(index) && index >= 0 && index !== session.myOriginalPlayerIndex && name) {
+                        removalTargets.set(index, { name, session });
+                    }
+                }
+            }
             const selection = lobbyState && lobbyState.setupSummary;
             if (session.isOnlineGame || !selection || selectionBeforeEdit) return;
             if (Array.isArray(selection.enabledCards)) dependencies.replaceCards(selection.enabledCards);
@@ -102,11 +136,11 @@ const OnlineLobbySelectionRuntime = (() => {
         }
 
         function reset() {
-            invalidateStart();
+            invalidateLobby();
             selectionBeforeEdit = null;
         }
 
-        return Object.freeze({ begin, save, sync, reset, canStart, invalidateStart });
+        return Object.freeze({ begin, save, sync, reset, canStart, invalidateStart, invalidateLobby, removalTarget });
     }
 
     return Object.freeze({ createRuntime });

@@ -137,15 +137,17 @@ function completeOnlineLobbyLeave(roomId, message = `ルーム ${roomId} から�
 }
 
 function removeOnlineLobbyPlayer(playerIndex) {
-    const session = onlineSessionSnapshot();
-    if (session.isOnlineGame || !session.isRoomHost || !session.myRoomId ||
-            !Number.isInteger(playerIndex) || playerIndex < 0 ||
-            playerIndex === session.myOriginalPlayerIndex || !session.socket) return false;
-    return showConfirm('この参加者を待機室から外しますか？', () => {
-        onlineSocketEffects.removeWaitingPlayer({
-            roomId: session.myRoomId,
+    const target = onlineLobbySelectionRuntime.removalTarget(playerIndex);
+    if (!target) return false;
+    return showConfirm(`${playerIndex + 1}席目の「${target.name}」を待機室から外しますか？`, () => {
+        if (onlineLobbySelectionRuntime.removalTarget(playerIndex) !== target) {
+            onlineClientEffects.showNotice('待機室の状態が変わりました。参加者を確認して、もう一度選んでください。');
+            return false;
+        }
+        return onlineSocketEffects.removeWaitingPlayer({
+            roomId: target.session.myRoomId,
             playerIndex,
-        }, session.socket);
+        }, target.session.socket);
     }, undefined, { okLabel: '待機室から外す', intent: 'delete' });
 }
 
@@ -1443,7 +1445,7 @@ function _runOnlineSocketConnectEffects() {
 }
 
 function _runOnlineSocketDisconnectEffects() {
-    onlineLobbySelectionRuntime.invalidateStart();
+    onlineLobbySelectionRuntime.invalidateLobby();
     if (onlineDomEffects.canDeclineRematch() || onlineDomEffects.isRematchPending()) {
         onlineDomEffects.setRematchStatusText('接続が切れたため再戦の提案は終了しました。', false);
     }
@@ -2207,7 +2209,10 @@ function _focusOnlineGame() {
 function _createOnlineLobbyStartRuntime(restoreHandlers) {
     return OnlineLobbyStartRuntime.createRuntime({
         abortRestore: (generation, message) => _abortOnlineRestore(generation, message),
-        acceptRoom: value => onlineComposition.sessionState.acceptRoom(value),
+        acceptRoom: value => {
+            onlineLobbySelectionRuntime.invalidateLobby();
+            return onlineComposition.sessionState.acceptRoom(value);
+        },
         acceptSchema: selection => acceptsNegotiatedGameSchema(selection),
         applyHostPayload: (payload, hostPlayerIndex, hostEpoch) =>
             _applyOnlineHostPayload(payload, hostPlayerIndex, hostEpoch),

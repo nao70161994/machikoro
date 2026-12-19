@@ -178,19 +178,82 @@ runTest('招待リンクのコピー失敗は再入室や新しいコピーの�
     }
 });
 
-runTest('待機室から外す確認は実行内容を示し決定前には送信しない', () => {
-    const rt = loadOnlineRuntime();
+function prepareLobbyRemoval() {
+    const notices = [];
+    const rt = loadOnlineRuntime({ onNotice: message => notices.push(message) });
     rt.document.getElementById('playerNameInput').value = 'Alice';
     rt.showCreateRoom();
-    rt.getSocketHandlers().roomCreated({ roomId: 'ROOM01', hostPlayerIndex: 0, playerIndex: 0, reconnectToken: 'token' });
+    const handlers = rt.getSocketHandlers();
+    const room = { roomId: 'ROOM01', hostPlayerIndex: 0, playerIndex: 0, reconnectToken: 'token' };
+    handlers.roomCreated(room);
+    const update = (name = 'Bob') => handlers.playerList(['Alice', name, 'CPU（普通）', '待機中...'], {
+        hostPlayerIndex: 0,
+        participants: [
+            { index: 0, name: 'Alice', ready: true, connected: true },
+            { index: 1, name, ready: false, connected: false },
+        ],
+    });
+    return { rt, handlers, room, update, notices };
+}
+
+runTest('待機室から外す確認は実行内容を示し決定前には送信しない', () => {
+    const { rt, update } = prepareLobbyRemoval();
+    assert.strictEqual(rt.removeOnlineLobbyPlayer(1), false);
+    update('<Bob>');
     const before = rt.getSocketEmits().length;
+    for (const index of [0, 2, 3, -1, '1']) assert.strictEqual(rt.removeOnlineLobbyPlayer(index), false);
     assert.strictEqual(rt.removeOnlineLobbyPlayer(1), true);
     const confirmation = rt.getConfirmRequests().at(-1);
+    assert.strictEqual(confirmation.message, '2席目の「<Bob>」を待機室から外しますか？');
     assert.deepStrictEqual({ ...confirmation.options }, { okLabel: '待機室から外す', intent: 'delete' });
     assert.strictEqual(rt.getSocketEmits().length, before);
     confirmation.onOk();
     assert.strictEqual(rt.getSocketEmits().at(-1).name, 'removeWaitingPlayer');
-    assert.strictEqual(rt.getSocketEmits().at(-1).payload.playerIndex, 1);
+    assert.deepStrictEqual({ ...rt.getSocketEmits().at(-1).payload }, { roomId: 'ROOM01', playerIndex: 1 });
+});
+
+runTest('待機室の同じ席が同名で更新されても確認をやり直し、新しい相手だけを外せる', () => {
+    const { rt, update, notices } = prepareLobbyRemoval();
+    update();
+    for (const name of ['Bob', 'Carol']) {
+        assert.strictEqual(rt.removeOnlineLobbyPlayer(1), true);
+        const pending = rt.getConfirmRequests().at(-1);
+        update(name);
+        assert.strictEqual(pending.onOk(), false);
+        assert.match(notices.pop(), /参加者を確認して、もう一度/);
+        assert.ok(!rt.getSocketEmits().some(event => event.name === 'removeWaitingPlayer'));
+    }
+    assert.strictEqual(rt.removeOnlineLobbyPlayer(1), true);
+    const current = rt.getConfirmRequests().at(-1);
+    assert.match(current.message, /「Carol」/);
+    current.onOk();
+    assert.strictEqual(rt.getSocketEmits().filter(event => event.name === 'removeWaitingPlayer').length, 1);
+});
+
+runTest('待機室の接続・権限変更や対局開始後に古い除外確認を送信しない', () => {
+    const { rt, handlers, room, update, notices } = prepareLobbyRemoval();
+    const socket = rt.getOnlineState().socket;
+    const original = rt.onlineSessionSnapshot();
+    for (const change of [
+        () => rt.setOnlineState({ myRoomId: 'ROOM02' }),
+        () => rt.setOnlineState({ reconnectToken: 'other' }),
+        () => rt.setOnlineState({ socket: { ...socket } }),
+        () => { socket.connected = false; },
+        () => rt.setOnlineState({ isRoomHost: false }),
+        () => rt.setOnlineState({ isOnlineGame: true }),
+        () => handlers.roomJoined(room),
+        () => { handlers.disconnect(); rt.setOnlineState({ isReconnectingOnline: false }); },
+    ]) {
+        rt.setOnlineState(original);
+        socket.connected = true;
+        update();
+        assert.strictEqual(rt.removeOnlineLobbyPlayer(1), true);
+        const pending = rt.getConfirmRequests().at(-1);
+        change();
+        assert.strictEqual(pending.onOk(), false);
+        assert.match(notices.pop(), /もう一度/);
+        assert.ok(!rt.getSocketEmits().some(event => event.name === 'removeWaitingPlayer'));
+    }
 });
 
 runTest('待機室退出は確認後にsocketと資格情報を片付けroom IDを再参加欄へ残す', () => {
