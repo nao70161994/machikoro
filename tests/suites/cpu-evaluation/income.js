@@ -123,8 +123,17 @@ runTest('CPU evaluation は自手番収入を既存順序と休業規則のま�
             visited.push(card.id);
             return valueById[card.id];
         }
-    ), 31);
-    assert.deepStrictEqual(visited, ['dormant', 'active', 'candidate']);
+    ), 7);
+    assert.deepStrictEqual(visited, ['candidate']);
+    visited.length = 0;
+    assert.strictEqual(CPUEvaluation.ownRollIncome(
+        [dormant, active], 6, candidate, card => card === dormant,
+        card => {
+            visited.push(card.id);
+            return valueById[card.id];
+        }
+    ), 11);
+    assert.deepStrictEqual(visited, ['active', 'candidate']);
 });
 
 runTest('CPU本体の自手番収入wrapperはpure evaluationへ同値委譲する', () => {
@@ -262,6 +271,12 @@ runTest('CPU evaluation はcard activationのeffect dispatchと依存呼出をpu
     const renovation = card('green', effects.RENOVATION);
     owner.cards.push(renovation, renovation);
     assert.strictEqual(CPUEvaluation.cardActivationValue(renovation, game, owner, owner, 6, options), 28);
+    const next = card('green', effects.RENOVATION);
+    const candidate = card('green', effects.RENOVATION);
+    owner.cards = [renovation, next];
+    owner.isDormant = item => item === renovation;
+    assert.strictEqual(CPUEvaluation.cardActivationValue(next, game, owner, owner, 6, options), 28);
+    assert.strictEqual(CPUEvaluation.cardActivationValue(candidate, game, owner, owner, 6, options), 30);
     assert.strictEqual(CPUEvaluation.cardActivationValue(card('blue', effects.CORNFIELD), game, owner, owner, 3, options), 14);
     assert.ok(calls.length >= 5);
 });

@@ -315,10 +315,11 @@ const CPUEvaluation = Object.freeze({
 
     ownRollIncome(cards, dice, candidateCard, isDormant, activationValue) {
         let total = 0;
-        const evaluatedCards = candidateCard ? cards.concat([candidateCard]) : cards;
-        for (const card of evaluatedCards) {
+        const count = cards.length + (candidateCard ? 1 : 0);
+        for (let index = 0; index < count; index++) {
+            const card = index === cards.length ? candidateCard : cards[index];
             if (!card || !card.diceNums || !card.diceNums.includes(dice)) continue;
-            if (!candidateCard && isDormant(card)) continue;
+            if (index < cards.length && isDormant(card)) continue;
             const value = activationValue(card);
             if (value > 0) total += value;
         }
@@ -460,10 +461,6 @@ const CPUEvaluation = Object.freeze({
         const rollerIndex = game.players.indexOf(roller);
         const isCurrentTurn = ownerIndex === rollerIndex;
         const opponents = game.players.filter((_, index) => index !== ownerIndex);
-        const copyOrdinal = owner.cards
-            .slice(0, owner.cards.indexOf(card) + 1)
-            .filter(candidate => candidate.name === card.name)
-            .length || 1;
 
         if (card.color === 'blue') {
             if (card.effect === effects.HARBOR) return capped(owner.landmarks[landmarkNames.HARBOR] ? card.income : 0);
@@ -517,8 +514,14 @@ const CPUEvaluation = Object.freeze({
             return capped(options.estimateCleaningValue(game, owner));
         case effects.MOVER:
             return capped(options.estimateMoverValue(game, owner));
-        case effects.RENOVATION:
-            return capped(options.estimateRenovationValue(game, owner, copyOrdinal));
+        case effects.RENOVATION: {
+            let ordinal = 1;
+            for (const previous of owner.cards) {
+                if (previous === card) break;
+                if (previous.name === card.name && !owner.isDormant(previous)) ordinal++;
+            }
+            return capped(options.estimateRenovationValue(game, owner, ordinal));
+        }
         case effects.ITSTARTUP:
             return capped(options.estimateItStartupValue(game, owner));
         case effects.PARK:
@@ -567,14 +570,8 @@ const CPUEvaluation = Object.freeze({
             return opponents.reduce((best, target) => Math.max(best, Math.min(5, target.coins - debit)), 0);
         }
         case effects.PUBLISHER:
-            return opponents.reduce((total, target) => {
-                if (!target || target.coins <= 0) return total;
-                const activeHits = target.cards.filter(candidate =>
-                    !target.isDormant(candidate) &&
-                    (candidate.category === categories.RESTAURANT || candidate.category === categories.SHOP)
-                );
-                return total + Math.min(activeHits.length, target.coins);
-            }, 0);
+            return opponents.reduce((total, target) =>
+                total + CPUEvaluation.publisherPayment(target, categories), 0);
         case effects.TAXOFFICE:
             return opponents.reduce((total, target) =>
                 !target || target.coins < 10 ? total : total + Math.floor(target.coins / 2), 0
@@ -613,16 +610,20 @@ const CPUEvaluation = Object.freeze({
         return sign * (19 + Math.sqrt(abs - 30));
     },
 
+    publisherPayment(target, categories) {
+        if (!target || target.coins <= 0) return 0;
+        // Publisher counts ownership, even when the shop cannot activate.
+        const count = target.cards.filter(card =>
+            card.category === categories.RESTAURANT || card.category === categories.SHOP
+        ).length;
+        return Math.min(count, target.coins);
+    },
+
     publisherValue(game, player, categories) {
         const opponentCount = Math.max(1, game.players.length - 1);
         let total = 0;
         for (const target of game.players) {
-            if (!target || target === player || target.coins <= 0) continue;
-            const activeHits = target.cards.filter(card =>
-                !target.isDormant(card) &&
-                (card.category === categories.RESTAURANT || card.category === categories.SHOP)
-            );
-            total += Math.min(activeHits.length, target.coins);
+            if (target !== player) total += CPUEvaluation.publisherPayment(target, categories);
         }
         return total + total / opponentCount;
     },
@@ -959,20 +960,20 @@ const CPUEvaluation = Object.freeze({
         if (!card || !player || !game) return 0;
         switch (card.effect) {
             case effects.CHEESE:
-                return player.countCard('牧場') * 1.4;
+                return player.countCardIncludingDormant('牧場') * 1.4;
             case effects.FURNITURE:
-                return (player.countCard('森林') + player.countCard('鉱山')) * 1.2;
+                return (player.countCardIncludingDormant('森林') + player.countCardIncludingDormant('鉱山')) * 1.2;
             case effects.FLOWER:
-                return player.countCard('花畑') * 1.3;
+                return player.countCardIncludingDormant('花畑') * 1.3;
             case effects.MARKET:
-                return player.cards.filter(c => c.category === categories.FARM && !player.isDormant(c)).length * 1.3;
+                return player.cards.filter(c => c.category === categories.FARM).length * 1.3;
             case effects.FOODWAREHOUSE:
                 return player.cards.filter(c => c.color === 'red').length * 0.9;
             case effects.DRINKFACTORY:
                 return game.players.reduce((sum, owner) =>
                     sum + owner.cards.filter(c => c.color === 'red').length, 0) * 0.9;
             case effects.WINERY:
-                return player.countCard('ブドウ園') * 1.2;
+                return player.countCardIncludingDormant('ブドウ園') * 1.2;
             case effects.HARBOR:
             case effects.TUNA:
             case effects.HARBOR_RED:
