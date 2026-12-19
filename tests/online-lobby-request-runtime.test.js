@@ -293,3 +293,16 @@ runTest('failed transport unlocks lobby so next click retries loading', async ()
     assert.strictEqual(attempts, 2);
     assert.strictEqual(harness.calls.filter(call => call[0] === 'joinRoom').length, 0);
 });
+
+runTest('reset can finish lobby state without triggering an immediate PWA refresh', () => {
+    const { calls, runtime, timers } = createLobbyHarness();
+    runtime.begin('join');
+    calls.length = 0;
+    assert.strictEqual(runtime.finish('', { refreshPwa: false }), true);
+    assert.ok(calls.some(([name, timer]) => name === 'clearTimer' && timer === timers[0]));
+    assert.ok(calls.every(([name]) => name !== 'schedulePwaRefresh'));
+    runtime.begin('join');
+    calls.length = 0;
+    assert.strictEqual(runtime.finish(), true);
+    assert.strictEqual(calls.filter(([name]) => name === 'schedulePwaRefresh').length, 1);
+});

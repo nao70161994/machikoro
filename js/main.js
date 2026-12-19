@@ -764,15 +764,15 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
     refreshPwaUpdateState() {
         if (typeof refreshPwaUpdateState === 'function') refreshPwaUpdateState();
     },
-    removeStorage: key => safeMainStorageRemove(key),
+    removeStorage: key => mainClientStorageFacade.remove(key),
     renderPlayerSettings: () => renderPlayerSettings(),
     resetFullLog: () => resetFullLog(),
     resetLifecycle(reason) {
         cancelPendingLocalGameStart();
         if (typeof resetGameLifecycleForRestart === 'function') resetGameLifecycleForRestart(reason);
     },
-    resetOnline(isOnline) {
-        if (typeof resetOnlineState === 'function') resetOnlineState({ preservePendingAction: !isOnline });
+    resetOnline(isOnline, { refreshPwa = true } = {}) {
+        if (typeof resetOnlineState === 'function') resetOnlineState({ preservePendingAction: !isOnline, refreshPwa });
         else {
             try { OnlineRuntimeState.runtime.setOnline(false); } catch (_) {}
         }
@@ -783,6 +783,7 @@ const localGameRestartRuntime = LocalGameRestartRuntime.createRuntime({
     setWinSoundPlayed(value) { winSoundPlayed = value; },
     setupRuntime: GameSetupState.runtime,
     showConfirm: (message, callback) => showConfirm(message, callback),
+    showLocalSaveRemovalWarning: () => showNotice('対局は終了しましたが、一部の保存データの削除を確認できませんでした。'),
     stopConfetti: () => stopConfetti(),
     updateResumeButton: () => updateResumeButton(),
 });

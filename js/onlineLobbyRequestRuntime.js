@@ -133,13 +133,13 @@ const OnlineLobbyRequestRuntime = (() => {
             renderJoinPending();
         }
 
-        function finish(kind = '') {
+        function finish(kind = '', { refreshPwa = true } = {}) {
             const transition = dependencies.controller.finish(kind);
             if (!transition.finished) return false;
             if (transition.timer) dependencies.clearTimer(transition.timer);
             updateReadinessUi();
             renderJoinPending();
-            dependencies.schedulePwaRefresh();
+            if (refreshPwa) dependencies.schedulePwaRefresh();
             return true;
         }
 

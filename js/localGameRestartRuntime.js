@@ -8,6 +8,7 @@ const LocalGameRestartRuntime = (() => {
         'onlineStateSnapshot',
         'onlinePendingAction',
     ]);
+    const LOCAL_STORAGE_KEYS = Object.freeze(['savedGame', 'savedGameV1', 'savedGameHistoryV1']);
     const CONFIRM_MESSAGE = '対戦を終了してタイトルへ戻りますか？\nこの端末の対戦の保存データと履歴がすべて消えます。\n中断する場合はキャンセルして、自動保存後に画面を閉じてください。';
 
     function createRuntime(dependencies = {}) {
@@ -16,7 +17,7 @@ const LocalGameRestartRuntime = (() => {
             'checkpoint', 'drawSkyline', 'focusTitle', 'getClearOnlineSessionStorage',
             'refreshPwaUpdateState', 'removeStorage', 'renderPlayerSettings',
             'resetFullLog', 'resetLifecycle', 'resetOnline', 'resetUiLocks',
-            'setWinSoundPlayed', 'showConfirm', 'stopConfetti', 'updateResumeButton',
+            'setWinSoundPlayed', 'showConfirm', 'showLocalSaveRemovalWarning', 'stopConfetti', 'updateResumeButton',
         ];
         for (const name of required) {
             if (typeof dependencies[name] !== 'function') {
@@ -42,18 +43,19 @@ const LocalGameRestartRuntime = (() => {
 
         function execute(isOnline = false) {
             dependencies.checkpoint('restart-game-confirmed-start');
+            let localSaveDeletionConfirmed = true;
             if (isOnline) {
                 clearOnlineStorage();
             } else {
-                dependencies.removeStorage('savedGame');
-                dependencies.removeStorage('savedGameV1');
-                dependencies.removeStorage('savedGameHistoryV1');
+                for (const key of LOCAL_STORAGE_KEYS) {
+                    if (dependencies.removeStorage(key) !== true) localSaveDeletionConfirmed = false;
+                }
             }
             dependencies.cancelCpuSchedule('restart-game-cancel-cpu');
             dependencies.cancelDelayedHumanAction();
             dependencies.cancelAutoSkip();
             dependencies.stopConfetti();
-            dependencies.resetOnline(isOnline);
+            dependencies.resetOnline(isOnline, { refreshPwa: localSaveDeletionConfirmed });
             dependencies.resetUiLocks('restart-game-reset-ui-locks');
             dependencies.resetLifecycle('restart-game-lifecycle-reset');
             dependencies.gameRuntime.setGame(null);
@@ -72,9 +74,14 @@ const LocalGameRestartRuntime = (() => {
             dependencies.renderPlayerSettings();
             dependencies.updateResumeButton();
             dependencies.drawSkyline();
-            dependencies.refreshPwaUpdateState();
+            // Leave a waiting update available, but do not auto-reload over a deletion warning.
+            if (localSaveDeletionConfirmed) dependencies.refreshPwaUpdateState();
             dependencies.focusTitle();
             dependencies.checkpoint('restart-game-confirmed-complete');
+            if (!localSaveDeletionConfirmed) {
+                dependencies.showLocalSaveRemovalWarning();
+                return Object.freeze({ ok: true, localSaveDeletionConfirmed: false });
+            }
             return Object.freeze({ ok: true });
         }
 
