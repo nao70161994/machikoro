@@ -144,7 +144,7 @@ function saveGameState({ verifyReadable = false } = {}) {
     const decision = LocalSaveRuntime.admission({
         hasGame: !!currentGame,
         isOnline: onlineState.isOnlineGame,
-        hasWinner: () => currentGame.checkWinner(),
+        hasWinner: () => !!currentGame.checkWinner(),
     });
     if (decision !== LocalSaveRuntime.DECISIONS.SAVE) return;
     const result = LocalSaveRuntime.execute({

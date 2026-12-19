@@ -1775,6 +1775,24 @@ runTest('storageは保存拒否を一度通知し成功後の再失敗も通知�
 });
 
 
+runTest('実際の勝者が決まった後は通常保存とPWA更新前保存を行わない', () => {
+    const { GameManager } = require('./helpers/runtime-loaders').loadGameRuntime();
+    const rt = loadStorageRuntime({ localSaveSchemaWriteEnabled: true });
+    const game = new GameManager(2);
+    rt.__test.setGame(game);
+    const read = () => ['savedGame', 'savedGameV1', 'savedGameHistoryV1'].map(key => rt.localStorage.getItem(key));
+    assert.strictEqual(game.checkWinner(), null);
+    assert.strictEqual(rt.saveGameState().saved, true);
+    const before = read();
+    const winner = game.players[1];
+    for (const name of Object.keys(winner.landmarks)) winner.landmarks[name] = true;
+    assert.strictEqual(game.checkWinner(), winner);
+    assert.strictEqual(rt.saveGameState(), undefined);
+    assert.strictEqual(rt.saveGameState({ verifyReadable: true }), undefined);
+    assert.deepStrictEqual(read(), before);
+    assert.strictEqual(rt.alerts.length, 0);
+});
+
 runTest('PWA local save verification rejects quota failure and an unreadable or stale resume', () => {
     const rt = loadStorageRuntime({ localSaveSchemaWriteEnabled: true });
     const game = new rt.GameManager(2);
