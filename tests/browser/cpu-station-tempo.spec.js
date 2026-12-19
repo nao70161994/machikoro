@@ -10,6 +10,17 @@ for (const [count, viewport] of [
             baseURL, viewport, serviceWorkers: 'block',
             recordVideo: { dir: testInfo.outputPath('station-video'), size: viewport },
         });
+        const captureTiming = async () => {
+            const trace = await page.evaluate(() => window.stationTrace);
+            if (!trace) return null;
+            console.log('station-tempo', count, JSON.stringify(trace.steps));
+            console.log('station-scheduler', count, JSON.stringify(trace.scheduler));
+            await testInfo.attach('station-timing-' + count, {
+                body: JSON.stringify(trace), contentType: 'application/json',
+            });
+            return trace;
+        };
+        let timing;
         try {
             await stubAds(page);
             await page.goto('/');
@@ -68,13 +79,8 @@ for (const [count, viewport] of [
             }, count);
             await expect(page.locator('.winner-decisive-landmark')).toContainText('港', { timeout: 15000 });
             await expect.poll(() => page.evaluate(() => window.stationTrace.steps.at(-1)?.stage)).toBe('winner');
-            const trace = await page.evaluate(() => window.stationTrace);
-            const { steps, scheduler } = trace;
-            await testInfo.attach('station-timing-' + count, {
-                body: JSON.stringify(trace), contentType: 'application/json',
-            });
-            console.log('station-tempo', count, JSON.stringify(steps));
-            console.log('station-scheduler', count, JSON.stringify(scheduler));
+            timing = await captureTiming();
+            const { steps, scheduler } = timing;
             const phases = ['roll', 'selectDice', 'build'];
             expect(scheduler.map(entry => entry.step)).toEqual(phases.flatMap(step => [step, step]));
             expect(scheduler.filter(entry => entry.event === 'scheduleCPU-step-run').map(entry => entry.stage)).toEqual(phases);
@@ -89,6 +95,10 @@ for (const [count, viewport] of [
             expect([1, 2]).toContain(steps[2].dice);
             await page.screenshot({ path: testInfo.outputPath(`station-win-${count}.png`), scale: 'css' });
         } finally {
+            // Keep incomplete transitions when the winner or final frame never arrives.
+            if (!timing && !page.isClosed()) {
+                await captureTiming().catch(error => console.warn('station-timing unavailable', error.message));
+            }
             await page.close();
         }
     });
