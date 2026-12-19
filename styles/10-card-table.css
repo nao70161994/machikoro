@@ -214,10 +214,6 @@ html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-p
 html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-panel) .title-header h1 { margin: 0; font-size: 22px; }
 html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-panel) .title-buttons-row { width: auto; margin: 0; }
 html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-panel) .rules-btn { min-height: 44px; padding: 6px 12px; white-space: nowrap; }
-html[data-design="cardboard"] #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > :is(
-    .setting-section, .online-tabs, .online-readiness, #onlineCreate, #onlineJoin
-) { display: none !important; }
-html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-panel) #onlineResumeSection { display: none !important; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .setup-quick-play {
     border-color: #456c50;
     background: linear-gradient(115deg, #28654b, #397957);

@@ -2,7 +2,7 @@
  * Service Worker - オフラインキャッシュ
  * バージョンを上げるとキャッシュが更新される
  */
-const CACHE_NAME = 'machikoro-v435';
+const CACHE_NAME = 'machikoro-v436';
 
 const STATIC_ASSETS = [
   '/',

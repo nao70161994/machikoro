@@ -596,6 +596,12 @@ body.modal-open #gameScreen {
 }
 
 /* ===== オンラインタブ ===== */
+/* Joining and waiting are distinct stages in every theme. */
+#tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > :is(
+    .setting-section, .online-tabs, .online-readiness, #onlineCreate, #onlineJoin
+) { display: none !important; }
+#titleScreen:has(#onlineWaitingPanel .room-share-panel) #onlineResumeSection { display: none !important; }
+
 .online-tabs {
     display: flex;
     gap: 4px;
@@ -8616,14 +8622,6 @@ html:is([data-design="sunset"], [data-design="plaza"]) #onlineStatus { text-wrap
 @media (max-width: 360px) {
     html:is([data-design="sunset"], [data-design="plaza"]) .tab-bar .tab-btn { width: auto; flex: 1 1 auto; }
 }
-/* Joining and waiting are distinct stages; leave restores the original forms. */
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .setting-section,
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .online-tabs,
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .online-readiness,
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > #onlineCreate,
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > #onlineJoin,
-html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(#onlineWaitingPanel .room-share-panel) #onlineResumeSection { display: none !important; }
-
 html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="preparing"] .room-seat-state,
 html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="empty"] .room-seat-state { color: #b4c1ca; }
 html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .room-ready-btn[data-ready="true"] {
@@ -10299,10 +10297,6 @@ html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-p
 html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-panel) .title-header h1 { margin: 0; font-size: 22px; }
 html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-panel) .title-buttons-row { width: auto; margin: 0; }
 html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-panel) .rules-btn { min-height: 44px; padding: 6px 12px; white-space: nowrap; }
-html[data-design="cardboard"] #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > :is(
-    .setting-section, .online-tabs, .online-readiness, #onlineCreate, #onlineJoin
-) { display: none !important; }
-html[data-design="cardboard"] #titleScreen:has(#onlineWaitingPanel .room-share-panel) #onlineResumeSection { display: none !important; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .setup-quick-play {
     border-color: #456c50;
     background: linear-gradient(115deg, #28654b, #397957);

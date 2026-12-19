@@ -1,6 +1,7 @@
 'use strict';
 const OnlineLobbyRequestRuntime = require('../../js/onlineLobbyRequestRuntime');
 const OnlineLobbyRequestState = require('../../js/onlineLobbyRequestState');
+const OnlineRuntimeState = require('../../js/onlineRuntimeState');
 const OnlinePlayerSettings = require('../../js/onlinePlayerSettings');
 const { OnlinePayload } = require('../../js/onlinePayload');
 
@@ -25,7 +26,8 @@ function createLobbyHarness(options = {}, overrides = {}) {
     };
     const portfolio = options.portfolio || null;
     const runtime = OnlineLobbyRequestRuntime.createRuntime({
-        getSession: () => options.session,
+        getSession: () => options.session || {},
+        hasActiveContext: OnlineRuntimeState.hasActiveContext,
         confirmLeave: onOk => onOk(),
         leaveWaitingRoom: (roomId, socket, acknowledge) => calls.push(['leave', roomId, socket, acknowledge]),
         completeLeave: roomId => calls.push(['completeLeave', roomId]),

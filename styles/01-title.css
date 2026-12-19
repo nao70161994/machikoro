@@ -596,6 +596,12 @@ body.modal-open #gameScreen {
 }
 
 /* ===== オンラインタブ ===== */
+/* Joining and waiting are distinct stages in every theme. */
+#tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > :is(
+    .setting-section, .online-tabs, .online-readiness, #onlineCreate, #onlineJoin
+) { display: none !important; }
+#titleScreen:has(#onlineWaitingPanel .room-share-panel) #onlineResumeSection { display: none !important; }
+
 .online-tabs {
     display: flex;
     gap: 4px;

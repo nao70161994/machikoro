@@ -850,14 +850,6 @@ html:is([data-design="sunset"], [data-design="plaza"]) #onlineStatus { text-wrap
 @media (max-width: 360px) {
     html:is([data-design="sunset"], [data-design="plaza"]) .tab-bar .tab-btn { width: auto; flex: 1 1 auto; }
 }
-/* Joining and waiting are distinct stages; leave restores the original forms. */
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .setting-section,
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .online-tabs,
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > .online-readiness,
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > #onlineCreate,
-html:is([data-design="sunset"], [data-design="plaza"]) #tabContentOnline:has(#onlineWaitingPanel .room-share-panel) > #onlineJoin,
-html:is([data-design="sunset"], [data-design="plaza"]) #titleScreen:has(#onlineWaitingPanel .room-share-panel) #onlineResumeSection { display: none !important; }
-
 html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="preparing"] .room-seat-state,
 html:is([data-design="sunset"], [data-design="plaza"]) .room-seat[data-seat-state="empty"] .room-seat-state { color: #b4c1ca; }
 html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) .room-ready-btn[data-ready="true"] {

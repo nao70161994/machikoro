@@ -222,3 +222,47 @@ for (const order of ['reconnect-create', 'create-reconnect', 'reconnect-join', '
             ['createRoom', 'joinRoom', 'rejoinRoom'].includes(name)))).toEqual([expected]);
     });
 }
+
+test('招待リンクから自室を作成しても他室へ誤送信せず、元の部屋の枠変更と開始ができる', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+        localStorage.setItem('machikoroDesignTheme', 'classic');
+        localStorage.setItem('machikoroTutorialEnabled', 'false');
+    });
+    await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
+    await page.goto('/?room=ROOM02');
+    await expect(page.locator('#roomIdInput')).toHaveValue('ROOM02');
+    await page.locator('#playerNameInput').fill('ホスト');
+    await page.locator('#onlineTabCreate').click();
+    await page.locator('#onlineCreateSubmitButton').click();
+    const panel = page.locator('#onlineWaitingPanel');
+    const id = panel.locator('.room-id-display');
+    await expect(panel.locator('.room-host-start-btn')).toBeVisible();
+    const originalRoom = await id.innerText();
+    for (const theme of ['classic', 'sunset', 'plaza', 'cardboard', 'classic']) {
+        await page.evaluate(value => { document.documentElement.dataset.design = value; }, theme);
+        await expect(page.locator('#onlineTabJoin')).toBeHidden();
+        await expect(page.locator('#onlineCreateSubmitButton')).toBeHidden();
+        await expect(page.locator('#onlineJoinSubmitButton')).toBeHidden();
+        await expect(panel.locator('.room-leave-btn')).toBeVisible();
+    }
+    await page.screenshot({ path: testInfo.outputPath('classic-host-lobby.png'), scale: 'css' });
+    expect(await page.evaluate(() => {
+        const saved = localStorage.getItem('onlineSession');
+        const prefilled = applyRoomJoinLinkFromLocation();
+        joinRoom();
+        showCreateRoom();
+        return !prefilled && saved !== null && saved === localStorage.getItem('onlineSession');
+    })).toBe(true);
+    const slots = panel.locator('.room-slot-controls');
+    await slots.getByRole('button', { name: '参加枠を1つ増やす' }).click();
+    await expect(slots).toContainText('参加枠 3');
+    await slots.getByRole('button', { name: '参加枠を1つ減らす' }).click();
+    await expect(slots).toContainText('参加枠 2');
+    await expect(id).toHaveText(originalRoom);
+    await panel.locator('.room-ready-btn').click();
+    await expect(panel.locator('.room-ready-btn')).toHaveAttribute('aria-pressed', 'true');
+    await panel.locator('.room-host-start-btn').click();
+    await page.locator('#confirmOkBtn').click();
+    await expect(page.locator('#gameScreen')).toBeVisible();
+    expect(await page.evaluate(() => OnlineRuntimeState.runtime.snapshot().myRoomId)).toBe(originalRoom);
+});

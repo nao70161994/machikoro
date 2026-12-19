@@ -263,6 +263,10 @@ function deleteOnlineSession() {
 let reconnectTransportGeneration = 0;
 let reconnectTransportPending = false;
 
+function isOnlineReconnectTransportPending() {
+    return reconnectTransportPending;
+}
+
 function cancelPendingOnlineReconnectTransport() {
     if (!reconnectTransportPending) return false;
     reconnectTransportPending = false;
@@ -272,6 +276,7 @@ function cancelPendingOnlineReconnectTransport() {
 }
 
 function reconnectOnline() {
+    if (typeof isOnlineLobbyEntryBlocked === 'function' && isOnlineLobbyEntryBlocked()) return;
     const record = readOnlineSessionRecord();
     const session = record.session;
     if (!session) {
@@ -285,7 +290,7 @@ function reconnectOnline() {
         }
         return;
     }
-    // A saved rejoin replaces any pending create/join (including RL loading).
+    // A saved rejoin can replace unsent create/join preparation (including RL loading).
     if (typeof finishOnlineLobbyRequest === 'function') finishOnlineLobbyRequest();
     if (typeof ensureOnlineSocketReady === 'function') {
         const ready = ensureOnlineSocketReady();

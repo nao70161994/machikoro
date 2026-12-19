@@ -22,7 +22,7 @@ const OnlineLobbyRequestRuntime = (() => {
             }
         }
         const requiredFunctions = [
-            'getSession', 'confirmLeave', 'leaveWaitingRoom', 'completeLeave',
+            'getSession', 'hasActiveContext', 'confirmLeave', 'leaveWaitingRoom', 'completeLeave',
             'applyButtonView', 'clearTimer', 'createRoom', 'freezeSettings',
             'getCapabilities', 'getClientVersion', 'getModelPortfolio',
             'getSelection', 'initSocket', 'inputValue', 'joinRoom', 'normalizePlayerName', 'setHost',
@@ -238,8 +238,19 @@ const OnlineLobbyRequestRuntime = (() => {
             return true;
         }
 
+        // Unsent model/transport preparation may be superseded. A sent request
+        // owns the socket until its response or timeout.
+        function entryBlocked() {
+            if (dependencies.controller.snapshot().timerAttached) return true;
+            const session = dependencies.getSession();
+            // Loading Socket.IO sets the reconnect flag before any identity is restored.
+            const preparing = session.isReconnectingOnline && dependencies.isReconnectTransportPending?.();
+            return dependencies.hasActiveContext(preparing ? { ...session, isReconnectingOnline: false } : session);
+        }
+
         function emitCreate(name, playerCount = dependencies.setupRuntime.snapshot().selectedCount,
                 settings = dependencies.setupRuntime.snapshot().playerSettings) {
+            if (entryBlocked()) return false;
             cancelPendingReconnect();
             const preparing = prepareSocket('create', () => emitCreate(name, playerCount, settings));
             if (preparing !== null) return preparing;
@@ -272,6 +283,7 @@ const OnlineLobbyRequestRuntime = (() => {
         }
 
         function emitCreateWithSafeFallback(name, playerCount, settings, error) {
+            if (entryBlocked()) return false;
             const portfolio = modelPortfolio();
             if (!portfolio || typeof portfolio.safeFallbackSettings !== 'function') return false;
             const fallback = portfolio.safeFallbackSettings(settings, playerCount, 'strong');
@@ -289,7 +301,7 @@ const OnlineLobbyRequestRuntime = (() => {
         }
 
         function showCreate() {
-            if (dependencies.controller.snapshot().createPending) return false;
+            if (entryBlocked() || dependencies.controller.snapshot().createPending) return false;
             const name = dependencies.normalizePlayerName(dependencies.inputValue(dependencies.ids.playerName));
             if (!name) {
                 reportInputError(dependencies.ids.playerName, TEXT.NAME_REQUIRED);
@@ -341,7 +353,7 @@ const OnlineLobbyRequestRuntime = (() => {
         }
 
         function join() {
-            if (dependencies.controller.snapshot().joinPending) return false;
+            if (entryBlocked() || dependencies.controller.snapshot().joinPending) return false;
             const name = dependencies.normalizePlayerName(dependencies.inputValue(dependencies.ids.playerName));
             const roomId = dependencies.inputValue(dependencies.ids.roomId)
                 .trim()
@@ -432,6 +444,7 @@ const OnlineLobbyRequestRuntime = (() => {
             canPreloadModels,
             emitCreate,
             emitCreateWithSafeFallback,
+            entryBlocked,
             finish,
             hasRlCpu,
             join,
