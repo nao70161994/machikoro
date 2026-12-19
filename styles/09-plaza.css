@@ -391,8 +391,8 @@ html[data-design="plaza"] #players .player-landmark-count { font-size: 10px; mar
 html[data-design="plaza"] #players .player-detail-hint { position: static; display: block; font-size: 11px; margin-top: 4px; }
 html[data-design="plaza"] #players .plaza-owned-cards { display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto; max-width: 100%; }
 html[data-design="plaza"] #players .plaza-owned-cards .card-badge { flex: 0 0 auto; font-size: 10px; padding: 3px; margin: 0; min-height: 28px; }
-html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner,
-html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaInstallBanner {
+html[data-design="plaza"] body:has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner,
+html[data-design="plaza"] body:has(#gameScreen[data-layout-display="block"]) #pwaInstallBanner {
     top: auto;
     bottom: calc(148px + env(safe-area-inset-bottom, 0px));
 }
@@ -622,8 +622,8 @@ html[data-design="plaza"] body.game-finished #plazaViewport,
 html[data-design="plaza"] body.game-finished #plazaCameraTools,
 html[data-design="plaza"] body.game-finished #plazaEvents { display: none !important; }
 html[data-design="plaza"] body.pwa-banner-open #gameScreen[style*="display: block"] { max-height: none; padding-bottom: 0; }
-html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { bottom: calc(var(--plaza-actions, 84px) + 40px + env(safe-area-inset-bottom, 0px)); max-height: 25dvh; overflow: auto; }
-html[data-design="plaza"] body.game-finished:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { top: 0; bottom: auto; left: 0; right: 0; width: 100%; max-width: none; transform: none; box-sizing: border-box; }
+html[data-design="plaza"] body:has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner { bottom: calc(var(--plaza-actions, 84px) + 40px + env(safe-area-inset-bottom, 0px)); max-height: 25dvh; overflow: auto; }
+html[data-design="plaza"] body.game-finished:has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner { top: 0; bottom: auto; left: 0; right: 0; width: 100%; max-width: none; transform: none; box-sizing: border-box; }
 html[data-design="plaza"] body.game-finished.pwa-banner-open #gameScreen[style*="display: block"] { top: var(--plaza-banner, 100px); height: calc(100dvh - var(--plaza-banner, 100px)); }
 @media (orientation: landscape) and (max-height: 600px) {
     html[data-design="plaza"] #plazaPlayerHud { grid-template-columns: minmax(0, 1fr); left: auto; width: 216px; top: calc(var(--plaza-status, 30px) + var(--plaza-tools, 52px)); max-height: calc(100% - var(--plaza-top) - var(--plaza-actions)); }
@@ -633,7 +633,7 @@ html[data-design="plaza"] body.game-finished.pwa-banner-open #gameScreen[style*=
     html[data-design="plaza"] #plazaPlayerHud small { grid-column: 2; grid-row: 2; }
     html[data-design="plaza"] #plazaViewport { right: 216px; }
     html[data-design="plaza"] #plazaCameraTools { left: 0; right: 0; top: var(--plaza-status, 30px); padding-block: 0; }
-    html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { left: 8px; right: 8px; transform: none; max-width: calc(100% - 16px); }
+    html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner { left: 8px; right: 8px; transform: none; max-width: calc(100% - 16px); }
 }
 
 html[data-design="plaza"] .plaza-seat-mark {
@@ -1276,7 +1276,7 @@ html[data-design="plaza"] #gameScreen:has(> #gameLogContainer.plaza-panel-open, 
 }
 
 /* Updates sit above the event receipt, leaving its disclosure operable. */
-html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[style*="display: block"]) #pwaUpdateBanner {
+html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner {
     bottom: calc(var(--plaza-actions, 84px) + var(--plaza-events, 32px) + 4px + env(safe-area-inset-bottom, 0px));
 }
 /* Recovery is complete, so its informational toast must not keep covering

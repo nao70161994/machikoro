@@ -42,11 +42,11 @@ body {
 }
 
 /* The title backdrop and city scene belong to the viewport; keep content padding inside the title. */
-html:has(body > #titleScreen:not([style*="display: none"])) {
+html:has(body > #titleScreen:not([data-layout-display="none"])) {
     background: linear-gradient(180deg, #0a0a1a 0%, #1a1020 40%, #2a1a10 70%, #1a0a00 100%);
 }
 
-body:has(> #titleScreen:not([style*="display: none"])) {
+body:has(> #titleScreen:not([data-layout-display="none"])) {
     width: 100%;
     max-width: none;
     margin: 0;

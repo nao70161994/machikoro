@@ -7,6 +7,26 @@ const DesignTheme = (() => {
     function normalize(value) {
         return value === 'cardboard' || value === 'plaza' || value === 'sunset' ? value : 'classic';
     }
+    // Referencing [style] inside :has() makes an unrelated inline change
+    // (e.g. measuring a seat's width) invalidate the whole game in Chromium.
+    // Keep inline display authoritative and expose only the five layout inputs.
+    function observeLayoutDisplay(documentRef) {
+        const Observer = documentRef.defaultView?.MutationObserver;
+        if (!Observer) return;
+        function sync(element) {
+            const display = element.style.display;
+            if (element.dataset.layoutDisplay !== display) element.dataset.layoutDisplay = display;
+        }
+        const observer = new Observer(records => {
+            for (const { target } of records) sync(target);
+        });
+        for (const id of ['titleScreen', 'gameScreen', 'resumeSection', 'onlineResumeSection', 'offlineNotice']) {
+            const element = documentRef.getElementById(id);
+            if (!element) continue;
+            sync(element);
+            observer.observe(element, { attributes: true, attributeFilter: ['style'] });
+        }
+    }
     function arrangeGameSections(documentRef, design) {
         const screen = documentRef.getElementById('gameScreen');
         if (!screen || typeof screen.querySelector !== 'function' || typeof screen.insertBefore !== 'function') return;
@@ -58,7 +78,10 @@ const DesignTheme = (() => {
             }
         }
         apply(selected);
-        const sync = () => apply(selected);
+        const sync = () => {
+            observeLayoutDisplay(documentRef);
+            apply(selected);
+        };
         if (documentRef.readyState === 'loading') {
             documentRef.addEventListener('DOMContentLoaded', sync, { once: true });
         } else sync();
