@@ -389,7 +389,10 @@ runTest('Mobile WebKit release gateは実Service Worker二世代の更新を検�
     const spec = fs.readFileSync(path.join(__dirname, '../../browser/mobile-webkit.spec.js'), 'utf8');
     const visualSpec = fs.readFileSync(path.join(__dirname, '../../browser/visual-art-review.spec.js'), 'utf8');
     const workflow = fs.readFileSync(path.join(__dirname, '../../..', '.github/workflows/release-test.yml'), 'utf8');
-    assert.ok(spec.includes("BUILD_HASH: buildHash"));
+    const generation = fs.readFileSync(path.join(__dirname, '../../browser/helpers/generation-server.js'), 'utf8');
+    assert.ok(spec.includes("require('./helpers/generation-server')"));
+    assert.ok(spec.includes('generation.startGenerationServer(port, buildHash,'));
+    assert.ok(generation.includes('BUILD_HASH: buildHash'));
     assert.ok(spec.includes("'webkit-e2e-v1'"));
     assert.ok(spec.includes("'webkit-e2e-v2'"));
     assert.ok(spec.includes('registration.update()'));
