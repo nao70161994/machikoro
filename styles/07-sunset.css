@@ -63,11 +63,11 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
 html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #titleScreen {
     background: transparent;
 }
-html:is([data-design="sunset"], [data-design="plaza"]):has(body > #titleScreen:not([style*="display: none"])):not(:has(body.accessibility-high-contrast)) {
+html:is([data-design="sunset"], [data-design="plaza"]):has(body > #titleScreen:not([data-layout-display="none"])):not(:has(body.accessibility-high-contrast)) {
     background: radial-gradient(ellipse at 75% 10%, #675047 0, transparent 52%),
         linear-gradient(180deg, #24394b 0%, #192938 65%, #172a38 100%);
 }
-html:has(body.accessibility-high-contrast > #titleScreen:not([style*="display: none"])) {
+html:has(body.accessibility-high-contrast > #titleScreen:not([data-layout-display="none"])) {
     background: #000;
 }
 html:is([data-design="sunset"], [data-design="plaza"]) #cityCanvas { display: none; }
@@ -641,7 +641,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
     /* Keep the title at the start of its own scrollport when the setup content
        is taller than a phone held sideways. Auto block margins otherwise
        center an overflowing flex child and clip the brand at the top edge. */
-    body:has(> #titleScreen:not([style*="display: none"])) #titleScreen > .title-content {
+    body:has(> #titleScreen:not([data-layout-display="none"])) #titleScreen > .title-content {
         margin-block: 0;
     }
 

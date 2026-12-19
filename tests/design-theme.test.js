@@ -27,6 +27,41 @@ function storageWith(value) {
     return { values, getItem: key => values[key], setItem: (key, value) => { values[key] = value; } };
 }
 
+runTest('画面レイアウトの監視は5つの表示先に限定し、卓の座標変更を判定に使わない', () => {
+    const ids = ['titleScreen', 'gameScreen', 'resumeSection', 'onlineResumeSection', 'offlineNotice'];
+    const nodes = Object.fromEntries([...ids, 'cardboardSeats'].map(id =>
+        [id, { id, style: { display: id === 'titleScreen' ? '' : 'none' }, dataset: {} }]));
+    const observed = [];
+    let notify;
+    class Observer {
+        constructor(listener) { notify = listener; }
+        observe(node, options) {
+            assert.deepStrictEqual(options, { attributes: true, attributeFilter: ['style'] });
+            observed.push(node.id);
+        }
+    }
+    const documentRef = {
+        readyState: 'complete', defaultView: { MutationObserver: Observer },
+        getElementById: id => nodes[id] || null,
+        documentElement: { setAttribute() {} }, addEventListener() {},
+    };
+    DesignTheme.initialize(documentRef, () => storageWith('cardboard'));
+    assert.deepStrictEqual(observed.sort(), ids.slice().sort());
+    assert.strictEqual(nodes.gameScreen.dataset.layoutDisplay, 'none');
+    const displays = ['none', 'block', 'flex', 'block', 'block'];
+    ids.forEach((id, i) => { nodes[id].style.display = displays[i]; });
+    notify(ids.map(id => ({ target: nodes[id] })));
+    assert.deepStrictEqual(ids.map(id => nodes[id].dataset.layoutDisplay), displays);
+    nodes.titleScreen.style.display = '';
+    notify([{ target: nodes.titleScreen }]);
+    assert.notStrictEqual(nodes.titleScreen.dataset.layoutDisplay, 'none');
+
+    const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'style.css'), 'utf8');
+    for (const match of css.matchAll(/:has\((?:[^()]|\([^()]*\))*\)/g)) {
+        assert.ok(!match[0].includes('[style'), match[0]);
+    }
+});
+
 runTest('デザインはカード盤面が既定で、切替・再起動後も保存ゲームと接続情報を維持する', () => {
     const storage = storageWith();
     const first = createPage(storage);

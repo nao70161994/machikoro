@@ -94,7 +94,7 @@
     font-size: 13px;
     font-weight: 600;
 }
-#titleScreen:has(#offlineNotice[style*="display: block"]) #homeOnlineEntry .home-offline { display: block; }
+#titleScreen:has(#offlineNotice[data-layout-display="block"]) #homeOnlineEntry .home-offline { display: block; }
 #titleScreen #homePlayModes > button {
     display: flex;
     flex-direction: column;
@@ -144,7 +144,7 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes small { color: inherit; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes { color: #193d34; }
 /* A single page behind the skyline, navigation and play choices. */
-html[data-design="cardboard"]:has(body:not(.accessibility-high-contrast) > #titleScreen:not([style*="display: none"])) {
+html[data-design="cardboard"]:has(body:not(.accessibility-high-contrast) > #titleScreen:not([data-layout-display="none"])) {
     /* Include the strip reserved between the scroll area and a short PWA banner. */
     background: var(--city-paper);
 }
@@ -338,7 +338,7 @@ html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .
     #titleScreen:has(#tabLocal.active) #resumeSection .local-resume-copy > p:first-of-type { display: none; }
 }
 @media (max-width: 759px) and (max-height: 640px) {
-    #titleScreen:has(#tabLocal.active):has(#resumeSection[style*="display: flex"], #onlineResumeSection[style*="display: block"]) .sunset-hero {
+    #titleScreen:has(#tabLocal.active):has(#resumeSection[data-layout-display="flex"], #onlineResumeSection[data-layout-display="block"]) .sunset-hero {
         display: none;
     }
 }
