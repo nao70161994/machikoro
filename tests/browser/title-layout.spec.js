@@ -12,28 +12,32 @@ const VIEWPORTS = [
     { width: 1440, height: 936, name: 'desktop-1440' },
 ];
 
+async function openTitleWithSaveHistory(page, viewport) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.addInitScript(() => {
+        localStorage.setItem('machikoroDesignTheme', 'cardboard');
+        localStorage.setItem('machikoroTutorialEnabled', 'false');
+    });
+    await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
+    await page.goto('/');
+    await page.evaluate(() => {
+        pwaInstallDismiss();
+        startGameNow(2, Array.from({ length: 2 }, (_, index) => ({ type: 'human', name: `街${index + 1}` })));
+        cancelCpuSchedule('title-layout-save-fixture');
+        GameRuntimeState.runtime.setCpuPlayers([null, null]);
+        setTutorialEnabled(false);
+        acceptHotseatHandoff();
+        saveGameState();
+        GameRuntimeState.runtime.snapshot().game.players[0].coins += 1;
+        saveGameState();
+    });
+    await page.reload();
+    await expect(page.locator('#resumeSection')).toBeVisible();
+}
+
 for (const viewport of VIEWPORTS) {
     test(`タイトル背景と保存再開UIは全幅で操作できる ${viewport.name}`, async ({ page }, testInfo) => {
-        await page.setViewportSize({ width: viewport.width, height: viewport.height });
-        await page.addInitScript(() => {
-            localStorage.setItem('machikoroDesignTheme', 'cardboard');
-            localStorage.setItem('machikoroTutorialEnabled', 'false');
-        });
-        await page.route('https://pagead2.googlesyndication.com/**', route => route.fulfill({ status: 200, body: '' }));
-        await page.goto('/');
-        await page.evaluate(() => {
-            pwaInstallDismiss();
-            startGameNow(2, Array.from({ length: 2 }, (_, index) => ({ type: 'human', name: `街${index + 1}` })));
-            cancelCpuSchedule('title-layout-save-fixture');
-            GameRuntimeState.runtime.setCpuPlayers([null, null]);
-            setTutorialEnabled(false);
-            acceptHotseatHandoff();
-            saveGameState();
-            GameRuntimeState.runtime.snapshot().game.players[0].coins += 1;
-            saveGameState();
-        });
-        await page.reload();
-        await expect(page.locator('#resumeSection')).toBeVisible();
+        await openTitleWithSaveHistory(page, viewport);
         const details = page.locator('#localResumeMarketDetails');
         await expect(details).toContainText('2人対戦');
         await expect(details).toContainText('1ターン目');
@@ -309,4 +313,71 @@ test('設定で有効にしたBGMは操作後に再開し音量ゼロで止ま�
     await page.locator('.accessibility-settings summary').click();
     await page.locator('#soundVolume').press('Home');
     await expect.poll(state).toEqual({ enabled: true, playing: false });
+});
+
+test('横持ち10人戦の開始確認は上書き警告を最初から全文表示する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await openTitleWithSaveHistory(page, { width: 844, height: 390 });
+    const readSaves = () => page.evaluate(() =>
+        ['savedGame', 'savedGameV1', 'savedGameHistoryV1'].map(key => localStorage.getItem(key)));
+    const saves = await readSaves();
+    await page.locator('#localSaveGeneration').selectOption('1');
+    await page.locator('#customGameSetup > summary').click();
+    const increase = page.locator('[data-ui-action="changeCount"][data-delta="1"][aria-controls="playerCount"]');
+    for (let count = 2; count < 10; count++) await increase.click();
+    await expect(page.locator('#playerCount')).toHaveText('10人');
+    const start = page.locator('#btnStart');
+    const modal = page.locator('#confirmModal');
+    const message = page.locator('#confirmMessage');
+    const cancel = page.locator('#confirmCancelBtn');
+    const ok = page.locator('#confirmOkBtn');
+    const warning = '新しい対戦が自動保存されます。中断した対戦は履歴からも消えることがあります。';
+    await start.focus();
+    await page.keyboard.press('Enter');
+    await expect(modal).toBeVisible();
+    await expect(message).toContainText('人数: 10人');
+    await expect(modal).toHaveAccessibleName(new RegExp(warning));
+    await expect(cancel).toBeFocused();
+    const measureWarning = () => message.evaluate((el, text) => {
+        const node = el.firstChild;
+        const offset = node.textContent.indexOf(text);
+        if (offset < 0) throw new Error('上書き警告が見つかりません');
+        const range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, offset + text.length);
+        const limits = [0, 0, innerWidth, innerHeight];
+        for (let parent = el; parent; parent = parent.parentElement) {
+            const style = getComputedStyle(parent);
+            if (style.overflowY === 'visible' && style.overflowX === 'visible') continue;
+            const rect = parent.getBoundingClientRect();
+            const x = rect.left + parent.clientLeft;
+            const y = rect.top + parent.clientTop;
+            limits[0] = Math.max(limits[0], x);
+            limits[1] = Math.max(limits[1], y);
+            limits[2] = Math.min(limits[2], x + parent.clientWidth);
+            limits[3] = Math.min(limits[3], y + parent.clientHeight);
+        }
+        const [left, top, right, bottom] = limits;
+        const rows = Array.from(range.getClientRects(), rect => [rect.left, rect.top, rect.right, rect.bottom]);
+        return {
+            limits, rows,
+            visible: rows.length > 0 && rows.every(([x1, y1, x2, y2]) =>
+                x1 >= left - 1 && y1 >= top - 1 && x2 <= right + 1 && y2 <= bottom + 1),
+        };
+    }, warning);
+    const initial = await measureWarning();
+    await page.screenshot({ path: testInfo.outputPath('start-warning-landscape.png'), scale: 'css' });
+    expect(initial.visible, JSON.stringify(initial)).toBe(true);
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Tab');
+    await expect(ok).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(start).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(cancel).toBeFocused();
+    expect((await measureWarning()).visible).toBe(true);
+    await cancel.click();
+    await expect(modal).toBeHidden();
+    await expect(page.locator('#localSaveGeneration')).toHaveValue('1');
+    expect(await readSaves()).toEqual(saves);
 });
