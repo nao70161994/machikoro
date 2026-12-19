@@ -239,15 +239,13 @@ test('人間席の実UI操作とCPU弱で開始から結果まで進める', asy
             const key = action === 'buildCard' ? 'data-card-name' : 'data-landmark-name';
             const value = action === 'buildCard' ? data.cardName : data.name;
             await click(page.locator(`#cardboardMarketDialog [data-action=${attribute(action)}][${key}=${attribute(value)}]`), `建設 ${value}`);
-            if (await page.locator('#cardboardMarketDialog').isVisible()) {
-                await page.keyboard.press('Escape');
-                report.keyboardActions++;
-                await expect(page.locator('#cardboardMarketDialog')).toBeHidden();
-                await expect(page.locator('#cardboardMarket details[open]')).toHaveCount(0);
-            }
+            await expect(market, '建設確定後は市場を手で閉じずに結果を確認できる').toBeHidden();
+            await expect(page.locator('#cardboardMarket details[open]')).toHaveCount(0);
             // Return to the common table after the actual purchase, while a
             // completed game keeps its result screen as the primary display.
             if (!(await read()).winner) {
+                await expect(page.locator('#btnUndoShortcut')).toBeEnabled();
+                await expect(page.locator('#btnSkip')).toBeEnabled();
                 await click(page.locator('[data-cardboard-camera="overview"]'), '全員の施設カードへ戻る');
             }
         } else if (action === 'rollDice' || action === 'nextTurn') {

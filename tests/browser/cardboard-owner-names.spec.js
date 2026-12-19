@@ -187,7 +187,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
                     // presentation invariant only; rebase after purchase/Undo.
                     await page.evaluate(() => { window.ownerNamesGame = GameRuntimeState.runtime.snapshot().game; });
                     expect(purchased.state.playerCoins[0]).toBe(canonical.state.playerCoins[0] - 1);
-                    await page.keyboard.press('Escape');
+                    await expect(page.locator('#cardboardMarketDialog')).toBeHidden();
                     await overview();
                     expect(await snapshot()).toEqual(purchased);
                     expect(purchased.state.playerCardNames[0].filter(name => name === '麦畑').length)

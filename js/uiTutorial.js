@@ -32,13 +32,23 @@ const UiTutorial = (() => {
     function openingGuide(current, options) {
         const game = options.game;
         const cards = current.cards || [];
-        if (game.turnCount < game.players?.length && cards.length === 2 &&
-                cards.every(card => simpleIncome(card, options) && !current.isDormant(card))) {
-            const examples = cards.map(card =>
-                `${card.name}は${trigger(card)}で${options.cardIncome(card, current)}コイン。`);
-            return `目標のランドマークを先にすべて建てた人が勝ちです。サイコロを振りましょう。${examples.join('')}`;
-        }
-        return 'サイコロを振って収入処理を開始します。赤・青・緑・紫の順に効果が解決されます。';
+        const general = 'サイコロを振って収入処理を開始します。赤・青・緑・紫の順に効果が解決されます。';
+        if (!(game.turnCount < game.players?.length)) return { body: general };
+
+        const targets = [...options.enabledLandmarks].filter(name => name !== options.landmarkNames.YAKUSHO);
+        const goal = targets.length === 1 ? `ランドマーク「${targets[0]}」で勝利`
+            : targets.length ? `ランドマーク${targets.length}つで勝利` : 'ランドマークをすべて建てると勝利';
+        const initial = cards.length === 2 &&
+            cards.every(card => simpleIncome(card, options) && !current.isDormant(card));
+        const income = initial
+            ? cards.map(card => `${card.diceNums.join('・')}で${card.name}`).join('、') + 'から収入'
+            : 'サイコロを振って収入を確認';
+        const examples = initial ? cards.map(card =>
+            `${card.name}は${trigger(card)}で${options.cardIncome(card, current)}コイン。`).join('') : general;
+        return {
+            opening: { goal, income },
+            body: `${goal}。サイコロを振りましょう。${examples}`,
+        };
     }
 
     function constructionGuide(current, options, affordableCards, hints) {
@@ -90,7 +100,12 @@ const UiTutorial = (() => {
                 ? '処理が終わるまで待ちます。ログで収入差を確認してください。' : watch;
             return { title: `${levelText}ガイド`, body: `${currentName}はCPUです。${action}`, tags: ['CPUターン'] };
         }
-        if (game.phase === phases.ROLL) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "サイコロ前です。自分の発動帯と相手の赤カード帯を見て、今回は安全重視か上振れ狙いかを決めます。" : openingGuide(current, options), tags: ['サイコロ前', `所持 ${current.coins}コイン`] };
+        if (game.phase === phases.ROLL) {
+            const guidance = options.tutorialLevel === 'advanced'
+                ? { body: 'サイコロ前です。自分の発動帯と相手の赤カード帯を見て、今回は安全重視か上振れ狙いかを決めます。' }
+                : openingGuide(current, options);
+            return { title: `${levelText}ガイド`, ...guidance, tags: ['サイコロ前', `所持 ${current.coins}コイン`] };
+        }
         if (game.phase === phases.SELECT_DICE) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "駅の選択です。1個は1〜6が等確率、2個は合計2〜12で7が最多です。自分の施設と相手の赤い施設の出目を比べましょう。" : "駅の効果です。1個なら1〜6、2個なら合計2〜12です。相手の赤い施設が発動する出目にも注意しましょう。", tags: ['駅', '1個/2個選択'] };
         if (game.phase === phases.REROLL_CONFIRM) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? `電波塔です。現在 ${game.lastDiceResult}。自分の緑紫発動と相手の赤発動の損得差で判断します。` : `電波塔の効果です。現在の出目 ${game.lastDiceResult} を使うか、振り直すか決めてください。`, tags: ['電波塔', `現在 ${game.lastDiceResult}`] };
         if (game.phase === phases.HARBOR_CHOICE) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? `港の選択です。合計 ${game.lastDiceResult} を ${game.lastDiceResult + 2} に寄せることで、発動する青緑赤の帯がどう変わるか確認します。` : `港の効果です。合計 ${game.lastDiceResult} に +2 して有利な発動帯へ寄せられるか確認してください。`, tags: ['港', `候補 ${game.lastDiceResult}/${game.lastDiceResult + 2}`] };
@@ -110,7 +125,12 @@ const UiTutorial = (() => {
                 tags: ['改装屋', `+${reward}コイン`],
             };
         }
-        if (isPending('pendingIT')) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "ITベンチャーです。奪取予定人数と次巡の安全性を見て、積立を厚くするか判断します。" : "ITベンチャーです。1コイン積み立てると、次回以降の奪取額が増えます。", tags: ['ITベンチャー'] };
+        if (isPending('pendingIT')) {
+            const body = current.coins < 1 ? 'ITベンチャーの積立には1コイン必要です。積み立てずに進みましょう。'
+                : options.tutorialLevel === 'advanced' ? 'ITベンチャーです。奪取予定人数と次巡の安全性を見て、積立を厚くするか判断します。'
+                    : 'ITベンチャーです。1コイン積み立てると、次回以降の奪取額が増えます。';
+            return { title: `${levelText}ガイド`, body, tags: ['ITベンチャー'] };
+        }
         if (game.phase === phases.BUILD) {
             if (game.builtThisTurn) return { title: `${levelText}ガイド`, body: options.tutorialLevel === 'advanced' ? "建設済みです。ログ要約を見て、このターンの収支が狙い通りだったか確認してから終了します。" : afterBuildGuide(current, options), tags: ['建設済み'] };
             const { affordableCards, affordableLandmarks } = getHints(current, options);
@@ -158,7 +178,11 @@ const UiTutorial = (() => {
         <div class="tutorial-body">${escapeHtml(normalizedMessage.body || "")}</div>
         ${tags.length ? `<div class="tutorial-meta">${tags.map(tag => `<span class="tutorial-tag">${escapeHtml(tag)}</span>`).join("")}</div>` : ""}
     `;
-        return options.compact ? `<details class="plaza-guide-disclosure"${options.expanded ? ' open' : ''}><summary>${escapeHtml(normalizedMessage.title || 'GUIDE')}：${escapeHtml(normalizedMessage.body || '')}</summary>${content}</details>` : content;
+        if (!options.compact) return content;
+        const title = escapeHtml(normalizedMessage.title || 'GUIDE');
+        const body = escapeHtml(normalizedMessage.body || '');
+        const summary = normalizedMessage.opening ? `${body}（${title}）` : `${title}：${body}`;
+        return `<details class="plaza-guide-disclosure"${options.expanded ? ' open' : ''}><summary>${summary}</summary>${content}</details>`;
     }
 
     return Object.freeze({ getHints, getMessage, buildControlView, buildHtml, shouldCompact });

@@ -8,6 +8,80 @@ html[data-design="cardboard"] #cardboardCameraButtons > [data-cardboard-camera="
     padding-inline: 6px;
     line-break: strict;
 }
+html[data-design="cardboard"] .cardboard-market-dialog-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 5px 6px;
+    padding: 6px 10px 0;
+}
+html[data-design="cardboard"] #cardboardMarketDialog { scroll-padding-top: 92px; }
+html[data-design="cardboard"] #cardboardMarketDialogHeading {
+    line-height: 1.35;
+    font-size: 16px;
+}
+html[data-design="cardboard"] #cardboardMarketClose {
+    grid-column: 3;
+    min-width: 88px;
+    text-align: center;
+    font-size: 13px;
+    padding: 4px 7px;
+}
+html[data-design="cardboard"] #marketPass:not([hidden]) {
+    grid-column: 2;
+    margin: 0;
+    min-height: 44px;
+    padding: 4px 7px;
+    font-size: 13px;
+    color: inherit;
+    background: transparent;
+    box-shadow: none;
+    border: 1px solid #8e9a8c;
+}
+html[data-design="cardboard"] #marketTurnSummary {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 6px;
+    padding: 7px 10px;
+    margin: 0 -10px;
+    font-size: clamp(12px, 3.4vw, 15px);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    font-weight: 600;
+    color: #f7fcf6;
+    background: #194f43;
+}
+html[data-design="cardboard"] #marketTurnSummary > :empty { display: none; }
+html[data-design="cardboard"] #marketWallet { color: #ffe5a1; }
+html[data-design="cardboard"] body.accessibility-high-contrast :is(#marketTurnSummary, #marketPass) {
+    color: white;
+    border: 2px solid white;
+    background: black;
+}
+html[data-design="cardboard"] body.accessibility-high-contrast #marketWallet { color: #fff; }
+@media (max-width: 354px) {
+    html[data-design="cardboard"] #cardboardMarketDialogHeading { font-size: 14px; }
+    html[data-design="cardboard"] #marketPass:not([hidden]),
+    html[data-design="cardboard"] #cardboardMarketClose { min-width: 0; padding-inline: 4px; font-size: 12px; }
+}
+@media (orientation: landscape) and (min-width: 700px) {
+    html[data-design="cardboard"] .cardboard-market-dialog-header {
+        grid-template-columns: auto 1fr auto auto;
+        padding: 6px 10px;
+    }
+    html[data-design="cardboard"] #marketPass:not([hidden]) { grid-column: 3; }
+    html[data-design="cardboard"] #cardboardMarketClose { grid-column: 4; }
+    html[data-design="cardboard"] #marketTurnSummary {
+        grid-column: 2;
+        grid-row: 1;
+        margin: 0 8px;
+        border-radius: 6px;
+        font-size: 13px;
+    }
+    html[data-design="cardboard"] #cardboardMarketDialog { scroll-padding-top: 62px; }
+}
 html[data-design="cardboard"] #cardboardMarketDialogHeading small {
     display: block;
     font-size: 0.72em;

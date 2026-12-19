@@ -821,23 +821,26 @@ test('横持ちの建設操作は拡大市場を開き購入後は見える操�
     await expect(dialog.locator('.compact-market-facilities')).toBeHidden();
     await dialog.locator('#cardboardMarketFacilitiesTab').click();
     await expect(dialog.locator('.compact-market-facilities')).toBeVisible();
-    await dialog.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
-    await expect(page.locator('.cardboard-player-selected [data-card-name="麦畑"] .cardboard-count')).toHaveText('所有 ×5');
-    await expect(shortcut).toBeHidden();
-    // A purchase cue must remain pending while the native market covers it.
-    await page.waitForTimeout(1400);
-    await expect(page.locator('#cardboardSeats .cardboard-card-newly-built')).toHaveCount(0);
+    // Observe before the purchase, including the native dialog's synchronous exit.
     await page.evaluate(() => {
         window.buildCueAfterMarketClose = false;
         const observer = new MutationObserver(() => {
             if (document.querySelector('#cardboardSeats [data-card-name="麦畑"].cardboard-card-newly-built')) {
-                window.buildCueAfterMarketClose = true;
+                window.buildCueAfterMarketClose = !document.getElementById('cardboardMarketDialog').open;
                 observer.disconnect();
             }
         });
         observer.observe(document.getElementById('cardboardSeats'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     });
-    await page.locator('#cardboardMarketClose').click();
+    await dialog.locator('[data-action="buildCard"][data-card-name="麦畑"]').focus();
+    await page.keyboard.down('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#btnSkip')).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(page.locator('#hotseatHandoffOverlay')).toBeHidden();
+    await expect(page.locator('.cardboard-player-selected [data-card-name="麦畑"] .cardboard-count')).toHaveText('所有 ×5');
+    await expect(shortcut).toBeHidden();
     await expect.poll(() => page.evaluate(() => window.buildCueAfterMarketClose)).toBe(true);
     await expect.poll(() => page.locator('#cardboardSeats [data-player-index="0"] [data-card-name="麦畑"]').evaluate(card => {
         const bounds = card.getBoundingClientRect();
@@ -846,7 +849,8 @@ test('横持ちの建設操作は拡大市場を開き購入後は見える操�
             bounds.top >= viewport.top && bounds.bottom <= viewport.bottom;
     })).toBe(true);
     await expect(page.locator('#cardboardMarket details[open]')).toHaveCount(0);
-    await expect(page.locator('#cardboardMarket .compact-market-expand')).toBeFocused();
+    await expect(page.locator('#btnSkip')).toBeFocused();
+    await expect(page.locator('#btnUndoShortcut')).toBeEnabled();
 });
 
 test('中央市場を拡大してカードを比較し、閉じると起動操作へ戻る', { tag: '@review-profile' }, async ({ page }) => {
@@ -988,8 +992,8 @@ test('購入とUndo・保存再開はカード盤面と既存ビューで共通�
     const marketDialog = page.locator('#cardboardMarketDialog');
     await observeEndgameConstruction(page);
     await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
-    await expect(marketDialog).toBeVisible();
-    expect(await page.evaluate(() => document.getElementById('cardboardMarketDialog').contains(document.activeElement))).toBe(true);
+    await expect(marketDialog).toBeHidden();
+    await expect(page.locator('#btnSkip')).toBeFocused();
     const newCard = page.locator('#cardboardSeats [data-player-index="0"] [data-card-name="麦畑"]');
     await expect(newCard.locator('.cardboard-count')).toHaveText('所有 ×1');
     await expect(page.locator('#cardboardSeats > .cardboard-player')).toHaveCount(4);
@@ -999,7 +1003,6 @@ test('購入とUndo・保存再開はカード盤面と既存ビューで共通�
         return bounds.left >= list.left - 1 && bounds.right <= list.right + 1;
     })).toBe(true);
     const built = await state(page);
-    await page.keyboard.press('Escape');
     await expect(marketDialog).toBeHidden();
     await expect.poll(() => page.evaluate(() => window.__observedBuildCue?.animation)).toBe('cardboard-card-arrival');
     await expect.poll(() => page.evaluate(() => window.__observedBuildFlight?.name)).toBe('麦畑');
@@ -1059,12 +1062,12 @@ test('終盤の購入とUndoはReduced Motionで移動演出を作らない', { 
     await camera(page, 'market');
     await page.locator('#cardboardMarket .compact-market-expand').click();
     await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
-    const undo = page.locator('#cardboardMarketDialog .undo-btn');
+    await expect(page.locator('#cardboardMarketDialog')).toBeHidden();
+    const undo = page.locator('#btnUndoShortcut');
     await expect(undo).toBeVisible();
     const [surface] = await undo.evaluateAll(measureSurfaces);
     expect(surface.background).toMatch(/^rgb\(/);
     expect(surface.contrast).toBeGreaterThanOrEqual(4.5);
-    await page.locator('#cardboardMarketClose').click();
     await expect.poll(() => page.evaluate(() => window.__observedBuildCue)).toEqual({
         animation: 'none', outline: 'rgb(23, 102, 189)',
     });
@@ -1101,7 +1104,7 @@ test('終盤の購入とUndoは発動中の演出へ建設レイヤーを重ね�
     await camera(page, 'market');
     await page.locator('#cardboardMarket .compact-market-expand').click();
     await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
-    await page.locator('#cardboardMarketClose').click();
+    await expect(page.locator('#cardboardMarketDialog')).toBeHidden();
     await expect(newCard.locator('.cardboard-count')).toHaveText('所有 ×1');
     await page.evaluate(() => new Promise(resolve => {
         let frames = 0;
@@ -1528,7 +1531,7 @@ for (const width of [320, 390, 1440]) test(`完成したランドマークの絵
     await page.locator('#cardboardMarket .compact-market-expand').click();
     await page.locator('#cardboardMarketLandmarksTab').click();
     await page.locator('#cardboardMarketDialog [data-action="buildLandmark"][data-landmark-name="ショッピングモール"]').click();
-    await page.keyboard.press('Escape');
+    await expect(page.locator('#cardboardMarketDialog')).toBeHidden();
     // Market goals close other auxiliary panels. Reopen the confirmed
     // result through its live control before inspecting its details.
     await page.locator('#cardboardEventDetails > summary').click();
@@ -1720,10 +1723,10 @@ test('建設可の絞り込みでもサイコロ前と購入後は市場を見�
     expect(await cards.count()).toBeGreaterThan(0);
     expect(await cards.evaluateAll(nodes => nodes.every(node => node.disabled))).toBe(true);
     await page.evaluate(() => {
-        window.marketFacilityArt = document.querySelector('#cardboardMarket [data-action="buildCard"][data-card-name="麦畑"] svg');
+        window.marketFacilityArt = document.querySelector('#cardboardMarket [data-action="showCardDetail"][data-card-name="麦畑"] .compact-market-art svg');
         GameRuntimeState.runtime.snapshot().game.phase = GAME_PHASES.BUILD; render();
     });
-    expect(await page.evaluate(() => window.marketFacilityArt === document.querySelector('#cardboardMarket [data-action="buildCard"][data-card-name="麦畑"] svg'))).toBe(true);
+    expect(await page.evaluate(() => !!window.marketFacilityArt && window.marketFacilityArt === document.querySelector('#cardboardMarket [data-action="showCardDetail"][data-card-name="麦畑"] .compact-market-art svg'))).toBe(true);
     await expect(page.locator('#cardboardMarket .compact-market-browse-note')).toHaveCount(0);
     expect(await cards.count()).toBeGreaterThan(0);
     expect(await cards.evaluateAll(nodes => nodes.every(node => !node.disabled))).toBe(true);
@@ -2047,9 +2050,9 @@ test('中央市場の長い施設名をカード枠内で省略せず読める',
     await expect(names.filter({hasText:'フラワーショップ'})).toHaveCount(1);
     const overflow = await names.evaluateAll(elements => elements.filter(element => {
         const bounds = element.getBoundingClientRect();
-        const parent = element.closest('.compact-market-buy').getBoundingClientRect();
+        const parent = element.closest('.compact-market-detail').getBoundingClientRect();
         return bounds.left < parent.left - 1 || bounds.right > parent.right + 1 || element.scrollWidth > element.clientWidth + 1;
-    }).map(element => ({name:element.textContent, width:element.getBoundingClientRect().width, parent:element.closest('.compact-market-buy').getBoundingClientRect().width, scroll:element.scrollWidth, client:element.clientWidth})));
+    }).map(element => ({name:element.textContent, width:element.getBoundingClientRect().width, parent:element.closest('.compact-market-detail').getBoundingClientRect().width, scroll:element.scrollWidth, client:element.clientWidth})));
     expect(overflow).toEqual([]);
     const visibleRows = await page.locator('#cardboardMarket .compact-market-facilities').evaluate(element => {
         const center = element.closest('#cardboardCenter');
@@ -2192,10 +2195,16 @@ for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844
                 }
             });
             window.constructionTraceObserver.observe(document.getElementById('cardboardBoard'), {childList:true});
-            document.getElementById('cardboardMarketClose').addEventListener('click', () => {
-                closedAt = performance.now();
+            const dialog = document.getElementById('cardboardMarketDialog');
+            dialog.addEventListener('click', () => {
                 window.constructionTrace.beforeClose = window.constructionGuardSnapshot();
             }, { once: true, capture: true });
+            const closed = new MutationObserver(() => {
+                if (dialog.open) return;
+                closedAt = performance.now();
+                closed.disconnect();
+            });
+            closed.observe(dialog, { attributes: true, attributeFilter: ['open'] });
             const captureNotice = element => {
                 const bounds = element.getBoundingClientRect();
                 const table = document.getElementById('cardboardTableViewport').getBoundingClientRect();
@@ -2262,7 +2271,7 @@ for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844
         });
         await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
         const purchased = await state(page);
-        await page.locator('#cardboardMarketClose').click();
+        await expect(page.locator('#cardboardMarketDialog')).toBeHidden();
         const moving = await page.evaluate(() => window.constructionMovingFrame);
         const flightDiagnostic = await page.evaluate(() => ({ ...window.constructionTrace, current:window.constructionGuardSnapshot() }));
         await fs.writeFile(testInfo.outputPath(`facility-flight-diagnostic-${viewport.width}.json`), JSON.stringify({ profile: { ...profile, isMobile, hasTouch }, moving, flightDiagnostic }, null, 2));
@@ -2331,16 +2340,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         const before = await view();
         expect(Number(before.angle)).not.toBe(0);
         // The market may be outside this rotated, panned viewport. Open its
-        // production dialog API as a controlled camera fixture; purchase,
-        // closing and returning still use ordinary UI clicks.
+        // production dialog API as a controlled camera fixture. Purchase
+        // and Back use ordinary clicks, with no manual market close.
         await page.evaluate(() => CardBoardField.openMarket());
         await page.locator('#cardboardMarketDialog [data-action="buildCard"][data-card-name="麦畑"]').click();
         const purchased = await state(page);
-        await page.locator('#cardboardMarketClose').click();
-        if (viewport.width > 480) {
-            await expect(surface).toHaveAttribute('data-table-angle', '0');
-            await camera(page, 'back');
-        }
+        await expect(page.locator('#cardboardMarketDialog')).toBeHidden();
+        await expect(surface).toHaveAttribute('data-table-angle', '0');
+        await expect(surface).toHaveAttribute('data-table-own-view', 'true');
+        await camera(page, 'back');
         const after = await view(before.anchorName);
         await fs.writeFile(testInfo.outputPath(`purchase-return-${viewport.width}.json`), JSON.stringify({ before, after }, null, 2));
         expect(after.scale).toBe(before.scale);
@@ -2433,15 +2441,6 @@ test('320pxの初回貸金業建設通知は所有施設と名前と市場操作
     // A local roll opens the purchase market automatically in this portrait view.
     const market = page.locator('#cardboardMarketDialog');
     await expect(market).toBeVisible();
-    await market.locator('[data-action="buildCard"][data-card-name="貸金業"]').click();
-    const purchased = await state(page);
-    expect(await page.evaluate(() => {
-        const undo = document.getElementById('btnUndoShortcut').getBoundingClientRect();
-        const end = document.getElementById('btnSkip').getBoundingClientRect();
-        return undo.height >= 44 && end.height >= 44 && Math.abs(undo.top - end.top) < 1 &&
-            undo.left >= 0 && undo.right <= end.left && end.right <= innerWidth;
-    })).toBe(true);
-    expect(await page.evaluate(() => new Set(GameRuntimeState.runtime.snapshot().game.currentPlayer().cards.map(card => card.name)).size)).toBe(3);
     await page.evaluate(owner => {
         window.buildNoticeGeometry = new Promise(resolve => {
             let samples = 0;
@@ -2464,7 +2463,16 @@ test('320pxの初回貸金業建設通知は所有施設と名前と市場操作
             requestAnimationFrame(inspect);
         });
     }, initial.owner);
-    await page.keyboard.press('Escape');
+    await market.locator('[data-action="buildCard"][data-card-name="貸金業"]').click();
+    await expect(market).toBeHidden();
+    const purchased = await state(page);
+    expect(await page.evaluate(() => {
+        const undo = document.getElementById('btnUndoShortcut').getBoundingClientRect();
+        const end = document.getElementById('btnSkip').getBoundingClientRect();
+        return undo.height >= 44 && end.height >= 44 && Math.abs(undo.top - end.top) < 1 &&
+            undo.left >= 0 && undo.right <= end.left && end.right <= innerWidth;
+    })).toBe(true);
+    expect(await page.evaluate(() => new Set(GameRuntimeState.runtime.snapshot().game.currentPlayer().cards.map(card => card.name)).size)).toBe(3);
     await page.locator('[data-cardboard-camera="overview"]').click();
     const geometry = await page.evaluate(() => window.buildNoticeGeometry);
     await fs.writeFile(testInfo.outputPath('first-loan-notice-320.json'), JSON.stringify(geometry, null, 2));
@@ -2595,7 +2603,8 @@ test('出目予測と市場詳細の建設試算は確定状態を変えず、�
     await page.keyboard.press('Escape');
     await market.locator('[data-action="buildCard"][data-card-name="牧場"]').click();
     await expect(board).toHaveAttribute('data-town-stage', 'street');
-    await page.locator('#cardboardMarket .undo-btn').click();
+    await expect(market).toBeHidden();
+    await page.locator('#btnUndoShortcut').click();
     await page.locator('#confirmOkBtn').click();
     await expect(board).toHaveAttribute('data-town-stage', 'village');
     expect(await state(page)).toEqual(before);
@@ -2845,7 +2854,7 @@ test.describe('街の成長を建設時に確認する', () => {
                 const market = page.locator('#cardboardMarketDialog');
                 await market.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
                 await expect(page.locator('#buildStatusAnnouncer')).toContainText(`街に${count}枚目`);
-                await page.keyboard.press('Escape');
+                await expect(market).toBeHidden();
                 await expect.poll(() => page.evaluate(() => window.__observedBuildNotice?.text)).toContain('麦畑');
                 await page.screenshot({ path: testInfo.outputPath(`wheat-${count}.png`), scale: 'css' });
                 const notice = await page.evaluate(() => window.__observedBuildNotice);

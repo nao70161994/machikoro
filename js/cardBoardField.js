@@ -448,6 +448,9 @@ const CardBoardField = (() => {
     function refreshPendingBuildOrigins() {
         const game = facts?.game;
         for (const cue of pendingBuildCues) {
+            // The accepted purchase may have removed the last card from the
+            // refreshed shelf. Keep the geometry captured on the actual tap.
+            if (cue.returnToBuyer) continue;
             cue.origin = !cue.landmark && cue.session === session && cue.turn === game?.turnCount &&
                 cue.actor === game?.currentPlayerIndex && game.log.includes(cue.entry)
                 ? visibleMarketOrigin(cue.name) : null;
@@ -706,10 +709,21 @@ const CardBoardField = (() => {
         const entry = game?.log?.findLast(item => item.message === marker);
         const captured = purchaseOrigin;
         purchaseOrigin = null;
-        const origin = !landmark && captured?.session === session && captured?.turn === game?.turnCount &&
-            captured?.actor === game?.currentPlayerIndex && captured?.name === name ? captured.rect : null;
-        if (isMarketExpanded()) {
-            if (entry) pendingBuildCues.push({ session, turn: game.turnCount, actor: game.currentPlayerIndex, playerIndex, name, landmark, entry, origin: null });
+        // A click only records intent. A rejected action never produces a new
+        // construction log. For online play the server applies the purchase
+        // later, potentially after a different market has already been opened.
+        const matched = !!captured && captured.session === session && captured.turn === game.turnCount &&
+            captured.actor === game.currentPlayerIndex && captured.name === name &&
+            captured.landmark === landmark && captured.home === marketHome;
+        const origin = matched ? captured.rect : null;
+        const returnToBuyer = matched && !suspendedMarketDetail && !facts.replaying &&
+            playerIndex === facts.selfIndex && playerIndex === game.currentPlayerIndex &&
+            facts.playerSettings?.[playerIndex]?.type === 'human' &&
+            game.phase === GAME_PHASES.BUILD && game.builtThisTurn &&
+            !game.pendingIT && !game.pendingRenovation;
+        if (isMarketExpanded() || returnToBuyer) {
+            if (entry) pendingBuildCues.push({ session, turn: game.turnCount, actor: game.currentPlayerIndex,
+                playerIndex, name, landmark, entry, origin, returnToBuyer });
             return;
         }
         if (landmark) showLandmarkCue(button, !reducedMotionEnabled());
@@ -868,6 +882,7 @@ const CardBoardField = (() => {
 
     function finishMarketClose() {
         const captured = marketReturnView;
+        const returnToBuyer = pendingBuildCues.some(cue => cue.returnToBuyer && pendingBuildTarget(cue));
         marketReturnView = null;
         restoreMarketNode();
         setMarketExpanded(false);
@@ -878,7 +893,8 @@ const CardBoardField = (() => {
         marketLauncher = null;
         marketLauncherSelector = null;
         if (restoreMarketFocus && enabled() && node('gameScreen')?.style.display !== 'none') {
-            launcher?.focus({ preventScroll: true });
+            const target = returnToBuyer ? node('btnSkip') : launcher;
+            target?.focus({ preventScroll: true });
         }
         const restoreFocusAfterClose = restoreMarketFocus;
         restoreMarketFocus = true;
@@ -890,7 +906,7 @@ const CardBoardField = (() => {
             const game = facts?.game;
             const sameTurn = captured && captured.session === session &&
                 captured.turn === game?.turnCount && captured.actor === game?.currentPlayerIndex;
-            const validView = sameTurn && captured.game === game ? captured.view : null;
+            const validView = sameTurn && (captured.game === game || returnToBuyer) ? captured.view : null;
             // Buying can replace the game object within the same turn. Use
             // the captured camera mode (not object identity) to distinguish a
             // market inspection from a player's deliberately framed seat.
@@ -898,7 +914,7 @@ const CardBoardField = (() => {
             const marketPurchase = view?.focusPlayer === null && view.inspectionPadding &&
                 !view.overviewMode && view.angle === 0 &&
                 pendingBuildCues.some(cue => !cue.landmark && pendingBuildTarget(cue));
-            const preserveView = isPortraitTable() && !marketPurchase;
+            const preserveView = isPortraitTable() && !marketPurchase && !returnToBuyer;
             const purchaseReturn = !preserveView && validView &&
                 pendingBuildCues.some(cue => pendingBuildTarget(cue)) ? validView : null;
             if (!purchaseReturn) {
@@ -952,6 +968,7 @@ const CardBoardField = (() => {
     }
 
     function closeMarket(restoreFocus = true) {
+        purchaseOrigin = null;
         suspendedMarketDetail = null;
         const dialog = /** @type {HTMLDialogElement | null} */ (node('cardboardMarketDialog'));
         restoreMarketFocus = restoreFocus;
@@ -1125,6 +1142,13 @@ const CardBoardField = (() => {
             });
         }
         updateMarketOverflow();
+        // Slots, Undo and end turn have now been refreshed for the committed
+        // action. Use the same camera and arrival path for both kinds of shelf.
+        if (pendingBuildCues.some(cue => cue.returnToBuyer && pendingBuildTarget(cue))) {
+            closeMarket();
+            return true;
+        }
+        return false;
     }
 
     function initialize() {
@@ -1142,11 +1166,20 @@ const CardBoardField = (() => {
         }, true);
         node('cardboardMarketDialog')?.addEventListener('scroll', updateMarketOverflow, true);
         node('cardboardMarket')?.addEventListener('click', event => {
-            const button = /** @type {HTMLButtonElement | null} */ (/** @type {HTMLElement} */ (event.target).closest?.('[data-action="buildCard"]'));
+            const button = /** @type {HTMLButtonElement | null} */ (/** @type {HTMLElement} */ (event.target)
+                .closest?.('[data-action="buildCard"], [data-action="buildLandmark"]'));
             if (!enabled() || !button || button.disabled || !facts?.game) return;
+            // The DOM can still show an enabled second choice before the first ACK.
+            if (!facts.canShowAction(button.dataset.action)) return;
+            const landmark = button.dataset.action === 'buildLandmark';
             purchaseOrigin = { session, turn: facts.game.turnCount, actor: facts.game.currentPlayerIndex,
-                name: button.dataset.cardName, rect: visibleMarketOrigin(button.dataset.cardName) };
+                home: marketHome, landmark, name: landmark ? button.dataset.landmarkName : button.dataset.cardName,
+                rect: landmark ? null : visibleMarketOrigin(button.dataset.cardName) };
         }, true);
+        node('btnSkip')?.addEventListener('keydown', event => {
+            // Holding Enter on a purchase must not activate the newly focused end-turn control.
+            if (enabled() && event.repeat && event.key === 'Enter') event.preventDefault();
+        });
         node('cardboardTableViewport')?.addEventListener('scroll', () => {
             const viewport = node('cardboardTableViewport');
             if (buildFlight && viewport && (viewport.scrollLeft !== buildFlightScroll?.left ||
@@ -1581,6 +1614,28 @@ const CardBoardField = (() => {
         });
     }
 
+    function updateMarketSummary(game, selfIndex, events, pendingIncome) {
+        if (!node('marketTurnSummary')) return;
+        const player = game.players[selfIndex];
+        const result = UiTurnReceipt.marketResult(events, selfIndex, pendingIncome);
+        const mode = facts.canPass ? '市場で建設'
+            : game.builtThisTurn && game.currentPlayerIndex === selfIndex ? '建設済み' : '市場を閲覧中';
+        const goals = [...(facts.enabledLandmarks || [])].filter(name => Player.landmarkNames().includes(name));
+        const built = player ? goals.filter(name => player.landmarks?.[name]).length : 0;
+        for (const [id, label] of [
+            ['marketMode', mode],
+            ['marketRolled', result.roll],
+            ['marketIncome', result.income],
+            ['marketWallet', player ? `所持 ${player.coins}コイン` : '観戦中'],
+            ['marketGoal', player && goals.length ? `目標 ${built}/${goals.length}` : ''],
+        ]) {
+            const field = node(id);
+            if (field && field.textContent !== label) field.textContent = label;
+        }
+        const pass = /** @type {HTMLButtonElement | null} */ (node('marketPass'));
+        if (pass) pass.disabled = pass.hidden = !facts.canPass;
+    }
+
     function updateCurrentResult(events, game, selfIndex, pendingIncome, moment) {
         const result = node('cardboardCurrentResult');
         if (!result) return;
@@ -1755,6 +1810,7 @@ const CardBoardField = (() => {
         const pendingIncome = UiTurnReceipt.pendingIncomeLabel(game.phase, GAME_PHASES);
         const moment = UiTurnReceipt.momentLabel(events, game, GAME_PHASES.BUILD, Player.landmarkCost);
         updateCurrentResult(events, game, selfIndex, pendingIncome, moment);
+        updateMarketSummary(game, selfIndex, events, pendingIncome);
         replayResult = { events, game, session, turn: game.turnCount, actor: currentIndex };
         const freshResultLogs = feedback?.takeResultLogs() || [];
         const freshEvents = freshResultLogs.length ? UiTurnEvents.project(freshResultLogs, {
@@ -1853,6 +1909,7 @@ const CardBoardField = (() => {
             /** @type {HTMLElement} */ (panel).dataset.seatPosition = positions.get(index);
             replacePlayerHtml(panel, UiCardBoard.buildPlayerHtml(game.players[index], {
                 index, players: game.players, selfIndex, currentIndex, enabledLandmarks, escapeHtml, events, contentOnly: true,
+                canBuildLandmark: index === currentIndex && facts.canBuildLandmark,
                 playerSettings: facts.playerSettings,
                 renderPlayerKindIcon: UiPlayerDisplay.renderPlayerKindIcon,
                 playerKindAccessibleLabel: UiPlayerDisplay.playerKindAccessibleLabel,
@@ -1877,7 +1934,7 @@ const CardBoardField = (() => {
             const builtCard = newBuild
                 ? Array.from(/** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('.cardboard-card'))).find(item => item.dataset.cardName === newBuild.name)
                 : null;
-            const card = activatedCard || builtCard;
+            const card = builtCard || activatedCard;
             const cardList = card?.closest('.cardboard-cards');
             if (card && cardList) {
                 revealInScrollport(card, cardList);

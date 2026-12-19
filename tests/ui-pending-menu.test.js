@@ -134,6 +134,26 @@ runTest('ui pending menu はbusiness/renovation/ITの既存selectorを維持す�
     assert.ok(html.includes('パン屋 💤'));
 });
 
+runTest('ITベンチャーの所持0では積立不可の理由を示し、積立しない操作だけ有効にする', () => {
+    const game = makeGame();
+    for (const illustrated of [false, true]) {
+        const render = () => UiPendingMenu.buildPendingItHtml(game, escapeHtml, {}, {}, illustrated);
+        game.currentPlayer().coins = 0;
+        const zero = render();
+        assert.match(zero, /積立には1コイン必要です/);
+        assert.match(zero, /現在の積立：2コイン/);
+        assert.doesNotMatch(zero, /積立しますか/);
+        assert.match(zero, /data-action="resolveIT" data-do-save="true" disabled/);
+        assert.match(zero, /data-action="resolveIT" data-do-save="false">積み立てずに進む/);
+        assert.strictEqual(game.pendingIT, true);
+        game.currentPlayer().coins = 1;
+        const one = render();
+        assert.match(one, /1コイン積立しますか/);
+        assert.match(one, /data-action="resolveIT" data-do-save="true" *>積立する/);
+        assert.match(one, /data-action="resolveIT" data-do-save="false">スキップ/);
+    }
+});
+
 runTest('ui pending menu は夕暮れテーマのコイン・休業表示を専用SVGに揃える', () => {
     const game = makeGame();
     const tvHtml = UiPendingMenu.buildPendingTvHtml(game, escapeHtml, {}, {}, true);

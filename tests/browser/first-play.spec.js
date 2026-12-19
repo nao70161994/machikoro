@@ -64,18 +64,29 @@ test('初回のCPU対戦で建設と相手の出目を追う', { tag: '@pr-brows
                 return buffer;
             } });
         });
+        const prompt = page.locator('#cardboardOpeningGuide');
+        await expect(prompt).toBeInViewport({ ratio: 1 });
+        await expect(prompt).toContainText('ランドマーク6つで勝利');
+        await expect(prompt).toContainText('1で麦畑、2・3でパン屋から収入');
+        const goal = page.locator('#cardboardSeats .cardboard-player-self .cardboard-next-landmark');
+        await expect(goal.locator('.cardboard-goal-compact')).toHaveText('港 · 2コイン');
+        await capture('opening-compact');
         const opening = await inspect('opening');
         await page.locator('#btnRoll').click();
         const market = page.locator('#cardboardMarketDialog');
         await expect(page.locator('#btnSkip')).toBeEnabled();
         if (await market.isVisible()) await page.locator('#cardboardMarketClose').click();
         expect(await page.evaluate(() => GameRuntimeState.runtime.snapshot().game.lastDiceResult)).toBe(1);
+        await expect(prompt).toBeHidden();
+        await expect(goal.locator('.cardboard-goal-compact')).toHaveText('港 · 建設可');
         const choices = await inspect('choices');
         await page.locator('#btnBuildShortcut').click();
         await market.locator('[data-action="buildCard"][data-card-name="牧場"]').click();
-        if (await page.locator('#confirmModal').isVisible()) await page.locator('#confirmOkBtn').click();
-        if (await market.isVisible()) await page.locator('#cardboardMarketClose').click();
+        await expect(page.locator('#confirmModal')).toBeHidden();
+        await expect(market).toBeHidden();
+        await expect(page.locator('#btnUndoShortcut')).toBeEnabled();
         await expect(page.locator('.cardboard-build-receipt-name')).toHaveText('牧場');
+        await expect(goal.locator('.cardboard-goal-compact')).toHaveText('港 · 2コイン');
         const built = await inspect('built');
         const coins = () => page.evaluate(() => GameRuntimeState.runtime.snapshot().game.players[0].coins);
         const before = await coins();
@@ -89,4 +100,82 @@ test('初回のCPU対戦で建設と相手の出目を追う', { tag: '@pr-brows
     } finally {
         await page.close();
     }
+});
+
+test('小画面で後手の初手にも目標を表示し、ガイド設定を即時反映する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await stubAds(page);
+    await page.goto('/');
+    await page.evaluate(() => {
+        replaceEnabledLandmarkSelection(['駅']);
+        startGameNow(2, [{ type: 'human', name: '麦' }, { type: 'human', name: '花' }]);
+        acceptHotseatHandoff();
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.rollDice(1);
+        game.nextTurn();
+        render();
+    });
+    await page.locator('#hotseatHandoffButton').click();
+    const guide = page.locator('#cardboardOpeningGuide');
+    const roll = page.locator('#btnRoll');
+    await expect(guide).toContainText('ランドマーク「駅」で勝利');
+    await expect(roll).toHaveAccessibleDescription(/ランドマーク「駅」で勝利/);
+    await page.evaluate(() => setTutorialEnabled(false));
+    await expect(guide).toBeHidden();
+    await expect(roll).toHaveAccessibleDescription('');
+    await page.evaluate(() => {
+        onChangeTutorialLevel('advanced');
+        setTutorialEnabled(true);
+    });
+    await expect(guide).toBeHidden();
+    await page.evaluate(() => {
+        document.body.classList.add('accessibility-large-text', 'accessibility-high-contrast');
+        onChangeTutorialLevel('beginner');
+    });
+    await expect(guide).toBeInViewport({ ratio: 1 });
+    await expect(guide).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(guide).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(roll).toBeInViewport({ ratio: 1 });
+    expect(await guide.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const roll = document.getElementById('btnRoll').getBoundingClientRect();
+        const table = document.getElementById('cardboardTableViewport').getBoundingClientRect();
+        return element.scrollWidth <= element.clientWidth && table.bottom <= rect.top && rect.bottom <= roll.top;
+    })).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('opening-second-320.png'), scale: 'css' });
+    await roll.click();
+    await expect(guide).toBeHidden();
+});
+
+test('ITベンチャーで所持0なら積立不可を説明し、確認してから次の手番へ進む', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubAds(page);
+    await page.goto('/');
+    const actor = await page.evaluate(() => {
+        startGameNow(2, [{ type: 'human', name: '麦' }, { type: 'human', name: '花' }]);
+        acceptHotseatHandoff();
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.currentPlayer().addCard(createCardByName('ITベンチャー'));
+        game.currentPlayer().coins = 0;
+        game.phase = GAME_PHASES.BUILD;
+        const index = game.currentPlayerIndex;
+        game.nextTurn();
+        render();
+        return index;
+    });
+    const dialog = page.locator('#pendingModal');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('積立には1コイン必要です');
+    await expect(dialog.locator('[data-action="resolveIT"][data-do-save="true"]')).toBeDisabled();
+    const skip = dialog.getByRole('button', { name: '積み立てずに進む' });
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    const read = () => page.evaluate(index => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        return [game.currentPlayerIndex, game.pendingIT, game.players[index].coins, game.players[index].itVentureCoins];
+    }, actor);
+    await page.screenshot({ path: testInfo.outputPath('it-no-coins.png'), scale: 'css' });
+    expect(await read()).toEqual([actor, true, 0, 0]);
+    await skip.click();
+    await expect(dialog).toBeHidden();
+    expect(await read()).toEqual([1 - actor, false, 0, 0]);
 });

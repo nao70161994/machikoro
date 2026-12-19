@@ -172,7 +172,7 @@ test('縦の自席で建設後に考えても停止扱いせず、盤面で取�
     await expect(market).toBeVisible();
     const before = await page.evaluate(() => GameRuntimeState.runtime.snapshot().game.currentPlayer().coins);
     await market.locator('[data-action="buildCard"][data-card-name="麦畑"]').click();
-    if (await market.isVisible()) await page.locator('#cardboardMarketClose').click();
+    await expect(market).toBeHidden();
     await expect(page.locator('#cardboardTableViewport')).toHaveAttribute('data-table-own-view', 'true');
     await expect(page.locator('#cardboardMarket')).toBeHidden();
     const undo = page.locator('#btnUndoShortcut');
@@ -387,4 +387,74 @@ test('招待リンクから自室を作成しても他室へ誤送信せず、�
     await page.locator('#confirmOkBtn').click();
     await expect(page.locator('#gameScreen')).toBeVisible();
     expect(await page.evaluate(() => OnlineRuntimeState.runtime.snapshot().myRoomId)).toBe(originalRoom);
+});
+
+test('市場で比較しても購入せず、見送りは確認後だけ手番が進む', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.evaluate(() => {
+        startGameNow(2, [{ type: 'human', name: '麦' }, { type: 'human', name: '花' }]);
+        acceptHotseatHandoff();
+        CardBoardField.openMarket();
+    });
+    const pass = page.locator('#marketPass');
+    const market = page.locator('#cardboardMarketDialog');
+    await expect(market).toBeVisible();
+    await expect(pass).toBeHidden();
+    await expect(page.locator('#marketMode')).toHaveText('市場を閲覧中');
+    await page.locator('#cardboardMarketClose').click();
+    await page.locator('#btnRoll').click();
+    await expect(market).toBeVisible();
+    await expect(page.locator('#marketMode')).toHaveText('市場で建設');
+    const facts = () => page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        const player = game.currentPlayer();
+        return { seat: game.currentPlayerIndex, coins: player.coins, count: player.cards.length, built: game.builtThisTurn };
+    });
+    const before = await facts();
+    await expect(page.locator('#marketRolled')).toHaveText(/^出目 [1-6]$/);
+    await expect(page.locator('#marketIncome')).toHaveText(before.coins === 3 ? '収支 0' : '収支 +1');
+    await expect(page.locator('#marketWallet')).toHaveText('所持 ' + before.coins + 'コイン');
+    await expect(page.locator('#marketGoal')).toHaveText('目標 0/6');
+    await page.screenshot({ path: testInfo.outputPath('market-comparison.png'), scale: 'css' });
+    const detail = market.locator('.compact-market-detail[data-card-name="麦畑"]');
+    await detail.locator('.compact-market-art').click();
+    await expect(page.locator('#cardDetailTitle')).toContainText('麦畑');
+    await page.keyboard.press('Escape');
+    await expect(detail).toBeFocused();
+    expect(await facts()).toEqual(before);
+    await pass.click();
+    await expect(page.locator('#confirmMessage')).toContainText('建設せずにターン終了');
+    await page.locator('#confirmCancelBtn').click();
+    expect(await facts()).toEqual(before);
+    if (!await market.isVisible()) await page.locator('#cardboardPurchaseMarket').click();
+    await pass.click();
+    await page.locator('#confirmOkBtn').click();
+    await expect(page.locator('#hotseatHandoffOverlay')).toBeVisible();
+    expect((await facts()).seat).not.toBe(before.seat);
+});
+
+test('相手手番の市場は手元の残金とランドマークを表示し建設を受け付けない', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.evaluate(() => {
+        startGameNow(2, [{ type: 'human', name: '麦' }, { type: 'cpu', name: '花', difficulty: 'normal' }]);
+        cancelCpuSchedule('market-viewer');
+        const { game, cpuPlayers } = GameRuntimeState.runtime.snapshot();
+        game.currentPlayerIndex = cpuPlayers.findIndex(Boolean);
+        game.currentPlayer().landmarks[LANDMARK_NAMES.STATION] = true;
+        game.players[1 - game.currentPlayerIndex].coins = 7;
+        render();
+        CardBoardField.openMarket();
+    });
+    const market = page.locator('#cardboardMarketDialog');
+    await expect(market).toBeVisible();
+    await expect(market.locator('#marketGoal')).toHaveText('目標 0/6');
+    await expect(market.locator('#marketWallet')).toHaveText('所持 7コイン');
+    await expect(market.locator('#marketPass')).toBeHidden();
+    await market.locator('#cardboardMarketLandmarksTab').click();
+    const station = market.locator('.compact-market-buy[data-landmark-name="駅"]');
+    await expect(station).toBeDisabled();
+    await expect(station).toHaveText('建設4コイン');
+    await expect(market.locator('.compact-market-buy:enabled')).toHaveCount(0);
 });

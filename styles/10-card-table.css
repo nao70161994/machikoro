@@ -933,7 +933,14 @@ html[data-design="cardboard"] .cardboard-facility-scroll-hint:not([hidden]) { di
 html[data-design="cardboard"] .cardboard-player > .cardboard-landmark-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 html[data-design="cardboard"] .cardboard-landmark-scroll-hint { color: #60735e; font-size: 9px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 html[data-design="cardboard"] .cardboard-landmark-scroll-hint[hidden] { display: none; }
-html[data-design="cardboard"] .cardboard-events-incomplete { margin: 0 0 3px; color: #5b4930; font-size: 10px; }
+html[data-design="cardboard"] .cardboard-events-incomplete {
+    margin: 0 0 3px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    color: #4b381b;
+    background: #fff2cd;
+    font-size: 11px;
+}
 html[data-design="cardboard"] .cardboard-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-auto-rows: max-content; align-content: start; align-items: start; gap: 5px; min-width: 0; min-height: 0; max-height: 240px; padding: 2px; overflow: auto; overscroll-behavior: contain; scroll-snap-type: x proximity; scroll-padding-inline: 2px; }
 html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-cards { scrollbar-color: #728c78 #e3eadf; scrollbar-width: thin; }
 html[data-design="cardboard"] #cardboardBoard.cardboard-focus-view .cardboard-player-selected .cardboard-cards::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -1340,28 +1347,42 @@ html[data-design="cardboard"] #cardboardMarketDialog .compact-market { display: 
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-header { position: static; display: flex; width: auto; height: auto; align-items: center; gap: 8px; overflow: visible; clip-path: none; }
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-expand { display: none; }
-html[data-design="cardboard"] #cardboardMarketDialog .compact-market-facilities { align-self: stretch; width: 100%; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); grid-auto-rows: auto; max-height: min(56dvh, 560px); overflow: auto; padding: 4px; }
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-facilities { gap: 8px; align-self: stretch; width: 100%; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); grid-auto-rows: auto; max-height: min(56dvh, 560px); overflow: auto; padding: 4px; }
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-landmarks { display: grid; width: 100%; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); overflow: visible; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-buy { display: flex; flex-direction: column; grid-template-columns: none; grid-template-rows: none; align-items: stretch; height: auto; min-height: 0; padding: 0 0 3px; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-art { flex: 0 0 auto; width: 100%; height: clamp(72px, 18dvh, 128px); min-height: 72px; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) > .compact-market-detail { top: 40px; right: 4px; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-dice { font-size: 19px; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-kind { font-size: 11px; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:not(.compact-market-landmark) .compact-market-name { padding: 5px 6px; font-size: 15px; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-landmark .compact-market-art { flex: 0 0 auto; width: 100%; height: 72px; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-landmark .compact-market-name { padding: 4px 2px; font-size: 13px; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-price { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; line-height: 1.2; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-buy.can-afford .compact-market-price::after { content: "建設可"; flex: 0 0 auto; padding: 3px 6px; border: 1px solid #3d7353; border-radius: 999px; background: #e0f0d9; color: #204d33; font-size: 10px; line-height: 1.1; }
-html[data-design="cardboard"] #cardboardMarketDialog #cardboardMarket .compact-market-item:has(:is(.compact-market-buy, .compact-market-detail):focus-visible) { z-index: 4; outline: 3px solid #123c67; outline-offset: 1px; }
-html[data-design="cardboard"] #cardboardMarketDialog :is(.compact-market-buy, .compact-market-detail):focus-visible { z-index: 2; outline: 3px solid #123c67; outline-offset: 2px; box-shadow: 0 0 0 4px #fffdf5; }
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-item { border-radius: 10px; }
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-detail { background: #fffdf5; }
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-art::after {
+    content: "詳細";
+    position: absolute;
+    inset: 4px 4px auto auto;
+    padding: 2px 6px;
+    border: 1px solid #234f4444;
+    border-radius: 5px;
+    background: #fffdf5;
+    color: #214837;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-effect {
+    display: block;
+    padding: 6px 7px 8px;
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-effect b { font-weight: 700; white-space: nowrap; }
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-buy { font-size: 14px; }
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-buy.can-afford .compact-market-price { font-size: 15px; }
+html[data-design="cardboard"] #cardboardMarketDialog .compact-market-item:has(:is(.compact-market-buy, .compact-market-detail):focus-visible) { z-index: 4; outline: 3px solid #123c67; outline-offset: 1px; }
 html[data-design="cardboard"] #cardboardMarketDialog :is(.compact-market-filter-disclosure, .compact-market-goal-disclosure)[open] { position: static; width: auto; max-height: none; padding: 0; transform: none; overflow: visible; border: 0; background: transparent; box-shadow: none; }
 html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketDialog { border-color: #fff; background: #000; color: #fff; box-shadow: none; }
 html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMoreMenuContent { border: 2px solid #fff; background: #000; color: #fff; }
 html[data-design="cardboard"] body.accessibility-high-contrast .cardboard-market-dialog-header { border-color: #fff; background: #000; }
 html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketClose { border: 2px solid #fff; background: #000; color: #fff; }
-html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketDialog #cardboardMarket .compact-market-buy.can-afford .compact-market-price::after { border-color: #fff; background: #000; color: #ffe66d; }
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketDialog .compact-market-detail { background: #000; }
 html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketDialog #cardboardMarket .compact-market-item:has(:is(.compact-market-buy, .compact-market-detail):focus-visible) { outline-color: #ffe66d; }
-html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarketDialog :is(.compact-market-buy, .compact-market-detail):focus-visible { outline-color: #ffe66d; box-shadow: 0 0 0 4px #000; }
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardMarket :is(.compact-market-buy, .compact-market-detail):focus-visible { outline-color: #ffe66d; box-shadow: inset 0 0 0 5px #000; }
 html[data-design="cardboard"] .compact-market { min-width: 0; color: var(--cardboard-ink); }
 html[data-design="cardboard"] :is(.compact-market-filter-disclosure, .compact-market-goal-disclosure) > summary { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding: 4px 7px; border: 1px solid #b7a36d; border-radius: 6px; background: #fffdf5; color: var(--cardboard-ink); font-size: 12px; cursor: pointer; }
 html[data-design="cardboard"] .compact-market-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
@@ -1395,13 +1416,13 @@ html[data-design="cardboard"] .compact-market-filters { display: flex; gap: 4px;
 html[data-design="cardboard"] .compact-market-filters button { flex: 0 0 auto; min-height: 44px; margin: 0; padding: 4px 7px; border-radius: 6px; color: var(--cardboard-ink); background: #fffdf5; font-size: 11px; }
 html[data-design="cardboard"] .compact-market-filters .active { background: #254f67; color: #fff; }
 html[data-design="cardboard"] .compact-market-facilities { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); align-content: start; gap: 5px; min-height: 0; max-height: 270px; padding: 2px; overflow-y: auto; overscroll-behavior: contain; }
-html[data-design="cardboard"] .compact-market-item { --market-color: #1766bd; --market-tint: #d4e7ff; position: relative; min-width: 0; border: 1px solid var(--market-color); border-radius: 7px; background: var(--market-tint); overflow: hidden; }
+html[data-design="cardboard"] .compact-market-item { --market-color: #1766bd; --market-tint: #d4e7ff; position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--market-color); border-radius: 7px; background: var(--market-tint); overflow: hidden; }
 html[data-design="cardboard"] .compact-market-blue { --market-color: var(--cardboard-blue); --market-tint: #d4e7ff; }
 html[data-design="cardboard"] .compact-market-green { --market-color: var(--cardboard-green); --market-tint: #ccebd5; }
 html[data-design="cardboard"] .compact-market-red { --market-color: var(--cardboard-red); --market-tint: #ffd3db; }
 html[data-design="cardboard"] .compact-market-purple { --market-color: var(--cardboard-purple); --market-tint: #e7d4ff; }
 html[data-design="cardboard"] .compact-market-item.compact-market-unavailable {
-    border: 2px dashed #667780;
+    border: 1px dashed #667780;
 }
 html[data-design="cardboard"] .compact-market-item.compact-market-roll-match {
     box-shadow: 0 0 0 2px #f0c24d, 0 0 12px #d99a2470;
@@ -1434,29 +1455,98 @@ html[data-design="cardboard"] body.accessibility-high-contrast .compact-market-i
         color: #000;
     }
 }
-html[data-design="cardboard"] .compact-market-buy { display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0 0 3px; border: 0; border-radius: 0; background: transparent; color: var(--cardboard-ink); text-align: left; font: inherit; }
-html[data-design="cardboard"] .compact-market-buy:disabled { opacity: 1; color: var(--cardboard-ink); filter: none; cursor: not-allowed; }
-html[data-design="cardboard"] .compact-market-buy.can-afford:hover { background: #ffffff55; }
-html[data-design="cardboard"] .compact-market-dice { padding: 2px 4px; color: #fff; background: var(--market-color); font-size: 16px; line-height: 1.2; font-weight: 900; }
-html[data-design="cardboard"] .compact-market-kind { padding: 1px 4px; font-size: 9px; line-height: 1.2; }
-html[data-design="cardboard"] .compact-market-art { display: block; height: 56px; background: #f3ecd8; }
+/* Art and purchase remain separate native controls, even when buying is disabled. */
+html[data-design="cardboard"] .compact-market-detail,
+html[data-design="cardboard"] .compact-market-buy {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--cardboard-ink);
+    font: inherit;
+    text-align: left;
+}
+html[data-design="cardboard"] .compact-market-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    flex: 1 1 auto;
+    cursor: pointer;
+}
+html[data-design="cardboard"] .compact-market-buy {
+    display: grid;
+    place-items: center;
+    flex: none;
+    text-align: center;
+    background: #f5f0df;
+    box-shadow: inset 0 1px #17362926;
+}
+html[data-design="cardboard"] .compact-market-buy:disabled { opacity: 1; filter: none; cursor: not-allowed; }
+html[data-design="cardboard"] .compact-market-buy.can-afford {
+    background: #215b44;
+    color: #fffdf5;
+    cursor: pointer;
+    box-shadow: inset 0 2px #e8bc56;
+}
+html[data-design="cardboard"] .compact-market-buy.can-afford:hover { background: #164332; }
+html[data-design="cardboard"] .compact-market-buy.can-afford:active { background: #103626; }
+html[data-design="cardboard"] #cardboardMarket :is(.compact-market-buy, .compact-market-detail):focus-visible {
+    z-index: 2;
+    outline: 3px solid #123c67;
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 5px #fffdf5;
+}
+html[data-design="cardboard"] .compact-market-dice,
+html[data-design="cardboard"] .compact-market-art,
+html[data-design="cardboard"] .compact-market-name,
+html[data-design="cardboard"] .compact-market-effect { grid-column: 1 / -1; }
+html[data-design="cardboard"] .compact-market-dice,
+html[data-design="cardboard"] .compact-market-name {
+    background: var(--market-color);
+    color: #fff;
+    padding: 3px 7px;
+    line-height: 1.25;
+}
+html[data-design="cardboard"] .compact-market-dice { font-size: 18px; font-weight: 900; }
+html[data-design="cardboard"] :is(.compact-market-stock, .compact-market-kind) {
+    align-self: center;
+    padding: 4px;
+    font-size: 11px;
+    line-height: 1.2;
+}
+html[data-design="cardboard"] .compact-market-stock { text-align: right; }
+html[data-design="cardboard"] .compact-market-art {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: clamp(72px, 18dvh, 128px);
+    background: #f3ecd8;
+}
 html[data-design="cardboard"] .compact-market-art svg,
 html[data-design="cardboard"] .compact-market-art .sunset-facility-art { display: block; width: 100%; height: 100%; }
-html[data-design="cardboard"] .compact-market-name { display: block; padding: 3px 4px; color: #fff; background: var(--market-color); font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
-html[data-design="cardboard"] .compact-market-price { padding: 2px 4px; font-size: 12px; font-weight: 900; }
-html[data-design="cardboard"] .compact-market-price[data-build-status="unavailable"] { color: #7a302b; }
-html[data-design="cardboard"] .compact-market-price-short { display: none; }
-html[data-design="cardboard"] .compact-market-stock { padding: 0 4px; font-size: 9px; }
-html[data-design="cardboard"] .compact-market-detail { position: absolute; top: 23px; right: 0; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #183447; font: inherit; z-index: 1; }
-html[data-design="cardboard"] .compact-market-detail > span { display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid #18344766; border-radius: 50%; background: #fffdf5ee; font-size: 14px; font-weight: 900; }
+html[data-design="cardboard"] .compact-market-name { font-size: 15px; overflow-wrap: anywhere; }
+html[data-design="cardboard"] .compact-market-effect { display: none; }
+html[data-design="cardboard"] .compact-market-price {
+    display: grid;
+    align-items: center;
+    padding: 2px 4px;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.3;
+}
+html[data-design="cardboard"] .compact-market-price-reason { color: #7a302b; font-size: 12px; }
 html[data-design="cardboard"] .compact-market-goals h3 { margin: 4px 0 3px; font-size: 11px; }
 html[data-design="cardboard"] .compact-market-landmarks { display: flex; gap: 4px; overflow-x: auto; padding: 2px; }
 html[data-design="cardboard"] .compact-market-landmark { flex: 0 0 112px; --market-color: #705315; --market-tint: #fff2cb; }
-html[data-design="cardboard"] .compact-market-landmark .compact-market-buy { height: auto; min-height: 0; align-items: flex-start; padding: 4px 44px 4px 4px; }
-html[data-design="cardboard"] .compact-market-landmark .compact-market-name { color: #5a481b; background: transparent; }
-html[data-design="cardboard"] .compact-market-landmark .compact-market-art { flex: 0 0 auto; width: 100%; height: 36px; border-radius: 4px; }
-html[data-design="cardboard"] .compact-market-landmark .compact-market-detail { top: 0; }
-html[data-design="cardboard"] .compact-market-built { background: #f8df83; }
+html[data-design="cardboard"] .compact-market-landmark .compact-market-art { height: 72px; }
+html[data-design="cardboard"] .compact-market-landmark .compact-market-name { color: #5a481b; background: #ffefbd; }
+html[data-design="cardboard"] .compact-market-built .compact-market-buy { background: #f8df83; }
 html[data-design="cardboard"] .compact-market-refilled { outline: 2px solid #d59924; }
 /* Use the hint row so the shortcut never covers a choice in the action panel. */
 html[data-design="cardboard"] #cardboardChoiceJump {
