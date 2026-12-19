@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { modelIdForPath } = require('./eval-rl-models.js');
 const { jsCpuLevels } = require('./cli-args.js');
+const { seriesSeedForGame, SERIES_SEED_POLICIES } = require('./selfplay.js');
 
 // 勝率の差・加重平均の丸め誤差だけを判定時に吸収し、報告値は保持する。
 const RATE_EPSILON = 4 * Number.EPSILON;
@@ -322,12 +323,20 @@ function lineupComparison(candidate, baseline, playerCount) {
 }
 
 // 直接対戦には別のseedを使う。対JSの候補と基準の間だけで乱数条件を照合する。
-function sharedEvaluationSeeds(lineups) {
+function sharedEvaluationSeeds(lineups, screenPlayerCount) {
     const seed = lineups[0]?.evaluationConfig?.seed;
     return lineups.length === 2 && Number.isSafeInteger(seed) && lineups.every(model => {
         const config = model?.evaluationConfig;
         return config?.seed === seed && config.baseSeed === seed &&
-            config.sharedSeeds === true && config.independentSeeds === false;
+            config.sharedSeeds === true && config.independentSeeds === false &&
+            Array.isArray(model.summaries) && model.summaries.every(summary => {
+                const count = screenPlayerCount ?? summary?.lineup?.length;
+                const games = summary?.games;
+                if (!Number.isSafeInteger(games) || games < 1 || !Number.isSafeInteger(count) || count < 2) return false;
+                // The last seat cycle must still have a distinct, exactly representable 32-bit RNG input.
+                const last = seriesSeedForGame(seed, games - 1, count, SERIES_SEED_POLICIES.PAIRED_SEATS);
+                return Number.isSafeInteger(last) && last - seed < 0x100000000;
+            });
     });
 }
 
@@ -421,7 +430,7 @@ function buildReview(options) {
     strategy.materiallyDifferent = strategy.materiallyDifferent || strategy.targetChoices.materiallyDifferent;
     const specialRegressionScenarios = newSpecialFailures(candidateSpecial, baselineSpecial);
     const specialRegression = candidateSpecial.passed < baselineSpecial.passed || specialRegressionScenarios.length > 0;
-    const seedCoverage = sharedEvaluationSeeds(lineups);
+    const seedCoverage = sharedEvaluationSeeds(lineups, pairedPlayerCount);
     const gateValid = seedCoverage && comparableGames(lineups, headToHead) && seatCycleCoverage && headToHead.pairedSeats === true &&
         lineupCoverage && specialCoverage && directCoverage && bootstrapCoverage &&
         runtimeLimitCoverage && candidateTargets.complete && baselineTargets.complete && lineup.complete;

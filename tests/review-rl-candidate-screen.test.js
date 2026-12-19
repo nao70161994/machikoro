@@ -9,6 +9,7 @@ const {
     modelEvidence,
     readTrainingEvidence,
     auditableModelId,
+    sharedEvaluationSeeds,
     buildReview,
     renderText,
 } = require('../scripts/review-rl-candidate-screen.js');
@@ -317,8 +318,28 @@ runTest('review candidate screen: 10ptの勝率差と5ptのスコア差は許容
     }
 });
 
+runTest('対JS評価では最後の座席一巡までseedが正確で32ビットへの変換後も重複しない', () => {
+    const models = ['candidate', 'baseline'].map(id => modelResult(id, 0.5, '攻撃型', ['テレビ局']));
+    function check(seed, cycles) {
+        for (const model of models) {
+            Object.assign(model.evaluationConfig, { seed, baseSeed: seed });
+            for (const summary of model.summaries) summary.games = cycles * 4;
+        }
+        return sharedEvaluationSeeds(models, 4);
+    }
+    assert.strictEqual(check(Number.MAX_SAFE_INTEGER - 12, 13), true);
+    assert.strictEqual(check(Number.MAX_SAFE_INTEGER - 12, 14), false);
+    assert.strictEqual(check(0, 2 ** 32), true);
+    assert.strictEqual(check(0, 2 ** 32 + 1), false);
+});
+
 runTest('review candidate screen: 比較条件や数値が不正な結果は直接優位でも採用しない', () => {
     const cases = [
+        ['js-lineups', models => {
+            for (const model of models) Object.assign(model.evaluationConfig, {
+                seed: Number.MAX_SAFE_INTEGER, baseSeed: Number.MAX_SAFE_INTEGER,
+            });
+        }],
         ['js-lineups', models => { Object.assign(models[1].evaluationConfig, { seed: 5101, baseSeed: 5101 }); }],
         ['js-lineups', models => { models[0].evaluationConfig.baseSeed = 5101; }],
         ['js-lineups', models => { models[1].evaluationConfig.independentSeeds = true; }],

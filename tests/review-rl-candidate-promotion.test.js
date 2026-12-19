@@ -130,6 +130,10 @@ runTest('昇格判定は対JSの乱数条件が不一致・独立・不明なら
         (candidate, baseline) => { delete baseline.sharedSeeds; },
         candidate => { delete candidate.baseSeed; },
         (candidate, baseline) => {
+            // 300戦のうち最小の3人編成だけが最終ブロックで上限を超える。
+            for (const config of [candidate, baseline]) config.seed = config.baseSeed = Number.MAX_SAFE_INTEGER - 98;
+        },
+        (candidate, baseline) => {
             for (const config of [candidate, baseline]) config.seed = config.baseSeed = 0.5;
         },
     ]) {
