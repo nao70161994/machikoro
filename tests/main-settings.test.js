@@ -177,6 +177,31 @@ function backupFile(data) {
     return { text: async () => JSON.stringify({ app: 'machikoro', schemaVersion: 1, data }) };
 }
 
+runTest('main backupは巨大ファイルを読まず、UTF-8のバイト数と復号後の文字数を別に制限する', async () => {
+    const rt = loadMainRuntime();
+    rt.elements.appBackupStatus = makeElement();
+    rt.elements.appBackupFile = makeElement({ value: 'backup.json' });
+    const limit = rt.AppBackup.MAX_TOTAL_CHARS;
+    let reads = 0;
+    rt.localStorage.setItem('gameStats', '{}');
+    assert.strictEqual(await rt.importAppBackup({
+        size: 3 * limit + 4,
+        async text() { reads++; return ''; },
+    }), false);
+    assert.strictEqual(reads, 0);
+    assert.strictEqual(rt.elements.appBackupFile.value, '');
+    assert.match(rt.elements.appBackupStatus.textContent, /大きすぎ/);
+    const long = (await backupFile({ gameStats: '{"n":1}' }).text()).padEnd(limit + 1);
+    assert.strictEqual(await rt.importAppBackup({ size: long.length, text: async () => long }), false);
+    assert.strictEqual(rt.localStorage.getItem('gameStats'), '{}');
+    const stats = JSON.stringify({ name: '街'.repeat(Math.ceil(limit / 3)) });
+    const text = await backupFile({ gameStats: stats }).text();
+    const size = Buffer.byteLength(text, 'utf8') + 3;
+    assert.ok(size > limit && text.length < limit);
+    assert.strictEqual(await rt.importAppBackup({ size, text: async () => text }), true);
+    assert.strictEqual(rt.localStorage.getItem('gameStats'), stats);
+});
+
 runTest('main backupは容量不足時に途中まで書いた内容を先に戻し元のセーブを保持する', async () => {
     const rt = loadMainRuntime();
     rt.elements.appBackupStatus = makeElement();

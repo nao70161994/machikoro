@@ -12,6 +12,8 @@ const AppBackup = (() => {
         : globalThis.GameSetupPresets;
     const SCHEMA_VERSION = 1;
     const MAX_TOTAL_CHARS = 2 * 1024 * 1024;
+    // UTF-8 uses at most three bytes per UTF-16 code unit, plus an optional BOM.
+    const MAX_FILE_BYTES = MAX_TOTAL_CHARS * 3 + 3;
     const ALLOWED_KEYS = Object.freeze([
         'savedGame', 'savedGameV1', 'savedGameHistoryV1',
         'gameStats', tournament.HISTORY_KEY,
@@ -152,7 +154,7 @@ const AppBackup = (() => {
         return { applied: true };
     }
 
-    return Object.freeze({ ALLOWED_KEYS, JSON_KEYS, MAX_TOTAL_CHARS, SCHEMA_VERSION,
+    return Object.freeze({ ALLOWED_KEYS, JSON_KEYS, MAX_TOTAL_CHARS, MAX_FILE_BYTES, SCHEMA_VERSION,
         buildEnvelope, collect, parseEnvelope, readSnapshot, replace, serializeEnvelope });
 })();
 

@@ -555,6 +555,9 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
 /* ===== 確認ダイアログ ===== */
 .confirm-modal-content {
     max-width: 300px;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
     opacity: 1;
     transform: none;
     animation: none;
@@ -562,12 +565,15 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
 
 .confirm-modal-body {
     padding: 24px 20px 20px;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 20px;
 }
 
 #confirmMessage {
+    overflow-y: auto;
+    overflow-wrap: anywhere;
     color: #e0e0f0;
     font-size: 15px;
     line-height: 1.7;
@@ -577,6 +583,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
 
 .confirm-buttons {
     display: flex;
+    flex-shrink: 0;
     gap: 10px;
 }
 
