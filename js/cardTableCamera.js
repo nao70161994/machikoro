@@ -114,11 +114,8 @@ const CardTableCamera = (() => {
             viewport.dataset.tableMode = overviewMode ? 'overview' : 'free';
             viewport.dataset.tableOwnView = String(focusPlayer !== null && focusPlayer === state.selfIndex);
             updateFocus();
-            // Screen-space labels must use the matrix written in this paint,
-            // rather than the previous view's rectangles in a later frame.
-            onPaint();
         }
-        function scroll(left, top) {
+        function pan(left, top) {
             viewport.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior: 'instant' });
             // Native scroll events may arrive after this command has settled.
             // They do not represent another move of the newly placed effects.
@@ -126,6 +123,12 @@ const CardTableCamera = (() => {
             observedScrollTop = viewport.scrollTop;
             updateFocus();
             cacheInspectionAnchor();
+        }
+        function scroll(left, top) {
+            // Fit, restore and zoom commit both a matrix and a scroll offset.
+            // Place labels once, using the final (possibly clamped) viewport.
+            pan(left, top);
+            onPaint();
         }
         function seat(index) {
             return [...world.querySelectorAll('.cardboard-player[data-player-index]')]
@@ -487,9 +490,12 @@ const CardTableCamera = (() => {
             } else if (overviewMode) fit(reason);
             else {
                 paint(reason);
-                if (retainedCard) retainInspectionOnResize(retainedCard);
-                else if ((changedViewport || changedLayout) && retainedCenter) alignPoint(retainedCenter,
-                    { x: viewport.clientWidth / 2, y: viewport.clientHeight / 2 });
+                if (!retainedCard && (changedViewport || changedLayout) && retainedCenter) {
+                    alignPoint(retainedCenter, { x: viewport.clientWidth / 2, y: viewport.clientHeight / 2 });
+                } else {
+                    if (retainedCard) retainInspectionOnResize(retainedCard);
+                    onPaint();
+                }
                 if (!resizeAnchorFrame) cacheInspectionAnchor();
                 onSettled();
             }
@@ -549,7 +555,7 @@ const CardTableCamera = (() => {
                 overviewMode = false;
                 viewport.dataset.tableMode = 'free';
                 event.preventDefault();
-                scroll(viewport.scrollLeft + offsets[event.key][0], viewport.scrollTop + offsets[event.key][1]);
+                pan(viewport.scrollLeft + offsets[event.key][0], viewport.scrollTop + offsets[event.key][1]);
             } else if (event.key === '+' || event.key === '=') {
                 event.preventDefault();
                 zoomBy(1.2);
@@ -581,7 +587,7 @@ const CardTableCamera = (() => {
                 viewport.classList.add('is-table-panning');
             }
             event.preventDefault();
-            scroll(drag.left - dx, drag.top - dy);
+            pan(drag.left - dx, drag.top - dy);
         }
         function pointerend(event) {
             if (!drag || drag.id !== event.pointerId) return;
