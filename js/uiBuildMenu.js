@@ -633,11 +633,15 @@ const UiBuildMenu = (() => {
             .filter(([name, value]) => value === true && enabledLandmarks.has(name));
     }
 
-    function renderWinnerPanorama(player, enabledLandmarks) {
+    function renderWinnerPanorama(player, enabledLandmarks, decisiveName = '') {
         const built = completedLandmarks(player, enabledLandmarks);
         if (!built.length) return '';
-        const landmarks = built.map(([name]) => `<span>${renderFacilityArt(name, true)}<span>${escapeText(name)}</span></span>`).join('');
-        return `<span class="winner-panorama" aria-hidden="true">${renderTownBackdrop(player.cards || [], built)}<span class="winner-panorama-landmarks">${landmarks}</span></span>`;
+        const landmarks = built.map(([name]) => {
+            const highlight = name === decisiveName ? ' class="winner-last-build"' : '';
+            return `<span${highlight}>${renderFacilityArt(name, true)}<span>${escapeText(name)}</span></span>`;
+        }).join('');
+        const names = built.map(([name]) => escapeText(name)).join('、');
+        return `<span class="winner-panorama" role="img" aria-label="完成した街。${names}">${renderTownBackdrop(player.cards || [], built)}<span class="winner-panorama-landmarks">${landmarks}</span></span>`;
     }
 
     function renderTownHtml(player, enabledLandmarks = new Set(), options = {}) {

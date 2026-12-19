@@ -579,7 +579,7 @@ function renderWinnerState(winner) {
         ),
         enabledLandmarks,
         landmarkCost: name => Player.landmarkCost(name),
-        panoramaHtml: designTheme === 'cardboard' ? UiBuildMenu.renderWinnerPanorama(winner, enabledLandmarks) : '',
+        renderWinnerPanorama: UiBuildMenu.renderWinnerPanorama,
         townHtml: designTheme === 'cardboard'
             ? UiCardBoard.buildPlayerHtml(winner, {
                 winnerCollection: true, index: winnerIdx, players: currentGame.players,
@@ -2148,7 +2148,7 @@ function buildCardDetailContent(card) {
     });
 }
 
-function showCardDetail(name, isLandmark = false) {
+function showCardDetail(name, isLandmark = false, ownerIndex = -1) {
     const modal = document.getElementById('cardDetailModal');
     const title = document.getElementById('cardDetailTitle');
     const body = document.getElementById('cardDetailBody');
@@ -2167,7 +2167,16 @@ function showCardDetail(name, isLandmark = false) {
     const forecast = game?.phase === GAME_PHASES.BUILD && !game.builtThisTurn &&
         (isLandmark || getShopStockCount(SHOP_STOCK, CARDS.find(card => card.name === name)) > 0)
         ? plazaIncomePreviewPanel?.buildForecast(game, name, isLandmark) : '';
-    body.innerHTML = content.html + (forecast || '');
+    const owner = game?.players?.[ownerIndex];
+    let context = '';
+    if (owner) {
+        const status = isLandmark
+            ? owner.landmarks?.[name] ? '建設済' : '未建設'
+            : `所有 ×${owner.cards.filter(card => card.name === name).length}`;
+        context = `<p id="cardDetailOwner">席${ownerIndex + 1} · ${escapeHtml(owner.name)} · ${status}</p>`;
+        modal.setAttribute('aria-describedby', 'cardDetailOwner');
+    } else modal.removeAttribute('aria-describedby');
+    body.innerHTML = context + content.html + (forecast || '');
     const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cardDetailReturnsToMarket = typeof CardBoardField !== 'undefined' &&
         typeof CardBoardField.suspendMarketForDetail === 'function' && CardBoardField.suspendMarketForDetail();

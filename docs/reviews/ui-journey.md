@@ -64,3 +64,15 @@ WebKitの画像は `tests/browser/repository-review.spec.js` の出力。CIの�
 [夜間試験](https://github.com/nao70161994/machikoro/actions/runs/50522657747)で購入後にテーマを変えると手番終了にフォーカスが残った。テーマを変えた後の入力先を設定に戻すよう修正した。320幅の購入ボタンは高さ44pxのうち端の0.125pxがクリップ領域にかかり、全体表示の検査が99.72%になったため角丸の内側へ2px寄せた。判定は100%のまま維持。
 
 [テーマ比較](https://github.com/nao70161994/machikoro/actions/runs/50523539773)で「にぎわい広場」の4枚に差が出た。320、390、844、1440の[更新候補](https://github.com/nao70161994/machikoro/actions/runs/50524244049)を旧版と並べて目視した。市場の絵と価格が分離し、閲覧中の赤字と破線が消えている。席や操作位置に意図しない移動は見られず、この4枚だけを置き換えた。ほかの12枚と比較の許容値は変更していない。
+
+## 第3段階　卓の情報、街の成長と勝利
+
+| 番号 | 変更前 | 変更後 |
+|---|---|---|
+| 05 | 中盤の全体表示 [縦](assets/ui-journey/original-midgame-390.png)・[横](assets/ui-journey/original-midgame-844.png)。席や札に付いた情報も縮小 | [縦の中盤](assets/ui-journey/s3-mid.png)・[横での発動とリーチ](assets/ui-journey/s3-late844.png)。手番、残り1棟の席、今回発動した施設の持ち主と収支をカメラの外に表示。札の詳細に所有者を表示 |
+| 07 | 完成した街は[縦](assets/ui-journey/original-winner-390.png)で見えず[横](assets/ui-journey/original-winner-844.png)でのみ表示 | [2棟](assets/ui-journey/s3-mid.png)から[5棟](assets/ui-journey/s3-late.png)に増える。絵を押すと[自分の街](assets/ui-journey/s3-town.png)。建設後に取り消し、再度建てて中断し、[再開後も港の絵](assets/ui-journey/s3-resume320.png)が同じ場所に残る |
+| 07 | 勝者の成績に比べ決め手が分かりにくい | [320×568](assets/ui-journey/s3-finish320.png)・[390×844](assets/ui-journey/s3-finish390.png)・[844×390](assets/ui-journey/s3-finish844.png)・[1440×936](assets/ui-journey/s3-finish1440.png)で勝者、最後の一棟、完成した街、再戦を初期表示 |
+
+変更前は[起点のWebKit対局](https://github.com/nao70161994/machikoro/actions/runs/50506318047)。変更後はローカルChromiumで同種の局面を再現し、空港の建設はゲーム本体の処理を使用した。別対局なので手番、席や施設数は異なる。横持ちで街と操作が2行になった初回の配置を修正し、幅844で44pxの街の入口と48pxの操作欄が同じ行に収まった。
+
+建設順に依存しない固定の区画を使い、現在の有効な目標と各席の完成状態から毎回描く。再開後も購入時刻の保存は不要。最後の建設はログに該当する完成記録がある場合のみ明示する。手元の港を取り消し・再建設・保存・再開する操作はテスト局面の直接編集を使わずに確認した。実機での読み上げとタッチは未確認。

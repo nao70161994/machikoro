@@ -75,7 +75,7 @@ html[data-design="cardboard"] #status .cardboard-winner-collection:focus-visible
     html[data-design="cardboard"] body.game-finished #status .winner-screen:has(> .winner-collection-details:not([open])) {
         max-width: 720px;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "summary" "town" "review";
+        grid-template-areas: "story" "panorama" "summary" "town" "review";
         gap: 12px;
     }
     html[data-design="cardboard"] #status .winner-screen:has(> .winner-collection-details:not([open])) .winner-card-summary {
@@ -370,8 +370,56 @@ html[data-design="cardboard"] .cardboard-transfers.cardboard-transfers-viewport 
 }
 
 #status .winner-decisive-landmark {
-    margin: 12px 0;
-    font-size: 1.05em;
+    margin: 4px 0;
+    font-size: 14px;
+    line-height: 1.4;
+}
+#status .winner-decisive-landmark strong {
+    margin-left: 4px;
+    font-size: 1.2em;
+}
+#status .winner-story {
+    grid-area: story;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    min-width: 0;
+}
+#status .winner-heading {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+html[data-design="cardboard"] body.game-finished #status .winner-heading .winner-trophy-art {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 2px;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body.game-finished #status .winner-heading .winner-title {
+    min-width: 0;
+    margin: 0;
+    font-size: clamp(20px, 6vw, 28px);
+    line-height: 1.25;
+}
+html[data-design="cardboard"] body.game-finished #status .winner-story .winner-sub {
+    gap: 8px;
+    font-size: 13px;
+}
+html[data-design="cardboard"] body.game-finished #status .winner-story .winner-sub > span {
+    border: 0;
+    padding: 0;
+    background: transparent;
+}
+@media (min-width: 1100px) and (min-height: 700px) {
+    #status .winner-heading { flex-direction: column; }
+    html[data-design="cardboard"] body.game-finished #status .winner-heading .winner-title { font-size: 36px; }
 }
 
 #status .winner-collection-details > summary {
@@ -809,52 +857,117 @@ html[data-design="cardboard"] #cardboardTableViewport[data-table-mode="overview"
     }
 }
 
-/* When the collection is closed, show the finished landmarks in its column. */
-.winner-panorama { display: none; }
+/* On wide screens the collection takes over the skyline column. Keep the
+   skyline in place on phones so expanding the cards does not move the toggle. */
+#status .winner-panorama {
+    grid-area: panorama;
+    display: block;
+    min-width: 0;
+    margin: 8px 0 12px;
+    overflow: hidden;
+    border: 1px solid #b9ad80;
+    border-radius: 12px;
+    background: radial-gradient(circle at 70% 20%, #fff7b9 0 5%, transparent 5.5%),
+        linear-gradient(#82babb, #f9dfae 40%, #fff9e9 56%);
+}
 @media (min-width: 1100px) and (min-height: 700px), (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
-    html[data-design="cardboard"] body:not(.accessibility-high-contrast) #status .winner-collection-details:not([open]) .winner-panorama {
-        display: block;
-        margin: 12px 10px 0;
-        overflow: hidden;
-        border: 1px solid #b9ad80;
-        border-radius: 10px;
-        background: radial-gradient(circle at 70% 24%, #fff7b9 0 5%, transparent 5.5%),
-            linear-gradient(#82babb, #f9dfae 43%, #fff9e9 60%);
-    }
-    #status .winner-panorama .town-backdrop {
-        display: block;
-        width: 100%;
-        height: auto;
-    }
+    #status .winner-screen:has(> .winner-collection-details[open]) > .winner-panorama { display: none; }
+}
+#status .winner-panorama .town-backdrop {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: clamp(52px, 11vh, 112px);
+}
+.winner-panorama-landmarks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(31%, 1fr));
+    gap: 4px;
+    padding: 6px;
+    background: var(--city-paper);
+    color: var(--city-ink);
+    font-size: 12px;
+    line-height: 1.35;
+}
+.winner-panorama-landmarks > span {
+    min-width: 0;
+    padding-block: 4px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.winner-panorama-landmarks .sunset-facility-art {
+    display: block;
+    width: 100%;
+    height: clamp(34px, 6vh, 56px);
+    margin-bottom: 2px;
+}
+.winner-last-build {
+    border-radius: 8px;
+    background: #ffe395;
+    color: #593b09;
+    box-shadow: inset 0 0 0 2px #92600e;
+    font-weight: 800;
+}
+body.accessibility-high-contrast #status .winner-panorama,
+body.accessibility-high-contrast .winner-panorama-landmarks {
+    background: #000;
+    border-color: #fff;
+    color: #fff;
+}
+body.accessibility-high-contrast #status .winner-last-build {
+    color: #000;
+    background: #ffe66d;
+    box-shadow: none;
+}
+html[data-design="cardboard"] body.accessibility-large-text.game-finished #status .winner-screen :is(
+    .winner-panorama-landmarks, .winner-story .winner-sub, .winner-decisive-landmark, .winner-result-progress
+) {
+    font-size: max(14px, 0.85rem);
+}
+html[data-design="cardboard"] body.accessibility-large-text.game-finished #status .winner-screen .winner-primary-action {
+    font-size: max(16px, 1rem);
+}
+@media (min-width: 640px) {
     .winner-panorama-landmarks {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px;
-        padding: 8px;
-        background: var(--city-paper);
-        color: var(--city-ink);
-        font-size: 12px;
-        line-height: 1.35;
-    }
-    .winner-panorama-landmarks > span {
-        min-width: 0;
-        text-align: center;
-        overflow-wrap: anywhere;
-    }
-    .winner-panorama-landmarks .sunset-facility-art {
-        display: block;
-        width: 100%;
-        height: clamp(36px, 11vh, 56px);
-        margin-bottom: 2px;
+        grid-template-columns: repeat(auto-fit, minmax(15%, 1fr));
     }
 }
+@media (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
+    #status .winner-panorama { margin: 0; }
+    #status .winner-panorama .town-backdrop { max-height: 23vh; }
+    .winner-panorama-landmarks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .winner-panorama-landmarks .sunset-facility-art { height: clamp(36px, 11vh, 56px); }
+    html[data-design="cardboard"] body.game-finished #status .winner-heading .winner-title { font-size: 22px; }
+}
 
-@media (min-width: 1100px) and (min-height: 700px) {
-    #status .winner-panorama .town-backdrop {
-        max-height: 120px;
+@media (max-width: 480px) {
+    html:not([data-design="cardboard"]) #status .winner-screen > .winner-trophy-art {
+        width: 36px;
+        height: 36px;
+        margin-bottom: 0;
     }
-    .winner-panorama-landmarks {
-        grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    html:not([data-design="cardboard"]) #status .winner-screen > .winner-title {
+        font-size: 20px;
+        line-height: 1.2;
+    }
+    html:not([data-design="cardboard"]) #status .winner-screen > .sunset-town {
+        margin-block: 6px;
+        padding: 6px;
+    }
+    html:not([data-design="cardboard"]) #status .winner-screen .winner-primary-action { margin-top: 4px; }
+    html[data-design="classic"] #status .winner-screen .town-street {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    html[data-design="classic"] #status .winner-screen .town-landmark { padding: 0; }
+    html[data-design="classic"] #status .winner-screen .town-building .sunset-facility-art {
+        margin: 0;
+        height: 36px;
+    }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+    html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen .town-street[data-town-layout="districts"] {
+        min-height: 160px;
+        max-height: 190px;
     }
 }
 

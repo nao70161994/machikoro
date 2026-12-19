@@ -19,7 +19,8 @@ runTest('所有を種類で集約し出目・色分類・休業・正しい詳�
     assert.ok(html.includes('class="cardboard-count-label">所有 </span><span class="cardboard-count-value">×2</span>'));
     assert.ok(html.includes('休業 1枚 / 稼働 1枚'));
     assert.ok(html.includes('cardboard-card-blue'));
-    assert.ok(html.includes('aria-label="森林。青、工業。青：全員の手番に発動。出目 5。所有 2枚。休業 1枚、稼働 1枚。詳しい効果を表示"'));
+    assert.ok(html.includes('aria-label="森林。青、工業。青：全員の手番に発動。出目 5。所有 2枚。休業 1枚、稼働 1枚。建設費 3コイン。詳しい効果を表示"'));
+    assert.ok(html.includes('data-card-cost="3"'));
     assert.ok(html.includes('青 · 工業'));
     assert.ok(html.includes('class="visually-hidden">工業。青：全員の手番に発動。詳しい効果を開く。'));
     assert.ok(html.includes('data-action="showLandmarkDetail" data-landmark-name="駅"'));
@@ -512,4 +513,48 @@ runTest('建設の進捗は現在の同名施設と建設者の有効な目標�
     assert.ok(noTargets.includes('ランドマーク完成'));
     assert.ok(!/0\/0|全棟完成|あと0棟/.test(noTargets));
     assert.strictEqual(UiCardBoard.constructionProgress(town, { ...station, enabledLandmarks: ['駅'] }).label, '全棟完成');
+});
+
+runTest('卓の見出しは同名の席を分け、有効な目標と今回の施設ごとの純収支を示す', () => {
+    const players = [
+        { ...player, name: '春', landmarks: { '駅': false, '港': false } },
+        { ...player, name: '春' },
+        { ...player, name: '<夏>', landmarks: {} },
+    ];
+    const events = { activations: [
+        { facility: true, subject: '森林', owner: 1, from: 0, to: 1, amount: 2, activation: 'a' },
+        { facility: true, subject: '森林', owner: 1, from: 2, to: 1, amount: 1, activation: 'a' },
+        { facility: true, subject: '森林', owner: 2, from: 2, to: null, amount: 1 },
+        { facility: true, subject: '森林', owner: 99, from: null, to: 1, amount: 100 },
+        { facility: false, subject: '森林', owner: 1, from: 2, to: 1, amount: 100 },
+    ] };
+    const before = JSON.stringify({ players, events });
+    const html = UiCardBoard.buildOverviewFactsHtml(events, players, options);
+    assert.ok(html.includes('手番 席1'));
+    assert.ok(html.includes('リーチ 席2'));
+    assert.ok(html.includes('席2の森林 +3'));
+    assert.ok(html.includes('&lt;夏&gt;の森林 -1'));
+    assert.strictEqual((html.match(/の森林/g) || []).length, 2);
+    assert.strictEqual(JSON.stringify({ players, events }), before);
+    players[1].landmarks = { '駅': true, '港': true };
+    const reset = UiCardBoard.buildOverviewFactsHtml({}, players, { ...options, currentIndex: 2 });
+    assert.ok(reset.includes('手番 &lt;夏&gt;'));
+    assert.ok(!reset.includes('リーチ') && !reset.includes('発動'));
+    players[0].landmarks['駅'] = true;
+    players[2].landmarks['港'] = true;
+    assert.ok(UiCardBoard.buildOverviewFactsHtml({}, players, options).includes('リーチ 席1・3'));
+});
+
+runTest('街の並びは有効な目標から毎回組み立て、復元・取り消しでも同じ場所に建物を置く', () => {
+    const home = landmarks => UiCardBoard.homeTown({ ...player, landmarks }, options);
+    assert.strictEqual(home({ '役所': true }), null);
+    const port = home({ '港': true });
+    assert.ok(port.label.includes('港') && !port.label.includes('駅'));
+    assert.ok(port.html.indexOf('town-lot-park') < port.html.indexOf('data-building="港"'));
+    const two = home({ '港': true, '駅': true });
+    assert.ok(two.html.indexOf('data-building="駅"') < two.html.indexOf('data-building="港"'));
+    assert.ok(!two.html.includes('town-lot-park'));
+    assert.deepStrictEqual(home({ '駅': false, '港': true }), port);
+    assert.deepStrictEqual(home({ '駅': true, '港': true }), two);
+    assert.strictEqual(UiCardBoard.homeTown(player, { ...options, enabledLandmarks: new Set(['港']) }), null);
 });

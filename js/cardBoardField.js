@@ -215,6 +215,9 @@ const CardBoardField = (() => {
             const turn = document.createElement('span');
             turn.id = 'cardboardTurnLabel';
             hint.appendChild(turn);
+            const overview = document.createElement('small');
+            overview.id = 'cardboardOverviewFacts';
+            hint.appendChild(overview);
             hint.title = `${label.textContent} · ${explanation.textContent}`;
             board.appendChild(hint);
         }
@@ -1013,6 +1016,25 @@ const CardBoardField = (() => {
         return true;
     }
 
+    function updateHomeTown(game, index, enabledLandmarks) {
+        const button = node('cardboardHomeTown');
+        if (!button) return;
+        const town = UiCardBoard.homeTown(game.players[index], {
+            players: game.players, index, enabledLandmarks,
+            escapeHtml: facts.escapeHtml, renderFacilityArt: UiBuildMenu.renderFacilityArt,
+        });
+        button.hidden = !town;
+        if (!town) {
+            delete button.dataset.cardboardTown;
+            button.removeAttribute('aria-label');
+            if (button.firstChild) replaceHtml(button, '');
+            return;
+        }
+        button.dataset.cardboardTown = String(index);
+        if (button.getAttribute('aria-label') !== town.label) button.setAttribute('aria-label', town.label);
+        replaceHtml(button, town.html);
+    }
+
     function updateTown() {
         const dialog = /** @type {HTMLDialogElement | null} */ (node('cardboardTownDialog'));
         if (!dialog?.open) return;
@@ -1267,6 +1289,7 @@ const CardBoardField = (() => {
             const launcher = /** @type {HTMLElement} */ (event.target).closest?.('[data-cardboard-town]');
             if (launcher) openTown(launcher);
         });
+        node('cardboardHomeTown')?.addEventListener('click', event => openTown(event.currentTarget));
         node('cardboardTownClose')?.addEventListener('click', () => closeTown());
         node('cardboardTownDialog')?.addEventListener('close', finishTownClose);
         node('cardboardTownDialog')?.addEventListener('click', event => {
@@ -1815,6 +1838,9 @@ const CardBoardField = (() => {
         const pendingIncome = UiTurnReceipt.pendingIncomeLabel(game.phase, GAME_PHASES);
         const moment = UiTurnReceipt.momentLabel(events, game, GAME_PHASES.BUILD, Player.landmarkCost);
         updateCurrentResult(events, game, selfIndex, pendingIncome, moment);
+        replaceHtml(node('cardboardOverviewFacts'), UiCardBoard.buildOverviewFactsHtml(events, game.players, {
+            cards: CARDS, currentIndex, enabledLandmarks, escapeHtml,
+        }));
         updateMarketSummary(game, selfIndex, events, pendingIncome);
         replayResult = { events, game, session, turn: game.turnCount, actor: currentIndex };
         const freshResultLogs = feedback?.takeResultLogs() || [];
@@ -1888,6 +1914,7 @@ const CardBoardField = (() => {
         const board = node('cardboardBoard');
         board.dataset.playerCount = String(game.players.length);
         board.dataset.townStage = UiCardBoard.townStage(game.players[selfIndex ?? currentIndex], enabledLandmarks);
+        updateHomeTown(game, selfIndex ?? currentIndex, enabledLandmarks);
         board.classList.remove('cardboard-focus-view');
         const indices = UiCardBoard.selectTableIndices(game.players.length);
         const positions = seatPositions(indices, selfIndex);

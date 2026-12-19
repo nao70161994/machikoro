@@ -234,7 +234,7 @@ runTest('ui winnerはhuman/CPU文言・turn・広告slotを既存HTMLへ合成�
     assert.ok(human.includes('<svg class="winner-trophy-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'));
     assert.ok(!human.includes('<div class="winner-emoji">'));
     assert.ok(human.includes('<span class="winner-sub-turn">'));
-    assert.ok(human.includes('<span class="winner-sub-type">👤 人間プレイヤーが勝ちました</span><span class="winner-sub-turn">9ターン</span>'));
+    assert.ok(human.includes('<span class="winner-sub-type">👤 人間</span><span class="winner-sub-turn">9ターン</span>'));
     assert.ok(human.includes('<div class="winner-stats" role="list" aria-label="最終コイン">'));
     assert.ok(human.includes('id="winnerRestartButton"'));
     assert.ok(human.includes('id="winnerRematchButton"'));
@@ -244,7 +244,7 @@ runTest('ui winnerはhuman/CPU文言・turn・広告slotを既存HTMLへ合成�
     const cpu = UiWinner.buildWinnerScreenHtml({
         winner, players: [winner], isCpuWinner: true, turnCount: 10, winStreak: 2, escapeHtml,
     });
-    assert.ok(cpu.includes('<span class="winner-sub-type">🤖 CPUプレイヤーが勝ちました</span><span class="winner-sub-turn">10ターン</span>'));
+    assert.ok(cpu.includes('<span class="winner-sub-type">🤖 CPU</span><span class="winner-sub-turn">10ターン</span>'));
     assert.ok(!cpu.includes('winnerRematchButton'));
     assert.ok(cpu.includes('2連勝中！'));
 });
@@ -449,8 +449,50 @@ runTest('勝利画面は有効な最後のランドマークを対戦結果よ�
             { type: 'build', message: '🏆 港を建設！' },
         ],
     });
-    assert(html.includes('勝利を決めたランドマーク <strong>港</strong>'));
+    assert(html.includes('最後の一棟 <strong>港</strong>'));
     assertOrder(html, 'winner-decisive-landmark', 'winner-stats');
+});
+
+runTest('街の絵と読み上げは決め手を共有し、10人の成績とコレクションは再戦の後に置く', () => {
+    const players = Array.from({ length: 10 }, (_, index) => ({
+        name: `席${index + 1}`, coins: 0, cards: [], landmarks: { 駅: true, 港: true, 空港: true },
+    }));
+    const options = {
+        designTheme: 'cardboard', winner: players[9], players, turnCount: 12, escapeHtml,
+        enabledLandmarks: new Set(['駅', '港']), logTypes: { BUILD: 'build' },
+        logEntries: [{ type: 'build', message: '🏆 駅を建設！' }],
+        decisionLogEntries: [{ type: 'build', message: '🏆 港を建設！' }],
+        renderWinnerPanorama: require('../js/uiBuildMenu').renderWinnerPanorama,
+        townHtml: '<section id="finalCollection">所有カード</section>',
+    };
+    for (const online of [true, false]) {
+        const html = UiWinner.buildWinnerScreenHtml({ ...options, canOnlineRematch: online, canRematch: !online });
+        assertOrder(html, 'winner-title', '最後の一棟 <strong>港</strong>', 'winner-panorama', 'winnerRematchButton',
+            'winner-stats', 'finalCollection');
+        assert(html.includes('aria-describedby="winnerGoal"'));
+        assert(html.includes('aria-label="完成した街。駅、港"'));
+        assert.strictEqual((html.match(/class="winner-stats-row /g) || []).length, 10);
+        assert.strictEqual((html.match(/class="winner-last-build"/g) || []).length, 1);
+        assert.match(html, /class="winner-last-build"><svg[^]*?<\/svg><span>港<\/span>/);
+        assert.strictEqual(html.includes('id="winnerRematchStatus"'), online);
+        assert.strictEqual(html.includes('id="winnerDeclineButton"'), online);
+    }
+});
+
+runTest('保存から復元した勝利で最後の有効な建設が分からなければ、完成棟数だけ示す', () => {
+    const winner = { name: '勝者', coins: 0, cards: [], landmarks: { 駅: true, 空港: true } };
+    const previous = { type: 'build', message: '🏆 駅を建設！' };
+    for (const decisionLogEntries of [[], [previous, { type: 'build', message: '🏆 空港を建設！' }]]) {
+        const html = UiWinner.buildWinnerScreenHtml({
+            designTheme: 'cardboard', winner, players: [winner], turnCount: 5, escapeHtml,
+            enabledLandmarks: ['駅'], logTypes: { BUILD: 'build' },
+            logEntries: [previous], decisionLogEntries,
+            renderWinnerPanorama: require('../js/uiBuildMenu').renderWinnerPanorama,
+        });
+        assert(html.includes('ランドマーク <strong>1棟</strong> 完成'));
+        assert(html.includes('aria-label="完成した街。駅"'));
+        assert(!html.includes('最後の一棟') && !html.includes('winner-last-build'));
+    }
 });
 
 runTest('勝者の顔は元の席を保持し、あと1棟の相手と有効目標を示す', () => {

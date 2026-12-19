@@ -610,7 +610,7 @@ function buildWinnerScreenHtml(options = {}) {
     if (!winner || typeof escapeHtml !== 'function') return '';
     const sunset = options.designTheme === 'sunset' || options.designTheme === 'plaza';
     const scoreRows = buildWinnerStatsRows(options.players, winner, escapeHtml, options);
-    const streakHtml = buildWinStreakHtml(winner, options.winStreak, escapeHtml, options.players);
+    const streakHtml = buildWinStreakHtml(winner, options.winStreak || 0, escapeHtml, options.players);
     const winnerType = sunset
         ? `<svg class="winner-kind-icon ${options.isCpuWinner ? 'is-cpu' : 'is-human'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${options.isCpuWinner
             ? '<rect x="4" y="6" width="16" height="14" rx="4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><path d="M9 16h6M12 3v3"/>'
@@ -630,18 +630,35 @@ function buildWinnerScreenHtml(options = {}) {
         : (options.canRematch
             ? '<button id="winnerRematchButton" class="winner-primary-action" data-ui-action="rematchLocalGame">同じ設定でもう一度</button>'
             : '');
-    const collectionAfterActions = options.designTheme === 'cardboard';
+    const cardTable = options.designTheme === 'cardboard';
     const enabledLandmarks = new Set(options.enabledLandmarks || Object.keys(winner.landmarks || {}));
     const builtLandmarks = new Map(Object.entries(winner.landmarks || {})
         .filter(([name, built]) => built === true && enabledLandmarks.has(name))
         .map(([name]) => [`🏆 ${name}を建設！`, name]));
+    // A restored game can lack the winning turn's log. Never substitute an earlier build.
     const lastBuild = (options.decisionLogEntries || options.logEntries || []).slice().reverse().find(entry =>
-        entry.type === options.logTypes?.BUILD && builtLandmarks.has(entry.message));
-    const completionHtml = lastBuild
-        ? `<p class="winner-decisive-landmark">勝利を決めたランドマーク <strong>${escapeHtml(builtLandmarks.get(lastBuild.message))}</strong></p>` : '';
-    const townHtml = collectionAfterActions && options.townHtml
-        ? `<details class="winner-collection-details"><summary><span>勝者の施設を見る</span>${options.panoramaHtml || ''}</summary>${options.townHtml}</details>` : options.townHtml || '';
-    return `<div class="winner-screen">${collectionAfterActions ? '<div class="winner-card-summary">' : ''}<svg class="winner-trophy-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="winnerGold" x1="18" y1="8" x2="46" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#ffe6a3"/><stop offset=".52" stop-color="#f1bd54"/><stop offset="1" stop-color="#c88732"/></linearGradient></defs><path d="M17 13H47V26C47 36 40.5 42 32 42S17 36 17 26V13Z" fill="url(#winnerGold)" stroke="#8b5a2d" stroke-width="2"/><path d="M17 18H10V24C10 31 14.5 35 21 35M47 18H54V24C54 31 49.5 35 43 35" fill="none" stroke="#d89b42" stroke-width="4" stroke-linecap="round"/><path d="M25 42V49H39V42M21 55H43L40 49H24L21 55Z" fill="url(#winnerGold)" stroke="#8b5a2d" stroke-width="2" stroke-linejoin="round"/><path d="M32 18L34.3 23.1L40 23.8L35.8 27.7L36.9 33.3L32 30.4L27.1 33.3L28.2 27.7L24 23.8L29.7 23.1L32 18Z" fill="#fff4d3"/><path d="M10 10L11.5 13.5L15 15L11.5 16.5L10 20L8.5 16.5L5 15L8.5 13.5L10 10ZM53 40L54.3 43.2L57.5 44.5L54.3 45.8L53 49L51.7 45.8L48.5 44.5L51.7 43.2L53 40Z" fill="#f2c86e"/></svg><div class="winner-title" role="heading" aria-level="1" tabindex="-1"><span class="winner-title-name">${escapeHtml(seatDisplayName(options.players, winner))}</span><span class="winner-title-outcome">の勝利！</span></div><div class="winner-sub"><span class="winner-sub-type">${winnerType}プレイヤーが勝ちました</span><span class="winner-sub-turn">${options.turnCount}ターン</span></div>${streakHtml}${completionHtml}${collectionAfterActions ? '' : townHtml}<div class="winner-stats"${collectionAfterActions ? ' tabindex="0"' : ''} role="list" aria-label="${collectionAfterActions ? '対戦結果・勝者と各席の最終状態' : '最終コイン'}">${scoreRows}</div>${rematchButton}${reviewBeforeActions}<div class="winner-share-actions"><button class="winner-secondary-action" data-ui-action="shareGameResult">結果を共有</button><button class="winner-secondary-action" data-ui-action="shareGameResultImage">画像を保存・共有</button></div><button id="winnerRestartButton" class="winner-secondary-action" data-ui-action="restartGame">タイトルへ戻る</button>${collectionAfterActions ? `</div>${townHtml}` : ''}${reviewAfterActions}${resultAdSlot}</div>`;
+        entry?.type && entry.type === options.logTypes?.BUILD);
+    const decisiveName = lastBuild ? builtLandmarks.get(lastBuild.message) : '';
+    const goal = decisiveName
+        ? `最後の一棟 <strong>${escapeHtml(decisiveName)}</strong>`
+        : (builtLandmarks.size ? `ランドマーク <strong>${builtLandmarks.size}棟</strong> 完成` : '');
+    const completion = goal ? `<p id="winnerGoal" class="winner-decisive-landmark">${goal}</p>` : '';
+    const trophy = `<svg class="winner-trophy-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="winnerGold" x1="18" y1="8" x2="46" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#ffe6a3"/><stop offset=".52" stop-color="#f1bd54"/><stop offset="1" stop-color="#c88732"/></linearGradient></defs><path d="M17 13H47V26C47 36 40.5 42 32 42S17 36 17 26V13Z" fill="url(#winnerGold)" stroke="#8b5a2d" stroke-width="2"/><path d="M17 18H10V24C10 31 14.5 35 21 35M47 18H54V24C54 31 49.5 35 43 35" fill="none" stroke="#d89b42" stroke-width="4" stroke-linecap="round"/><path d="M25 42V49H39V42M21 55H43L40 49H24L21 55Z" fill="url(#winnerGold)" stroke="#8b5a2d" stroke-width="2" stroke-linejoin="round"/><path d="M32 18L34.3 23.1L40 23.8L35.8 27.7L36.9 33.3L32 30.4L27.1 33.3L28.2 27.7L24 23.8L29.7 23.1L32 18Z" fill="#fff4d3"/><path d="M10 10L11.5 13.5L15 15L11.5 16.5L10 20L8.5 16.5L5 15L8.5 13.5L10 10ZM53 40L54.3 43.2L57.5 44.5L54.3 45.8L53 49L51.7 45.8L48.5 44.5L51.7 43.2L53 40Z" fill="#f2c86e"/></svg>`;
+    const title = `<div class="winner-title" role="heading" aria-level="1" tabindex="-1"${goal ? ' aria-describedby="winnerGoal"' : ''}><span class="winner-title-name">${escapeHtml(seatDisplayName(options.players, winner))}</span><span class="winner-title-outcome">の勝利！</span></div>`;
+    const subtitle = `<div class="winner-sub"><span class="winner-sub-type">${winnerType}</span><span class="winner-sub-turn">${options.turnCount}ターン</span></div>`;
+    const panorama = cardTable && typeof options.renderWinnerPanorama === 'function'
+        ? options.renderWinnerPanorama(winner, enabledLandmarks, decisiveName) : '';
+    const story = cardTable
+        ? `<div class="winner-story"><div class="winner-heading">${trophy}${title}</div>${subtitle}${completion}</div>${panorama}`
+        : trophy + title + subtitle + completion;
+    const town = options.townHtml || '';
+    const collection = cardTable && town
+        ? `<details class="winner-collection-details"><summary><span>勝者の施設を見る</span></summary>${town}</details>` : '';
+    const stats = `<div class="winner-stats"${cardTable ? ' tabindex="0"' : ''} role="list" aria-label="${cardTable ? '対戦結果・勝者と各席の最終状態' : '最終コイン'}">${scoreRows}</div>`;
+    const actions = `<div class="winner-share-actions"><button class="winner-secondary-action" data-ui-action="shareGameResult">結果を共有</button><button class="winner-secondary-action" data-ui-action="shareGameResultImage">画像を保存・共有</button></div><button id="winnerRestartButton" class="winner-secondary-action" data-ui-action="restartGame">タイトルへ戻る</button>`;
+    const summary = rematchButton + streakHtml + stats + reviewBeforeActions + actions;
+    const result = cardTable ? `<div class="winner-card-summary">${summary}</div>${collection}` : town + summary;
+    return `<div class="winner-screen">${story}${result}${reviewAfterActions}${resultAdSlot}</div>`;
 }
 
 const streakRoot = typeof globalThis !== 'undefined' ? globalThis : null;

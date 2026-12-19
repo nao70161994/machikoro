@@ -105,6 +105,22 @@ const UiCardBoard = (() => {
         return growth >= 10 ? 'city' : growth >= 4 ? 'district' : growth ? 'street' : 'village';
     }
 
+    // Stable lots keep the location of each building across purchases, Undo and resume.
+    function homeTown(player, options = {}) {
+        if (!player) return null;
+        const names = landmarkNames(player, options);
+        const built = names.filter(name => player.landmarks?.[name] === true);
+        if (!built.length) return null;
+        const { escape, art } = helpers(options);
+        const lots = names.map(name => player.landmarks[name] === true
+            ? `<span class="town-lot-complete" data-building="${escape(name)}">${art(name, true)}</span>`
+            : '<span class="town-lot-park"></span>');
+        return {
+            label: `${playerLabel(player, options.players, options.index)}の街を見る。完成したランドマークは${built.join('、')}`,
+            html: `<span class="town-lots" aria-hidden="true">${lots.join('')}</span><span class="town-open-label" aria-hidden="true">街を見る</span>`,
+        };
+    }
+
     function activationFor(events, name, index) {
         const matching = (events?.activations || []).filter(event => event.facility === true &&
             event.subject === name && (Number.isInteger(event.owner) ? event.owner === index : event.to !== null ? event.to === index : event.from === index) &&
@@ -132,9 +148,7 @@ const UiCardBoard = (() => {
         }
         return { net, count, order: precedingActivations.size, logOrder: firstLogIndex, groupOrder: precedingGroups.size };
     }
-    function buildActivationPreviewHtml(events, players, options = {}) {
-        if (!Array.isArray(players) || !Array.isArray(events?.activations)) return '';
-        const { escape, art } = helpers(options);
+    function activationGroups(events, players, options) {
         const definitions = Array.isArray(options.cards) ? options.cards : players.flatMap(player => player?.cards || []);
         const known = new Map(definitions.filter(card => card && typeof card.name === 'string').map(card => [card.name, card]));
         const groups = new Map();
@@ -151,6 +165,42 @@ const UiCardBoard = (() => {
             const key = JSON.stringify([owner, event.subject]);
             if (!groups.has(key)) groups.set(key, { owner, name: event.subject });
         }
+        return { known, groups, validEvents };
+    }
+    // This line lives outside the scaled, rotated card surface. Short names
+    // are enough for a quick scan. Repeated or long names need their seat ID.
+    function buildOverviewFactsHtml(events, players, options = {}) {
+        if (!players?.[options.currentIndex]) return '';
+        const { escape } = helpers(options);
+        const seatName = index => {
+            const label = playerLabel(players[index], players, index);
+            return escape(label && Array.from(label).length <= 3 ? label : `席${index + 1}`);
+        };
+        const turn = `<b class="cardboard-overview-turn">手番 ${seatName(options.currentIndex)}</b>`;
+        const nearWin = [];
+        players.forEach((player, index) => {
+            const unbuilt = landmarkNames(player, options).filter(name => player.landmarks?.[name] !== true);
+            if (unbuilt.length === 1) nearWin.push(index);
+        });
+        const contenders = nearWin.length === 1 ? seatName(nearWin[0])
+            : `席${nearWin.map(index => index + 1).join('・')}`;
+        const reach = nearWin.length ? `<b class="cardboard-overview-reach">リーチ ${contenders}</b>` : '';
+        if (!events?.activations?.length) return turn + reach;
+        const { groups, validEvents } = activationGroups(events, players, options);
+        const sources = [];
+        for (const group of groups.values()) {
+            const activation = activationFor({ activations: validEvents }, group.name, group.owner);
+            if (!activation) continue;
+            const signed = `${activation.net > 0 ? '+' : ''}${activation.net}`;
+            sources.push(`<b>${seatName(group.owner)}の${escape(group.name)} ${signed}</b>`);
+        }
+        return turn + reach + (sources.length
+            ? `<span class="cardboard-overview-sources" tabindex="0" role="group" aria-label="発動した施設と持ち主の収支">発動 ${sources.join(' · ')}</span>` : '');
+    }
+    function buildActivationPreviewHtml(events, players, options = {}) {
+        if (!Array.isArray(players) || !Array.isArray(events?.activations)) return '';
+        const { escape, art } = helpers(options);
+        const { known, groups, validEvents } = activationGroups(events, players, options);
         const limit = Number.isInteger(options.limit) ? Math.max(1, Math.min(options.limit, 8)) : 2;
         const previews = [];
         for (const group of groups.values()) {
@@ -261,6 +311,8 @@ const UiCardBoard = (() => {
                 const activationStepClass = event ? ` cardboard-activation-step-${Math.min(event.order, 4)}` : '';
                 const eventHtml = event ? `<span class="cardboard-activation" data-short-label="${event.net > 0 ? '+' : ''}${event.net}コイン · ${event.order + 1}番目 · ${event.count}回">発動${event.order + 1}番目 · 確認済み：${event.net > 0 ? '+' : ''}${event.net}コイン · 発動${event.count}回</span>` : '';
                 const cardTitle = `${card.name} · ${colorNames[color] || '不明'} ${card.category} · 出目 ${dice.join('・') || '—'} · 所有 ×${count}${effectText ? ` · ${effectText}` : ''}${dormant ? ` · 休業 ${dormant}枚` : ''}${event ? ` · 今回 ${event.net > 0 ? '+' : ''}${event.net}コイン、${event.count}回発動` : ''}`;
+                const price = Number.isSafeInteger(card.cost) && card.cost >= 0 ? card.cost : null;
+                const priceAttr = price === null ? '' : ` data-card-cost="${price}"`;
                 const accessibleLabel = [
                     card.name,
                     `${colorNames[color] || '不明'}、${card.category}。${colorLabels[color] || '分類不明'}`,
@@ -269,9 +321,10 @@ const UiCardBoard = (() => {
                     effectText,
                     dormant ? `休業 ${dormant}枚、稼働 ${count - dormant}枚` : '',
                     event ? `今回、施設連鎖の${event.order + 1}番目、確認できた純収支 ${event.net > 0 ? '+' : ''}${event.net}コイン、発動 ${event.count}回` : '',
+                    price === null ? '' : `建設費 ${price}コイン`,
                     '詳しい効果を表示',
                 ].filter(Boolean).join('。');
-                return `<button type="button" class="cardboard-card cardboard-card-${color}${dormant === count ? ' cardboard-card-dormant' : ''}${event ? ` cardboard-card-activated${activationStepClass}` : ''}${majorIncomeClass}" data-action="showCardDetail" data-card-name="${escape(card.name)}"${event ? ` data-cardboard-activation-order="${event.order + 1}"` : ''} title="${escape(cardTitle)}" aria-label="${escape(accessibleLabel)}"${eventAttrs}${activationStyle}><span class="cardboard-dice" data-dice-count="${dice.length}" data-category-label="${escape(colorNames[color] || '不明')}" aria-hidden="true">${escape(dice.join('・') || '—')}</span><span class="cardboard-category"><span aria-hidden="true"><span class="card-family-mark" data-category="${escape(card.category)}"></span>${escape(colorNames[color] || '不明')} · ${escape(card.category)}</span><span class="visually-hidden">${escape(card.category)}。${escape(colorLabels[color] || '分類不明')}。詳しい効果を開く。</span></span><span class="cardboard-art" aria-hidden="true">${art(card.name, false, card.category)}</span><span class="cardboard-name" data-short-name="${Array.from(card.name).length <= 8}">${escape(card.name)}</span><span class="cardboard-count" data-multiple="${count > 1}"><span class="cardboard-count-label">所有 </span><span class="cardboard-count-value">×${count}</span></span>${effectHtml}${dormant ? `<span class="cardboard-dormant" data-short-label="休${dormant} 稼${count - dormant}">休業 ${dormant}枚 / 稼働 ${count - dormant}枚</span>` : ''}${eventHtml}</button>`;
+                return `<button type="button" class="cardboard-card cardboard-card-${color}${dormant === count ? ' cardboard-card-dormant' : ''}${event ? ` cardboard-card-activated${activationStepClass}` : ''}${majorIncomeClass}" data-action="showCardDetail" data-card-name="${escape(card.name)}"${event ? ` data-cardboard-activation-order="${event.order + 1}"` : ''} title="${escape(cardTitle)}" aria-label="${escape(accessibleLabel)}"${priceAttr}${eventAttrs}${activationStyle}><span class="cardboard-dice" data-dice-count="${dice.length}" data-category-label="${escape(colorNames[color] || '不明')}" aria-hidden="true">${escape(dice.join('・') || '—')}</span><span class="cardboard-category"><span aria-hidden="true"><span class="card-family-mark" data-category="${escape(card.category)}"></span>${escape(colorNames[color] || '不明')} · ${escape(card.category)}</span><span class="visually-hidden">${escape(card.category)}。${escape(colorLabels[color] || '分類不明')}。詳しい効果を開く。</span></span><span class="cardboard-art" aria-hidden="true">${art(card.name, false, card.category)}</span><span class="cardboard-name" data-short-name="${Array.from(card.name).length <= 8}">${escape(card.name)}</span><span class="cardboard-count" data-multiple="${count > 1}"><span class="cardboard-count-label">所有 </span><span class="cardboard-count-value">×${count}</span></span>${effectHtml}${dormant ? `<span class="cardboard-dormant" data-short-label="休${dormant} 稼${count - dormant}">休業 ${dormant}枚 / 稼働 ${count - dormant}枚</span>` : ''}${eventHtml}</button>`;
         }).join('');
         const names = landmarkNames(player, options);
         const landmarks = names.filter(name => options.winnerCollection !== true || player.landmarks?.[name] === true).map(name => {
@@ -359,7 +412,7 @@ const UiCardBoard = (() => {
             return `<button type="button" class="cardboard-roster-seat${facilityCount >= 100 ? ' cardboard-roster-three-digits' : ''}${index === options.selfIndex ? ' cardboard-roster-self' : ''}${activationCount ? ' cardboard-roster-activated' : ''}" data-cardboard-player-index="${index}" tabindex="${index === rovingIndex ? '0' : '-1'}" title="席${index + 1}・${escape(player.name)}" aria-pressed="${index === options.selectedIndex}" aria-label="席${index + 1}・${escape(player.name)}${roleLabels}${showingDetails ? '、施設カードを選択中' : ''}${kindLabel ? `、${escape(kindLabel)}` : ''}、${escape(player.coins)}コイン、施設 ${facilityCount}枚、目標 ${built}/${names.length}${nearWin ? '、勝利まであと1棟' : ''}${activationCount ? `、今回施設発動 ${activationCount}回` : ''}"${index === options.currentIndex ? ' aria-current="true"' : ''}><strong><span class="cardboard-roster-seat-number${duplicateName ? ' cardboard-duplicate-seat' : ''}">席${index + 1}</span>${kindIcon}<span class="cardboard-roster-name${nameParts ? ' cardboard-roster-name-with-id' : ''}">${rosterName}</span>${roles}${activationBadge}</strong><span class="cardboard-roster-summary"><span class="cardboard-roster-summary-text"><b class="cardboard-roster-coins">${escape(player.coins)}<span>コイン</span></b><span class="cardboard-roster-facilities"><span>施設</span><b>${facilityCount}</b>枚</span><span class="cardboard-roster-progress"><span> · 目標 </span><b>${built}/${names.length}</b></span></span></span><small class="cardboard-roster-trend">${trend}</small><span aria-hidden="true" class="seat-skyline${nearWin ? ' seat-near-win' : ''}">${progress}</span></button>`;
         }).join('')}</nav>`;
     }
-    return Object.freeze({ townStage, constructionProgress, buildPlayerHtml, buildRosterHtml, buildConstructionReceiptHtml, buildFacilityConstructionNoticeHtml, buildActivationPreviewHtml, selectTableIndices, eventFocusSeatIndex });
+    return Object.freeze({ homeTown, townStage, constructionProgress, buildPlayerHtml, buildRosterHtml, buildOverviewFactsHtml, buildConstructionReceiptHtml, buildFacilityConstructionNoticeHtml, buildActivationPreviewHtml, selectTableIndices, eventFocusSeatIndex });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = UiCardBoard;
 if (typeof window !== 'undefined') window.UiCardBoard = UiCardBoard;

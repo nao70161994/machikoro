@@ -2009,3 +2009,82 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
         })).toBe(true);
     });
 }
+
+for (const count of [2, 4]) {
+    test(`中終盤の${count}人卓は手番、リーチ、発動した席と施設を正立表示し、札を一度押すと価格と効果が読める`,
+        { tag: ['@pr-card-table', '@review-profile'] }, async ({ page }, testInfo) => {
+        const landscape = { width: 844, height: 390 };
+        await prepare(page, landscape, count);
+        await page.evaluate(() => {
+            const game = GameRuntimeState.runtime.snapshot().game;
+            const targets = Player.landmarkNames().filter(name => getEnabledLandmarkSelection().has(name));
+            const cards = ['麦畑', '牧場', 'パン屋', 'カフェ', 'コンビニ', 'チーズ工場', '家具工場'];
+            game.players.forEach((player, index) => {
+                player.cards = cards.map(name => createCardByName(name));
+                if (index === 1) {
+                    player.cards.push(createCardByName('森林'));
+                    for (const name of targets.slice(0, -1)) player.landmarks[name] = true;
+                }
+            });
+            game.rollDice(5);
+            render();
+        });
+        const state = await snapshot(page);
+        const facts = page.locator('#cardboardOverviewFacts');
+        const camera = page.locator('#cardboardTableViewport');
+        const seat = page.locator('#cardboardSeats > [data-player-index="1"]');
+        const card = seat.locator('.cardboard-card[data-card-name="森林"]');
+        const dialog = page.locator('#cardDetailModal');
+        for (const size of [landscape, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+            await page.setViewportSize(size);
+            await cameraCommand(page, 'overview');
+            await expectWholeTable(page, count);
+            await expect(facts.locator('.cardboard-overview-turn')).toHaveText('手番 街1');
+            await expect(facts.locator('.cardboard-overview-reach')).toHaveText('リーチ 街2');
+            await expect(facts.locator('.cardboard-overview-sources')).toHaveText('発動 街2の森林 +1');
+            await expect.poll(() => facts.evaluate(line => {
+                const table = document.getElementById('cardboardTableViewport').getBoundingClientRect();
+                return [...line.children].every(element => {
+                    const bounds = element.getBoundingClientRect();
+                    return bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0 &&
+                        bounds.bottom <= table.top + 1 && element.scrollWidth <= element.clientWidth + 1 &&
+                        parseFloat(getComputedStyle(element).fontSize) >= 12 && getComputedStyle(element).transform === 'none';
+                });
+            })).toBe(true);
+            await page.screenshot({ path: testInfo.outputPath(`overview-${count}-${size.width}.png`), scale: 'css' });
+            await card.click();
+            await expect(dialog).toBeVisible();
+            await expect(dialog.locator('#cardDetailTitle')).toHaveText('森林');
+            await expect(dialog.locator('#cardDetailOwner')).toHaveText('席2 · 街2 · 所有 ×1');
+            await expect(dialog.locator('.card-detail-row').first()).toContainText('3');
+            await expect(dialog.locator('.card-detail-effect')).toContainText('1コイン');
+            for (const item of [dialog.locator('#cardDetailTitle'), dialog.locator('.card-detail-row').first().locator('span').last(),
+                dialog.locator('.card-detail-effect')]) {
+                await expect(item).toBeInViewport({ ratio: 1 });
+                expect(await item.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12);
+            }
+            await page.screenshot({ path: testInfo.outputPath(`detail-${count}-${size.width}.png`), scale: 'css' });
+            await page.keyboard.press('Escape');
+            await expect(facts).toBeHidden();
+            await cameraCommand(page, 'back');
+            await expect(camera).toHaveAttribute('data-table-mode', 'overview');
+            await page.locator('#cardboardRoster [data-cardboard-player-index="1"]').click();
+            await expect(camera).toHaveAttribute('data-table-focus-player', '1');
+            await expect(card).toHaveAttribute('data-card-cost', '3');
+            const typography = await card.evaluate(element => {
+                const owner = element.closest('.cardboard-player');
+                const matrix = new DOMMatrix(getComputedStyle(owner.parentElement).transform)
+                    .multiply(new DOMMatrix(getComputedStyle(owner).transform));
+                const name = getComputedStyle(element.querySelector('.cardboard-name'));
+                const price = getComputedStyle(element, '::before');
+                return { upright: matrix.a > 0 && matrix.d > 0 && Math.abs(matrix.b) + Math.abs(matrix.c) < .00001,
+                    price: price.content, minimum: matrix.a * Math.min(parseFloat(name.fontSize), parseFloat(price.fontSize)) };
+            });
+            expect(typography.upright).toBe(true);
+            expect(typography.price).toContain('建設');
+            expect(typography.minimum).toBeGreaterThanOrEqual(12);
+            await cameraCommand(page, 'back');
+            expect(await snapshot(page)).toEqual(state);
+        }
+    });
+}

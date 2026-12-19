@@ -123,6 +123,45 @@ test('同名の勝者と他席を320pxの結果画面で識別できる', async 
     })).toBe(true);
 });
 
+test('10人の長い同名席でも完成した街と再戦を最初に読める', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await stubAds(page);
+    await page.goto('/');
+    await selectDesignTheme(page, 'cardboard');
+    const name = 'なかよし商店街の住人';
+    await page.evaluate(name => {
+        startGameNow(10, Array.from({ length: 10 }, (_, index) => ({ type: 'human', name: `席${index + 1}` })));
+        const { game } = GameRuntimeState.runtime.snapshot();
+        game.currentPlayerIndex = 9;
+        game.players[0].name = game.players[9].name = name;
+        const winner = game.currentPlayer();
+        for (const target of game.enabledLandmarks) winner.landmarks[target] = target !== LANDMARK_NAMES.AIRPORT;
+        winner.coins = Player.landmarkCost(LANDMARK_NAMES.AIRPORT);
+        game.phase = GAME_PHASES.BUILD;
+        if (!game.buildLandmark(LANDMARK_NAMES.AIRPORT)) throw new Error('空港を完成できません');
+        document.body.classList.add('accessibility-high-contrast', 'accessibility-reduced-motion', 'accessibility-large-text');
+        document.documentElement.style.fontSize = '150%';
+        render();
+    }, name);
+    await expect(page.locator('.winner-title-name')).toHaveText(`席10 · ${name}`);
+    await expect(page.locator('.winner-title')).toHaveAccessibleDescription('最後の一棟 空港');
+    await expect(page.locator('.winner-stats-row')).toHaveCount(10);
+    await expect(page.locator('.winner-last-build')).toHaveText('空港');
+    expect(await page.locator('.winner-last-build').evaluate(element =>
+        Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
+    for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+        await page.setViewportSize(viewport);
+        for (const selector of ['.winner-title', '.winner-decisive-landmark', '.winner-panorama', '#winnerRematchButton']) {
+            await expect(page.locator(selector)).toBeInViewport({ ratio: 0.99 });
+        }
+        expect(await page.locator('.winner-screen').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+        await page.screenshot({ path: testInfo.outputPath(`winner-10-${viewport.width}.png`), scale: 'css' });
+    }
+    await page.locator('#winnerRematchButton').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.winner-stats')).toBeFocused();
+});
+
 test('横向きで文字を拡大しても手渡し先を読んで開始できる', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 568, height: 320 });
     await stubAds(page);

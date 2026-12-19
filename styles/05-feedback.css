@@ -1295,3 +1295,30 @@ html[data-design="cardboard"] body.accessibility-high-contrast #cardDetailModal 
     border-color: rgba(240,192,64,0.6);
     animation: affordGlow 1.6s ease-in-out infinite;
 }
+
+/* Keep the selected seat, cost and effect together on the first screen. */
+html[data-design="cardboard"] #cardDetailOwner {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+html[data-design="cardboard"] #cardDetailModal .card-detail-effect {
+    font-size: 14px;
+    line-height: 1.5;
+}
+@media (max-height: 600px) {
+    html[data-design="cardboard"] #cardDetailModal .modal-header { padding: 4px 10px; }
+    html[data-design="cardboard"] #cardDetailModal .modal-body { gap: 6px; padding: 8px; }
+    html[data-design="cardboard"] #cardDetailModal .card-detail-section { gap: 3px; padding: 6px 8px; }
+}
+@media (min-width: 540px) and (max-height: 520px) {
+    html[data-design="cardboard"] #cardDetailModal .modal-content { max-width: 680px; }
+    html[data-design="cardboard"] #cardDetailModal #cardDetailBody:has(.card-detail-art) {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        align-items: center;
+        column-gap: 10px;
+    }
+    html[data-design="cardboard"] #cardDetailBody > :not(.card-detail-section, .card-detail-art) { grid-column: 1 / -1; }
+}

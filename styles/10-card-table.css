@@ -687,6 +687,7 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
     }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-sub,
+    html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-decisive-landmark,
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .win-streak {
         grid-column: 1;
         margin: 0 auto;
@@ -709,7 +710,7 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
         aspect-ratio: 640 / 260;
     }
 
-    html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > :not(.winner-trophy-art, .winner-title, .winner-sub, .win-streak, .sunset-town) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > :not(.winner-trophy-art, .winner-title, .winner-sub, .winner-decisive-landmark, .win-streak, .sunset-town) {
         grid-column: 1 / -1;
         width: min(100%, 760px);
         justify-self: center;
@@ -717,14 +718,14 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-stats {
         grid-column: 1;
-        grid-row: 5;
+        grid-row: 6;
         width: 100%;
         margin-top: 2px;
     }
 
-    html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-primary-action {
+    html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > :is(.winner-primary-action, .winner-rematch-actions) {
         grid-column: 1;
-        grid-row: 6;
+        grid-row: 5;
         width: 100%;
         margin-top: 2px;
     }

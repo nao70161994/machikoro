@@ -26,7 +26,8 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
             render();
         });
         async function capture(stage) {
-            for (const size of sizes) {
+            const resultSizes = [{ width: 320, height: 568 }, { width: 390, height: 844 }, ...sizes];
+            for (const size of stage === 'result' ? resultSizes : sizes) {
                 await page.setViewportSize(size);
                 await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
                 if (theme === 'classic' && stage === 'result') {
@@ -46,17 +47,23 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
                         };
                     });
                     console.log('town-result', theme, size.width, JSON.stringify(layout));
-                    if (size.width >= 844) {
-                        await expect(page.locator('#winnerRematchButton')).toBeInViewport({ ratio: 0.99 });
-                        const artwork = page.locator(theme === 'cardboard'
-                            ? '#status .winner-panorama' : '#status .winner-screen .town-street');
-                        await expect(artwork).toBeInViewport({ ratio: 0.95 });
-                        await expect(artwork.locator('.sunset-facility-art')).toHaveCount(theme === 'cardboard' ? 6 : 14);
+                    await expect(page.locator('.winner-title')).toBeInViewport({ ratio: 0.99 });
+                    await expect(page.locator('.winner-decisive-landmark')).toHaveText('最後の一棟 空港');
+                    await expect(page.locator('.winner-decisive-landmark')).toBeInViewport({ ratio: 0.99 });
+                    await expect(page.locator('#winnerRematchButton')).toBeInViewport({ ratio: 0.99 });
+                    const artwork = page.locator(theme === 'cardboard'
+                        ? '#status .winner-panorama' : '#status .winner-screen .town-street');
+                    await expect(artwork).toBeInViewport({ ratio: 0.95 });
+                    await expect(artwork.locator('.sunset-facility-art')).toHaveCount(theme === 'cardboard' ? 6 : 14);
+                    if (theme === 'cardboard') {
+                        await expect(artwork.locator('.winner-last-build')).toHaveText('空港');
+                        await expect(artwork.locator('.winner-last-build svg')).toBeInViewport({ ratio: 0.99 });
                     }
                     await expect(page.locator('.winner-title')).toContainText('みなと');
                     expect(await page.locator('.winner-screen').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
                 }
-                await page.screenshot({ path: testInfo.outputPath(`${theme}-${stage}-${size.width}.png`), scale: 'css' });
+                const sizeLabel = size.height === 568 ? '320x568' : size.width;
+                await page.screenshot({ path: testInfo.outputPath(`${theme}-${stage}-${sizeLabel}.png`), scale: 'css' });
                 if (stage === 'town' && theme === 'cardboard' && size.width > 320) {
                     // Also capture the settled inspection camera after its resize debounce.
                     await page.waitForTimeout(500);
@@ -66,9 +73,9 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
         }
         await capture('town');
         await page.evaluate(() => {
-            const player = GameRuntimeState.runtime.snapshot().game.currentPlayer();
-            player.landmarks['空港'] = true;
-            player.coins = 0;
+            const { game } = GameRuntimeState.runtime.snapshot();
+            game.phase = GAME_PHASES.BUILD;
+            if (!game.buildLandmark(LANDMARK_NAMES.AIRPORT)) throw new Error('空港を完成できません');
             render();
         });
         await expect(page.locator('.winner-screen')).toBeVisible();
@@ -77,7 +84,7 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
         if (theme === 'cardboard') {
             await page.setViewportSize(sizes[1]);
             const summary = page.locator('.winner-collection-details > summary');
-            const panorama = summary.locator('.winner-panorama');
+            const panorama = page.locator('#status .winner-panorama');
             await expect(panorama).toBeInViewport({ ratio: 0.95 });
             await expect(panorama.locator('.town-backdrop')).toBeVisible();
             await expect(panorama.locator('.sunset-facility-art')).toHaveCount(6);
@@ -88,6 +95,7 @@ for (const theme of ['classic', 'sunset', 'plaza', 'cardboard']) {
             await page.screenshot({ path: testInfo.outputPath('collection-844.png'), scale: 'css' });
             await summary.click();
             await expect(page.locator('.cardboard-winner-collection')).toBeHidden();
+            await expect(panorama).toBeVisible();
         }
         await page.locator('#winnerRestartButton').click();
         await expect(page.locator('#confirmOkBtn')).toBeVisible();
