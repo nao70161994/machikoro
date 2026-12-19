@@ -58,6 +58,7 @@ function createLobbyHarness(options = {}, overrides = {}) {
         setHost: value => calls.push(['setHost', value]),
         setPlayerName: value => calls.push(['setPlayerName', value]),
         setStatusText: value => calls.push(['status', value]),
+        setLobbyStatusText: value => calls.push(['lobby-status', value]),
         setText: (id, value) => calls.push(['text', id, value]),
         setTimer: (callback, delay) => {
             const timer = { callback, delay, id: timers.length + 1 };

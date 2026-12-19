@@ -493,3 +493,35 @@ runTest('待機室の増減枠は残る席のRLモデルに対応する人数の
         }
     }
 });
+
+runTest('退出の再送は部屋消滅後も成功を返し、再入室した席を解除しない', () => {
+    const runtime = makeRuntime();
+    const host = makeSocket('host', runtime.trace);
+    const enter = () => {
+        host.roomId = 'ROOM01';
+        host.playerIndex = 0;
+        runtime.rooms.ROOM01 = { players: [{ index: 0, id: host.id }], started: false };
+    };
+    let departures = 0;
+    runtime.dependencies.leaveWaitingRoom = (socket, roomId) => {
+        departures++;
+        socket.roomId = null;
+        socket.playerIndex = null;
+        delete runtime.rooms[roomId];
+    };
+    registerLobbySocketHandlers(host, runtime.dependencies);
+    const replies = [];
+    const attempt = (requestId, roomId = 'ROOM01') =>
+        host.handlers.leaveWaitingRoom({ roomId, requestId }, ok => replies.push(ok));
+    enter();
+    attempt(1);
+    attempt(1);
+    attempt(1, 'ROOM02');
+    assert.strictEqual(departures, 1);
+    enter();
+    attempt(1);
+    assert.ok(runtime.rooms.ROOM01);
+    attempt(2);
+    assert.strictEqual(departures, 2);
+    assert.deepStrictEqual(replies, [true, true, false, false, true]);
+});

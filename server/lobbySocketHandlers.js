@@ -155,12 +155,22 @@ function registerLobbySocketHandlers(socket, dependencies) {
         checkGameStart(io, roomId);
     });
 
+    // Keep one receipt per connection. A lost ACK should not strand a client
+    // after we removed its seat, including when the final player left.
+    let lastLeave = null;
     socket.on('leaveWaitingRoom', (payload, acknowledge) => {
         if (!requirePlainSocketPayload(socket, payload)) {
             if (typeof acknowledge === 'function') acknowledge(false);
             return;
         }
         const roomId = typeof payload.roomId === 'string' ? payload.roomId.trim().toUpperCase() : '';
+        const requestId = payload.requestId;
+        const tracked = Number.isSafeInteger(requestId) && requestId > 0;
+        if (tracked && lastLeave && requestId <= lastLeave.requestId) {
+            const same = requestId === lastLeave.requestId && roomId === lastLeave.roomId;
+            if (typeof acknowledge === 'function') acknowledge(same && !socket.roomId);
+            return;
+        }
         const room = rooms[roomId];
         if (!room || room.started || socket.roomId !== roomId ||
                 !room.players.some(player => player && player.id === socket.id &&
@@ -170,6 +180,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
             return;
         }
         leaveWaitingRoomEffect(socket, roomId, room);
+        if (tracked) lastLeave = { roomId, requestId };
         if (typeof acknowledge === 'function') acknowledge(true);
     });
 

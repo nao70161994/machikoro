@@ -26,7 +26,7 @@ const OnlineLobbyRequestRuntime = (() => {
             'applyButtonView', 'clearTimer', 'createRoom', 'freezeSettings',
             'getCapabilities', 'getClientVersion', 'getModelPortfolio',
             'getSelection', 'initSocket', 'inputValue', 'joinRoom', 'normalizePlayerName', 'setHost',
-            'schedulePwaRefresh', 'setPlayerName', 'setStatusText', 'setText',
+            'schedulePwaRefresh', 'setPlayerName', 'setStatusText', 'setLobbyStatusText', 'setText',
             'setTimer', 'showNotice', 'warn', 'withCapabilities',
         ];
         for (const name of requiredFunctions) {
@@ -376,15 +376,21 @@ const OnlineLobbyRequestRuntime = (() => {
             return true;
         }
 
+        let nextLeaveId = 0;
+        const leaveRequests = new WeakMap();
         function leave() {
             const session = dependencies.getSession();
-            if (session.isOnlineGame || !session.myRoomId) return false;
+            if (session.isOnlineGame || session.isReconnectingOnline || !session.myRoomId ||
+                    !session.socket || session.socket.connected === false) return false;
+            const previous = leaveRequests.get(session.socket);
+            if (previous?.isCurrentLobby() && previous.pending) return false;
             const roomId = session.myRoomId;
             // Socket.IO may reconnect using the same object with a different id.
             const socketId = session.socket?.id;
             const isCurrentLobby = () => {
                 const current = dependencies.getSession();
-                return !current.isOnlineGame && current.myRoomId === roomId &&
+                return !current.isOnlineGame && !current.isReconnectingOnline &&
+                    current.socket?.connected !== false && current.myRoomId === roomId &&
                     current.socket === session.socket && current.socket?.id === socketId &&
                     current.myOriginalPlayerIndex === session.myOriginalPlayerIndex &&
                     current.reconnectToken === session.reconnectToken &&
@@ -392,22 +398,32 @@ const OnlineLobbyRequestRuntime = (() => {
             };
             return dependencies.confirmLeave(() => {
                 if (!isCurrentLobby()) return;
+                // Reuse the request ID only when explicitly retrying the same seat.
+                const prior = leaveRequests.get(session.socket);
+                if (prior?.isCurrentLobby() && prior.pending) return;
+                const request = {
+                    id: prior?.isCurrentLobby() ? prior.id : ++nextLeaveId,
+                    isCurrentLobby,
+                    pending: true,
+                };
+                leaveRequests.set(session.socket, request);
                 let finished = false;
                 let timer = null;
                 const finish = (accepted = false) => {
                     if (finished) return;
                     finished = true;
                     if (timer !== null) dependencies.clearTimer(timer);
-                    if (!isCurrentLobby()) return;
-                    if (accepted === true) dependencies.completeLeave(roomId);
-                    else dependencies.setStatusText('退出を確認できませんでした。接続と待機室の状態を確認してください。');
+                    request.pending = false;
+                    if (!isCurrentLobby() || leaveRequests.get(session.socket) !== request) return;
+                    if (accepted === true) {
+                        leaveRequests.delete(session.socket);
+                        dependencies.completeLeave(roomId);
+                    } else {
+                        dependencies.setLobbyStatusText('退出を確認できませんでした。接続を確認し「待機室から退出」をもう一度押してください。');
+                    }
                 };
-                if (!session.socket || session.socket.connected === false) {
-                    finish();
-                    return;
-                }
                 timer = dependencies.setTimer(finish, LEAVE_ACK_TIMEOUT_MS);
-                dependencies.leaveWaitingRoom(roomId, session.socket, finish);
+                dependencies.leaveWaitingRoom(roomId, session.socket, finish, request.id);
             });
         }
 

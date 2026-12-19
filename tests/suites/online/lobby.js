@@ -11,8 +11,10 @@ function prepareLobbyLeave() {
     const stored = runtime.localStorage.getItem('onlineSession');
     assert.ok(stored);
     const callbacks = [];
+    const requests = [];
     socket.emit = (event, payload, acknowledge) => {
         assert.strictEqual(event, 'leaveWaitingRoom');
+        requests.push(payload.requestId);
         callbacks.push(acknowledge);
     };
     runtime.leaveOnlineLobby();
@@ -20,6 +22,7 @@ function prepareLobbyLeave() {
         runtime,
         socket,
         callbacks,
+        requests,
         confirm: runtime.getConfirmRequests().at(-1).onOk,
         assertPreserved() {
             assert.strictEqual(runtime.getSocketDisconnected(), false);
@@ -133,13 +136,27 @@ runTest('待機室退出は確認後にsocketと資格情報を片付けroom ID�
 runTest('待機室退出の拒否・無応答・期限後の成功は復帰情報を削除しない', () => {
     for (const timeout of [false, true]) {
         const leave = prepareLobbyLeave();
+        const panel = leave.runtime.document.getElementById('onlineWaitingPanel');
+        const controls = panel.innerHTML;
+        assert.match(controls, /leaveOnlineLobby/);
         leave.confirm();
+        assert.strictEqual(leave.runtime.leaveOnlineLobby(), false);
         const timer = leave.runtime.getTimeoutHandlers().find(entry => entry.ms === 1000);
         if (timeout) timer.handler();
         else leave.callbacks[0](false);
         leave.callbacks[0](true);
         leave.assertPreserved();
         assert.match(leave.runtime.elements.onlineStatus.textContent, /退出を確認できません/);
+        assert.strictEqual(panel.innerHTML, controls);
+        assert.strictEqual(leave.runtime.leaveOnlineLobby(), true);
+        leave.runtime.getConfirmRequests().at(-1).onOk();
+        assert.ok(Number.isSafeInteger(leave.requests[0]));
+        assert.strictEqual(leave.requests[1], leave.requests[0]);
+        leave.callbacks[0](true);
+        leave.assertPreserved();
+        leave.callbacks[1](true);
+        assert.strictEqual(leave.runtime.localStorage.getItem('onlineSession'), null);
+        assert.strictEqual(leave.runtime.getSocketDisconnected(), true);
     }
 });
 
