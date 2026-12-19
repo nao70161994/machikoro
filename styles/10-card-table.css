@@ -1373,7 +1373,9 @@ html[data-design="cardboard"] #cardboardMarketDialog .compact-market-effect {
 }
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-effect b { font-weight: 700; white-space: nowrap; }
 html[data-design="cardboard"] #cardboardMarketDialog .compact-market-buy {
-    /* Leave clearance from the rounded clipping edge, even on fractional rows. */
+    /* Stretch between the margins, including on fractional rows. */
+    align-self: stretch;
+    width: auto;
     margin: 2px;
     border-radius: 7px;
     font-size: 14px;
