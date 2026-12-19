@@ -36,6 +36,6 @@ TermuxのChromiumで390×844を指定し、ローカルサーバーで確認。�
 | 中断 | [戻ると全削除](assets/ui-journey/quit.png) | [保存と削除を分離](assets/ui-journey/trust-pause.png)。保存してタイトルに戻り、残金と建設済みの状態が一致したまま再開 |
 | CPU補充 | [未準備でも開始確認](assets/ui-journey/host-confirm.png) | [未準備の理由と無効表示](assets/ui-journey/trust-host.png)。確認は開かない。準備後は2人戦開始 |
 
-初回の[夜間試験](https://github.com/nao70161994/machikoro/actions/runs/50518157557)で、320×568の貸金業の建設通知が全体表示への切替中に名前札と重なる判定と、PWAの世代更新試験が旧ラベル「終了」を探してタイムアウトする問題を検出した。両操作を1行に保ち、Chromiumで卓の高さが308pxから360pxに戻ることを確認した。[幅320での操作](assets/ui-journey/loan-fixed.png)。両ボタンの位置と高さを検査し、更新前のダイアログでは「中断・終了」と中断・削除の選択肢も検査する。元の重なり判定と世代移行の確認を維持した。
+初回の[夜間試験](https://github.com/nao70161994/machikoro/actions/runs/50518157557)で、320×568の貸金業の建設通知が全体表示への切替中に名前札と重なる判定と、PWAの世代更新試験が旧ラベル「終了」を探してタイムアウトする問題を検出した。両操作を1行に保ち、Chromiumで卓の高さが308pxから360pxに戻ることを確認した。[幅320での操作](assets/ui-journey/loan-fixed.png)。両ボタンの位置と高さを検査し、更新前のダイアログでは「中断・終了」と中断・削除の選択肢も検査する。元の重なり判定と世代移行の確認を維持した。[続く単体検査](https://github.com/nao70161994/machikoro/actions/runs/50520079702)でブラウザ試験の記述自体を検査する箇所にも旧名が残っており、同じ3つの文言の検査にそろえた。
 
 WebKitの画像は `tests/browser/repository-review.spec.js` の出力。CIの実行結果、初回失敗と修正は対応PRに記録する。ブラウザによる入力で、実機の読み上げや初見プレイヤーの感想は含まない。
