@@ -801,6 +801,8 @@ npm run summarize-rl-metrics -- \
 
 候補checkpointの最初の足切りは `npm run screen-rl-candidate -- <2p|mp> <candidate.browser.json> <baseline.browser.json> <output-dir>` を使う。最低50戦（`RL_SCREEN_GAMES` で増加のみ可）をpaired-seatで実行し、席順を完全に均等化するため実効戦数は2人用なら2、4人screenなら4の倍数へ切り上げる（既定の多人数screenは52戦）。2人用は weak/normal/strong/expert と現行2人RL、多人数用は4人の `normal,normal,strong` / `strong,strong,strong` と現行多人数RLを直接比較する。どちらも特殊pending局面を同じ出力先へ保存する。このscreenを通った候補だけ3p/5p/10p、100戦、300戦へ進める。多人数promotionは3/4/5/10人すべての席順cycleを揃えるため、100戦段階を実効120戦、300戦段階を300戦で評価する。モデル単位の並列数はTermux向け既定1で、余裕のある環境では `RL_EVAL_PARALLEL_MODELS=2` などへ上書きできる。いずれも同じseed scheduleを使うためpaired比較条件は変わらない。学習・標準評価と同じ `max_steps=1200` を採用gateにも使い、到達した対局はstep枯渇として候補を拒否する。長時間評価は標準エラーへ10戦ごとの進捗とstep枯渇数を表示する。
 
+一次審査と採用審査では、対 JS 評価の候補と基準の `evaluationConfig` で同一の整数 `seed` と `baseSeed`、`sharedSeeds=true`、`independentSeeds=false` を確認する。結果の `seedCoverage` が偽なら候補を進めない。古い記録に条件がない場合は、値を補記せず標準手順で再評価する。学習用 seed と候補・基準の直接対戦用 seed は照合の対象外。
+
 端末切断後もscreenを継続する場合は `sh scripts/rl/run-candidate-screen-background.sh <2p|mp> <candidate.browser.json> <baseline.browser.json> <output-dir> [reuse-results.json]` を使う。独立sessionで起動し、出力先へ `screen.pid`、`screen.status`、`screen.log`、`screen.cmd` を保存する。同じ出力先の生存PIDがある場合と、指定した再利用artifactが存在しない場合はfail closedで起動しない。
 
 戦略の多様性を増やす実験は `npm run plan-rl-strategies` で再現可能なrun一覧を生成する。攻撃型、ランドマーク速攻型、港湾型、商業エンジン型、妨害耐性型、逆転型を、2人用と多人数用それぞれ3 seedで計画する。最初は `--games 50 --family <id> --scope <2p|mp>` で1 runだけsanity実行し、50戦screenを通過した系統だけ100戦・300戦へ進める。100局以下では内部評価を軽くするが、外部paired screenの最低50戦は省略しない。各runはtop3 checkpoint、metrics CSV、summary JSONをrun固有directoryへ保存し、評価上のbest checkpointを最終モデルへ復元して終える。計画上のfamily名は学習仮説であり、採用時の戦略ラベルは実際のbuild/event集計から決める。
