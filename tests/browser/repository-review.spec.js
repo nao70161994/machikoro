@@ -155,8 +155,13 @@ test('中断は保存して再開でき、キャンセル後も同じ対局を�
     await openExit();
     await page.locator('#confirmSuspendBtn').click();
     await expect(page.locator('#titleScreen')).toBeVisible();
+    await expect(page.locator('#titleScreen')).toHaveAttribute('data-layout-display', 'block');
+    await expect(page.locator('#gameScreen')).toHaveAttribute('data-layout-display', 'none');
+    await expect(page.locator('#resumeSection')).toHaveAttribute('data-layout-display', 'flex');
     await page.locator('#btnResume').click();
     await expect(page.locator('#gameScreen')).toBeVisible();
+    await expect(page.locator('#titleScreen')).toHaveAttribute('data-layout-display', 'none');
+    await expect(page.locator('#gameScreen')).toHaveAttribute('data-layout-display', 'block');
     expect(await resumeFacts()).toEqual(initial);
 });
 

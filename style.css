@@ -42,11 +42,11 @@ body {
 }
 
 /* The title backdrop and city scene belong to the viewport; keep content padding inside the title. */
-html:has(body > #titleScreen:not([style*="display: none"])) {
+html:has(body > #titleScreen:not([data-layout-display="none"])) {
     background: linear-gradient(180deg, #0a0a1a 0%, #1a1020 40%, #2a1a10 70%, #1a0a00 100%);
 }
 
-body:has(> #titleScreen:not([style*="display: none"])) {
+body:has(> #titleScreen:not([data-layout-display="none"])) {
     width: 100%;
     max-width: none;
     margin: 0;
@@ -5948,11 +5948,11 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
 html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-high-contrast) #titleScreen {
     background: transparent;
 }
-html:is([data-design="sunset"], [data-design="plaza"]):has(body > #titleScreen:not([style*="display: none"])):not(:has(body.accessibility-high-contrast)) {
+html:is([data-design="sunset"], [data-design="plaza"]):has(body > #titleScreen:not([data-layout-display="none"])):not(:has(body.accessibility-high-contrast)) {
     background: radial-gradient(ellipse at 75% 10%, #675047 0, transparent 52%),
         linear-gradient(180deg, #24394b 0%, #192938 65%, #172a38 100%);
 }
-html:has(body.accessibility-high-contrast > #titleScreen:not([style*="display: none"])) {
+html:has(body.accessibility-high-contrast > #titleScreen:not([data-layout-display="none"])) {
     background: #000;
 }
 html:is([data-design="sunset"], [data-design="plaza"]) #cityCanvas { display: none; }
@@ -6526,7 +6526,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
     /* Keep the title at the start of its own scrollport when the setup content
        is taller than a phone held sideways. Auto block margins otherwise
        center an overflowing flex child and clip the brand at the top edge. */
-    body:has(> #titleScreen:not([style*="display: none"])) #titleScreen > .title-content {
+    body:has(> #titleScreen:not([data-layout-display="none"])) #titleScreen > .title-content {
         margin-block: 0;
     }
 
@@ -8552,7 +8552,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
 }
 
 @media (min-width: 1200px) {
-    html:is([data-design="sunset"], [data-design="plaza"]) body:has(#gameScreen[style*="display: block"]) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body:has(#gameScreen[data-layout-display="block"]) {
         max-width: 1440px;
     }
 }
@@ -9273,8 +9273,8 @@ html[data-design="plaza"] #players .player-landmark-count { font-size: 10px; mar
 html[data-design="plaza"] #players .player-detail-hint { position: static; display: block; font-size: 11px; margin-top: 4px; }
 html[data-design="plaza"] #players .plaza-owned-cards { display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto; max-width: 100%; }
 html[data-design="plaza"] #players .plaza-owned-cards .card-badge { flex: 0 0 auto; font-size: 10px; padding: 3px; margin: 0; min-height: 28px; }
-html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner,
-html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaInstallBanner {
+html[data-design="plaza"] body:has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner,
+html[data-design="plaza"] body:has(#gameScreen[data-layout-display="block"]) #pwaInstallBanner {
     top: auto;
     bottom: calc(148px + env(safe-area-inset-bottom, 0px));
 }
@@ -9504,8 +9504,8 @@ html[data-design="plaza"] body.game-finished #plazaViewport,
 html[data-design="plaza"] body.game-finished #plazaCameraTools,
 html[data-design="plaza"] body.game-finished #plazaEvents { display: none !important; }
 html[data-design="plaza"] body.pwa-banner-open #gameScreen[style*="display: block"] { max-height: none; padding-bottom: 0; }
-html[data-design="plaza"] body:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { bottom: calc(var(--plaza-actions, 84px) + 40px + env(safe-area-inset-bottom, 0px)); max-height: 25dvh; overflow: auto; }
-html[data-design="plaza"] body.game-finished:has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { top: 0; bottom: auto; left: 0; right: 0; width: 100%; max-width: none; transform: none; box-sizing: border-box; }
+html[data-design="plaza"] body:has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner { bottom: calc(var(--plaza-actions, 84px) + 40px + env(safe-area-inset-bottom, 0px)); max-height: 25dvh; overflow: auto; }
+html[data-design="plaza"] body.game-finished:has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner { top: 0; bottom: auto; left: 0; right: 0; width: 100%; max-width: none; transform: none; box-sizing: border-box; }
 html[data-design="plaza"] body.game-finished.pwa-banner-open #gameScreen[style*="display: block"] { top: var(--plaza-banner, 100px); height: calc(100dvh - var(--plaza-banner, 100px)); }
 @media (orientation: landscape) and (max-height: 600px) {
     html[data-design="plaza"] #plazaPlayerHud { grid-template-columns: minmax(0, 1fr); left: auto; width: 216px; top: calc(var(--plaza-status, 30px) + var(--plaza-tools, 52px)); max-height: calc(100% - var(--plaza-top) - var(--plaza-actions)); }
@@ -9515,7 +9515,7 @@ html[data-design="plaza"] body.game-finished.pwa-banner-open #gameScreen[style*=
     html[data-design="plaza"] #plazaPlayerHud small { grid-column: 2; grid-row: 2; }
     html[data-design="plaza"] #plazaViewport { right: 216px; }
     html[data-design="plaza"] #plazaCameraTools { left: 0; right: 0; top: var(--plaza-status, 30px); padding-block: 0; }
-    html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[style*="display: block"]) #pwaUpdateBanner { left: 8px; right: 8px; transform: none; max-width: calc(100% - 16px); }
+    html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner { left: 8px; right: 8px; transform: none; max-width: calc(100% - 16px); }
 }
 
 html[data-design="plaza"] .plaza-seat-mark {
@@ -10158,7 +10158,7 @@ html[data-design="plaza"] #gameScreen:has(> #gameLogContainer.plaza-panel-open, 
 }
 
 /* Updates sit above the event receipt, leaving its disclosure operable. */
-html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[style*="display: block"]) #pwaUpdateBanner {
+html[data-design="plaza"] body:not(.game-finished):has(#gameScreen[data-layout-display="block"]) #pwaUpdateBanner {
     bottom: calc(var(--plaza-actions, 84px) + var(--plaza-events, 32px) + 4px + env(safe-area-inset-bottom, 0px));
 }
 /* Recovery is complete, so its informational toast must not keep covering
@@ -10493,7 +10493,7 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaIns
     }
 }
 html[data-design="cardboard"] body { background: radial-gradient(ellipse at top, #e4f1dc, #b7d7bd 65%, #91b7a8); color: var(--cardboard-ink); }
-html[data-design="cardboard"] body:has(#gameScreen[style*="display: block"]) { max-width: none; padding: 0; }
+html[data-design="cardboard"] body:has(#gameScreen[data-layout-display="block"]) { max-width: none; padding: 0; }
 html[data-design="cardboard"] #gameScreen[style*="display: block"] {
     display: flex !important;
     flex-direction: column;
@@ -12568,7 +12568,7 @@ html[data-design="cardboard"] body.accessibility-high-contrast #onlineWaitingPan
     html[data-design="cardboard"] #titleScreen .title-buttons-row .rules-btn { min-height: 36px; }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-notice { padding: 8px; }
     html[data-design="cardboard"] #titleScreen #resumeSection .local-resume-copy > p:first-of-type { display: none; }
-    html[data-design="cardboard"] #titleScreen:has(#resumeSection[style*="display: flex"]) .title-header .sunset-hero {
+    html[data-design="cardboard"] #titleScreen:has(#resumeSection[data-layout-display="flex"]) .title-header .sunset-hero {
         display: none;
     }
 }
@@ -12576,7 +12576,7 @@ html[data-design="cardboard"] body.accessibility-high-contrast #onlineWaitingPan
 /* A short landscape title uses the branding as a compact rail and gives the
    active mode the wide column, so resume and reconnect actions stay visible. */
 @media (orientation: landscape) and (min-width: 761px) and (max-height: 600px) {
-    html[data-design="cardboard"] body:has(> #titleScreen:not([style*="display: none"])) #titleScreen > .title-content {
+    html[data-design="cardboard"] body:has(> #titleScreen:not([data-layout-display="none"])) #titleScreen > .title-content {
         display: grid;
         grid-template-columns: minmax(220px, .72fr) minmax(0, 1.28fr);
         grid-template-rows: auto auto auto auto auto auto;
@@ -16892,7 +16892,7 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) .cardboard-
     font-size: 13px;
     font-weight: 600;
 }
-#titleScreen:has(#offlineNotice[style*="display: block"]) #homeOnlineEntry .home-offline { display: block; }
+#titleScreen:has(#offlineNotice[data-layout-display="block"]) #homeOnlineEntry .home-offline { display: block; }
 #titleScreen #homePlayModes > button {
     display: flex;
     flex-direction: column;
@@ -16942,7 +16942,7 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes small { color: inherit; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes { color: #193d34; }
 /* A single page behind the skyline, navigation and play choices. */
-html[data-design="cardboard"]:has(body:not(.accessibility-high-contrast) > #titleScreen:not([style*="display: none"])) {
+html[data-design="cardboard"]:has(body:not(.accessibility-high-contrast) > #titleScreen:not([data-layout-display="none"])) {
     /* Include the strip reserved between the scroll area and a short PWA banner. */
     background: var(--city-paper);
 }
@@ -17136,7 +17136,7 @@ html[data-design="cardboard"] #titleScreen:has(#tabLocal.active) .title-header .
     #titleScreen:has(#tabLocal.active) #resumeSection .local-resume-copy > p:first-of-type { display: none; }
 }
 @media (max-width: 759px) and (max-height: 640px) {
-    #titleScreen:has(#tabLocal.active):has(#resumeSection[style*="display: flex"], #onlineResumeSection[style*="display: block"]) .sunset-hero {
+    #titleScreen:has(#tabLocal.active):has(#resumeSection[data-layout-display="flex"], #onlineResumeSection[data-layout-display="block"]) .sunset-hero {
         display: none;
     }
 }

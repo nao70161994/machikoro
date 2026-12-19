@@ -667,7 +667,7 @@ html:is([data-design="sunset"], [data-design="plaza"]) body:not(.accessibility-h
 }
 
 @media (min-width: 1200px) {
-    html:is([data-design="sunset"], [data-design="plaza"]) body:has(#gameScreen[style*="display: block"]) {
+    html:is([data-design="sunset"], [data-design="plaza"]) body:has(#gameScreen[data-layout-display="block"]) {
         max-width: 1440px;
     }
 }

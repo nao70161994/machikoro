@@ -297,7 +297,7 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) :is(#pwaIns
     }
 }
 html[data-design="cardboard"] body { background: radial-gradient(ellipse at top, #e4f1dc, #b7d7bd 65%, #91b7a8); color: var(--cardboard-ink); }
-html[data-design="cardboard"] body:has(#gameScreen[style*="display: block"]) { max-width: none; padding: 0; }
+html[data-design="cardboard"] body:has(#gameScreen[data-layout-display="block"]) { max-width: none; padding: 0; }
 html[data-design="cardboard"] #gameScreen[style*="display: block"] {
     display: flex !important;
     flex-direction: column;
