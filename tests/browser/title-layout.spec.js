@@ -390,3 +390,35 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     await cancel.click();
     expect(await readSaves()).toEqual(saves);
 });
+
+test('開始確認を開いたまま回転しても長文だけにTabで移動できる', { tag: '@pr-browser' }, async ({ page }) => {
+    const portrait = { width: 390, height: 844 };
+    await openTitleWithSaveHistory(page, portrait);
+    await page.locator('#customGameSetup > summary').click();
+    await page.locator('#btnStart').click();
+    const message = page.locator('#confirmMessage');
+    const cancel = page.locator('#confirmCancelBtn');
+    const overflows = () => message.evaluate(el => el.scrollHeight > el.clientHeight);
+    await expect(cancel).toBeFocused();
+    await expect.poll(overflows).toBe(false);
+    await expect(message).toHaveJSProperty('tabIndex', -1);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(overflows).toBe(true);
+    await expect(message).toHaveJSProperty('tabIndex', 0);
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(message).toBeFocused();
+    await page.keyboard.press('End');
+    await expect.poll(() => message.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('Tab');
+    await expect(cancel).toBeFocused();
+
+    await page.setViewportSize(portrait);
+    await expect.poll(overflows).toBe(false);
+    await expect(message).toHaveJSProperty('tabIndex', -1);
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#confirmModal')).toBeHidden();
+    await expect(page.locator('#resumeSection')).toBeVisible();
+});
