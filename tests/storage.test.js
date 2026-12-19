@@ -1953,7 +1953,7 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
             createRoom: () => sent.push('create'),
             joinRoom: () => sent.push('join'),
         });
-        rt.isOnlineLobbyEntryBlocked = () => lobby.entryBlocked();
+        rt.prepareOnlineLobbyEntry = () => !lobby.entryBlocked();
         rt.finishOnlineLobbyRequest = () => lobby.finish();
         if (last === 'lobby') {
             rt.reconnectOnline();

@@ -2428,7 +2428,7 @@ function _registerOnlineHostlessEvents(socketEvents, keys) {
         confirmRestore: (payload, targetSocket) =>
             onlineSocketEffects.confirmHostlessRestore(payload, targetSocket),
         showConfirmation: typeof showConfirm === 'function' ? showConfirm : null,
-        clearState: () => _hostlessRestoreState.clear(),
+        clearState: disposition => _hostlessRestoreState.clear(disposition),
         clearRetry: () => _clearRejoinRetry(),
         setReconnectFlag: value => setOnlineReconnectLegacyFlag(value),
         emitRejoinRequest: () => _emitOnlineRejoinRequest(),
@@ -2728,8 +2728,16 @@ function setOnlineJoinRoomPending(pending) {
     getOnlineLobbyRequestRuntime().setJoinPending(pending);
 }
 
-function isOnlineLobbyEntryBlocked() {
-    return getOnlineLobbyRequestRuntime().entryBlocked();
+function prepareOnlineLobbyEntry() {
+    const session = onlineSessionSnapshot();
+    // Only a new user action may replace a failed rejoin. Keep the stored
+    // session and any unacknowledged action available for a later attempt.
+    if (session.isReconnectingOnline && !session.isOnlineGame && !session.isReplaying &&
+            !_onlineRestoreLifecycleController.isInProgress() && !_hostlessRestoreState.isPending() &&
+            (_onlineRejoinAttemptController.isExhausted() || _hostlessRestoreState.isRetryable())) {
+        resetOnlineState({ preservePendingAction: true });
+    }
+    return !getOnlineLobbyRequestRuntime().entryBlocked();
 }
 
 function finishOnlineLobbyRequest(kind = '', options) {
@@ -2761,11 +2769,11 @@ function emitCreateRoom(name, playerCount, settings) {
 }
 
 function showCreateRoom() {
-    getOnlineLobbyRequestRuntime().showCreate();
+    if (prepareOnlineLobbyEntry()) getOnlineLobbyRequestRuntime().showCreate();
 }
 
 function joinRoom() {
-    getOnlineLobbyRequestRuntime().join();
+    if (prepareOnlineLobbyEntry()) getOnlineLobbyRequestRuntime().join();
 }
 
 let onlineGameInitializer = null;
