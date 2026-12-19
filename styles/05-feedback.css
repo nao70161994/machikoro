@@ -660,6 +660,7 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmSus
     font-weight: 700;
 }
 body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="start"] #confirmOkBtn {
+    color: #fff;
     background: #28654b;
     border-color: #17482f;
 }
@@ -669,6 +670,7 @@ body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="overwr
     border-color: #8d5e12;
 }
 body:not(.accessibility-high-contrast) #confirmModal[data-confirm-intent="delete"] #confirmSuspendBtn[hidden] + #confirmOkBtn {
+    color: #fff;
     background: #aa2940;
     border-color: #812134;
 }
