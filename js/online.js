@@ -123,11 +123,11 @@ function leaveOnlineLobby() {
     return getOnlineLobbyRequestRuntime().leave();
 }
 
-function completeOnlineLobbyLeave(roomId) {
+function completeOnlineLobbyLeave(roomId, message = `ルーム ${roomId} から退出しました。再参加する場合は参加ボタンを押してください。`) {
     onlineDomEffects.setInputValue(OnlineDomEffects.ids.roomId, roomId);
     _removeOnlineSessionStorageItem(roomId);
     resetOnlineState();
-    onlineDomEffects.setStatusText(`ルーム ${roomId} から退出しました。再参加する場合は参加ボタンを押してください。`);
+    onlineDomEffects.setStatusText(message);
     if (typeof switchTab === 'function') switchTab('online');
     if (typeof switchOnlineTab === 'function') switchOnlineTab('join');
     onlineDomEffects.focus(OnlineDomEffects.ids.roomId);
@@ -2523,17 +2523,25 @@ function initSocket() {
     });
 }
 
+function _disconnectFailedRejoin() {
+    const { socket: currentSocket, isOnlineGame } = onlineSessionSnapshot();
+    // Detach before disconnect so this socket cannot start another lobby rejoin.
+    onlineComposition.sessionState.setSocket(null);
+    if (!isOnlineGame) {
+        onlineComposition.sessionState.clearIdentity();
+        onlineLobbySelectionRuntime.reset();
+        scheduleOnlineLobbyPwaRefresh();
+    }
+    if (currentSocket) currentSocket.disconnect();
+}
+
 function _runOnlineReconnectTerminalCleanupLegacy() {
-    const currentSocket = onlineSessionSnapshot().socket;
     _clearPendingOutboundActionForCurrentSession();
     setOnlineReconnectLegacyFlag(false);
     _removeOnlineSessionStorageItem();
     _clearOnlineRestoreBundle();
     onlineClientEffects.updateResumeButton();
-    if (currentSocket) {
-        currentSocket.disconnect();
-        onlineComposition.sessionState.setSocket(null);
-    }
+    _disconnectFailedRejoin();
 }
 
 function _runOnlineReconnectTerminalCleanup(cleanupSelection) {
@@ -2549,27 +2557,17 @@ function _runOnlineReconnectTerminalCleanup(cleanupSelection) {
         removeOnlineSession: () => _removeOnlineSessionStorageItem(),
         clearRestoreBundle: () => _clearOnlineRestoreBundle(),
         updateResumeButton: () => onlineClientEffects.updateResumeButton(),
-        disconnectSocket: () => {
-            const currentSocket = onlineSessionSnapshot().socket;
-            if (currentSocket) {
-                currentSocket.disconnect();
-                onlineComposition.sessionState.setSocket(null);
-            }
-        },
+        disconnectSocket: _disconnectFailedRejoin,
     });
     return effectSelection;
 }
 
 function _runOnlineReconnectRetryableCleanup(plan) {
-    const currentSocket = onlineSessionSnapshot().socket;
-    if (currentSocket) {
-        currentSocket.disconnect();
-        onlineComposition.sessionState.setSocket(null);
-    }
     if (plan && plan.clearHostlessPending) _hostlessRestoreState.clear();
     _clearPendingOutboundActionForCurrentSession();
     _setOnlineActionInFlight(false);
     _clearRejoinRetry();
+    _disconnectFailedRejoin();
     setOnlineReconnectLegacyFlag(false);
     onlineClientEffects.updateResumeButton();
 }
@@ -2612,6 +2610,10 @@ const onlineRematchErrors = Object.freeze({
 });
 
 function handleAppError(msg) {
+    const session = onlineSessionSnapshot();
+    if (msg === 'ホストが待機室から外しました' && session.myRoomId && !session.isOnlineGame) {
+        return completeOnlineLobbyLeave(session.myRoomId, msg);
+    }
     if (typeof msg === 'string' && Object.prototype.hasOwnProperty.call(onlineRematchErrors, msg)) {
         onlineDomEffects.setRematchStatusText(onlineRematchErrors[msg], false);
         return;
@@ -2643,6 +2645,8 @@ function getOnlineLobbyRequestRuntime() {
             onlineSocketEffects.leaveWaitingRoom({ roomId, requestId }, socket, acknowledge),
         completeLeave: completeOnlineLobbyLeave,
         applyButtonView: (id, view) => onlineDomEffects.applyButtonView(id, view),
+        isReconnectTransportPending: () =>
+            typeof isOnlineReconnectTransportPending === 'function' && isOnlineReconnectTransportPending(),
         cancelPendingReconnect: () => {
             if (typeof cancelPendingOnlineReconnectTransport === 'function') cancelPendingOnlineReconnectTransport();
         },
@@ -2722,6 +2726,10 @@ function renderOnlineJoinRoomPending() {
 
 function setOnlineJoinRoomPending(pending) {
     getOnlineLobbyRequestRuntime().setJoinPending(pending);
+}
+
+function isOnlineLobbyEntryBlocked() {
+    return getOnlineLobbyRequestRuntime().entryBlocked();
 }
 
 function finishOnlineLobbyRequest(kind = '', options) {

@@ -58,6 +58,38 @@ runTest('待機室のtransport切断は席保持を案内し接続後に自動�
     assert.strictEqual(rejoin.payload.reconnectToken, 'token-b');
 });
 
+runTest('席の期限切れ・ホストによる除外後は待機室から抜け、新しい部屋の作成や参加に戻れる', () => {
+    for (const message of ['INVALID_TOKEN', 'ホストが待機室から外しました']) {
+        const rt = loadOnlineRuntime();
+        rt.document.getElementById('playerNameInput').value = 'Bob';
+        rt.document.getElementById('roomIdInput').value = 'ROOM01';
+        rt.joinRoom();
+        const handlers = rt.getSocketHandlers();
+        handlers.roomJoined({ roomId: 'ROOM01', playerIndex: 1, hostPlayerIndex: 0, reconnectToken: 'token' });
+        if (message === 'INVALID_TOKEN') {
+            handlers.disconnect();
+            handlers.connect();
+            assert.strictEqual(rt.getOnlineState().isReconnectingOnline, true);
+        }
+        handlers.appError(message);
+        handlers.disconnect();
+        const state = rt.onlineSessionSnapshot();
+        assert.strictEqual(state.myRoomId, null);
+        assert.strictEqual(state.isReconnectingOnline, false);
+        assert.strictEqual(state.reconnectToken, '');
+        assert.strictEqual(rt.localStorage.getItem('onlineSession'), null);
+        assert.strictEqual(rt.document.getElementById('onlineWaitingPanel').innerHTML, '');
+        if (message === 'INVALID_TOKEN') {
+            rt.showCreateRoom();
+            assert.strictEqual(rt.getSocketEmits().at(-1).name, 'createRoom');
+        } else {
+            rt.document.getElementById('roomIdInput').value = 'ROOM02';
+            rt.joinRoom();
+            assert.strictEqual(rt.getSocketEmits().at(-1).payload.roomId, 'ROOM02');
+        }
+    }
+});
+
 runTest('showCreateRoom は作成中の連打でcreateRoomを重複送信しない', () => {
     const rt = loadOnlineRuntime();
     rt.document.getElementById('playerNameInput').value = 'Alice';
@@ -240,17 +272,39 @@ runTest('送信済みの応答待ちに別要求を送らず、期限後の遅�
     rt.joinRoom();
     assert.strictEqual(rt.getSocketEmits().some(event => event.name === 'joinRoom'), false);
     rt.getTimeoutHandlers().find(entry => entry.ms === 15000).handler();
+    rt.document.getElementById('playerNameInput').value = 'Bob';
     rt.joinRoom();
     assert.strictEqual(rt.getOnlineLobbyState().joinPending, true);
     const lateTimer = rt.getTimeoutHandlers().filter(entry => entry.ms === 15000).at(-1);
     rt.getSocketHandlers().roomCreated({
-        roomId: 'ROOM01', playerIndex: 0, hostPlayerIndex: 0, reconnectToken: 'first',
+        roomId: 'ROOM01', playerIndex: 0, playerName: 'Alice', hostPlayerIndex: 0, reconnectToken: 'first',
     });
+    assert.strictEqual(rt.onlineSessionSnapshot().myPlayerName, 'Alice');
+    assert.strictEqual(JSON.parse(rt.localStorage.getItem('onlineSession')).playerName, 'Alice');
     assert.strictEqual(rt.getOnlineLobbyState().joinPending, false);
     lateTimer.handler();
     rt.handleAppError('ルームが見つかりません');
     assert.strictEqual(rt.changeOnlineLobbySlots(1), true);
     assert.match(rt.document.getElementById('onlineWaitingPanel').innerHTML, /leaveOnlineLobby/);
+});
+
+runTest('参加の遅延成功は再試行で変更した名前ではなく確定した席の名前で復帰情報を保存する', () => {
+    const rt = loadOnlineRuntime();
+    const input = rt.document.getElementById('playerNameInput');
+    input.value = 'Alice';
+    rt.document.getElementById('roomIdInput').value = 'ROOM01';
+    rt.joinRoom();
+    rt.getTimeoutHandlers().find(entry => entry.ms === 15000).handler();
+    input.value = 'Bob';
+    rt.showCreateRoom();
+    rt.getSocketHandlers().roomJoined({
+        roomId: 'ROOM01', playerIndex: 1, playerName: 'Alice', hostPlayerIndex: 0, reconnectToken: 'first',
+    });
+    const saved = JSON.parse(rt.localStorage.getItem('onlineSession'));
+    assert.strictEqual(saved.playerName, 'Alice');
+    assert.strictEqual(saved.roomId, 'ROOM01');
+    assert.strictEqual(rt.onlineSessionSnapshot().isRoomHost, false);
+    assert.strictEqual(rt.getOnlineLobbyState().createPending, false);
 });
 
 runTest('joinRoom は createRoom 失敗後に残った host 状態を落とす', () => {

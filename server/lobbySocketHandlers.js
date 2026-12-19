@@ -109,7 +109,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
         socket.roomId = roomId;
         socket.playerIndex = hostIndex;
         socket.emit('roomCreated', {
-            roomId, playerIndex: hostIndex, reconnectToken, hostPlayerIndex: hostIndex,
+            roomId, playerIndex: hostIndex, playerName, reconnectToken, hostPlayerIndex: hostIndex,
         });
         io.to(roomId).emit('playerList', buildPlayerList(rooms[roomId]), buildLobbyState(rooms[roomId]));
         checkGameStart(io, roomId);
@@ -149,7 +149,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
         socket.playerIndex = playerIndex;
         pruneExpiredWaitingReservationsEffect(room, now());
         socket.emit('roomJoined', {
-            roomId, playerIndex, reconnectToken, hostPlayerIndex: room.hostPlayerIndex,
+            roomId, playerIndex, playerName, reconnectToken, hostPlayerIndex: room.hostPlayerIndex,
         });
         io.to(roomId).emit('playerList', buildPlayerList(room), buildLobbyState(room));
         checkGameStart(io, roomId);

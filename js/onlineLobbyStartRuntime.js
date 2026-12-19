@@ -118,19 +118,20 @@ const OnlineLobbyStartRuntime = (() => {
                 new Set(versions).size > 1;
         }
 
-        function acceptLobbyRoom({ roomId, playerIndex, reconnectToken, hostPlayerIndex }) {
-            dependencies.acceptRoom({ playerIndex, roomId, reconnectToken });
+        function acceptLobbyRoom({ roomId, playerIndex, playerName, reconnectToken, hostPlayerIndex }) {
+            dependencies.acceptRoom({ playerIndex, roomId, playerName, reconnectToken });
             if (Number.isInteger(hostPlayerIndex)) {
                 dependencies.setHostState(hostPlayerIndex);
             }
         }
 
-        function handleRoomCreated({ roomId, playerIndex, reconnectToken, hostPlayerIndex }) {
+        function handleRoomCreated(receipt) {
+            const { roomId } = receipt;
             // A delayed success establishes membership even if the other request is now pending.
             dependencies.finishLobbyRequest();
             dependencies.clearRejoinRetry();
             dependencies.setReconnectFlag(false);
-            acceptLobbyRoom({ roomId, playerIndex, reconnectToken, hostPlayerIndex });
+            acceptLobbyRoom(receipt);
             dependencies.saveSession();
             dependencies.renderWaitingLobby(
                 dependencies.roomShare.buildWaitingStatus(roomId),
@@ -138,11 +139,12 @@ const OnlineLobbyStartRuntime = (() => {
             );
         }
 
-        function handleRoomJoined({ roomId, playerIndex, reconnectToken, hostPlayerIndex }) {
+        function handleRoomJoined(receipt) {
+            const { roomId } = receipt;
             dependencies.finishLobbyRequest();
             dependencies.clearRejoinRetry();
             dependencies.setReconnectFlag(false);
-            acceptLobbyRoom({ roomId, playerIndex, reconnectToken, hostPlayerIndex });
+            acceptLobbyRoom(receipt);
             dependencies.saveSession();
             dependencies.setStatusText(`ルーム ${roomId} に参加しました！`);
         }

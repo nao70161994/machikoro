@@ -1946,11 +1946,14 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
             roomId: 'ABC123',
             ensureSocketReady: ensureReady,
         }, {
+            getSession: () => rt.OnlineRuntimeState.runtime.snapshot(),
+            isReconnectTransportPending: () => rt.isOnlineReconnectTransportPending(),
             cancelPendingReconnect: () => rt.cancelPendingOnlineReconnectTransport(),
             initSocket: () => ready,
             createRoom: () => sent.push('create'),
             joinRoom: () => sent.push('join'),
         });
+        rt.isOnlineLobbyEntryBlocked = () => lobby.entryBlocked();
         rt.finishOnlineLobbyRequest = () => lobby.finish();
         if (last === 'lobby') {
             rt.reconnectOnline();
@@ -1964,6 +1967,10 @@ runTest('saved rejoin and create/join transport waits are mutually cancelled by 
         ready = true;
         resolveLoad(true);
         await new Promise(resolve => setImmediate(resolve));
+        if (last === 'lobby') {
+            assert.strictEqual(lobby.entryBlocked(), true);
+            rt.reconnectOnline();
+        }
         assert.strictEqual(sent.length, last === 'lobby' ? 1 : 0, `${action}/${last}: lobby`);
         assert.strictEqual(rt.rejoinRequests.length, last === 'rejoin' ? 1 : 0, `${action}/${last}: rejoin`);
     }

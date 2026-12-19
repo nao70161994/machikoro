@@ -113,7 +113,7 @@ runTest('online lobby start runtimeはroom作成・参加・一覧を同じsessi
         'acceptRoom', 'saveSession', 'renderWaitingLobby',
     ]);
     assert.deepStrictEqual(harness.calls[3][1], {
-        playerIndex: 0, roomId: 'ROOM01', reconnectToken: 'token-a',
+        playerIndex: 0, roomId: 'ROOM01', playerName: undefined, reconnectToken: 'token-a',
     });
     assert.strictEqual(harness.calls[5][1], 'ルーム ROOM01 を作成しました。参加者を待っています。');
     assert.ok(harness.calls[5][2].includes('プレイヤーを待っています'));

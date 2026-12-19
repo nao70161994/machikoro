@@ -280,7 +280,7 @@ runTest('createRoom handler はroom作成からemit/start-checkまで既存順�
     assert.deepStrictEqual(runtime.trace[4], [
         'socket-emit',
         'roomCreated',
-        { roomId: 'ROOM01', playerIndex: 0, reconnectToken: 'token-1', hostPlayerIndex: 0 },
+        { roomId: 'ROOM01', playerIndex: 0, playerName: 'Alice', reconnectToken: 'token-1', hostPlayerIndex: 0 },
     ]);
 });
 
@@ -308,6 +308,7 @@ runTest('joinRoom handler は空きhuman席へ追加して既存emit順序を維
         'check-start',
     ]);
     assert.strictEqual(runtime.trace[2][1], 'roomJoined');
+    assert.strictEqual(runtime.trace[2][2].playerName, 'Bob');
 });
 
 runTest('lobby handler はinvalid payloadを副作用なしで拒否する', () => {

@@ -71,6 +71,10 @@ const OnlineRuntimeState = (() => {
         }
 
         function acceptRoom(identity = {}) {
+            // Older servers omit the name. A delayed reply can supersede a renamed retry.
+            if (typeof identity.playerName === 'string' && identity.playerName) {
+                state.myPlayerName = identity.playerName;
+            }
             state.myOriginalPlayerIndex = identity.playerIndex;
             state.myPlayerIndex = identity.playerIndex;
             state.myRoomId = identity.roomId;

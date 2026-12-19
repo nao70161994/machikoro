@@ -241,8 +241,11 @@ const OnlineLobbyRequestRuntime = (() => {
         // Unsent model/transport preparation may be superseded. A sent request
         // owns the socket until its response or timeout.
         function entryBlocked() {
-            return dependencies.controller.snapshot().timerAttached ||
-                dependencies.hasActiveContext(dependencies.getSession());
+            if (dependencies.controller.snapshot().timerAttached) return true;
+            const session = dependencies.getSession();
+            // Loading Socket.IO sets the reconnect flag before any identity is restored.
+            const preparing = session.isReconnectingOnline && dependencies.isReconnectTransportPending?.();
+            return dependencies.hasActiveContext(preparing ? { ...session, isReconnectingOnline: false } : session);
         }
 
         function emitCreate(name, playerCount = dependencies.setupRuntime.snapshot().selectedCount,
@@ -441,6 +444,7 @@ const OnlineLobbyRequestRuntime = (() => {
             canPreloadModels,
             emitCreate,
             emitCreateWithSafeFallback,
+            entryBlocked,
             finish,
             hasRlCpu,
             join,

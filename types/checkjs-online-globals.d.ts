@@ -107,4 +107,5 @@ declare function cancelPendingLocalGameStart(): void;
 
 declare var SocketIoDelivery: typeof import("../js/socketIoDelivery");
 
+declare var isOnlineReconnectTransportPending: (() => boolean) | undefined;
 declare var cancelPendingOnlineReconnectTransport: (() => boolean) | undefined;
