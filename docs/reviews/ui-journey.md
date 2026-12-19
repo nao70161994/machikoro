@@ -33,7 +33,9 @@ TermuxのChromiumで390×844を指定し、ローカルサーバーで確認。�
 |---|---|---|
 | 購入後 | [操作可能でも復旧失敗](assets/ui-journey/board-warn.png) | [15秒以上待機しても警告なし](assets/ui-journey/trust-undo.png)。麦畑を取り消して購入前の所持金へ戻った |
 | 4人の手渡し | [まめの手番にこむぎの街](assets/ui-journey/four-mine.png) | [あずきの手番とあずきの街](assets/ui-journey/trust-four-mine.png)。手渡し・手番・カメラ・自分の席が一致 |
-| 中断 | [戻ると全削除](assets/ui-journey/quit.png) | 保存してタイトルに戻り、残金2・建設済みで再開。WebKitの比較画像は suspend-choice.png |
-| CPU補充 | [未準備でも開始確認](assets/ui-journey/host-confirm.png) | 未準備は理由を表示し、確認は開かない。準備後は2人戦開始。WebKitの比較画像は lobby-before-ready.png |
+| 中断 | [戻ると全削除](assets/ui-journey/quit.png) | [保存と削除を分離](assets/ui-journey/trust-pause.png)。保存してタイトルに戻り、残金と建設済みの状態が一致したまま再開 |
+| CPU補充 | [未準備でも開始確認](assets/ui-journey/host-confirm.png) | [未準備の理由と無効表示](assets/ui-journey/trust-host.png)。確認は開かない。準備後は2人戦開始 |
+
+初回の[夜間試験](https://github.com/nao70161994/machikoro/actions/runs/50518157557)で、320×568の貸金業の建設通知が全体表示への切替中に名前札と重なる判定と、PWAの世代更新試験が旧ラベル「終了」を探してタイムアウトする問題を検出した。両操作を1行に保ち、Chromiumで卓の高さが308pxから360pxに戻ることを確認した。[幅320での操作](assets/ui-journey/loan-fixed.png)。両ボタンの位置と高さを検査し、更新前のダイアログでは「中断・終了」と中断・削除の選択肢も検査する。元の重なり判定と世代移行の確認を維持した。
 
 WebKitの画像は `tests/browser/repository-review.spec.js` の出力。CIの実行結果、初回失敗と修正は対応PRに記録する。ブラウザによる入力で、実機の読み上げや初見プレイヤーの感想は含まない。

@@ -323,7 +323,9 @@ test('mobile WebKitでService Worker二世代の待機・適用・cache移行が
 
         await expect(page.locator('html')).toHaveAttribute('data-design', 'cardboard');
         await page.locator('#cardboardMoreMenu > summary').click();
-        await page.locator('#cardboardMoreMenu').getByRole('button', { name: '終了', exact: true }).click();
+        await page.locator('#cardboardMoreMenu').getByRole('button', { name: '中断・終了', exact: true }).click();
+        await expect(page.locator('#confirmSuspendBtn')).toHaveText('保存して中断');
+        await expect(page.locator('#confirmOkBtn')).toHaveText('保存と履歴を削除');
         await expect(page.locator('#confirmModal')).toBeVisible();
         // Returning to the title runs the production refresh path, which asks the
         // already-waiting worker to activate without test-only DOM mutation.

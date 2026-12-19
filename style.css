@@ -14822,6 +14822,28 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardAct
     margin: 0;
 }
 
+/* Keep the table height stable when the construction controls replace the market shortcut. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons:has(#btnUndoShortcut:not([hidden])) {
+    flex-wrap: nowrap;
+    gap: 5px;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons:has(#btnUndoShortcut:not([hidden])) :is(#btnUndoShortcut, #btnSkip) {
+    flex: 10 1 0;
+    max-width: 220px;
+    min-width: 0;
+    padding-inline: 2px;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.25;
+}
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons:has(#btnUndoShortcut:not([hidden])) #btnSkip {
+    flex-grow: 13;
+}
+@media (max-width: 380px) {
+    html[data-design="cardboard"] body:not(.accessibility-large-text) #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons:has(#btnUndoShortcut:not([hidden])) :is(#btnUndoShortcut, #btnSkip) {
+        font-size: 13px;
+    }
+}
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot #diceResult:not(:has(.rolling)) {
     position: static;
     flex: 0 0 auto;
