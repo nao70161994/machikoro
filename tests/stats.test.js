@@ -452,7 +452,9 @@ runTest('同名の人間・CPU・人数フィルターはフォーカスと勝�
         const html = rt.__test.statsEl.innerHTML;
         const label = ['プレイヤー別・CPU（普通）', 'CPU別・CPU（普通）', 'プレイヤー別・人数:2', '人数別・2人戦'][i];
         assert.ok(html.includes(`aria-label="${label}" data-player-name="${button.dataset.playerName}" aria-pressed="true"`));
+        assert.ok(html.includes(`${label}の成績`));
         assert.strictEqual(html.match(/aria-pressed="true"/g).length, 1);
+        assert.strictEqual(html.match(/aria-describedby="statsWinRateLabel statsWinRate"/g)?.length, 1);
         assert.ok(html.includes(`class="stats-big">${[100, 0, 75, 25][i]}%</div>`));
         assert.strictEqual(focused.at(-1), i);
     }

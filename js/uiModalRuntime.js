@@ -38,7 +38,9 @@ const UiModalRuntime = (() => {
             if (!open('confirmModal')) return false;
             messageEl.scrollTop = 0;
             const updateMessageTabIndex = () => {
-                messageEl.tabIndex = messageEl.scrollHeight > messageEl.clientHeight ? 0 : -1;
+                const scrollable = messageEl.scrollHeight > messageEl.clientHeight;
+                if (!scrollable && documentRef.activeElement === messageEl) cancelBtn.focus();
+                messageEl.tabIndex = scrollable ? 0 : -1;
             };
             updateMessageTabIndex();
             stopObservingMessage();

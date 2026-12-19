@@ -315,7 +315,9 @@ test('設定で有効にしたBGMは操作後に再開し音量ゼロで止ま�
     await expect.poll(state).toEqual({ enabled: true, playing: false });
 });
 
-test('横持ち10人戦の開始確認は上書き警告を最初から全文表示する', { tag: '@pr-browser' }, async ({ page }, testInfo) => {
+test('横持ち10人戦の開始確認は上書き警告を最初から全文表示する', {
+    tag: ['@pr-browser', '@mobile-a11y'],
+}, async ({ page, browserName }, testInfo) => {
     await openTitleWithSaveHistory(page, { width: 844, height: 390 });
     const readSaves = () => page.evaluate(() =>
         ['savedGame', 'savedGameV1', 'savedGameHistoryV1'].map(key => localStorage.getItem(key)));
@@ -336,6 +338,19 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     await expect(modal).toBeVisible();
     await expect(message).toContainText('人数: 10人');
     await expect(modal).toHaveAccessibleName(new RegExp(warning));
+    await expect(page.locator('#titleScreen')).toHaveJSProperty('inert', true);
+    const fullText = (await message.innerText()).replace(/\s+/g, ' ').trim();
+    await expect(modal).toHaveAccessibleName(fullText);
+    if (browserName === 'chromium') {
+        const ax = await page.context().newCDPSession(page);
+        const { nodes } = await ax.send('Accessibility.getFullAXTree');
+        const dialogs = nodes.filter(node => !node.ignored && node.role?.value === 'dialog');
+        expect(dialogs.map(node => node.name.value.replace(/\s+/g, ' ').trim())).toEqual([fullText]);
+        const buttons = nodes.filter(node => !node.ignored && node.role?.value === 'button');
+        expect(buttons.map(node => node.name.value)).toEqual(['キャンセル', 'はい']);
+        expect(buttons[0].properties.some(p => p.name === 'focused' && p.value.value === true)).toBe(true);
+        await expect(modal.getByRole('button')).toHaveCount(2);
+    }
     await expect(cancel).toBeFocused();
     const measureWarning = () => message.evaluate((el, text) => {
         const node = el.firstChild;
@@ -375,6 +390,12 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     await page.keyboard.press('End');
     await expect.poll(() => message.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await expect(cancel).toBeInViewport({ ratio: 1 });
+    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+        await page.setViewportSize(viewport);
+        await expect(modal).toHaveAccessibleName(fullText);
+        await expect(cancel).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => modal.evaluate(el => el.contains(document.activeElement))).toBe(true);
+    }
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
     await expect(start).toBeFocused();
@@ -383,6 +404,8 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     expect((await measureWarning()).visible).toBe(true);
     await cancel.click();
     await expect(modal).toBeHidden();
+    await expect(start).toBeFocused();
+    await expect(page.locator('#titleScreen')).toHaveJSProperty('inert', false);
     await expect(page.locator('#localSaveGeneration')).toHaveValue('1');
     await page.locator('[data-ui-action="startQuickCpuGame"]').click();
     await expect(cancel).toBeFocused();
@@ -391,7 +414,9 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     expect(await readSaves()).toEqual(saves);
 });
 
-test('開始確認を開いたまま回転しても長文だけにTabで移動できる', { tag: '@pr-browser' }, async ({ page }) => {
+test('開始確認を開いたまま回転しても長文だけにTabで移動できる', {
+    tag: ['@pr-browser', '@mobile-a11y'],
+}, async ({ page }) => {
     const portrait = { width: 390, height: 844 };
     await openTitleWithSaveHistory(page, portrait);
     await page.locator('#customGameSetup > summary').click();
@@ -413,10 +438,16 @@ test('開始確認を開いたまま回転しても長文だけにTabで移動�
     await expect.poll(() => message.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await page.keyboard.press('Tab');
     await expect(cancel).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(message).toBeFocused();
 
     await page.setViewportSize(portrait);
     await expect.poll(overflows).toBe(false);
     await expect(message).toHaveJSProperty('tabIndex', -1);
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('#confirmOkBtn')).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(cancel).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('#confirmModal')).toBeHidden();

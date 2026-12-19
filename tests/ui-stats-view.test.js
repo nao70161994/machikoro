@@ -197,7 +197,7 @@ runTest('stats viewは人数別bucketと最終盤面平均を表示する', () =
     const html = UiStatsView.buildStatsHtml(stats, 'all', '人数:4', escapeHtml);
     assert.ok(html.includes('data-player-name="人数:4" aria-pressed="true"'));
     assert.ok(html.includes('4人戦'));
-    assert.ok(html.includes('人数:4の成績'));
+    assert.ok(html.includes('人数別・4人戦の成績'));
     assert.ok(html.includes('延べ参加席数'));
     assert.match(html, /stats-big">9<\/div>\s*<div class="stats-ov-label">平均ターン/);
     assert.ok(html.includes('<div class="stats-big">7.5</div><div class="stats-ov-label">コイン</div>'));
