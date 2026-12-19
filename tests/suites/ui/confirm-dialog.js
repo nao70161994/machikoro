@@ -2,6 +2,33 @@ const assert = require('assert');
 const { makeElement, runTest } = require('../../helpers/test-utils');
 const { loadUiRuntime } = require('../../helpers/ui-runtime');
 
+runTest('確認文の大きさを表示中だけ監視し、閉じる・リセットで解除する', () => {
+    const { context, elements } = loadUiRuntime();
+    const message = elements.confirmMessage;
+    let callback;
+    let observed;
+    context.ResizeObserver = class {
+        constructor(update) { callback = update; }
+        observe(element) { observed = element; }
+        disconnect() { observed = null; }
+    };
+    for (const close of [() => elements.confirmCancelBtn.onclick(), () => context.resetAccessibleModalRuntimeState()]) {
+        message.clientHeight = 300;
+        message.scrollHeight = 300;
+        context.showConfirm('確認', () => {});
+        assert.strictEqual(observed, message);
+        assert.strictEqual(message.tabIndex, -1);
+        message.clientHeight = 200;
+        callback();
+        assert.strictEqual(message.tabIndex, 0);
+        message.clientHeight = 300;
+        callback();
+        assert.strictEqual(message.tabIndex, -1);
+        close();
+        assert.strictEqual(observed, null);
+    }
+});
+
 runTest('showConfirm はOKでcallbackを一度だけ呼びmodal lockを解除する', () => {
     const { context, elements } = loadUiRuntime();
     let okCount = 0;

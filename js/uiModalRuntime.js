@@ -5,7 +5,16 @@ const UiModalRuntime = (() => {
 
     function createConfirmRuntime({ controller, getDocument, canOpen, open, close,
         closeMarket, showNotice, ensureScreenFocus }) {
+        /** @type {ResizeObserver | null} */
+        let messageObserver = null;
+
+        function stopObservingMessage() {
+            messageObserver?.disconnect();
+            messageObserver = null;
+        }
+
         function closeConfirm(accepted) {
+            stopObservingMessage();
             const transition = controller.close(accepted);
             close('confirmModal');
             if (transition.cancelHandler) transition.cancelHandler();
@@ -28,7 +37,15 @@ const UiModalRuntime = (() => {
             messageEl.tabIndex = -1;
             if (!open('confirmModal')) return false;
             messageEl.scrollTop = 0;
-            if (messageEl.scrollHeight > messageEl.clientHeight) messageEl.tabIndex = 0;
+            const updateMessageTabIndex = () => {
+                messageEl.tabIndex = messageEl.scrollHeight > messageEl.clientHeight ? 0 : -1;
+            };
+            updateMessageTabIndex();
+            stopObservingMessage();
+            if (typeof globalThis.ResizeObserver === 'function') {
+                messageObserver = new globalThis.ResizeObserver(updateMessageTabIndex);
+                messageObserver.observe(messageEl);
+            }
             controller.open(onCancel);
 
             // A previous choice must not act on a later confirmation.
@@ -50,6 +67,7 @@ const UiModalRuntime = (() => {
 
         function reset() {
             // A game reset discards the pending choice without accepting or cancelling it.
+            stopObservingMessage();
             controller.close(true);
             for (const id of ['confirmOkBtn', 'confirmCancelBtn']) {
                 const button = getDocument().getElementById(id);
