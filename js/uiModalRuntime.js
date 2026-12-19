@@ -24,7 +24,11 @@ const UiModalRuntime = (() => {
             if (!canOpen('confirmModal')) return false;
             if (documentRef.getElementById('cardboardMarketDialog')?.open) closeMarket();
             messageEl.textContent = message;
+            // Keep the initial focus on Cancel, then allow keyboard scrolling of long text.
+            messageEl.tabIndex = -1;
             if (!open('confirmModal')) return false;
+            messageEl.scrollTop = 0;
+            if (messageEl.scrollHeight > messageEl.clientHeight) messageEl.tabIndex = 0;
             controller.open(onCancel);
 
             // A previous choice must not act on a later confirmation.

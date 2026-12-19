@@ -370,6 +370,11 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     await expect(cancel).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Tab');
     await expect(ok).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(message).toBeFocused();
+    await page.keyboard.press('End');
+    await expect.poll(() => message.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(cancel).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
     await expect(start).toBeFocused();
@@ -379,5 +384,9 @@ test('横持ち10人戦の開始確認は上書き警告を最初から全文表
     await cancel.click();
     await expect(modal).toBeHidden();
     await expect(page.locator('#localSaveGeneration')).toHaveValue('1');
+    await page.locator('[data-ui-action="startQuickCpuGame"]').click();
+    await expect(cancel).toBeFocused();
+    await expect(message).toHaveJSProperty('tabIndex', -1);
+    await cancel.click();
     expect(await readSaves()).toEqual(saves);
 });
