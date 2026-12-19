@@ -207,6 +207,7 @@ function updateResumeButton() {
 }
 
 function onChangeLocalSaveGeneration(generationIndex) {
+    if (localResumePreloadRuntime.snapshot().pending) cancelPendingLocalResume();
     const repository = getLocalSaveRepository();
     const normalizedIndex = Number.isInteger(generationIndex) && generationIndex >= 0
         ? generationIndex : 0;
@@ -392,6 +393,19 @@ function restoreCpuSpeedControl(speed) {
     }
 }
 
+// History slots rotate and another tab can replace a save while RL loads.
+// Resuming a history slot also writes the current slot on the next render.
+function resumeSaveIdentity(repository, generationIndex, state) {
+    const latest = generationIndex > 0 ? repository.read(isValidSavedGameState).state : null;
+    return JSON.stringify([state, latest]);
+}
+
+function abortChangedResume() {
+    updateResumeButton();
+    showNotice('保存データが変更されたか、読み込めなくなりました。内容を確認してもう一度再開してください。');
+    return false;
+}
+
 function resumeGame(options = {}) {
     const onlineState = storageOnlineRuntimeSnapshot();
     if (OnlineRuntimeState.hasActiveFlow(onlineState)) return false;
@@ -406,7 +420,7 @@ function resumeGame(options = {}) {
         fromPreload: options.fromPreload,
         repositoryExists: repository.exists(),
     });
-    if (initialDecision !== 'read-save') return false;
+    if (initialDecision !== 'read-save') return options.fromPreload ? abortChangedResume() : false;
     if (typeof cancelPendingLocalGameStart === 'function') cancelPendingLocalGameStart();
     let validatedSave = false;
     let generationIndex = 0;
@@ -419,6 +433,10 @@ function resumeGame(options = {}) {
         generationIndex = Math.max(0, requestedGeneration);
         const decoded = repository.read(isValidSavedGameState, generationIndex);
         const decodedState = decoded && decoded.state;
+        if (options.fromPreload && (!decoded.ok ||
+                options.expectedSave !== resumeSaveIdentity(repository, generationIndex, decodedState))) {
+            return abortChangedResume();
+        }
         let savedCpuSettings = Array.isArray(options.rlCpuSettings)
             ? options.rlCpuSettings.map(setting => setting ? Object.assign({}, setting) : null)
             : (decodedState ? normalizeSavedCpuSettings(decodedState) : []);
@@ -430,9 +448,6 @@ function resumeGame(options = {}) {
                 savedCpuSettings,
                 decodedState.players.length
             );
-            decodedState.cpuSettings = savedCpuSettings.map(setting => setting
-                ? Object.assign({}, setting)
-                : null);
         }
         const inspectRlLoadState = LocalResumePolicy.shouldInspectRlLoadState(
             savedCpuSettings,
@@ -459,6 +474,7 @@ function resumeGame(options = {}) {
         const state = decision.state;
         validatedSave = true;
         if (decision.kind === LocalResumePolicy.DECISIONS.PRELOAD_RL) {
+            const expectedSave = resumeSaveIdentity(repository, generationIndex, state);
             const preload = typeof RLModelPortfolio.preloadSelectedModels === 'function'
                 ? RLModelPortfolio.preloadSelectedModels(state.players.length, savedCpuSettings, { attempts: 3 })
                 : RLModelPortfolio.preloadEligibleModels(state.players.length, { attempts: 3 });
@@ -471,6 +487,7 @@ function resumeGame(options = {}) {
                         fromPreload: true,
                         skipRlPreload: true,
                         generationIndex,
+                        expectedSave,
                         rlCpuSettings: savedCpuSettings,
                     });
                 }).catch(error => {
@@ -480,6 +497,9 @@ function resumeGame(options = {}) {
                 });
                 return true;
             }
+        }
+        if (canPreloadRl && typeof RLModelPortfolio.assignModelIds === 'function') {
+            state.cpuSettings = savedCpuSettings.map(setting => setting ? { ...setting } : null);
         }
         const runtimePlan = LocalResumePolicy.runtimePlan(
             state,
@@ -627,7 +647,7 @@ function resumeGame(options = {}) {
         return true;
     } catch(e) {
         localResumePreloadRuntime.setPending(false);
-        if (!validatedSave && generationIndex === 0 &&
+        if (!validatedSave && !options.fromPreload && generationIndex === 0 &&
                 !repository.readHistory().some(entry => isValidSavedGameState(entry.state))) {
             repository.remove();
         }
