@@ -13,7 +13,7 @@ for (const [count, viewport] of [
         try {
             await stubAds(page);
             await page.goto('/');
-            await page.evaluate(count => {
+            await page.evaluate(async count => {
                 replaceEnabledLandmarkSelection(['駅', '港']);
                 startGameNow(count, Array.from({ length: count }, (_, i) => ({
                     type: 'cpu', difficulty: 'weak', name: '街' + (i + 1),
@@ -26,6 +26,9 @@ for (const [count, viewport] of [
                 game.currentPlayer().coins = 5;
                 setTutorialEnabled(false);
                 render();
+                // Do not include the first layout of the whole board in the timed turn.
+                await document.fonts.ready;
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
                 Math.random = () => 0.4;
                 const random = crypto.getRandomValues.bind(crypto);
                 Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value(buffer) {
@@ -34,24 +37,54 @@ for (const [count, viewport] of [
                     return buffer;
                 } });
                 const start = performance.now();
-                const events = window.stationSteps = [];
-                const sample = () => {
+                const read = () => {
                     const current = GameRuntimeState.runtime.snapshot().game;
-                    const stage = current.checkWinner() ? 'winner' : current.phase;
-                    if (events.at(-1)?.stage !== stage) {
-                        events.push({ stage, ms: Math.round(performance.now() - start),
-                            actor: current.currentPlayerIndex, dice: current.lastDiceResult });
-                    }
-                    if (stage !== 'winner') requestAnimationFrame(sample);
+                    return {
+                        stage: current.checkWinner() ? 'winner' : current.phase,
+                        ms: Math.round(performance.now() - start),
+                        actor: current.currentPlayerIndex, dice: current.lastDiceResult,
+                    };
                 };
-                sample();
+                const trace = window.stationTrace = { steps: [read()], scheduler: [], frames: [] };
+                const checkpoint = window.markMainCheckpoint;
+                window.markMainCheckpoint = (event, details) => {
+                    checkpoint(event, details);
+                    if (event !== 'scheduleCPU-step-run' && event !== 'scheduleCPU-step-result') return;
+                    // The local engine can replace the entire game during a step.
+                    trace.scheduler.push({
+                        ...read(), event, step: details.step, rejected: details.stepResult === false,
+                        detail: document.querySelector('#turnTimelineList [data-turn-stage="dice"] .turn-timeline-detail')?.textContent,
+                        active: document.querySelector('#turnTimelineList [aria-current="step"]')?.dataset.turnStage,
+                    });
+                };
+                const sample = () => {
+                    const current = read();
+                    trace.frames.push([current.ms, current.stage]);
+                    if (trace.steps.at(-1).stage !== current.stage) trace.steps.push(current);
+                    if (current.stage !== 'winner') requestAnimationFrame(sample);
+                };
+                requestAnimationFrame(sample);
                 scheduleCPU();
             }, count);
             await expect(page.locator('.winner-decisive-landmark')).toContainText('港', { timeout: 15000 });
-            await expect.poll(() => page.evaluate(() => window.stationSteps.at(-1)?.stage)).toBe('winner');
-            const steps = await page.evaluate(() => window.stationSteps);
+            await expect.poll(() => page.evaluate(() => window.stationTrace.steps.at(-1)?.stage)).toBe('winner');
+            const trace = await page.evaluate(() => window.stationTrace);
+            const { steps, scheduler } = trace;
+            await testInfo.attach('station-timing-' + count, {
+                body: JSON.stringify(trace), contentType: 'application/json',
+            });
             console.log('station-tempo', count, JSON.stringify(steps));
+            console.log('station-scheduler', count, JSON.stringify(scheduler));
+            const phases = ['roll', 'selectDice', 'build'];
+            expect(scheduler.map(entry => entry.step)).toEqual(phases.flatMap(step => [step, step]));
+            expect(scheduler.filter(entry => entry.event === 'scheduleCPU-step-run').map(entry => entry.stage)).toEqual(phases);
+            const results = scheduler.filter(entry => entry.event === 'scheduleCPU-step-result');
+            expect(results.map(entry => entry.stage)).toEqual(['selectDice', 'build', 'winner']);
+            expect(results.every(entry => entry.actor === 0 && !entry.rejected)).toBe(true);
+            expect(results[0]).toMatchObject({ active: 'dice', detail: '個数を選択', dice: 0 });
+            expect(results[1]).toMatchObject({ active: 'build', detail: '出目 ' + results[1].dice });
             expect(steps.map(entry => entry.stage)).toEqual(['roll', 'selectDice', 'build', 'winner']);
+            expect(steps[2].dice).toBe(results[1].dice);
             expect(steps.every(entry => entry.actor === 0)).toBe(true);
             expect([1, 2]).toContain(steps[2].dice);
             await page.screenshot({ path: testInfo.outputPath(`station-win-${count}.png`), scale: 'css' });
