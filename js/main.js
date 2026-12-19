@@ -344,6 +344,11 @@ function selectAppBackupFile() {
 async function importAppBackup(file) {
     const input = document.getElementById('appBackupFile');
     if (!file || typeof file.text !== 'function') return false;
+    if (file.size > AppBackup.MAX_FILE_BYTES) {
+        setAppBackupStatus('バックアップファイルが大きすぎます。');
+        if (input) input.value = '';
+        return false;
+    }
     let envelope = null;
     try { envelope = AppBackup.parseEnvelope(await file.text()); } catch (_) {}
     if (!envelope || !validateImportedBackup(envelope)) {
