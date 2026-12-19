@@ -14939,6 +14939,7 @@ html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardAct
     padding-inline: 2px;
     text-align: center;
     white-space: normal;
+    text-wrap: balance;
     line-height: 1.25;
 }
 html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot .buttons:has(#btnUndoShortcut:not([hidden])) #btnSkip {
