@@ -136,7 +136,7 @@ function clearOnlineSessionStorage() {
     clearOnlineRestoreBundleStorage();
 }
 
-function saveGameState() {
+function saveGameState({ verifyReadable = false } = {}) {
     const selection = GameSelectionState.runtime.snapshot();
     const gameState = storageGameRuntimeSnapshot();
     const onlineState = storageOnlineRuntimeSnapshot();
@@ -162,7 +162,16 @@ function saveGameState() {
             enabledCardsList: [...selection.enabledCards],
             enabledLandmarksList: [...selection.enabledLandmarks],
         }),
-        save: state => getLocalSaveRepository().save(state),
+        save: state => {
+            const repository = getLocalSaveRepository();
+            const written = repository.save(state);
+            if (!verifyReadable || !written.legacyWritten) return written;
+            // A previous shadow may still take precedence if it could not
+            // be replaced or removed. Verify the actual resume path.
+            const restored = repository.read(isValidSavedGameState);
+            const readable = restored.ok && JSON.stringify(restored.state) === JSON.stringify(state);
+            return { legacyWritten: readable };
+        },
     });
     if (!result.saved && !localSaveFailureNotified) {
         localSaveFailureNotified = true;

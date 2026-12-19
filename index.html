@@ -1036,6 +1036,22 @@
           }
           setPwaBannerVisible('pwaUpdateBanner', true);
         }
+        function _canApplyRequestedUpdate() {
+          if (OnlineRuntimeState.hasActiveFlow()) {
+            _showPwaUpdateBanner(_versionMismatchDetected ? '古いバージョンです（オンラインゲーム終了後に再起動してください）' : undefined, { versionMismatch: _versionMismatchDetected });
+            return false;
+          }
+          if (!_isInGame()) return true;
+          try {
+            if (typeof saveGameState === 'function') {
+              const result = saveGameState({ verifyReadable: true });
+              // No save is needed for a match that has already ended.
+              if (result === undefined || result.saved === true) return true;
+            }
+          } catch (_) { /* Keep the game open if progress cannot be verified. */ }
+          _showPwaUpdateBanner('対局を保存できなかったため、更新を止めました。「今すぐ更新」で保存を再試行できます。', { versionMismatch: _versionMismatchDetected });
+          return false;
+        }
         function refreshPwaUpdateState() {
           if (_waitingSW) {
             if (_canApplyPwaUpdate()) {
@@ -1180,11 +1196,12 @@
           return true;
         }
         function _reloadAfterUpdate() {
-          const allowed = _canApplyPwaUpdate(updateRequestedByUser);
+          const requested = updateRequestedByUser;
+          const allowed = requested ? _canApplyRequestedUpdate() : _canApplyPwaUpdate();
           updateRequestedByUser = false;
           if (!allowed) {
             _controllerReloadPending = true;
-            _showPwaUpdateBanner();
+            if (!requested) _showPwaUpdateBanner();
             return;
           }
           _controllerReloadPending = false;
@@ -1216,10 +1233,7 @@
           }).catch(() => {});
         });
         window.pwaApplyUpdate = () => {
-          if (!_canApplyPwaUpdate(true)) {
-            _showPwaUpdateBanner(_versionMismatchDetected ? '古いバージョンです（オンラインゲーム終了後に再起動してください）' : undefined, { versionMismatch: _versionMismatchDetected });
-            return;
-          }
+          if (refreshingByServiceWorker || !_canApplyRequestedUpdate()) return;
           updateRequestedByUser = true;
           if (_waitingSW) {
             _waitingSW.postMessage({ type: 'SKIP_WAITING' });
