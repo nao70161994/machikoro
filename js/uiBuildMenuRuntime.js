@@ -11,8 +11,16 @@ const UiBuildMenuRuntime = (() => {
 
         function renderBuildShortcut(forceHidden = false) {
             const button = document.getElementById('btnBuildShortcut');
+            const compact = UiMarketTarget.id(document) === 'cardboardMarket';
+            const undo = document.getElementById('btnUndoShortcut');
+            if (undo) {
+                const available = !forceHidden && compact && dependencies.getUndoView().enabled;
+                UiBuildMenu.applyBuildShortcutView(undo, {
+                    display: available ? 'block' : 'none', disabled: !available,
+                    ariaHidden: available ? 'false' : 'true',
+                });
+            }
             if (button) {
-                const compact = UiMarketTarget.id(document) === 'cardboardMarket';
                 button.setAttribute('aria-controls', compact ? 'cardboardMarketDialog' : 'buildMenu');
                 button.setAttribute('aria-haspopup', compact ? 'dialog' : 'false');
             }

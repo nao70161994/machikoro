@@ -9,7 +9,7 @@ const LocalGameRestartRuntime = (() => {
         'onlinePendingAction',
     ]);
     const LOCAL_STORAGE_KEYS = Object.freeze(['savedGame', 'savedGameV1', 'savedGameHistoryV1']);
-    const CONFIRM_MESSAGE = '対戦を終了してタイトルへ戻りますか？\nこの端末の対戦の保存データと履歴がすべて消えます。\n中断する場合はキャンセルして、自動保存後に画面を閉じてください。';
+    const CONFIRM_MESSAGE = 'タイトルへ戻りますか？\n「保存と履歴を削除」を選ぶと、この端末の対戦の保存データと履歴がすべて消えます。\n中断する場合は「保存して中断」を選んでください。';
 
     function createRuntime(dependencies = {}) {
         const required = [
@@ -41,12 +41,26 @@ const LocalGameRestartRuntime = (() => {
             return 'fallback';
         }
 
-        function execute(isOnline = false) {
+        function suspend() {
+            let saved = false;
+            try {
+                saved = dependencies.saveForSuspend()?.saved === true;
+            } catch (_) {
+                // Never tear down the live game when storage cannot be verified.
+            }
+            if (!saved) {
+                dependencies.showSuspendFailure();
+                return false;
+            }
+            return execute(false, true);
+        }
+
+        function execute(isOnline = false, preserveLocalSave = false) {
             dependencies.checkpoint('restart-game-confirmed-start');
             let localSaveDeletionConfirmed = true;
             if (isOnline) {
                 clearOnlineStorage();
-            } else {
+            } else if (!preserveLocalSave) {
                 for (const key of LOCAL_STORAGE_KEYS) {
                     if (dependencies.removeStorage(key) !== true) localSaveDeletionConfirmed = false;
                 }
@@ -89,7 +103,8 @@ const LocalGameRestartRuntime = (() => {
             const message = isOnline
                 ? '対戦から退出しますか？\n再接続情報が削除され、この対戦へ戻れなくなります。相手はあなたの手番から進めなくなるため、退出前に相手と相談してください。\n一時中断する場合はキャンセルして、この画面を閉じてください。'
                 : CONFIRM_MESSAGE;
-            return dependencies.showConfirm(message, () => execute(isOnline));
+            const options = isOnline ? { okLabel: '退出する' } : { okLabel: '保存と履歴を削除', onSuspend: suspend };
+            return dependencies.showConfirm(message, () => execute(isOnline), options);
         }
 
         return Object.freeze({ clearOnlineStorage, execute, restart });

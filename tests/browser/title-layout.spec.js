@@ -151,8 +151,8 @@ for (const viewport of VIEWPORTS) {
         await expect(page.locator('#gameScreen')).toBeVisible();
         await expect(page.locator('#titleScreen')).toBeHidden();
         for (const id of ['cardboardExit', 'plazaExit']) {
-            await expect(page.locator('#' + id)).toHaveText('終了');
-            await expect(page.locator('#' + id)).toHaveAttribute('aria-description', /全削除/);
+            await expect(page.locator('#' + id)).toHaveText('中断・終了');
+            await expect(page.locator('#' + id)).toHaveAttribute('aria-description', /保存して中断.*全削除/);
         }
     });
 }

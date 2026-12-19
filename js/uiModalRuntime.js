@@ -15,17 +15,23 @@ const UiModalRuntime = (() => {
 
         function closeConfirm(accepted) {
             stopObservingMessage();
+            const suspend = getDocument().getElementById('confirmSuspendBtn');
+            if (suspend) {
+                suspend.onclick = null;
+                suspend.hidden = true;
+            }
             const transition = controller.close(accepted);
             close('confirmModal');
             if (transition.cancelHandler) transition.cancelHandler();
         }
 
-        function show(message, onOk, onCancel) {
+        function show(message, onOk, onCancel, options = {}) {
             const documentRef = getDocument();
             const modal = documentRef.getElementById('confirmModal');
             const messageEl = documentRef.getElementById('confirmMessage');
             const okBtn = documentRef.getElementById('confirmOkBtn');
             const cancelBtn = documentRef.getElementById('confirmCancelBtn');
+            const suspendBtn = documentRef.getElementById('confirmSuspendBtn');
             if (!modal || !messageEl || !okBtn || !cancelBtn) {
                 showNotice('確認ダイアログを表示できません');
                 return false;
@@ -33,6 +39,11 @@ const UiModalRuntime = (() => {
             if (!canOpen('confirmModal')) return false;
             if (documentRef.getElementById('cardboardMarketDialog')?.open) closeMarket();
             messageEl.textContent = message;
+            okBtn.textContent = options.okLabel || 'はい';
+            if (suspendBtn) {
+                suspendBtn.hidden = !options.onSuspend;
+                suspendBtn.onclick = null;
+            }
             // Keep the initial focus on Cancel, then allow keyboard scrolling of long text.
             messageEl.tabIndex = -1;
             if (!open('confirmModal')) return false;
@@ -51,15 +62,19 @@ const UiModalRuntime = (() => {
             controller.open(onCancel);
 
             // A previous choice must not act on a later confirmation.
-            okBtn.onclick = function accept() {
-                if (okBtn.onclick !== accept || !controller.snapshot().awaiting) return;
-                closeConfirm(true);
-                try {
-                    onOk();
-                } finally {
-                    ensureScreenFocus();
-                }
-            };
+            function bindChoice(button, handler) {
+                button.onclick = function accept() {
+                    if (button.onclick !== accept || !controller.snapshot().awaiting) return;
+                    closeConfirm(true);
+                    try {
+                        handler();
+                    } finally {
+                        ensureScreenFocus();
+                    }
+                };
+            }
+            bindChoice(okBtn, onOk);
+            if (suspendBtn && options.onSuspend) bindChoice(suspendBtn, options.onSuspend);
             cancelBtn.onclick = function cancel() {
                 if (cancelBtn.onclick !== cancel || !controller.snapshot().awaiting) return;
                 closeConfirm(false);
@@ -71,13 +86,19 @@ const UiModalRuntime = (() => {
             // A game reset discards the pending choice without accepting or cancelling it.
             stopObservingMessage();
             controller.close(true);
-            for (const id of ['confirmOkBtn', 'confirmCancelBtn']) {
+            for (const id of ['confirmOkBtn', 'confirmCancelBtn', 'confirmSuspendBtn']) {
                 const button = getDocument().getElementById(id);
                 if (button) button.onclick = null;
             }
         }
 
-        return Object.freeze({ show, close: closeConfirm, reset });
+        function dismissSuspension() {
+            if (controller.snapshot().awaiting && getDocument().getElementById('confirmSuspendBtn')?.onclick) {
+                closeConfirm(true);
+            }
+        }
+
+        return Object.freeze({ show, close: closeConfirm, reset, dismissSuspension });
     }
 
     function createRuntime(dependencies = {}) {

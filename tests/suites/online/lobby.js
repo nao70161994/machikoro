@@ -250,7 +250,29 @@ runTest('所属中の作成・他室参加を拒否し、本人とホストの�
         assert.strictEqual(rt.getOnlineState().isRoomHost, host);
         assert.strictEqual(rt.localStorage.getItem('onlineSession'), saved);
         assert.strictEqual(rt.changeOnlineLobbySlots(1), host);
+        const players = [{ index: 0, name: 'Alice', ready: true, connected: true }];
+        const update = () => rt.getSocketHandlers().playerList(['Alice', '待機中...'], {
+            hostPlayerIndex: 0, participants: players, setupSummary: { playerSlots: ['人間', '人間'] },
+        });
+        assert.strictEqual(rt.startOnlineLobbyNow(), false);
+        update();
         assert.strictEqual(rt.startOnlineLobbyNow(), host);
+        if (host) {
+            const pending = rt.getConfirmRequests().at(-1);
+            assert.strictEqual(rt.setOnlineLobbyReady(false), true);
+            pending.onOk();
+            assert.strictEqual(rt.startOnlineLobbyNow(), false);
+            update();
+            assert.strictEqual(rt.startOnlineLobbyNow(), true);
+            const first = rt.getConfirmRequests().at(-1);
+            players[0].ready = false;
+            update();
+            first.onOk();
+            assert.strictEqual(rt.startOnlineLobbyNow(), false);
+            players[0].ready = true;
+            update();
+            assert.strictEqual(rt.startOnlineLobbyNow(), true);
+        }
         if (host) {
             rt.getConfirmRequests().at(-1).onOk();
             assert.deepStrictEqual(Array.from(rt.getSocketEmits()).filter(event => event.name === 'manageWaitingRoom')

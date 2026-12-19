@@ -83,6 +83,24 @@ const OnlineRoomShare = (() => {
         </details>`;
     }
 
+    /**
+     * @param {{ participants?: { index: number, connected?: boolean, ready?: boolean }[],
+     *     hostPlayerIndex?: number, myPlayerIndex?: number, setupSummary?: { playerSlots?: string[] } }} options
+     */
+    function startBlockReason({ participants, hostPlayerIndex, myPlayerIndex, setupSummary }) {
+        const slots = setupSummary?.playerSlots;
+        if (!Array.isArray(slots) || !Array.isArray(participants) ||
+            hostPlayerIndex !== myPlayerIndex || !participants.some(p => p.index === myPlayerIndex)) {
+            return '参加席を確認しています。';
+        }
+        if (participants.some(p => !p.connected)) return '再接続を待っている参加者がいます。';
+        if (participants.some(p => !p.ready)) return '全員が「準備完了」にすると開始できます。';
+        if (participants.length >= slots.filter(slot => slot === '人間').length) {
+            return '空席がありません。全員の準備が揃うと自動で開始します。';
+        }
+        return '';
+    }
+
     function buildWaitingHtml(roomId, players = null, options = {}) {
         const normalizedRoomId = normalizeRoomId(roomId);
         const safeRoomId = escapeText(normalizedRoomId);
@@ -105,7 +123,7 @@ const OnlineRoomShare = (() => {
         const seats = orderedSeats.map((index, position) => {
             const player = participants.find(candidate => candidate.index === index);
             const label = player ? player.name : hasPlayerList ? players[index] : WAITING_SLOT_LABEL;
-            const empty = label === WAITING_SLOT_LABEL || label === undefined;
+            const empty = !player && (label === WAITING_SLOT_LABEL || label === undefined);
             const cpu = !player && !empty && /^CPU（/u.test(label);
             const disconnected = player && player.connected === false;
             const state = disconnected ? 'reconnecting' : empty ? 'empty' : cpu ? 'cpu'
@@ -138,8 +156,9 @@ const OnlineRoomShare = (() => {
         const readiness = seats
             ? `<section class="room-readiness room-seats" aria-label="参加者の準備状態"><h4>参加席 <span>${seatIndexes.size}席</span></h4><p class="room-table-status">着席 ${occupied}/${orderedSeats.length}席 · 空席 ${counts.empty}${counts.cpu ? ` · CPU ${counts.cpu}` : ''}${counts.preparing ? ` · 準備中 ${counts.preparing}` : ''}${counts.reconnecting ? ` · 再接続待ち ${counts.reconnecting}` : ''}</p><div class="room-table-layout${orderedSeats.length > 4 ? ' room-table-layout-roster' : ''}" data-seat-count="${orderedSeats.length}" style="--room-table-columns:${tableColumns}"><div class="room-game-table">${tableArt}<span>このテーブルで対戦します</span></div><ul class="room-seat-list">${seats}</ul></div>${selfParticipant ? `<button type="button" class="room-ready-btn" data-ui-action="setOnlineLobbyReady" data-ready="${selfParticipant.ready === false ? 'true' : 'false'}" aria-pressed="${selfParticipant.ready === false ? 'false' : 'true'}">${selfParticipant.ready === false ? '準備完了にする' : '準備を取り消す'}</button>` : ''}<p class="room-table-next-step">${nextStep}</p><p class="room-ready-help">参加枠が揃い、全員が準備完了になると自動開始します。</p></section>`
             : '<div class="waiting-players">プレイヤーを待っています...</div>';
+        const blocked = startBlockReason(options);
         const management = options.isHost === true
-            ? `<section class="room-host-controls" aria-label="ホストの待機室管理"><h4>ホスト操作</h4><div class="room-slot-controls"><button type="button" data-ui-action="changeOnlineLobbySlots" data-delta="-1" aria-label="参加枠を1つ減らす">−</button><span>参加枠 ${hasPlayerList ? players.length : 0}</span><button type="button" data-ui-action="changeOnlineLobbySlots" data-delta="1" aria-label="参加枠を1つ増やす">＋</button></div><button type="button" class="room-host-start-btn" data-ui-action="startOnlineLobbyNow">空席をCPU（普通）にして開始</button></section>`
+            ? `<section class="room-host-controls" aria-label="ホストの待機室管理"><h4>ホスト操作</h4><div class="room-slot-controls"><button type="button" data-ui-action="changeOnlineLobbySlots" data-delta="-1" aria-label="参加枠を1つ減らす">−</button><span>参加枠 ${hasPlayerList ? players.length : 0}</span><button type="button" data-ui-action="changeOnlineLobbySlots" data-delta="1" aria-label="参加枠を1つ増やす">＋</button></div><button type="button" class="room-host-start-btn" data-ui-action="startOnlineLobbyNow"${blocked ? ' disabled aria-describedby="roomStartHelp"' : ''}>空席をCPU（普通）にして開始</button>${blocked ? `<p id="roomStartHelp" class="setting-help">${blocked}</p>` : ''}</section>`
             : '';
         return `<div class="room-share-panel">
             ${hasPlayerList ? '' : '<div class="room-share-state">ルームを作成しました！</div>'}
@@ -230,6 +249,7 @@ const OnlineRoomShare = (() => {
         buildSetupSummaryHtml,
         buildWaitingHtml,
         buildWaitingStatus,
+        startBlockReason,
         copyRoomId,
         escapeText,
         normalizeRoomId,

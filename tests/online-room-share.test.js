@@ -98,6 +98,28 @@ runTest('online room shareはID選択とQR表示のDOM操作を依存注入で�
     assert.strictEqual(qrBuilds, 1);
 });
 
+runTest('CPU補充は空席があり全員接続・準備済みのときだけ許し、人名は空席と区別する', () => {
+    const host = { index: 0, name: '待機中...', ready: false, connected: true };
+    const guest = { index: 2, name: '友達', ready: true, connected: true };
+    const options = {
+        isHost: true, hostPlayerIndex: 0, myPlayerIndex: 0,
+        participants: [host], setupSummary: { playerSlots: ['人間', 'CPU（普通）', '人間'] },
+    };
+    const html = () => OnlineRoomShare.buildWaitingHtml('ABC123', [host.name, 'CPU（普通）', '待機中...'], options);
+    assert.match(html(), /startOnlineLobbyNow" disabled aria-describedby="roomStartHelp"/);
+    assert.match(html(), /data-seat-state="preparing" data-seat-index="0"/);
+    host.ready = true;
+    assert.strictEqual(OnlineRoomShare.startBlockReason(options), '');
+    assert.match(html(), /startOnlineLobbyNow">空席/);
+    options.participants.push(guest);
+    assert.match(OnlineRoomShare.startBlockReason(options), /空席がありません/);
+    guest.connected = false;
+    assert.match(OnlineRoomShare.startBlockReason(options), /再接続/);
+    guest.connected = true;
+    guest.ready = false;
+    assert.match(OnlineRoomShare.startBlockReason(options), /準備完了/);
+});
+
 runTest('online room shareはhostだけに自分以外の参加者管理を表示する', () => {
     const html = OnlineRoomShare.buildWaitingHtml('ABC123', ['Alice', 'Bob'], {
         isHost: true,

@@ -1564,7 +1564,7 @@ html[data-design="cardboard"] body.accessibility-high-contrast :is(
     background: #000;
     color: #fff;
 }
-html[data-design="cardboard"] body.accessibility-high-contrast #cardboardActionSlot #btnSkip:not(:disabled) {
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardActionSlot :is(#btnSkip, #btnUndoShortcut):not(:disabled) {
     border: 2px solid #fff;
     background: #000 !important;
     color: #fff !important;

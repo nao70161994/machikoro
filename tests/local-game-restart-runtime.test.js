@@ -56,7 +56,7 @@ runTest('local game restart runtimeは確認後の全effect順と既存理由を
     assert.deepStrictEqual(calls, [['confirm', LocalGameRestartRuntime.CONFIRM_MESSAGE]]);
     assert.match(calls[0][1], /タイトルへ戻りますか/);
     assert.match(calls[0][1], /保存データと履歴がすべて消えます/);
-    assert.match(calls[0][1], /中断する場合はキャンセル/);
+    assert.match(calls[0][1], /中断する場合は「保存して中断」/);
     confirm();
     assert.deepStrictEqual(calls.map(call => call[0]), [
         'confirm', 'checkpoint', 'remove', 'remove', 'remove',

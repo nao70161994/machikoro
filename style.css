@@ -4253,6 +4253,42 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
     gap: 10px;
 }
 
+.confirm-buttons:has(#confirmSuspendBtn:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.confirm-buttons:has(#confirmSuspendBtn:not([hidden])) > button {
+    min-height: 44px;
+    padding: 6px 3px;
+    font-size: 14px;
+    text-align: center;
+}
+
+#confirmSuspendBtn:not([hidden]) {
+    border-radius: 10px;
+    background: #225e49;
+    color: #fff;
+    border: 1px solid currentColor;
+    font-weight: 700;
+}
+
+#confirmSuspendBtn:not([hidden]) + #confirmOkBtn {
+    grid-column: 1 / -1;
+}
+
+body:not(.accessibility-high-contrast) #confirmSuspendBtn:not([hidden]) + #confirmOkBtn {
+    background: transparent;
+    color: #ffacb8;
+    border: 1px solid currentColor;
+    box-shadow: none;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmSuspendBtn:not([hidden]) + #confirmOkBtn {
+    color: #992a3e;
+}
+
 .confirm-btn-cancel {
     flex: 1;
     padding: 11px;
@@ -10261,6 +10297,12 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
     background: #28654b;
     color: #fff;
 }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .room-host-start-btn:disabled {
+    opacity: 1;
+    color: #43554c;
+    background: #e5e8dd;
+    border-color: #aab5a9;
+}
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .room-leave-btn {
     border-color: #9d9481;
     background: #f6f1e4;
@@ -11337,7 +11379,14 @@ html[data-design="cardboard"] .game-action-panel .dice { font-size: 28px; margin
 html[data-design="cardboard"] #cardboardActionSlot .buttons { grid-column: 2; grid-row: 1; display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; margin: 0; }
 html[data-design="cardboard"] #cardboardActionSlot .buttons button { flex: 1 1 100px; min-height: 44px; margin: 0; padding: 4px 7px; border: 1px solid #0f4e94; border-radius: 7px; background: #1766bd; color: #fff; font-size: 12px; }
 html[data-design="cardboard"] #cardboardActionSlot .buttons button:disabled { opacity: 1; background: #e2e7e7; color: #52616a; border-color: #c0cbcd; box-shadow: none; }
-html[data-design="cardboard"] #cardboardActionSlot #btnSkip:not(:disabled) { background: #fff9e8; color: #263d4b; border-color: #8f9d9c; }
+html[data-design="cardboard"] #cardboardActionSlot #btnSkip:not(:disabled),
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardActionSlot #btnUndoShortcut:not(:disabled) { background: #fff9e8; color: #263d4b; border-color: #8f9d9c; }
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #cardboardActionSlot #btnUndoShortcut:not([hidden]) + #btnSkip:not(:disabled) {
+    background: #215f49;
+    border-color: #174936;
+    color: white;
+    font-weight: 700;
+}
 html[data-design="cardboard"] .game-action-toolbar { display: flex; flex-wrap: wrap; gap: 3px 10px; grid-column: 1 / -1; }
 html[data-design="cardboard"] .game-action-toolbar > details > summary { display: flex; align-items: center; min-height: 44px; color: #425969; font-size: 11px; cursor: pointer; }
 html[data-design="cardboard"] .game-action-toolbar > details { position: relative; }
@@ -13111,7 +13160,7 @@ html[data-design="cardboard"] body.accessibility-high-contrast :is(
     background: #000;
     color: #fff;
 }
-html[data-design="cardboard"] body.accessibility-high-contrast #cardboardActionSlot #btnSkip:not(:disabled) {
+html[data-design="cardboard"] body.accessibility-high-contrast #cardboardActionSlot :is(#btnSkip, #btnUndoShortcut):not(:disabled) {
     border: 2px solid #fff;
     background: #000 !important;
     color: #fff !important;

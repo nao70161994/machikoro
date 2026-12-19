@@ -1890,7 +1890,7 @@ const CardBoardField = (() => {
         }
         arrangeCompactStatus();
         tableLayout?.refresh({ selfIndex: selfIndex ?? 0, playerCount: game.players.length, session });
-        tableCamera?.refresh({ selfIndex: selfIndex ?? currentIndex, currentIndex, session });
+        tableCamera?.refresh({ selfIndex: selfIndex ?? 0, currentIndex, session });
         if (previousOwnerStructure !== ownerStructure()) {
             // A new row on a rotated owner extends above its old world bounds.
             // Commit the new footprint and camera together before the next paint.

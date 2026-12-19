@@ -192,8 +192,14 @@ function acceptHotseatHandoff() {
 function primarySeatForDisplay(currentGame, online, settings = null) {
     if (online.isOnlineGame) return online.myPlayerIndex;
     const seats = settings || currentGame.players.map((player, index) => getPlayerSettingForRender(index, player));
-    return seats.some(setting => setting.type === 'cpu')
-        ? seats.findIndex(setting => setting.type === 'human') : currentGame.currentPlayerIndex;
+    // The device stays with the last human during intervening CPU turns.
+    // Derive that seat from the shuffled order so resume uses the same view.
+    const turns = currentGame.turnCount ?? 0;
+    for (let offset = 0; offset < seats.length && offset <= turns; offset++) {
+        const index = (currentGame.currentPlayerIndex - offset + seats.length) % seats.length;
+        if (seats[index].type === 'human') return index;
+    }
+    return seats.findIndex(setting => setting.type === 'human');
 }
 
 function renderLog() {
@@ -477,17 +483,17 @@ function _render() {
     const online = uiOnlineRuntimeSnapshot().isOnlineGame;
     const reactions = document.getElementById('tableReactions');
     if (reactions) reactions.hidden = !online;
-    const exitLabel = online ? '対戦から退出する' : '対戦を終了してタイトルへ戻る';
+    const exitLabel = online ? '対戦から退出する' : '中断・終了してタイトルへ戻る';
     const restartLabel = document.getElementById('restartButtonLabel') || document.getElementById('btnRestart');
     if (restartLabel && restartLabel.textContent !== exitLabel) restartLabel.textContent = exitLabel;
     for (const id of ['cardboardExit', 'plazaExit']) {
         const button = document.getElementById(id);
         if (!button || button.title === exitLabel) continue;
         button.title = exitLabel;
-        button.textContent = online ? '退出' : '終了';
+        button.textContent = online ? '退出' : '中断・終了';
         button.setAttribute('aria-description', online
             ? '退出すると再接続できません。中断する場合はこの画面を閉じてください。'
-            : '保存データと履歴を全削除してタイトルへ戻ります。');
+            : '保存して中断するか、保存データと履歴を全削除するか選べます。');
     }
     const leaveHelp = document.getElementById("onlineLeaveHelp");
     if (leaveHelp) leaveHelp.hidden = !online;
@@ -512,6 +518,8 @@ const gameStatusDom = UiGameStatusEffects.createDomEffects(document);
 const winnerDom = UiWinnerEffects.createDomEffects(document, UiBuildMenu.sameFacilityMarkup);
 
 function renderWinnerState(winner) {
+    // The CPU may finish while the device owner is deciding whether to suspend.
+    confirmModalRuntime.dismissSuspension();
     dismissTurnGreeting();
     plazaFeedback?.reset();
     if (typeof PlazaField !== 'undefined') PlazaField.toggleComparison(false);
@@ -1599,6 +1607,7 @@ const buildMenuRuntime = UiBuildMenuRuntime.create({
     isSmallScreen: () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
         window.matchMedia('(max-width: 480px)').matches,
     getShortcutView: currentBuildShortcutView,
+    getUndoView: currentUndoBuildActionState,
     canRestoreActionFocus: () => uiInputRuntime.snapshot().focusEligible,
     buildHtml: buildBuildMenuHtml,
     isDisabled: uiDisabledState,
@@ -2198,8 +2207,8 @@ function escapeHtml(str) {
 }
 
 
-function showConfirm(message, onOk, onCancel) {
-    return confirmModalRuntime.show(message, onOk, onCancel);
+function showConfirm(message, onOk, onCancel, options = {}) {
+    return confirmModalRuntime.show(message, onOk, onCancel, options);
 }
 
 // Upgrade only art references when the shared local symbol definitions arrive.

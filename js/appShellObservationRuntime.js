@@ -154,7 +154,9 @@ const AppShellObservationRuntime = (() => {
         }
 
         function actionContainerSpecForAction(snapshot, action) {
-            return marketTarget.adaptSpec(actionUiRegistry.containerSpecForAction(snapshot, action), document);
+            const spec = actionUiRegistry.containerSpecForAction(snapshot, action);
+            return marketTarget.adaptSpec(spec, document, action, snapshot,
+                action === 'undoBuild' && !!getGameRuntimeSnapshot().undoState);
         }
 
         function expectedActionContainerEntries(snapshot) {
@@ -331,6 +333,8 @@ const AppShellObservationRuntime = (() => {
                     pendingModal: safeElementSnapshot('pendingModal'),
                     pendingMenu: safeElementSnapshot('pendingMenu'),
                     buildMenu: safeElementSnapshot(marketTarget.id(document)),
+                    btnBuildShortcut: safeElementSnapshot('btnBuildShortcut'),
+                    btnUndoShortcut: safeElementSnapshot('btnUndoShortcut'),
                     btnSkip: safeElementSnapshot('btnSkip'),
                     confirmModal: safeElementSnapshot('confirmModal'),
                     btnRoll: safeElementSnapshot('btnRoll'),
