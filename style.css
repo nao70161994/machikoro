@@ -16940,7 +16940,8 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScree
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes small { color: inherit; }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen #homePlayModes { color: #193d34; }
 /* A single page behind the skyline, navigation and play choices. */
-html[data-design="cardboard"] body.pwa-banner-open:not(.accessibility-high-contrast):has(#titleScreen:not([style*="display: none"])) {
+html[data-design="cardboard"]:has(body:not(.accessibility-high-contrast) > #titleScreen:not([style*="display: none"])) {
+    /* Include the strip reserved between the scroll area and a short PWA banner. */
     background: var(--city-paper);
 }
 html[data-design="cardboard"] body:not(.accessibility-high-contrast) #titleScreen .title-brand-mark { filter: none; }
@@ -17804,6 +17805,7 @@ html[data-design="cardboard"] body.accessibility-high-contrast #cardboardSeats .
 }
 #tabContentOnline .online-advanced-settings { margin: 0 0 10px; }
 #tabContentOnline .online-advanced-current { font-size: .8125em; }
+#tabContentOnline :is(.online-advanced-current, .room-share-help, .room-ready-help) { text-wrap: balance; }
 #onlineCreate .setup-action-footer {
     margin: 0;
     padding: 0;

@@ -16,6 +16,7 @@
 }
 #tabContentOnline .online-advanced-settings { margin: 0 0 10px; }
 #tabContentOnline .online-advanced-current { font-size: .8125em; }
+#tabContentOnline :is(.online-advanced-current, .room-share-help, .room-ready-help) { text-wrap: balance; }
 #onlineCreate .setup-action-footer {
     margin: 0;
     padding: 0;

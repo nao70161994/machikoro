@@ -582,6 +582,7 @@ for (const design of ['cardboard', 'sunset', 'plaza', 'classic']) {
             await expect.poll(targets, { message: design + ' ' + width + '×' + height }).toEqual([]);
             if (design === 'cardboard') {
                 const city = page.locator('.title-header .sunset-hero img');
+                await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 249, 233)');
                 await expect(city).toBeVisible();
                 expect(await city.evaluate(element => getComputedStyle(element).objectFit)).toBe('contain');
                 await page.screenshot({ path: testInfo.outputPath(`home-install-${width}-${height}.png`), scale: 'css', animations: 'disabled' });
