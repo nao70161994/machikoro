@@ -110,6 +110,49 @@ WebKitの画像は `tests/browser/repository-review.spec.js` の出力。CIの�
 - [WebKitの画像候補](https://github.com/nao70161994/machikoro/actions/runs/50528897673)は幅320・390・844・1440で旧画像と比較した。卓上の施設や座席は維持され、手番の見出しとカメラの操作欄が変化した。「にぎわい広場」4枚のみを更新し、ほかの12枚と画像比較の許容値は維持した。
 - [320幅の4人対局](https://github.com/nao70161994/machikoro/actions/runs/50529927957)で、画面の15ターン目（内部値 `turnCount = 14`）の全体表示が実寸に対応する倍率に戻らなかった。名前用の余白を取るためにカメラから見た卓の高さを276pxに制限した結果、高さ352pxの画面でも倍率が0.201に固定されていた。上下の名前の余白を卓の寸法に含め、相手を正面から見た後も実際の寸法で収めるように変更。同じ配置の回帰試験を追加し、元の対局試験の倍率と復帰の判定は変更していない。[修正後の320幅・4人対局](https://github.com/nao70161994/machikoro/actions/runs/50531260965)は勝利画面まで到達した。終盤にサイコロが2個あると「建設を取り消す」と「建設完了・ターン終了」の最後の1文字だけが改行されていたため、ボタンの両行の長さをそろえた。
 
+## 4段階の統合結果
+
+| 段階 | 対象 | マージしたPR | リリース回帰 | テーマ別画像と操作 | CPU対局画像 | 夜間回帰 |
+|---|---|---|---|---|---|---|
+| 1 | 08・09・10・12 | [#119](https://github.com/nao70161994/machikoro/pull/119) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50520815818) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50520815787) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50520815784) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50520808617) |
+| 2 | 01〜04 | [#120](https://github.com/nao70161994/machikoro/pull/120) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50526725558) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50526725554) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50526725577) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50526720669) |
+| 3 | 05・07 | [#121](https://github.com/nao70161994/machikoro/pull/121) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50530961652) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50530961771) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50530961693) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50530957738) |
+| 4 | 06・11〜13・05の再確認 | [#122](https://github.com/nao70161994/machikoro/pull/122) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50533554369) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50533554233) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50533554227) | [成功](https://github.com/nao70161994/machikoro/actions/runs/50532122307) |
+
+### 統合後に見つかった名前札のずれ（05）
+
+第4段階直後の `33aa5565` では[リリース回帰](https://github.com/nao70161994/machikoro/actions/runs/50535757802)と[2人戦の標準画面](https://github.com/nao70161994/machikoro/actions/runs/50535775787)・[追加画面](https://github.com/nao70161994/machikoro/actions/runs/50535778173)、[4人戦の標準画面](https://github.com/nao70161994/machikoro/actions/runs/50535780741)・[追加画面](https://github.com/nao70161994/machikoro/actions/runs/50535783827)は成功したが、[夜間試験の最初の実行](https://github.com/nao70161994/machikoro/actions/runs/50535772971/job/155932466155)で320×568の終盤に2人分の名前札が枠外と判定された。自動再試行では通ったが、不安定な試験として夜間の判定は失敗。トレースでは測定の前後で名前札の位置が変化し、試験後の画像では両方とも枠内だった。失敗時の座標は保存されておらず、測定した要素の差し替えとカメラの移動のどちらが直接の原因かは確定できなかった。
+
+[追加修正 #123](https://github.com/nao70161994/machikoro/pull/123)では、移動前のスクロール位置 (75, 180) で名前札を配置してから卓だけを (0, 0) に戻す順序を単体試験で再現。全体表示・ズーム・復帰で、移動先の座標が決まってから配置するようにした。[WebKitの回帰試験](../../tests/browser/cardboard-overview.spec.js)では表示中の要素を取得する処理と測定をまとめ、「全体」と「戻る」の操作直後と次の描画でも両名の全文表示、枠内、カードとの非重複、対局状態の維持を確認する。許容値は変えていない。[リリース回帰](https://github.com/nao70161994/machikoro/actions/runs/50537854936)・[テーマ別画像と操作](https://github.com/nao70161994/machikoro/actions/runs/50537854920)・[夜間回帰](https://github.com/nao70161994/machikoro/actions/runs/50537823267)で再検証した。
+
+### 最終版の検証範囲
+
+名前札の修正を含む [main `e0eff5d3`](https://github.com/nao70161994/machikoro/commit/e0eff5d39acc37eed3df36afa0901017610dfcd4) で[リリース回帰](https://github.com/nao70161994/machikoro/actions/runs/50540395671)と[夜間回帰](https://github.com/nao70161994/machikoro/actions/runs/50540411891)を実施。受入結果の表には各段階でのChromiumの操作、単体試験、WebKit試験も含む。ゲームルール、施設やランドマークの価格・効果、勝利条件、CPUの判断と配布モデルは変更していない。
+
+### 通常速度での対局
+
+[UI対局試験](../../tests/browser/ui-playthrough.spec.js)で「にぎわい広場」のローカル対局を開始し、勝利画面まで操作した。WebKitで出目を固定せず、CPU速度は1,500ms。人間用の1席は強いCPUが選んだ操作をブラウザから入力し、残りは弱いCPUとした。「操作」は人間用の席で対局状態が変わった回数。「クリック」は設定やカメラ操作なども含めて試験が記録した回数。初見の人が迷う頻度や操作時間を表す数値ではない。
+
+| 人数 | 画面 | 勝利時のターン表示 | 操作 | クリック | 対局記録 |
+|---|---|---|---|---|---|
+| 2 | 320×568 | 57 | 147 | 237 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540417775) |
+| 2 | 390×844 | 100 | 274 | 404 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540414654) |
+| 2 | 844×390 | 58 | 137 | 216 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540414654) |
+| 2 | 1440×900 | 81 | 206 | 326 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540417775) |
+| 4 | 320×568 | 72 | 78 | 128 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540423127) |
+| 4 | 390×844 | 90 | 105 | 175 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540420765) |
+| 4 | 844×390 | 70 | 87 | 144 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540420765) |
+| 4 | 1440×900 | 89 | 90 | 151 | [勝利](https://github.com/nao70161994/machikoro/actions/runs/50540423127) |
+
+8対局すべてで勝利画面に到達し、ページの未処理例外は0件。相手の街を正面から確認し、全体表示に戻ったときの倍率・角度と対局状態が閲覧前と一致した。幅320の終盤は[2人卓](assets/ui-journey/final-2p-320.png)と[4人卓](assets/ui-journey/final-4p-320.png)で所属名を確認。横持ちの4人戦でも[相手の札を正面表示](assets/ui-journey/final-4p-844-upright.png)し、[勝者と最後の一棟、街、再戦](assets/ui-journey/final-4p-844-winner.png)が最初の画面に収まった。
+
+### 端末の受け渡し、招待と再戦
+
+- [対局中の操作](../../tests/browser/repository-review.spec.js)で混成対局の手渡し、自席、建設試算、中断・再開、購入後の待機を確認した。
+- [待機室](../../tests/browser/lobby-table.spec.js)と[タイトル](../../tests/browser/title-layout.spec.js)で初回の招待・参加・準備、長い名前と10席、保存ありの上書き確認、回転、キーボード操作を検査した。
+- [オンライン再戦](../../tests/browser/online-rematch.spec.js)は上の8対局と別に実施。2人・4人で駅を建てて勝利し、再戦の辞退、再提案、全員同意による再開まで確認した。復帰と同期はオンライン回帰試験に含む。
+- 別のエージェントによるコードと試験の再確認で、購入送信中の再操作、席を移った後の表示、除外の確認中に参加者が変わる場合を点検した。参加者の更新を受けた時点で古い除外確認は無効になる。除外の**送信後**に同じ席の参加者が入れ替わる場合は、サーバーが席番号で対象を決めるため別途検討が必要。今回の試験で誤った除外は再現していない。
+
 ## 再確認の手順
 
 | 対象 | 開始状態と操作 | 合格とする状態 |
@@ -130,3 +173,5 @@ WebKitの画像は `tests/browser/repository-review.spec.js` の出力。CIの�
 2. 最初の出目の後、所持金が変わった理由と勝つために必要なものを尋ねる。札を調べてから購入し、何が建ったか、取り消しと終了の場所が分かるかを見る。
 3. 人間2人とCPUの対局で端末を渡し、手番と自席を照合する。縦横の切り替え、文字拡大、読み上げ、動きの軽減を試す。保存して終了し、再起動後に同じ席と街から再開する。
 4. 勝者と最後の一棟を読み取って再戦する。通信切断後の復帰、OSの共有・クリップボード許可、ホーム画面起動後の更新も実機で確認する。
+
+公開環境に部屋を作成するTWAの試験とアプリの配布は今回の対象外。AndroidのTWAでの操作とTalkBackによる読み上げは実機での確認が必要。
