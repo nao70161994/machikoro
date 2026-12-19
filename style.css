@@ -10841,7 +10841,7 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .sunset-town {
         grid-column: 2;
-        grid-row: 1 / span 8;
+        grid-row: 1 / span 6;
         align-self: start;
         width: 100%;
         min-width: 0;
@@ -10863,8 +10863,9 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
     }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-stats {
-        grid-column: 1;
-        grid-row: 6;
+        grid-column: 2;
+        grid-row: 7 / span 2;
+        align-self: start;
         width: 100%;
         margin-top: 2px;
     }
@@ -10895,9 +10896,6 @@ html[data-design="cardboard"] #playerNavigation { display: none !important; }
 
     html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-review-details {
         grid-row: 9;
-    }
-
-    html:is([data-design="sunset"], [data-design="plaza"]) body.game-finished #status .winner-screen > .winner-review-details {
         margin-top: 2px;
     }
 }
@@ -16574,7 +16572,8 @@ html[data-design="cardboard"] #cardboardTableViewport[data-table-mode="overview"
     }
     html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen > .sunset-town {
         width: 100%;
-        max-width: 1020px;
+        /* Preserve the district art's aspect ratio below the player scores. */
+        max-width: min(1020px, 92dvh);
         margin: 12px auto;
         padding-block: 10px;
         box-sizing: border-box;
@@ -17163,6 +17162,13 @@ html[data-design="cardboard"] body.accessibility-high-contrast #cardboardHomeTow
     color: #fff;
     background: #000;
     border-color: #fff;
+}
+/* On narrow tables, a second row takes space away from the owner labels.
+   The personal skyline returns as soon as the camera leaves overview. */
+@media (max-width: 739px) {
+    html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardActionSlot #cardboardHomeTown {
+        display: none;
+    }
 }
 @media (min-width: 740px) {
     html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot:has(#cardboardHomeTown:not([hidden])) {

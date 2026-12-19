@@ -145,6 +145,13 @@ html[data-design="cardboard"] body.accessibility-high-contrast #cardboardHomeTow
     background: #000;
     border-color: #fff;
 }
+/* On narrow tables, a second row takes space away from the owner labels.
+   The personal skyline returns as soon as the camera leaves overview. */
+@media (max-width: 739px) {
+    html[data-design="cardboard"] #cardboardBoard:has(#cardboardTableViewport[data-table-mode="overview"]) #cardboardActionSlot #cardboardHomeTown {
+        display: none;
+    }
+}
 @media (min-width: 740px) {
     html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot:has(#cardboardHomeTown:not([hidden])) {
         display: grid;

@@ -1483,7 +1483,13 @@ test('縦持ち2人戦の終盤は所有者名を市場と施設群の境界で�
                 ? bounds.bottom <= Math.min(...cards.map(card => card.top))
                 : bounds.top >= Math.max(...cards.map(card => card.bottom));
         })), `所有者名は${width}pxでも施設群の市場側に置く`).toBe(true);
+        const home = page.locator('#cardboardHomeTown');
+        await expect(home).toBeHidden();
         await page.screenshot({ path: testInfo.outputPath(`owner-boundary-${width}.png`) });
+        await cameraCommand(page, 'self');
+        await expect(home).toBeInViewport({ ratio: 1 });
+        await expect(home.locator('[data-building]')).toHaveCount(5);
+        await cameraCommand(page, 'overview');
     }
     // A shorter viewport may place labels beside a ragged card row. Preserve
     // the complete ordinary names there without demanding an absent header gap.
@@ -2088,3 +2094,36 @@ for (const count of [2, 4]) {
         }
     });
 }
+
+test('閲覧中の交換で所有枚数が変わっても、詳細を閉じると元の席へ戻る', { tag: '@pr-card-table' }, async ({ page }) => {
+    await prepare(page, { width: 390, height: 844 }, 2);
+    await cameraCommand(page, 'overview');
+    const cafe = page.locator('#cardboardSeats > [data-player-index="1"] .cardboard-card[data-card-name="カフェ"]');
+    const otherCafe = page.locator('#cardboardSeats > [data-player-index="0"] .cardboard-card[data-card-name="カフェ"]');
+    const owner = page.locator('#cardDetailOwner');
+    const exchange = () => page.evaluate(() => {
+        const game = GameRuntimeState.runtime.snapshot().game;
+        game.phase = GAME_PHASES.PENDING;
+        game.pendingBusiness = 1;
+        const exchanged = game.resolveBusiness('麦畑', 1, 'カフェ');
+        render();
+        return exchanged;
+    });
+
+    await cafe.press('Enter');
+    await expect(owner).toHaveText('席2 · 街2 · 所有 ×2');
+    expect(await exchange()).toBe(true);
+    await expect(owner).toHaveText('席2 · 街2 · 所有 ×1');
+    await page.keyboard.press('Escape');
+    await expect(cafe).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(owner).toHaveText('席2 · 街2 · 所有 ×1');
+    expect(await exchange()).toBe(true);
+    await expect(owner).toHaveText('席2 · 街2 · 所有 ×0');
+    await expect(cafe).toHaveCount(0);
+    await expect(otherCafe).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#cardboardRoster [data-cardboard-player-index="1"]')).toBeFocused();
+    await expect(otherCafe).not.toBeFocused();
+});

@@ -154,3 +154,20 @@ runTest('詳細のため停止した市場も手渡し待機時に破棄し詳�
     context.acceptHotseatHandoff();
     assert.strictEqual(elements.gameScreen.inert, false);
 });
+
+runTest('ランドマークの詳細は復元後の席名と建設状況をテキストで再表示し、復帰禁止時は席に移動しない', () => {
+    const { context, elements } = loadUiRuntime({ globals: { HTMLElement: class {} } });
+    context.game = { players: [{ name: '<街>', landmarks: { 駅: false } }] };
+    context.buildLandmarkDetailContent = () => ({ title: '駅', html: '<p>駅の効果</p>' });
+    assert.strictEqual(context.showCardDetail('駅', true, 0), true);
+    assert.strictEqual(elements.cardDetailOwner.textContent, '席1 · <街> · 未建設');
+    assert.ok(!elements.cardDetailBody.innerHTML.includes('<街>'));
+    assert.ok(elements.cardDetailBody.innerHTML.includes('aria-live="polite"'));
+    context.game = { players: [{ name: '別名', landmarks: { 駅: true } }] };
+    vm.runInContext('refreshCardDetailOwner(game, cardDetailFocusOrigin.seat)', context);
+    assert.strictEqual(elements.cardDetailOwner.textContent, '席1 · 別名 · 建設済');
+    let restored = false;
+    context.restoreSeatDetailFocus = () => { restored = true; };
+    context.closeAccessibleModal('cardDetailModal', { restoreFocus: false });
+    assert.strictEqual(restored, false);
+});

@@ -70,9 +70,14 @@ WebKitの画像は `tests/browser/repository-review.spec.js` の出力。CIの�
 | 番号 | 変更前 | 変更後 |
 |---|---|---|
 | 05 | 中盤の全体表示 [縦](assets/ui-journey/original-midgame-390.png)・[横](assets/ui-journey/original-midgame-844.png)。席や札に付いた情報も縮小 | [縦の中盤](assets/ui-journey/s3-mid.png)・[横での発動とリーチ](assets/ui-journey/s3-late844.png)。手番、残り1棟の席、今回発動した施設の持ち主と収支をカメラの外に表示。札の詳細に所有者を表示 |
-| 07 | 完成した街は[縦](assets/ui-journey/original-winner-390.png)で見えず[横](assets/ui-journey/original-winner-844.png)でのみ表示 | [2棟](assets/ui-journey/s3-mid.png)から[5棟](assets/ui-journey/s3-late.png)に増える。絵を押すと[自分の街](assets/ui-journey/s3-town.png)。建設後に取り消し、再度建てて中断し、[再開後も港の絵](assets/ui-journey/s3-resume320.png)が同じ場所に残る |
+| 07 | 完成した街は[縦](assets/ui-journey/original-winner-390.png)で見えず[横](assets/ui-journey/original-winner-844.png)でのみ表示 | [2棟](assets/ui-journey/s3-self-mid.png)から[5棟](assets/ui-journey/s3-late.png)に増える。絵を押すと[自分の街](assets/ui-journey/s3-town.png)。建設後に取り消し、再度建てて中断し、[再開後も港の絵](assets/ui-journey/s3-resume320.png)が同じ場所に残る |
 | 07 | 勝者の成績に比べ決め手が分かりにくい | [320×568](assets/ui-journey/s3-finish320.png)・[390×844](assets/ui-journey/s3-finish390.png)・[844×390](assets/ui-journey/s3-finish844.png)・[1440×936](assets/ui-journey/s3-finish1440.png)で勝者、最後の一棟、完成した街、再戦を初期表示 |
 
 変更前は[起点のWebKit対局](https://github.com/nao70161994/machikoro/actions/runs/50506318047)。変更後はローカルChromiumで同種の局面を再現し、空港の建設はゲーム本体の処理を使用した。別対局なので手番、席や施設数は異なる。横持ちで街と操作が2行になった初回の配置を修正し、幅844で44pxの街の入口と48pxの操作欄が同じ行に収まった。
 
 建設順に依存しない固定の区画を使い、現在の有効な目標と各席の完成状態から毎回描く。再開後も購入時刻の保存は不要。最後の建設はログに該当する完成記録がある場合のみ明示する。手元の港を取り消し・再建設・保存・再開する操作はテスト局面の直接編集を使わずに確認した。実機での読み上げとタッチは未確認。
+
+### 初回確認からの修正
+
+- [夜間試験](https://github.com/nao70161994/machikoro/actions/runs/50525360125)で、第2段階の購入ボタンの幅に加え、320幅の2人終盤と4人の長い名前で所有者表示が崩れた。街の行が44pxを使っていたため、狭い端末の[全体表示](assets/ui-journey/s3-checkfixed.png)は席と所有札を優先し、[自席](assets/ui-journey/s3-checkfixedself.png)で街の絵を表示する。相手の札を開いている間に交換が行われたときの所有枚数とフォーカスの復帰も追加で検査する。
+- 844×390では「夕暮れの広場」のタイトル復帰が13px画面を出た。成績を街の下に置き、再戦と復帰の操作を左にまとめた。「夕暮れの街」のPC表示で街が91.74%しか見えず、表示高に合わせて街の幅も制限した。
