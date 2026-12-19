@@ -133,6 +133,10 @@ const RL_MODEL_CATALOG = Object.freeze([
 
 const RLModelCatalog = Object.freeze({
     models: RL_MODEL_CATALOG,
+    supportsCount(model, count) {
+        return (!model.minPlayers || count >= model.minPlayers) &&
+            (!model.maxPlayers || count <= model.maxPlayers);
+    },
     modelIds: Object.freeze(RL_MODEL_CATALOG.map(model => model.id)),
     modelDigests: Object.freeze(Object.fromEntries(
         RL_MODEL_CATALOG.map(model => [model.id, model.sha256])

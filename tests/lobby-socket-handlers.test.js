@@ -461,3 +461,35 @@ runTest('待機室の数値欄は数値文字列を受理し配列やオブジ�
     host.handlers.manageWaitingRoom({ roomId, action: 'slots', delta: '1' });
     assert.strictEqual(room.maxPlayers, 3);
 });
+
+runTest('待機室の増減枠は残る席のRLモデルに対応する人数のときだけ反映する', () => {
+    const { RLModelPortfolio } = require('./helpers/rl-model-portfolio').loadPortfolio();
+    require('./helpers/restore-test-env');
+    const { hasInvalidOnlineRlModelSettings } = require('../server');
+    for (const [id, count, delta, accepted] of [
+        ['seed71', 2, 1, false], ['seed145', 4, -1, false], ['seed145', 4, 1, false],
+        ['seed103', 3, -1, false], ['seed103', 3, 1, true],
+    ]) {
+        const runtime = makeRuntime();
+        runtime.dependencies.hasInvalidOnlineRlModelSettings = hasInvalidOnlineRlModelSettings;
+        const model = RLModelPortfolio.modelById(id, count);
+        const settings = Array.from({ length: count }, () => ({ type: 'human' }));
+        settings[1] = { type: 'cpu', difficulty: 'rl', rlModelId: model.id, rlModelSha256: model.sha256 };
+        const room = runtime.rooms.ROOM01 = {
+            roomId: 'ROOM01', players: [{ id: 'host', index: 0, ready: false }],
+            playerSettings: settings, maxPlayers: count, hostPlayerIndex: 0, started: false,
+        };
+        const host = makeSocket('host', runtime.trace);
+        host.roomId = 'ROOM01';
+        host.playerIndex = 0;
+        registerLobbySocketHandlers(host, runtime.dependencies);
+        const before = JSON.stringify(room);
+        host.handlers.manageWaitingRoom({ roomId: 'ROOM01', action: 'slots', delta });
+        assert.strictEqual(room.maxPlayers, accepted ? count + delta : count);
+        assert.strictEqual(runtime.trace.some(row => row[0] === 'check-start'), accepted);
+        if (!accepted) {
+            assert.strictEqual(JSON.stringify(room), before);
+            assert.match(runtime.trace.find(row => row[0] === 'error')[2], /深層学習AI.*人数/);
+        }
+    }
+});

@@ -736,6 +736,8 @@ const gameSettings = makeGameSettings({
     allowedCpuDifficulties: ALLOWED_CPU_DIFFICULTIES,
     allowedRlModelIds: ALLOWED_RL_MODEL_IDS,
     allowedRlModelDigests: ALLOWED_RL_MODEL_DIGESTS,
+    supportsRlModel: (id, count) => RLModelCatalog.models.some(model =>
+        model.id === id && RLModelCatalog.supportsCount(model, count)),
 });
 
 const {
