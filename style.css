@@ -16572,13 +16572,16 @@ html[data-design="cardboard"] #cardboardTableViewport[data-table-mode="overview"
     }
     html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen > .sunset-town {
         width: 100%;
-        /* Preserve the district art's aspect ratio below the player scores. */
-        max-width: min(1020px, 92dvh);
+        max-width: 1020px;
         margin: 12px auto;
         padding-block: 10px;
         box-sizing: border-box;
     }
     html:is([data-design="sunset"], [data-design="plaza"]) #status .winner-screen .town-street[data-town-layout="districts"] {
+        /* Keep the wide town heading. Four 23% lots need at least 840px
+           between them to keep each 2:1 building at least 95px tall. */
+        max-width: clamp(840px, 95dvh, 100%);
+        margin-inline: auto;
         aspect-ratio: var(--town-aspect, 640 / 480);
     }
 }
