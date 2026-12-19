@@ -1,6 +1,6 @@
 const path = require('path');
 
-const { integerOrDefault, loadRuntime, parseIntegerOrDefault, simulateGameLightweight } = require(path.join(__dirname, 'selfplay.js'));
+const { integerOrDefault, loadRuntime, parseIntegerOrDefault, rotatePlayers, simulateGameLightweight } = require(path.join(__dirname, 'selfplay.js'));
 const {
     DEFAULT_PROFILES,
     profilePlayers,
@@ -330,10 +330,6 @@ function isPortfolioBasicCard(card) {
 
 function isPortfolioSpecialCard(card) {
     return !!card && PORTFOLIO_SPECIAL_CARDS.has(card.name);
-}
-
-function rotatePlayers(players, offset) {
-    return players.map((_, index) => players[(index + offset) % players.length]);
 }
 
 function redOpponentTurnValue(cpu, game, owner, card, options = {}) {

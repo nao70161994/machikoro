@@ -2,7 +2,7 @@ const path = require('path');
 
 const { loadRuntime, parseIntegerOrDefault, runSeries } = require(path.join(__dirname, 'selfplay.js'));
 const { buildCandidateTunings } = require(path.join(__dirname, 'tune-expert.js'));
-const { DEFAULT_PROFILES, profilePlayers, profileWeight } = require(path.join(__dirname, 'eval-expert-vs-strong.js'));
+const { DEFAULT_PROFILES, profilePlayers, profileWeight } = require('./expert-profiles.js');
 
 function parseArgs(argv) {
     let games = 8;

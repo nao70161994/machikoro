@@ -78,6 +78,10 @@ const DesignTheme = (() => {
             const speed = normalize(value);
             return speed === 'minimal' ? 0.001 : speed === 'fast' ? 0.5 : 1;
         }
+        function rollDelay(value) {
+            // Even at zero, the page runtime schedules a cancellable task.
+            return Math.floor(600 * scale(value));
+        }
         function initialize(documentRef, getStorage) {
             let selected = 'standard';
             try { selected = normalize(getStorage().getItem(STORAGE_KEY)); } catch (_) {}
@@ -106,7 +110,7 @@ const DesignTheme = (() => {
             });
             return Object.freeze({ apply, current: () => selected });
         }
-        return Object.freeze({ STORAGE_KEY, normalize, scale, initialize });
+        return Object.freeze({ STORAGE_KEY, normalize, scale, rollDelay, initialize });
     })();
     return Object.freeze({ STORAGE_KEY, normalize, initialize, arrangeGameSections, animationSpeed });
 })();

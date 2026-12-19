@@ -1,26 +1,20 @@
 # network.py - numpy のみで実装した方策＋価値ネットワーク（MLP）
 
-import os
-
 import numpy as np
 
+from .model_files import atomic_output
 from .cards import NUM_CARDS
 
 CHECKPOINT_SCHEMA_VERSION = 3
+TARGET_HEADS = {
+    "tv_target": "tv_target_head",
+    "bc_target": "bc_target_head",
+    "mover_target": "mover_target_head",
+}
 
 
 class SchemaVersionError(ValueError):
     pass
-
-
-def _ensure_parent_dir(path: str):
-    directory = os.path.dirname(path)
-    if not directory or directory == os.path.sep:
-        return
-    abs_directory = os.path.abspath(directory)
-    if os.path.isdir(abs_directory):
-        return
-    os.makedirs(abs_directory, exist_ok=True)
 
 
 def relu(x):
@@ -116,14 +110,10 @@ class PolicyValueNet:
         # factored exchange and the already-existing PASS action.  Missing
         # metadata on legacy checkpoints keeps their exchange-only behavior.
         self.bc_skip_gate_version = 1
-        self.target_slots = int(target_slots or 0)
-        self.tv_target_head = None
-        self.bc_target_head = None
-        self.mover_target_head = None
-        if self.target_slots > 0:
-            self.tv_target_head = Layer(hidden, self.target_slots, activation=False, lr=lr)
-            self.bc_target_head = Layer(hidden, self.target_slots, activation=False, lr=lr)
-            self.mover_target_head = Layer(hidden, self.target_slots, activation=False, lr=lr)
+        self.target_slots = 0
+        for attr in TARGET_HEADS.values():
+            setattr(self, attr, None)
+        self.ensure_target_heads(target_slots)
 
         self._h = None      # 共有層の出力（backward 用）
 
@@ -304,12 +294,10 @@ class PolicyValueNet:
         specs.append(("value",  self.value_head))
         specs.append(("bc_give", self.bc_give_head))
         specs.append(("bc_take", self.bc_take_head))
-        if self.tv_target_head is not None:
-            specs.append(("tv_target", self.tv_target_head))
-        if self.bc_target_head is not None:
-            specs.append(("bc_target", self.bc_target_head))
-        if self.mover_target_head is not None:
-            specs.append(("mover_target", self.mover_target_head))
+        for prefix, attr in TARGET_HEADS.items():
+            layer = getattr(self, attr)
+            if layer is not None:
+                specs.append((prefix, layer))
         return specs
 
     def ensure_target_heads(self, target_slots: int):
@@ -321,22 +309,17 @@ class PolicyValueNet:
             raise ValueError(
                 f"target slot mismatch: expected {requested_slots}, got {self.target_slots}"
             )
-        if self.target_slots == requested_slots and all((
-            self.tv_target_head is not None,
-            self.bc_target_head is not None,
-            self.mover_target_head is not None,
-        )):
-            return False
-        hidden = self.shared[-1].W.shape[1]
-        lr = self.policy_head.lr
         self.target_slots = requested_slots
-        self.tv_target_head = Layer(hidden, requested_slots, activation=False, lr=lr)
-        self.bc_target_head = Layer(hidden, requested_slots, activation=False, lr=lr)
-        self.mover_target_head = Layer(hidden, requested_slots, activation=False, lr=lr)
-        return True
+        hidden = self.shared[-1].W.shape[1]
+        added = False
+        # Partial checkpoints can contain trained heads with their own Adam history.
+        for attr in TARGET_HEADS.values():
+            if getattr(self, attr) is None:
+                setattr(self, attr, Layer(hidden, requested_slots, activation=False, lr=self.policy_head.lr))
+                added = True
+        return added
 
     def save(self, path: str):
-        _ensure_parent_dir(path)
         params = {
             "schema_version": np.array(CHECKPOINT_SCHEMA_VERSION, dtype=np.int64),
             "bc_skip_gate_version": np.array(self.bc_skip_gate_version, dtype=np.int64),
@@ -349,10 +332,10 @@ class PolicyValueNet:
             params[f"{prefix}_mb"] = layer.mb
             params[f"{prefix}_vb"] = layer.vb
             params[f"{prefix}_t"]  = np.array(layer.t, dtype=np.int64)
-        checkpoint_path = path + ".npz"
-        tmp_path = path + ".tmp.npz"
-        np.savez(tmp_path, **params)
-        os.replace(tmp_path, checkpoint_path)
+        with atomic_output(path + ".npz") as temporary_path:
+            # The open file prevents NumPy from adding another .npz suffix.
+            with open(temporary_path, "wb") as fh:
+                np.savez(fh, **params)
 
     def load(self, path: str):
         checkpoint_path = path + ".npz"
@@ -375,20 +358,15 @@ class PolicyValueNet:
                 if gate_version not in (0, 1):
                     raise ValueError(f"unsupported bc_skip_gate_version: {gate_version}")
                 self.bc_skip_gate_version = gate_version
-                target_prefixes = {
-                    "tv_target": "tv_target_head",
-                    "bc_target": "bc_target_head",
-                    "mover_target": "mover_target_head",
-                }
                 target_sizes = [
                     int(data[f"{prefix}_b"].shape[0])
-                    for prefix in target_prefixes
+                    for prefix in TARGET_HEADS
                     if f"{prefix}_b" in data.files
                 ]
                 self.target_slots = max(target_sizes, default=0)
                 hidden = self.shared[-1].W.shape[1]
                 lr = self.policy_head.lr
-                for prefix, attr in target_prefixes.items():
+                for prefix, attr in TARGET_HEADS.items():
                     if self.target_slots > 0 and f"{prefix}_b" in data.files:
                         setattr(self, attr, Layer(hidden, self.target_slots, activation=False, lr=lr))
                     else:

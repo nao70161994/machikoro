@@ -1,6 +1,10 @@
 'use strict';
 
 const LocalGameEngineRuntime = (() => {
+    const actions = (typeof module !== 'undefined' && module.exports
+        ? require('./actionContract')
+        : GameActionContract).actions;
+
     function createRuntime(dependencies = {}) {
         const requiredFunctions = [
             'adapterOptions', 'assignShopStock', 'checkpoint', 'getEngine', 'getGameState',
@@ -170,11 +174,12 @@ const LocalGameEngineRuntime = (() => {
             if (!authoritative) {
                 const engine = dependencies.getEngine();
                 if (engine && typeof engine.applyMutableAction === 'function') {
-                    result = engine.applyMutableAction({
-                        game,
-                        action: proposal.action,
-                        data: proposal.data,
-                    });
+                    const context = { game, action: proposal.action, data: proposal.data };
+                    if (proposal.action === actions.BUILD_CARD) {
+                        const { createCardByName, decrementShopStock } = dependencies.adapterOptions();
+                        Object.assign(context, { shopStock: dependencies.shopStock, createCardByName, decrementShopStock });
+                    }
+                    result = engine.applyMutableAction(context);
                 } else {
                     result = fallback();
                 }
@@ -184,6 +189,7 @@ const LocalGameEngineRuntime = (() => {
                 dependencies.checkpoint('cpu-action-rejected', { action: proposal.action });
                 return false;
             }
+            dependencies.onCpuActionApplied?.(proposal.action);
             dependencies.render();
             dependencies.scheduleCpu();
             return true;

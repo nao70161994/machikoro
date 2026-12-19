@@ -54,3 +54,24 @@ runTest('static file discoveryは現在のtrackedとuntracked対象を一意に�
     assert.ok(files.every(file => file.endsWith('.js') || file.endsWith('.json')));
     assert.ok(files.every(file => !file.startsWith('node_modules/')));
 });
+
+runTest('レビュー文書から参照する画像と計測原本はGitの収録対象に含まれる', () => {
+    const { execFileSync } = require('child_process');
+    const fs = require('fs');
+    const path = require('path');
+    const root = path.resolve(__dirname, '..');
+    const files = new Set(execFileSync('git', ['ls-files', '-z'], {
+        cwd: root, encoding: 'utf8',
+    }).split('\0').filter(Boolean));
+    const missing = [];
+    for (const file of files) {
+        if (!file.endsWith('.md')) continue;
+        const source = fs.readFileSync(path.join(root, file), 'utf8').replace(/```[\s\S]*?```/g, '');
+        for (const [, link] of source.matchAll(/\]\(([^\s)]+?\.(?:png|webp|svg|jpg|jpeg|gif|json|csv))(?:[?#][^)]*)?\)/gi)) {
+            if (/^(?:[a-z]+:|\/)/i.test(link)) continue;
+            const target = path.posix.join(path.posix.dirname(file), decodeURIComponent(link));
+            if (!files.has(target)) missing.push(file + ' → ' + target);
+        }
+    }
+    assert.deepStrictEqual(missing, []);
+});

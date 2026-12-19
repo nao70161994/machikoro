@@ -36,7 +36,7 @@ function makeGameStartPayload({
             payload.marketRule = 'ten-type';
             payload.marketSeed = Math.floor(randomFn() * 0x100000000) >>> 0;
         }
-        if (Number.isSafeInteger(room.gameGeneration) && room.gameGeneration > 0) {
+        if (Number.isSafeInteger(room.gameGeneration) && room.gameGeneration >= 0) {
             payload.gameGeneration = room.gameGeneration;
         }
         if (gameSchema) payload.gameSchema = gameSchema;

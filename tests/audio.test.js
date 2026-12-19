@@ -28,14 +28,15 @@ class FakeAudioContext {
         const oscillator = {
             frequency: new FakeAudioParam(),
             connect() {},
-            start() {},
-            stop() {},
+            disconnect() { this.disconnected = true; },
+            start(time) { this.startTime = time; },
+            stop(time = 0) { this.stopTime = time; },
         };
         this.oscillators.push(oscillator);
         return oscillator;
     }
     createGain() {
-        const gain = { gain: new FakeAudioParam(), connect() {} };
+        const gain = { gain: new FakeAudioParam(), connect() {}, disconnect() { this.disconnected = true; } };
         this.gains.push(gain);
         return gain;
     }
@@ -62,7 +63,10 @@ assert.strictEqual(audioContext.gains.length, 3);
 assert.ok(audioContext.gains.every(gain => gain.gain.ramps.some(ramp => ramp[0] === 'linear' && ramp[1] === 0.13)));
 
 const beforeDisabled = audioContext.oscillators.length;
+assert.ok(audioContext.oscillators[2].startTime > audioContext.currentTime);
 sandbox.setSoundEffectEnabled('coin', false);
+assert.ok(audioContext.oscillators.every(osc => osc.stopTime === 0 && osc.disconnected));
+assert.ok(audioContext.gains.every(gain => gain.disconnected));
 sandbox.playSound('coin', { large: true });
 assert.strictEqual(audioContext.oscillators.length, beforeDisabled);
 
@@ -85,7 +89,7 @@ ctx.createBuffer = (_, length, rate) => {
     return { getChannelData: () => data, duration: length / rate };
 };
 ctx.createBufferSource = () => {
-    const source = { connect() {}, start() {}, stop() { this.stopped = true; } };
+    const source = { connect() {}, disconnect() { this.disconnected = true; }, start() {}, stop() { this.stopped = true; } };
     sources.push(source);
     return source;
 };
@@ -113,7 +117,26 @@ musicContext.setSoundVolume(100);
 assert.strictEqual(sources.length, 2);
 musicContext.playSound('landmark');
 assert.deepStrictEqual(ctx.oscillators.map(osc => osc.frequency.value), [392, 587, 740]);
+musicContext.playSound('dice');
 musicContext.setSoundEffectEnabled('build', false);
+assert.ok(ctx.oscillators.every(osc => osc.stopTime === 0 && osc.disconnected));
+assert.ok(!sources[2].stopped, '建設音の消音はサイコロ音に影響しない');
 musicContext.playSound('landmark');
 assert.strictEqual(ctx.oscillators.length, 3);
+ctx.state = 'suspended';
+let resumeRequested = false;
+ctx.resume = () => {
+    resumeRequested = true;
+    return Promise.reject(new Error('blocked'));
+};
+musicContext.playSound('win');
+assert.ok(resumeRequested);
+const notes = ctx.oscillators.slice(3);
+assert.strictEqual(notes.length, 4);
+notes[0].onended();
+assert.ok(notes[0].disconnected);
+musicContext.setSoundVolume(0);
+assert.ok(notes[0].stopTime > 0, '再生終了したノードは再停止しない');
+assert.ok(notes.slice(1).every(osc => osc.stopTime === 0 && osc.disconnected));
+assert.ok(sources[2].stopped && sources[2].disconnected);
 console.log('audio tests passed');

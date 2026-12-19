@@ -1,6 +1,7 @@
 const assert = require('assert');
 const path = require('path');
 const { runTest } = require('./helpers/test-utils');
+const { buildRlModel: buildBaseModel } = require('./helpers/rl-model-fixture');
 
 const {
     parseArgs,
@@ -10,58 +11,7 @@ const {
 } = require(path.join(__dirname, '..', 'scripts', 'export-rl-match-trace.js'));
 
 function buildRlModel(stateDim = 145) {
-    const hiddenSize = 2;
-    const numCards = 38;
-    const numActions = 1580;
-    return {
-        formatVersion: 1,
-        legacyVocabulary: true,
-        schemaVersion: 3,
-        stateDim,
-        hiddenSize,
-        numActions,
-        numCards,
-        layers: {
-            shared: [
-                {
-                    name: 'shared_0',
-                    shape: { input: stateDim, output: hiddenSize },
-                    weights: Array.from({ length: stateDim }, () => [0, 0]),
-                    bias: [0, 0],
-                },
-                {
-                    name: 'shared_1',
-                    shape: { input: hiddenSize, output: hiddenSize },
-                    weights: [[0, 0], [0, 0]],
-                    bias: [0, 0],
-                },
-            ],
-            policyHead: {
-                name: 'policy',
-                shape: { input: hiddenSize, output: numActions },
-                weights: Array.from({ length: hiddenSize }, () => Array.from({ length: numActions }, () => 0)),
-                bias: Array.from({ length: numActions }, () => 0),
-            },
-            valueHead: {
-                name: 'value',
-                shape: { input: hiddenSize, output: 1 },
-                weights: [[0], [0]],
-                bias: [0],
-            },
-            businessGiveHead: {
-                name: 'bc_give',
-                shape: { input: hiddenSize, output: numCards },
-                weights: Array.from({ length: hiddenSize }, () => Array.from({ length: numCards }, () => 0)),
-                bias: Array.from({ length: numCards }, () => 0),
-            },
-            businessTakeHead: {
-                name: 'bc_take',
-                shape: { input: hiddenSize, output: numCards },
-                weights: Array.from({ length: hiddenSize }, () => Array.from({ length: numCards }, () => 0)),
-                bias: Array.from({ length: numCards }, () => 0),
-            },
-        },
-    };
+    return { ...buildBaseModel(stateDim), legacyVocabulary: true };
 }
 
 runTest('rl match trace: parseArgs は CLI 引数を解釈する', () => {
@@ -80,6 +30,15 @@ runTest('rl match trace: parseArgs は seed/maxSteps の 0 指定を保持する
 
     assert.strictEqual(args.seed, 0);
     assert.strictEqual(args.maxSteps, 0);
+});
+
+runTest('rl match trace: 不正な編成を拒否し、編成を省略した場合だけ既定の2人戦を使う', () => {
+    for (const value of ['', 'rl', 'weak,normal,strong', 'rl,,weak', 'rl,other', 'rl,weak;rl,strong', 'rl' + ',weak'.repeat(10)]) {
+        assert.throws(() => parseArgs(['--lineup', value]), /Invalid --lineup/);
+        assert.throws(() => resolvePlayers({ lineup: value.split(',') }), /Invalid --lineup/);
+    }
+    assert.deepStrictEqual(resolvePlayers(parseArgs([])), ['rl', 'strong']);
+    assert.deepStrictEqual(resolvePlayers(parseArgs(['--lineup', 'rl, rl'])), ['rl', 'rl']);
 });
 
 runTest('rl match trace: buildPlayers は席に応じて lineup を返す', () => {
@@ -120,6 +79,7 @@ runTest('rl match trace: exportJsMatchTrace は seed/maxSteps の 0 指定を既
     assert.strictEqual(result.seed, 0);
     assert.strictEqual(result.maxSteps, 0);
     assert.deepStrictEqual(result.trace, []);
+    assert.deepStrictEqual(Array.from(result.finalTraceState.players[0].cardOrder), ['麦畑', 'パン屋']);
     assert.strictEqual(result.exhausted, true);
 });
 

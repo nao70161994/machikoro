@@ -1,5 +1,7 @@
 'use strict';
 
+const GameActionContract = require('../js/actionContract');
+
 const SERVER_AUTHORITATIVE_DICE_ACTIONS = Object.freeze({
     rollDice: true,
     selectDice: true,
@@ -10,7 +12,7 @@ module.exports = function makeServerDice(options = {}) {
     const { isPlainObject, stationName, rollDie } = options;
 
     function isServerAuthoritativeDiceAction(action) {
-        return !!SERVER_AUTHORITATIVE_DICE_ACTIONS[action];
+        return GameActionContract.isKnownAction(action, SERVER_AUTHORITATIVE_DICE_ACTIONS);
     }
 
     function makeServerDiceActionData(game, action, data, actionRollDie = rollDie) {

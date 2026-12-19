@@ -12,6 +12,7 @@ const {
     simulateGame,
     simulateGameLightweight,
     collectBuildDiagnostics,
+    rotatePlayers,
     runSeries,
     SERIES_SEED_POLICIES,
     seriesSeedForGame,
@@ -29,18 +30,28 @@ const {
     printDifficultyLadder,
 } = require(path.join(__dirname, '..', 'scripts', 'selfplay.js'));
 
+runTest('rotatePlayers は同じ難易度の複数席を含めて順に回し元の配列を保持する', () => {
+    const players = Object.freeze(['expert', 'strong', 'strong', 'normal']);
+    for (let offset = 0; offset <= players.length; offset++) {
+        const lineup = rotatePlayers(players, offset);
+        assert.deepStrictEqual(lineup, players.slice(offset).concat(players.slice(0, offset)));
+        assert.notStrictEqual(lineup, players);
+    }
+});
+
 runTest('最終ステップで決着した試合は通常版・軽量版とも枯渇扱いせず次の評価を続ける', () => {
     const players = ['weak', 'weak'];
     const options = { seed: 1, difficulties: players };
+    const winningStep = 296;
     for (const simulate of [simulateGame, simulateGameLightweight]) {
-        const unfinished = simulate({ ...options, maxSteps: 257 });
+        const unfinished = simulate({ ...options, maxSteps: winningStep - 1 });
         assert.strictEqual(unfinished.winner, -1);
         assert.strictEqual(unfinished.exhausted, true);
-        const finished = simulate({ ...options, maxSteps: 258 });
+        const finished = simulate({ ...options, maxSteps: winningStep });
         assert.strictEqual(finished.winner, 0);
         assert.strictEqual(finished.exhausted, false);
     }
-    const series = runSeries({ games: 2, players, seed: 1, maxSteps: 258, abortOnExhaustion: true });
+    const series = runSeries({ games: 2, players, seed: 1, maxSteps: winningStep, abortOnExhaustion: true });
     assert.strictEqual(series.games, 2);
     assert.strictEqual(series.matchLog[0].exhausted, false);
 });
@@ -1045,6 +1056,31 @@ runTest('printDifficultyLadder は各対戦セットを text で出力する', (
     }
 
     assert.ok(lines.some(line => String(line).includes('players=normal,weak')));
+});
+
+runTest('同一局面の建設比較は乱数、手札、在庫を変えず購入可能な勝利を数える', () => {
+    const { comparePosition } = require('../scripts/review-cpu-play');
+    const runtime = loadRuntime({ includeRL: false });
+    const game = new runtime.GameManager(4);
+    game.phase = runtime.GAME_PHASES.BUILD;
+    game.enabledLandmarks = new Set(['駅']);
+    game.currentPlayer().coins = 4;
+    const stock = createShopStock(runtime.CARDS, 4, runtime);
+    const pair = createPlayers(runtime, ['strong', 'expert'], { cpuPurpose: 'live' });
+    const before = JSON.stringify([game, stock]);
+    const original = runtime.Math.random;
+    assert.deepStrictEqual(comparePosition(runtime, pair, game, stock, 5),
+        { choices: ['駅', '駅'], win: true, missed: false });
+    assert.strictEqual(runtime.Math.random, original);
+    assert.strictEqual(JSON.stringify([game, stock]), before);
+    assert.throws(() => comparePosition(runtime, [{ chooseBuildAction() { throw new Error('stop'); } }], game, stock, 6), /stop/);
+    assert.strictEqual(runtime.Math.random, original);
+});
+
+runTest('CPU比較は途中の席で切れる対局数と無効なseedを拒否する', () => {
+    const { summarize } = require('../scripts/review-cpu-play');
+    assert.throws(() => summarize(null, 5, 'expert', { games: 16 }), RangeError);
+    assert.throws(() => summarize(null, 4, 'expert', { firstSeed: NaN }), RangeError);
 });
 
 if (process.exitCode) {

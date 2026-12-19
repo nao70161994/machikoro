@@ -21,10 +21,10 @@ const OnlineLobbyStartRuntime = (() => {
         const requiredEffects = [
             'abortRestore', 'acceptRoom', 'acceptSchema', 'applyHostPayload',
             'clearHostlessState', 'clearPending', 'clearRejoinRetry', 'clearRestoreEventQueue',
-            'clearRestoreBundleIncomplete', 'clearRestoreQuarantine', 'defaultLandmarks', 'flushRestoreEvents',
+            'clearRestoreBundleIncomplete', 'clearRestoreQuarantine', 'defaultCards', 'defaultLandmarks', 'flushRestoreEvents',
             'finishLobbyRequest', 'focusGame', 'getGame', 'getRestoreEventHandlers',
             'getRestoreGeneration', 'getSession', 'initGame', 'incrementRestoreGeneration',
-            'notifyLifecycleStart', 'observeReconnect',
+            'markRestoreBundleIncomplete', 'notifyLifecycleStart', 'observeReconnect',
             'preloadModels', 'removeRestoreItem', 'replaceActionSequence',
             'replaceEnabledCards', 'replaceEnabledLandmarks', 'resetReconnectCompletion',
             'resetUiLocks', 'saveSession', 'setActionFlight', 'setCpuSpeed',
@@ -104,11 +104,12 @@ const OnlineLobbyStartRuntime = (() => {
                     gameStartPayload
                 );
                 dependencies.removeRestoreItem(dependencies.restoreKeys.stateSnapshot);
+                dependencies.removeRestoreItem(dependencies.restoreKeys.restoreAudit);
                 dependencies.writeRestoreJson(dependencies.restoreKeys.actionLog, []);
                 dependencies.clearRestoreBundleIncomplete();
                 dependencies.clearPending();
             } catch (_) {
-                // The existing online start path treats local persistence as best effort.
+                dependencies.markRestoreBundleIncomplete(gameStartPayload.actionSeq, 0);
             }
         }
 
@@ -187,7 +188,7 @@ const OnlineLobbyStartRuntime = (() => {
                 dependencies.setOnline(true);
                 dependencies.setHostState(input.hostPlayerIndex);
                 dependencies.setCpuSpeed(input.cpuSpeed || 1500);
-                if (input.enabledCards) dependencies.replaceEnabledCards(input.enabledCards);
+                dependencies.replaceEnabledCards(input.enabledCards ?? dependencies.defaultCards());
                 if (typeof dependencies.replaceMarketRule === 'function') {
                     dependencies.replaceMarketRule(input.marketRule);
                 }

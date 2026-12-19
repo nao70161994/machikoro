@@ -96,3 +96,43 @@ runTest('app shell client reporting runtimeは保存済みreportの再送をtran
     assert.strictEqual(typeof calls[0].fetchImpl, 'function');
     assert.strictEqual(calls[0].scheduleRetry, scheduleRetry);
 });
+
+runTest('例外URLのクエリとフラグメントを送信と保存・再送前に除き、位置情報を保つ', () => {
+    let stored = '[]';
+    const createOutbox = () => ClientReportingTransport.createOutbox({
+        read: () => stored,
+        write: value => { stored = value; },
+        sanitizeReport: ClientReporting.sanitizeReportUrls,
+        now: () => 1000,
+    });
+    const { fetchCalls, checkpoints, runtime } = createHarness({ outbox: createOutbox() });
+    const url = 'https://example.test/game.js?key=SECRET#ROOM';
+    const stack = 'Error: failed\n    at run (' + url + ':120:17)\nstep@file:///app.js#SECRET:5:2';
+    runtime.report(ClientReporting.windowErrorInput({
+        filename: 'game.js?key=SECRET#ROOM', message: 'failed ' + url + ' at startup',
+        error: { stack }, lineno: 120, colno: 17,
+    }));
+    const report = JSON.parse(fetchCalls[0].options.body);
+    assert.strictEqual(report.filename, 'game.js');
+    assert.strictEqual(report.message, 'failed https://example.test/game.js at startup');
+    assert.strictEqual(report.stack, 'Error: failed\n    at run (https://example.test/game.js:120:17)\nstep@file:///app.js:5:2');
+    assert.strictEqual(report.line, 120);
+    assert.strictEqual(report.column, 17);
+    assert.ok(!stored.includes('SECRET'));
+    assert.ok(!JSON.stringify(checkpoints).includes('SECRET'));
+
+    const legacy = JSON.parse(stored);
+    legacy[0].report.message = 'retry ' + url;
+    legacy[0].report.stack = 'FREEZE_SUMMARY ' + JSON.stringify({ url, phase: 'build' });
+    legacy[0].report.url = url;
+    legacy[0].nextAttemptAt = 1000;
+    stored = JSON.stringify(legacy);
+    const retry = createHarness({ outbox: createOutbox() });
+    assert.strictEqual(retry.runtime.flush(), 1);
+    const retried = JSON.parse(retry.fetchCalls[0].options.body);
+    assert.ok(!JSON.stringify(retried).includes('SECRET'));
+    assert.ok(!stored.includes('SECRET'));
+    assert.deepStrictEqual(JSON.parse(retried.stack.slice('FREEZE_SUMMARY '.length)), {
+        url: 'https://example.test/game.js', phase: 'build',
+    });
+});

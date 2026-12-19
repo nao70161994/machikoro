@@ -10,6 +10,8 @@ RL CPU の browser model JSON は数十 MB 規模になるため、install 時�
 
 起動用HTML・JS・CSSはインストール時に再検証し、現行SWのキャッシュを優先します。招待URLのクエリは起動資産の選択に影響しません。必須資産の取得に失敗した更新は有効化されません。キャッシュが個別に消失した場合はネットワークから復旧を試みます。この場合は同一世代を保証できません。
 
+版不一致時の再読込では、同じオリジンのルートで登録され、確認できる全世代のスクリプトが `/sw.js` の登録だけを解除する。キャッシュの削除対象は `machikoro-` で始まる名前に限定する。掃除が失敗した場合も、再読込の直前にオンライン参加・復帰の進行状況を再判定する。更新案内がインストール案内を置き換える際、非表示になるボタンにフォーカスがあれば現在の画面に戻す。
+
 ## 期待する挙動
 
 - 初回 install / update は RL model の転送を待たない。
@@ -25,7 +27,8 @@ RL CPU の browser model JSON は数十 MB 規模になるため、install 時�
   - `/models/rl_model/portfolio/*.browser.json` は fetch 時に network-first / cached fallback で扱う。
 - `js/RLModelPortfolio.js`
   - model JSON の取得タイミングは CPU 作成時のまま維持する。
-  - Service Worker が無い環境でも通常の network request として動く。
+  - HTTP キャッシュを再検証し、台帳の SHA-256 を fetch の integrity に指定する。HTTP 200 で内容が変わった場合も、同じ版で取得済みの正常なモデルを上書きせず cached fallback を利用する。
+  - 取得後もサイズ・SHA-256 とモデル構造を検査する。Service Worker が無い場合は通信失敗時と同じ扱いで再試行する。
 
 ## 確認
 

@@ -5,7 +5,7 @@ const UiCardDetail = (() => {
     const COLOR_BADGES = Object.freeze({ blue: 'blue-badge', green: 'green-badge', red: 'red-badge', purple: 'purple-badge' });
     const COLOR_TRIGGER_RULES = Object.freeze({
         blue: '誰の手番でも発動・銀行から収入',
-        green: '自分の手番だけ発動・銀行から収入',
+        green: '自分の手番だけ発動・収入や支払いなど',
         red: '他人の手番に発動・振った人から持ち主へ',
         purple: '自分の手番だけ発動・特殊効果',
     });

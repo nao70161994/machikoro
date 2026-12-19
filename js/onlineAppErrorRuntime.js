@@ -3,6 +3,8 @@
 function createOnlineAppErrorRuntime(dependencies = {}) {
     function handleAppError(message) {
         const session = dependencies.getSession();
+        const description = message === 'CANONICAL_STATE_UNAVAILABLE'
+            ? 'サーバーの対戦データを利用できません。' : message;
         dependencies.finishLobbyRequest();
         dependencies.setActionInFlight(false);
         dependencies.setCreateRoomPending(false);
@@ -31,17 +33,19 @@ function createOnlineAppErrorRuntime(dependencies = {}) {
         if (dependencies.isRetryableRecreateError(recreateErrorPlan)) {
             dependencies.runRetryableCleanup(recreateErrorPlan);
             dependencies.setStatusText(
-                `⚠️ ${message} 復元データは保持されています。時間をおいて「続きから」を押してください。`
+                recreateErrorPlan.requiresCompatibleClient
+                    ? '⚠️ この対戦に対応したアプリが必要です。復元データは保持されています。対応版で「続きから」を押してください。'
+                    : `⚠️ ${description} 復元データは保持されています。時間をおいて「続きから」を押してください。`
             );
             return;
         }
         const cleanupSelection = dependencies.selectTerminalCleanup(session.isReconnectingOnline);
         if (cleanupSelection.cleanup) dependencies.runTerminalCleanup(cleanupSelection);
         if (!cleanupSelection.cleanup && session.myRoomId && !session.isOnlineGame && !session.isReconnectingOnline) {
-            dependencies.setLobbyStatusText(`❌ ${message}`);
+            dependencies.setLobbyStatusText(`❌ ${description}`);
             return;
         }
-        dependencies.setStatusText(`❌ ${message}`);
+        dependencies.setStatusText(`❌ ${description}`);
     }
 
     return Object.freeze({ handleAppError });

@@ -207,7 +207,8 @@ const CPUBuildPolicyRuntime = Object.freeze({
     _expertV2SimpleRedOpponentFutureValue(cpu, card, game, owner, roller) {
         if (!card || card.color !== "red") return 0;
         if (card.effect === CARD_EFFECTS.FRENCHR) {
-            return roller.landmarks && roller.builtLandmarkCount() >= 2 ? cpu._strongSoftCapValue(card.income) : 0;
+            return roller.landmarks && roller.builtLandmarkCount() >= 2
+                ? cpu._strongSoftCapValue(GameManager.calcCardIncome(card, owner, game)) : 0;
         }
         if (card.effect === CARD_EFFECTS.MEMBERBAR) {
             return roller.landmarks && roller.builtLandmarkCount() >= 3 ? cpu._strongSoftCapValue(Math.max(roller.coins, 4)) : 0;

@@ -228,6 +228,23 @@ runTest('電波塔と港の選択後に確定する収支だけを一度渡し�
         assert.deepStrictEqual(helper.takeResultLogs(), []);
     }
 });
+runTest('電波塔で発動なしの出目を採用した場合もログ追記なしで一度だけ確定を伝える', () => {
+    const { GameManager, LANDMARK_NAMES } = realRuntime();
+    const game = new GameManager(2), helper = CardBoardFeedback.create();
+    const facts = { game, session: [] };
+    game.currentPlayer().landmarks[LANDMARK_NAMES.RADIO_TOWER] = true;
+    helper.refresh(facts);
+    game.rollDice(6);
+    helper.refresh(facts);
+    const roll = helper.takeResultLogs();
+    game.skipReroll();
+    assert.strictEqual(game.log.length, roll.length);
+    assert.strictEqual(helper.refresh(facts), false);
+    assert.deepStrictEqual(helper.takeResultLogs(), [roll.at(-1)]);
+    helper.refresh(facts);
+    assert.deepStrictEqual(helper.takeResultLogs(), []);
+});
+
 runTest('過去の確定送金metadataの改変も新規演出の根拠にしない', () => {
     const helper = CardBoardFeedback.create(), facts = fixture();
     helper.refresh(facts);

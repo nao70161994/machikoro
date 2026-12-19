@@ -291,7 +291,7 @@ for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844
         if (viewport.width === 1440) {
             test.use({ deviceScaleFactor: 1, isMobile: false, hasTouch: false });
         }
-        test(`共通カード卓で全員の施設と中央市場を見渡せる ${viewport.width}`, async ({page}, testInfo) => {
+        test(`共通カード卓で全員の施設と中央市場を見渡せる ${viewport.width}`, { tag: [320, 390].includes(viewport.width) ? '@review-profile' : [] }, async ({page}, testInfo) => {
             await prepare(page, viewport, 4);
             await cameraCommand(page, 'overview');
             await expectWholeTable(page,4);
@@ -527,7 +527,7 @@ for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844
     });
 }
 
-test('844の四方向卓は中盤ランドマークを収め風車または横配置を閲覧後も復元する', async ({ page }, testInfo) => {
+test('844の四方向卓は中盤ランドマークを収め風車または横配置を閲覧後も復元する', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 844, height: 390 }, 4, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -742,11 +742,22 @@ test('10人の320px縦持ちでも全員の所有カードと市場を俯瞰で�
     await cameraCommand(page, 'overview');
     await expectWholeTable(page,10);
     await expectOwnedCards(page);
+    const sides = await page.evaluate(async () => {
+        const read = () => Array.from(document.querySelectorAll('#cardboardSeats > .cardboard-player'),
+            panel => panel.dataset.seatPosition);
+        const settled = read();
+        render();
+        const immediate = read();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return { settled, immediate, next: read() };
+    });
+    expect(sides.immediate).toEqual(sides.settled);
+    expect(sides.next).toEqual(sides.settled);
     await page.screenshot({path:testInfo.outputPath('card-table-10-portrait.png')});
 });
 
 for (const viewport of [{width:390,height:844},{width:844,height:390}]) {
-    test(`共通カード卓の市場から建設して全員のカードへ戻れる ${viewport.width}`,async({page},testInfo)=>{
+    test(`共通カード卓の市場から建設して全員のカードへ戻れる ${viewport.width}`, { tag: '@review-profile' }, async ({page},testInfo)=>{
         await prepare(page,viewport,4);
         await page.evaluate(()=>{const game=GameRuntimeState.runtime.snapshot().game;game.phase=GAME_PHASES.BUILD;game.builtThisTurn=false;render();});
         await page.locator('[data-cardboard-camera="market"]').click();
@@ -840,6 +851,14 @@ test('2指ピンチは卓を拡大しゲーム状態を変えない', async ({ p
     const bounds = await camera.boundingBox();
     const x = bounds.x + bounds.width / 2;
     const y = bounds.y + bounds.height / 2;
+    const checkKeyboardDetail = async () => {
+        const card = page.locator('#cardboardSeats .cardboard-card').first();
+        await card.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#cardDetailModal')).toBeVisible();
+        await expect(page.locator('#cardDetailModal')).toContainText(await card.getAttribute('data-card-name'));
+        expect(await snapshot(page)).toEqual(before);
+    };
     if (browserName !== 'chromium') {
         // Playwright exposes native multi-touch through CDP only. This branch
         // checks WebKit's DOM handlers, not native iOS gesture arbitration.
@@ -864,6 +883,7 @@ test('2指ピンチは卓を拡大しゲーム状態を変えない', async ({ p
         await expect(camera).toHaveAttribute('data-table-mode', 'free');
         expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
         expect(await snapshot(page)).toEqual(before);
+        await checkKeyboardDetail();
         return;
     }
     const client = await page.context().newCDPSession(page);
@@ -885,6 +905,7 @@ test('2指ピンチは卓を拡大しゲーム状態を変えない', async ({ p
         await expect(camera).toHaveAttribute('data-table-mode', 'free');
         expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
         expect(await snapshot(page)).toEqual(before);
+        await checkKeyboardDetail();
     } finally {
         if (touching) await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
         await client.detach();
@@ -1030,7 +1051,7 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 390, height: 844 }
 }
 
 
-test('正面の全38施設はカードと原画を縮めず経済効果を表示し戻ると俯瞰へ戻る', async ({ page }, testInfo) => {
+test('正面の全38施設はカードと原画を縮めず経済効果を表示し戻ると俯瞰へ戻る', { tag: '@review-construction' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 390, height: 844 }, 4);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1120,7 +1141,7 @@ test('正面の全38施設はカードと原画を縮めず経済効果を表示
 });
 
 
-test('高密度4人の再配置は閲覧中カードと倍率を保ち戻ると新しい卓を一望できる', async ({ page }, testInfo) => {
+test('高密度4人の再配置は閲覧中カードと倍率を保ち戻ると新しい卓を一望できる', { tag: '@review-construction' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 844, height: 390 }, 4);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1358,7 +1379,7 @@ test('横持ちの通常CPU通知は無効な操作欄を使い復旧通知と�
     await testInfo.attach('cpu-inline-geometry', { body: JSON.stringify({ geometry, recovery }), contentType: 'application/json' });
 });
 
-test('狭幅でも収支操作は視点移動のスクロールに隠れない', async ({ page }, testInfo) => {
+test('狭幅でも収支操作は視点移動のスクロールに隠れない', { tag: ['@review-construction', '@review-profile'] }, async ({ page }, testInfo) => {
     await prepare(page, { width: 320, height: 568 }, 2, false);
     await page.evaluate(() => setTutorialEnabled(true));
     await expect(page.locator('#tutorialBox .plaza-guide-disclosure > summary')).toBeVisible();
@@ -1422,7 +1443,7 @@ test('狭幅でも収支操作は視点移動のスクロールに隠れない',
     expect(await snapshot(page)).toEqual(before);
 });
 
-test('縦持ち2人戦の終盤は所有者名を市場と施設群の境界で読める', async ({ page }, testInfo) => {
+test('縦持ち2人戦の終盤は所有者名を市場と施設群の境界で読める', { tag: '@review-construction' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 390, height: 844 }, 2, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1565,7 +1586,7 @@ test('所有施設が一行から増えた描画で相手のカードを卓上�
 });
 
 
-test('終盤の所属名は端の空白を使いカードを覆わず全文を表示する', async ({ page }, testInfo) => {
+test('終盤の所属名は端の空白を使いカードを覆わず全文を表示する', { tag: '@review-construction' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 320, height: 568 }, 2, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1605,7 +1626,7 @@ test('終盤の所属名は端の空白を使いカードを覆わず全文を�
     await page.screenshot({ path: testInfo.outputPath('owner-edge-320.png') });
 });
 
-test('4人の共通CPU名の番号は縦持ちHUDでも省略しない', async ({ page }, testInfo) => {
+test('4人の共通CPU名の番号は縦持ちHUDでも省略しない', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 390, height: 844 }, 4, false);
     await page.evaluate(() => {
         GameRuntimeState.runtime.snapshot().game.players.forEach((player, index) => {
@@ -1641,7 +1662,7 @@ test('4人の共通CPU名の番号は縦持ちHUDでも省略しない', async (
 
 // Presentation fixture: exercise long dice totals and a three-digit stack
 // without claiming these controlled counts came from a played match.
-test('卓の出目と枚数は長い出目でも重ならず施設アートを保つ', async ({ page }, testInfo) => {
+test('卓の出目と枚数は長い出目でも重ならず施設アートを保つ', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 844, height: 390 }, 4, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1712,7 +1733,7 @@ test('卓の出目と枚数は長い出目でも重ならず施設アートを�
 });
 
 
-test('4人の短い所有者名は狭い中盤でも全員の施設につながる', async ({ page }, testInfo) => {
+test('4人の短い所有者名は狭い中盤でも全員の施設につながる', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 320, height: 568 }, 4, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1757,7 +1778,7 @@ test('4人の短い所有者名は狭い中盤でも全員の施設につなが�
 });
 
 // Controlled reconstruction of the 323 real-play midgame, not a completed match.
-test('844中盤の所有者ラベルは発動と視点復帰の採取フレームで施設を覆わない', async ({ page }, testInfo) => {
+test('844中盤の所有者ラベルは発動と視点復帰の採取フレームで施設を覆わない', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 844, height: 390 }, 4, false);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.evaluate(() => {
@@ -1836,7 +1857,7 @@ test('844中盤の所有者ラベルは発動と視点復帰の採取フレー�
 });
 
 // Ragged late-game ownership reconstructed from the full UI review.
-test('390終盤のCPU所有者名は空白へ全文で配置する', async ({ page }, testInfo) => {
+test('390終盤のCPU所有者名は空白へ全文で配置する', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 390, height: 844 }, 4, false);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -1873,7 +1894,7 @@ test('390終盤のCPU所有者名は空白へ全文で配置する', async ({ pa
 
 // Actual late-game cards reconstructed for repeatable ownership geometry.
 // This does not replace a naturally completed UI match.
-test('390終盤の自然対局配置は所有範囲を示す', async ({ page }, testInfo) => {
+test('390終盤の自然対局配置は所有範囲を示す', { tag: '@review-profile' }, async ({ page }, testInfo) => {
     await prepare(page, { width: 390, height: 844 }, 4, false);
     const record = require('../fixtures/owner-late-390-natural.json');
     await page.evaluate(record => {

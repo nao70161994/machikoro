@@ -1,5 +1,6 @@
 'use strict';
 
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const {
     parseConcurrency,
@@ -7,11 +8,20 @@ const {
     runTestFiles,
     scheduleTests,
 } = require('./helpers/test-process-runner');
+const { validateTopics } = require('./helpers/test-suite');
 const { runTest } = require('./helpers/test-utils');
 
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
+
+runTest('テストスイートは分割後の登録漏れと重複、存在しないトピックを拒否する', () => {
+    const check = topics => validateTopics('demo', topics, ['join.js', 'leave.js']);
+    check(['leave', 'join']);
+    assert.throws(() => check(['join']), /unlisted topics leave.js/);
+    assert.throws(() => check(['join', 'join', 'leave']), /duplicate topic join/);
+    assert.throws(() => check(['join', 'leave', 'missing']), /missing or duplicate topic missing/);
+});
 
 runTest('test process runnerはallだけ既定2並列で明示値を検証する', () => {
     assert.strictEqual(resolveTestConcurrency('all', {}), 2);
@@ -66,8 +76,7 @@ runTest('test process runnerは並列完了しても出力を宣言順にし全�
     });
 
     const text = stdout.join('');
-    assert.ok(text.indexOf('[test] slow.test.js') < text.indexOf('[test] fast.test.js'));
-    assert.ok(text.indexOf('[test] fast.test.js') < text.indexOf('[test] fail.test.js'));
+    assertOrder(text, '[test] slow.test.js', '[test] fast.test.js', '[test] fail.test.js');
     assert.strictEqual(stderr.join(''), 'fail.test.js:stderr\n');
     assert.strictEqual(result.failed, true);
     assert.strictEqual(result.results.length, 3);

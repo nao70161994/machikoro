@@ -58,10 +58,13 @@ assert.deepStrictEqual({
     actions: traceEntries.slice(0, 12).map(entry => entry.chosenAction && entry.chosenAction.label),
 }, {
     winner: 0,
-    turns: 42,
+    turns: 56,
     exhausted: false,
     actions: ['ROLL1', 'BUY_LM:駅', 'ROLL1', 'BUY_CARD:貸金業', 'ROLL1', 'ROLL1',
         'BUY_CARD:パン屋', 'ROLL1', 'BUY_LM:駅', 'ROLL1', 'ROLL1', 'BUY_CARD:雑貨屋'],
 });
+
+assert.strictEqual(traceEntries[65].chosenAction.label, 'BUY_CARD:寿司屋');
+assert.strictEqual(traceEntries[69].chosenAction.label, 'BUY_CARD:コンビニ');
 
 console.log('cpu profile tests passed');

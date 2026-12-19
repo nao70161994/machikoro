@@ -330,3 +330,80 @@ for (const fail of [false, true]) {
         });
     }
 }
+
+runTest('ローカルの人数変更は前の人数専用のRLモデルを再選択し、使える手動指定だけ維持する', () => {
+    const { RLModelPortfolio: portfolio } = require('./helpers/rl-model-portfolio').loadPortfolio();
+    const { runtime, getState, elements } = createHarness({
+        difficulty: 'rl',
+        portfolio: { ...portfolio, preloadSelectedModels: () => Promise.resolve([]) },
+    });
+    const seat = () => getState().playerSettings[1];
+    runtime.renderPlayerSettings();
+    const twoPlayer = seat().rlModelId;
+    assert.ok(portfolio.modelById(twoPlayer, 2));
+    runtime.changeCount(1);
+    assert.notStrictEqual(seat().rlModelId, twoPlayer);
+    assert.ok(portfolio.modelById(seat().rlModelId, 3));
+    const common = portfolio.modelById('seed103', 3).id;
+    runtime.changeRlModel(1, common);
+    runtime.changeCount(1);
+    assert.strictEqual(seat().rlModelSelection, 'manual');
+    assert.strictEqual(seat().rlModelId, common);
+    const fourOnly = portfolio.modelById('seed145', 4).id;
+    runtime.changeRlModel(1, fourOnly);
+    assert.strictEqual(seat().rlModelId, fourOnly);
+    runtime.changeCount(-1);
+    assert.strictEqual(seat().rlModelSelection, 'auto');
+    assert.ok(portfolio.modelById(seat().rlModelId, 3));
+    assert.ok(elements.playerSettings.innerHTML.includes('value="auto" selected'));
+    assert.ok(!elements.playerSettings.innerHTML.includes(fourOnly));
+});
+
+runTest('古い手動指定は設定画面だけで再選択し、保存対局のモデル検証を維持する', () => {
+    const { RLModelPortfolio: portfolio } = require('./helpers/rl-model-portfolio').loadPortfolio();
+    for (const id of ['missing-model', 'self-only-both-h256-lr2e5-5000-seed69-rewardcap']) {
+        const settings = [{ type: 'human' }, {
+            type: 'cpu', difficulty: 'rl', rlModelId: id, rlModelSelection: 'manual',
+        }];
+        const { runtime, getState } = createHarness({ portfolio, settings });
+        runtime.renderPlayerSettings();
+        const edited = getState().playerSettings[1];
+        assert.strictEqual(edited.rlModelSelection, 'auto');
+        assert.ok(portfolio.eligibleModels(2).some(model => model.id === edited.rlModelId));
+        if (id === 'missing-model') {
+            assert.throws(() => portfolio.assignModelIds(settings, 2), /not available/);
+        } else {
+            assert.strictEqual(portfolio.assignModelIds(settings, 2)[1].rlModelId, id);
+        }
+    }
+});
+
+runTest('プリセットとバックアップから戻した手動モデルは実カタログのIDで選択表示される', () => {
+    const { RLModelPortfolio: portfolio } = require('./helpers/rl-model-portfolio').loadPortfolio();
+    const AppBackup = require('../js/appBackup');
+    const GameSetupPresets = require('../js/gameSetupPresets');
+    const StorageSettings = require('../js/storageSettings');
+    const source = {
+        selectedCount: 4,
+        playerSettings: [
+            { type: 'human', name: 'A' },
+            { type: 'cpu', difficulty: 'rl', name: 'B', modelId: 'seed145', rlModelSelection: 'manual' },
+        ],
+    };
+    const serialized = StorageSettings.serializeSettings(source);
+    const data = AppBackup.collect(key => serialized[key] == null ? null : String(serialized[key]));
+    const backup = AppBackup.parseEnvelope(AppBackup.serializeEnvelope({ data }));
+    const restored = StorageSettings.normalizeStoredSettings(backup.data);
+    const presets = GameSetupPresets.upsert([], { ...source, name: '4人戦' });
+    const [preset] = GameSetupPresets.parse(JSON.stringify(presets));
+    const modelId = portfolio.modelById('seed145', 4).id;
+    for (const setup of [restored, preset]) {
+        const { runtime, getState, elements } = createHarness({
+            playerCount: setup.selectedCount, settings: setup.playerSettings, portfolio,
+        });
+        runtime.renderPlayerSettings();
+        assert.strictEqual(getState().playerSettings[1].rlModelId, modelId);
+        assert.strictEqual(getState().playerSettings[1].rlModelSelection, 'manual');
+        assert.ok(elements.playerSettings.innerHTML.includes(`value="${modelId}" selected`));
+    }
+});

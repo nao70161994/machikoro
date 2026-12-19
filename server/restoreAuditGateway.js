@@ -45,12 +45,24 @@ function makeRestoreAuditGateway(dependencies = {}) {
 
     function isVerifiedClientRestoreSnapshot(roomId, gameStartPayload, stateSnapshot, restoreAudit) {
         if (!stateSnapshot) return true;
-        const validation = verifySignedRestoreAuditRecord(
-            restoreAudit,
-            buildRestoreSnapshotAuditPayload(gameStartPayload, stateSnapshot),
-            restoreAuditVerificationOptions(roomId)
-        );
-        return validation.ok;
+        const payload = buildRestoreSnapshotAuditPayload(gameStartPayload, stateSnapshot);
+        const options = restoreAuditVerificationOptions(roomId);
+        const validation = verifySignedRestoreAuditRecord(restoreAudit, payload, options);
+        if (validation.reason !== 'canonical-mismatch' || !payload) return validation.ok;
+
+        // Legacy clients filled in a missing initial generation, or sent their
+        // storage version during a log-only restore. Reconstruct only those
+        // historical shapes and require the full original signature each time.
+        const start = payload.gameStartPayload;
+        const matches = candidate => verifySignedRestoreAuditRecord(
+            restoreAudit, { ...payload, gameStartPayload: candidate }, options
+        ).ok;
+        if (start.gameGeneration === 0) {
+            const initial = { ...start };
+            delete initial.gameGeneration;
+            if (matches(initial)) return true;
+        }
+        return start.schemaVersion === undefined && matches({ ...start, schemaVersion: 2 });
     }
 
     function buildRestoreActionAudit(roomId, actionEntry, now = Date.now()) {

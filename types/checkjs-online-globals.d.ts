@@ -1,5 +1,6 @@
 // The online composition root is a classic script with explicit module adapters.
 // Keep its runtime globals bound to the exported types of those adapters.
+declare var ClientReporting: typeof import("../js/clientReporting").ClientReporting;
 declare var ClientStorage: typeof import("../js/clientStorage");
 declare var GameEngine: typeof import("../js/gameEngine");
 declare var GameEngineClientShadow: typeof import("../js/gameEngineClientShadow");
@@ -42,6 +43,8 @@ declare var OnlineReconnectRequest: typeof import("../js/onlineReconnectRequest"
 declare var OnlineReconnectState: typeof import("../js/onlineReconnectState");
 declare var OnlineRejoinActivationRuntime: typeof import("../js/onlineRejoinActivationRuntime");
 declare var OnlineRejoinPersistence: typeof import("../js/onlineRejoinPersistence").OnlineRejoinPersistence;
+declare var OnlineConnectionLifecycleRuntime: typeof import("../js/onlineConnectionLifecycleRuntime");
+declare var OnlineSessionNotices: typeof import("../js/onlineSessionNotices");
 declare var OnlineRejoinPreparationRuntime: typeof import("../js/onlineRejoinPreparationRuntime");
 declare var OnlineRejoinRuntime: typeof import("../js/onlineRejoinRuntime");
 declare var OnlineRestoreAbort: typeof import("../js/onlineRestoreAbort").OnlineRestoreAbort;
@@ -80,6 +83,7 @@ declare var notifyGameLifecycleStart: (() => void) | undefined;
 declare var readOnlineSession: (() => unknown) | undefined;
 declare var refreshPwaUpdateState: (() => void) | undefined;
 declare var render: (() => void) | undefined;
+declare var playCommittedTurnSound: ((action: string) => void) | undefined;
 declare var replaceEnabledCardSelection: ((values: string[]) => unknown) | undefined;
 declare var replaceEnabledLandmarkSelection: ((values: string[]) => unknown) | undefined;
 declare var replaceMarketRuleSelection: ((value: string) => unknown) | undefined;

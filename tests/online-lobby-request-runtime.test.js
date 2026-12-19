@@ -1,101 +1,16 @@
 'use strict';
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const OnlineLobbyRequestRuntime = require('../js/onlineLobbyRequestRuntime');
-const OnlineLobbyRequestState = require('../js/onlineLobbyRequestState');
-const OnlinePlayerSettings = require('../js/onlinePlayerSettings');
+const { OnlinePayload } = require('../js/onlinePayload');
 const { runTest } = require('./helpers/test-utils');
-
-function createHarness(options = {}) {
-    const calls = [];
-    const timers = [];
-    let setup = {
-        selectedCount: options.playerCount || 2,
-        cpuSpeed: 1500,
-        playerSettings: options.playerSettings || [
-            { type: 'human' },
-            { type: 'human' },
-        ],
-    };
-    const values = {
-        createButton: '',
-        cpuSpeed: '1200',
-        joinButton: '',
-        playerName: options.playerName === undefined ? ' Alice ' : options.playerName,
-        rlStatus: '',
-        roomId: options.roomId === undefined ? ' ab12cd ' : options.roomId,
-    };
-    const portfolio = options.portfolio || null;
-    const runtime = OnlineLobbyRequestRuntime.createRuntime({
-        getSession: () => options.session,
-        confirmLeave: onOk => onOk(),
-        leaveWaitingRoom: (roomId, socket, acknowledge) => calls.push(['leave', roomId, socket, acknowledge]),
-        completeLeave: roomId => calls.push(['completeLeave', roomId]),
-        applyButtonView: (id, view) => calls.push(['button', id, view]),
-        clearTimer: timer => calls.push(['clearTimer', timer]),
-        controller: OnlineLobbyRequestState.createController(),
-        createRoom: payload => calls.push(['createRoom', payload]),
-        freezeSettings: (settings, count) => settings.slice(0, count).map(value => ({ ...value })),
-        getCapabilities: () => ({ actionVersions: [0, 1] }),
-        getClientVersion: () => 'v-test',
-        getModelPortfolio: () => portfolio,
-        getSelection: () => ({
-            enabledCards: new Set(['麦畑']),
-            enabledLandmarks: new Set(['駅']),
-            marketRule: options.marketRule || 'standard',
-        }),
-        hostlessRestoreVersion: 1,
-        ids: {
-            createButton: 'createButton', cpuSpeed: 'cpuSpeed', joinButton: 'joinButton',
-            playerName: 'playerName', rlStatus: 'rlStatus', roomId: 'roomId',
-        },
-        initSocket: () => options.socketReady !== false,
-        ensureSocketReady: options.ensureSocketReady,
-        inputValue: id => values[id],
-        joinRoom: payload => calls.push(['joinRoom', payload]),
-        playerSettings: OnlinePlayerSettings,
-        requestTimeoutMs: 15000,
-        schedulePwaRefresh: () => calls.push(['schedulePwaRefresh']),
-        setHost: value => calls.push(['setHost', value]),
-        setPlayerName: value => calls.push(['setPlayerName', value]),
-        setStatusText: value => calls.push(['status', value]),
-        setText: (id, value) => calls.push(['text', id, value]),
-        setTimer: (callback, delay) => {
-            const timer = { callback, delay, id: timers.length + 1 };
-            timers.push(timer);
-            calls.push(['setTimer', delay]);
-            return timer;
-        },
-        setupRuntime: {
-            snapshot: () => ({
-                ...setup,
-                playerSettings: setup.playerSettings.map(value => ({ ...value })),
-            }),
-            setCpuSpeed: value => {
-                setup = { ...setup, cpuSpeed: value };
-                calls.push(['cpuSpeed', value]);
-                return setup;
-            },
-            replaceSettings: settings => {
-                setup = {
-                    ...setup,
-                    playerSettings: Array.from(settings, value => ({ ...value })),
-                };
-                calls.push(['replaceSettings', setup.playerSettings]);
-                return setup;
-            },
-        },
-        showNotice: (...args) => calls.push(['notice', ...args]),
-        warn: (...args) => calls.push(['warn', ...args]),
-        withCapabilities: (payload, capabilities) => ({ ...payload, capabilities }),
-    });
-    return { calls, runtime, timers };
-}
+const { createLobbyHarness } = require('./helpers/online-lobby-runtime');
 
 runTest('待機室退出は同一socketの再接続前の成功応答も無視しタイマーを解除する', () => {
     const session = { myRoomId: 'ROOM01', socket: { id: 'old', connected: true } };
-    const { runtime, calls, timers } = createHarness({ session });
+    const { runtime, calls, timers } = createLobbyHarness({ session });
     runtime.leave();
     const acknowledge = calls.find(call => call[0] === 'leave')[3];
     session.socket.id = 'new';
@@ -105,7 +20,7 @@ runTest('待機室退出は同一socketの再接続前の成功応答も無視�
 });
 
 runTest('online lobby request runtimeは部屋作成payloadとeffect順を固定する', () => {
-    const { calls, runtime } = createHarness();
+    const { calls, runtime } = createLobbyHarness();
     assert.strictEqual(runtime.showCreate(), true);
     const payload = calls.find(call => call[0] === 'createRoom')[1];
     assert.deepStrictEqual(payload, {
@@ -125,15 +40,13 @@ runTest('online lobby request runtimeは部屋作成payloadとeffect順を固定
         capabilities: { actionVersions: [0, 1] },
     });
     const names = calls.map(call => call[0]);
-    assert.ok(names.indexOf('setPlayerName') < names.indexOf('cpuSpeed'));
-    assert.ok(names.indexOf('cpuSpeed') < names.indexOf('setHost'));
-    assert.ok(names.indexOf('setHost') < names.indexOf('createRoom'));
+    assertOrder(names, 'setPlayerName', 'cpuSpeed', 'setHost', 'createRoom');
     assert.strictEqual(runtime.showCreate(), false);
     assert.strictEqual(calls.filter(call => call[0] === 'createRoom').length, 1);
 });
 
 runTest('online lobby request runtimeは参加入力を正規化してhost解除後に送信する', () => {
-    const { calls, runtime } = createHarness();
+    const { calls, runtime } = createLobbyHarness();
     assert.strictEqual(runtime.join(), true);
     assert.deepStrictEqual(calls.find(call => call[0] === 'joinRoom')[1], {
         roomId: 'AB12CD',
@@ -144,12 +57,35 @@ runTest('online lobby request runtimeは参加入力を正規化してhost解除
         capabilities: { actionVersions: [0, 1] },
     });
     const names = calls.map(call => call[0]);
-    assert.ok(names.indexOf('setPlayerName') < names.indexOf('setHost'));
-    assert.ok(names.indexOf('setHost') < names.indexOf('joinRoom'));
+    assertOrder(names, 'setPlayerName', 'setHost', 'joinRoom');
+});
+
+runTest('作成と参加は再接続時にもサーバーに登録された名前と一致する', () => {
+    const { sanitizeName } = require('../server/roomValidation');
+    const identity = require('../server/reconnectIdentity')({ crypto: require('crypto') });
+    for (const [method, event] of [['showCreate', 'createRoom'], ['join', 'joinRoom']]) {
+        for (const playerName of ["O'Neil", 'A&B', '< 空 >']) {
+            const { runtime, calls } = createLobbyHarness({ playerName });
+            assert.strictEqual(runtime[method](), true);
+            const payload = calls.find(call => call[0] === event)[1];
+            const name = sanitizeName(payload.playerName);
+            const saved = calls.find(call => call[0] === 'setPlayerName')[1];
+            const room = { players: [{ index: 0, name, reconnectToken: 'token' }] };
+            assert.strictEqual(saved, name);
+            assert.ok(identity.resolveRejoinPlayer(room, 0, saved, 'token', 'new-socket'));
+            const legacy = OnlinePayload.normalizeSession({
+                roomId: 'ROOM01', playerIndex: 0, playerName, reconnectToken: 'token',
+            });
+            assert.strictEqual(legacy.playerName, name);
+        }
+        const empty = createLobbyHarness({ playerName: '< >' });
+        assert.strictEqual(empty.runtime[method](), false);
+        assert.ok(!empty.calls.some(call => call[0] === event));
+    }
 });
 
 runTest('online lobby request runtimeは公式オプション市場を能力情報つきで送る', () => {
-    const { calls, runtime } = createHarness({ marketRule: 'ten-type' });
+    const { calls, runtime } = createLobbyHarness({ marketRule: 'ten-type' });
     assert.strictEqual(runtime.showCreate(), true);
     const payload = calls.find(call => call[0] === 'createRoom')[1];
     assert.strictEqual(payload.marketRule, 'ten-type');
@@ -157,13 +93,13 @@ runTest('online lobby request runtimeは公式オプション市場を能力情�
 });
 
 runTest('online lobby request runtimeは入力不正とSocket未準備で送信しない', () => {
-    const missingName = createHarness({ playerName: '  ' });
+    const missingName = createLobbyHarness({ playerName: '  ' });
     assert.strictEqual(missingName.runtime.showCreate(), false);
     assert.deepStrictEqual(missingName.calls.at(-1), ['notice', OnlineLobbyRequestRuntime.TEXT.NAME_REQUIRED]);
-    const badRoom = createHarness({ roomId: 'abc' });
+    const badRoom = createLobbyHarness({ roomId: 'abc' });
     assert.strictEqual(badRoom.runtime.join(), false);
     assert.deepStrictEqual(badRoom.calls.at(-1), ['notice', OnlineLobbyRequestRuntime.TEXT.ROOM_ID_INVALID]);
-    const noSocket = createHarness({ socketReady: false });
+    const noSocket = createLobbyHarness({ socketReady: false });
     assert.strictEqual(noSocket.runtime.join(), false);
     assert.strictEqual(noSocket.calls.some(call => call[0] === 'joinRoom'), false);
     assert.deepStrictEqual(noSocket.calls.filter(call => call[0] === 'setHost').at(-1), ['setHost', false]);
@@ -176,7 +112,7 @@ runTest('online lobby request runtimeはRL preload完了後に取得時settings�
         eligibleLoadState: () => ({ status: 'idle', ready: 0, total: 1, errors: [] }),
         preloadEligibleModels: () => preload,
     };
-    const { calls, runtime } = createHarness({
+    const { calls, runtime } = createLobbyHarness({
         playerSettings: [{ type: 'human' }, { type: 'cpu', difficulty: 'rl' }],
         portfolio,
     });
@@ -194,7 +130,7 @@ runTest('online lobby request runtimeはRL preload完了後に取得時settings�
 });
 
 runTest('online lobby request runtimeは現世代timeoutだけを終了・通知する', () => {
-    const { calls, runtime, timers } = createHarness();
+    const { calls, runtime, timers } = createLobbyHarness();
     runtime.begin('join');
     assert.strictEqual(timers[0].delay, 15000);
     timers[0].callback();
@@ -214,7 +150,7 @@ runTest('online lobby request runtimeはRL preload失敗でPWA状態の再評価
         eligibleLoadState: () => ({ status: 'idle', ready: 0, total: 1, errors: [] }),
         preloadEligibleModels: () => preload,
     };
-    const { calls, runtime } = createHarness({
+    const { calls, runtime } = createLobbyHarness({
         playerSettings: [{ type: 'human' }, { type: 'cpu', difficulty: 'rl' }],
         portfolio,
     });
@@ -244,7 +180,7 @@ runTest('online lobby request runtimeはRL preload失敗時に共有設定をCPU
             };
         },
     };
-    const { calls, runtime } = createHarness({
+    const { calls, runtime } = createLobbyHarness({
         playerSettings: [{ type: 'human' }, { type: 'cpu', difficulty: 'rl' }],
         portfolio,
     });
@@ -274,7 +210,7 @@ runTest('online.jsはロビー要求とRL preloadを専用runtimeへ委譲する
 
 runTest('online lobby request runtimeは必須adapter欠落を初期化前に拒否する', () => {
     assert.throws(() => OnlineLobbyRequestRuntime.createRuntime(), /dependency is required/);
-    const { runtime } = createHarness();
+    const { runtime } = createLobbyHarness();
     assert.ok(Object.isFrozen(runtime));
     assert.ok(Object.isFrozen(OnlineLobbyRequestRuntime.TEXT));
 });
@@ -292,7 +228,7 @@ for (const fail of [false, true]) {
                 preloadEligibleModels: () => preload,
                 safeFallbackSettings: () => { throw new Error('stale fallback must not run'); },
             };
-            const { runtime, calls } = createHarness({
+            const { runtime, calls } = createLobbyHarness({
                 playerSettings: [{ type: 'human' }, { type: 'cpu', difficulty: 'rl' }], portfolio,
             });
             assert.strictEqual(runtime.showCreate(), true);
@@ -316,7 +252,7 @@ runTest('create/join wait for transport and emit exactly once after retry succee
         let resolveLoad;
         let ready = false;
         const pending = new Promise(resolve => { resolveLoad = resolve; });
-        const harness = createHarness({ ensureSocketReady: () => ready || pending });
+        const harness = createLobbyHarness({ ensureSocketReady: () => ready || pending });
         assert.strictEqual(harness.runtime[action](), true);
         harness.runtime[action]();
         assert.strictEqual(harness.calls.filter(call => ['createRoom', 'joinRoom'].includes(call[0])).length, 0);
@@ -333,7 +269,7 @@ runTest('create/join wait for transport and emit exactly once after retry succee
 runTest('cancelled transport preparation never sends a late lobby request', async () => {
     let resolveLoad;
     const pending = new Promise(resolve => { resolveLoad = resolve; });
-    const harness = createHarness({ ensureSocketReady: () => pending });
+    const harness = createLobbyHarness({ ensureSocketReady: () => pending });
     harness.runtime.join();
     harness.runtime.finish();
     resolveLoad(true);
@@ -344,7 +280,7 @@ runTest('cancelled transport preparation never sends a late lobby request', asyn
 
 runTest('failed transport unlocks lobby so next click retries loading', async () => {
     let attempts = 0;
-    const harness = createHarness({
+    const harness = createLobbyHarness({
         socketReady: false,
         ensureSocketReady: () => { attempts++; return Promise.resolve(false); },
     });

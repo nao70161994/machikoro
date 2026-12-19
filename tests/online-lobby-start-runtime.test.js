@@ -48,6 +48,7 @@ function createHarness(options = {}) {
         clearRestoreEventQueue: () => calls.push(['clearRestoreEventQueue']),
         clearRestoreQuarantine: () => calls.push(['clearRestoreQuarantine']),
         console: { error: error => calls.push(['consoleError', error.message]) },
+        defaultCards: () => ['麦畑', 'パン屋'],
         defaultLandmarks: () => { calls.push(['defaultLandmarks']); return ['役所']; },
         finishLobbyRequest: kind => calls.push(['finishLobbyRequest', kind]),
         flushRestoreEvents: (...args) => { calls.push(['flushRestoreEvents', ...args]); return options.flushed !== false; },
@@ -63,6 +64,7 @@ function createHarness(options = {}) {
         incrementRestoreGeneration: () => { generation++; calls.push(['incrementRestoreGeneration', generation]); return generation; },
         initGame: (...args) => calls.push(['initGame', ...args]),
         logTypes: { SYSTEM: 'system' },
+        markRestoreBundleIncomplete: (...args) => calls.push(['markRestoreBundleIncomplete', ...args]),
         notifyLifecycleStart: () => calls.push(['notifyLifecycleStart']),
         observeReconnect: event => calls.push(['observeReconnect', event]),
         preloadModels: (...args) => { calls.push(['preloadModels', ...args]); return options.preload || null; },
@@ -74,7 +76,7 @@ function createHarness(options = {}) {
         resetReconnectCompletion: () => calls.push(['resetReconnectCompletion']),
         resetUiLocks: reason => calls.push(['resetUiLocks', reason]),
         roomShare: OnlineRoomShare,
-        restoreKeys: { gameStart: 'game-start', stateSnapshot: 'snapshot', actionLog: 'log' },
+        restoreKeys: { gameStart: 'game-start', stateSnapshot: 'snapshot', restoreAudit: 'audit', actionLog: 'log' },
         restoreSchemaVersion: 2,
         saveSession: () => calls.push(['saveSession']),
         setActionFlight: value => calls.push(['setActionFlight', value]),
@@ -172,7 +174,7 @@ runTest('online game start runtimeはschemaからactive gameまで既存effect�
         'clearRestoreEventQueue', 'applyHostPayload', 'preloadModels',
         'getRestoreGeneration', 'resetReconnectCompletion', 'setOnline', 'setHostState',
         'setCpuSpeed', 'replaceEnabledCards', 'replaceEnabledLandmarks',
-        'writeRestoreJson', 'removeRestoreItem', 'writeRestoreJson',
+        'writeRestoreJson', 'removeRestoreItem', 'removeRestoreItem', 'writeRestoreJson',
         'clearRestoreBundleIncomplete', 'clearPending',
         'saveSession', 'resetUiLocks', 'showGame', 'initGame', 'focusGame', 'notifyLifecycleStart',
         'replaceActionSequence', 'getRestoreEventHandlers', 'flushRestoreEvents',
@@ -185,7 +187,10 @@ runTest('online game start runtimeはschemaからactive gameまで既存effect�
     assert.strictEqual(built.hostlessRestoreGeneration, 1);
     assert.deepStrictEqual(built.enabledCards, ['麦畑']);
     assert.notStrictEqual(built.enabledCards, payload.enabledCards);
-    assert.deepStrictEqual(harness.calls[23], [
+    assert.deepStrictEqual(harness.calls.filter(call => call[0] === 'removeRestoreItem'), [
+        ['removeRestoreItem', 'snapshot'], ['removeRestoreItem', 'audit'],
+    ]);
+    assert.deepStrictEqual(harness.calls.find(call => call[0] === 'resetUiLocks'), [
         'resetUiLocks', OnlineLobbyStartRuntime.UI_RESET_REASON,
     ]);
     assert.ok(harness.calls.findIndex(call => call[0] === 'initGame') <
@@ -260,6 +265,7 @@ runTest('online game start runtimeはRL preload失敗を同一世代だけrollba
 runTest('online game start runtimeはstorage失敗を開始処理の外へ伝播しない', () => {
     const harness = createHarness({ storageError: true });
     assert.doesNotThrow(() => harness.runtime.handle(startPayload()));
+    assert.ok(harness.calls.some(call => call[0] === 'markRestoreBundleIncomplete'));
     assert.ok(harness.calls.some(call => call[0] === 'initGame'));
     assert.ok(harness.calls.some(call => call[0] === 'observeReconnect'));
 });
@@ -278,4 +284,75 @@ runTest('online game start runtimeは必須adapter欠落を初期化前に拒否
     const harness = createHarness();
     assert.ok(Object.isFrozen(harness.runtime));
     assert.ok(Object.isFrozen(OnlineLobbyStartRuntime.STATUS));
+});
+
+runTest('旧形式の対戦開始はタイトルの選択を継がず全カードで初期化する', () => {
+    const harness = createHarness();
+    harness.runtime.handle({ ...startPayload(), enabledCards: null });
+    assert.deepStrictEqual(harness.calls.find(call => call[0] === 'replaceEnabledCards'),
+        ['replaceEnabledCards', ['麦畑', 'パン屋']]);
+});
+
+runTest('初戦・再戦の開始情報は保存と復元送信を経ても元の署名を検証できる', () => {
+    const crypto = require('crypto');
+    const secret = 'snapshot-roundtrip-fixture';
+    const roomId = 'ROOM01';
+    const audit = require('../server/restoreAuditGateway')({
+        ...require('../server/restoreAudit'),
+        ...require('../server/restoreAuditPayload')({
+            normalizePlayerSettings: settings => settings,
+            canonicalizeActionData: (_action, data) => data,
+            normalizeClientActionId: id => id,
+        }),
+        restoreAuditBuildOptions: () => ({ crypto, secret }),
+        restoreAuditVerificationOptions: id => ({ crypto, secret, roomId: id }),
+    });
+    const { buildGameStartPayload } = require('../server/gameStartPayload')({
+        ...require('../server/roomProjection')(),
+        gameSchemaStartMetadata: () => ({ actionVersion: 1, snapshotVersion: 1 }),
+    });
+    const codec = require('../js/recreateRoomPayload');
+    let wire;
+    const request = require('../js/onlineRestoreRequestRuntime').create({
+        getSession: () => ({ myRoomId: roomId, socket: { connected: true } }),
+        encodeRecreateRoomPayload: value => codec.encode(true, value),
+        recreateRoom: value => { wire = JSON.parse(JSON.stringify(value)); },
+    });
+    const stateSnapshot = { actionSeq: 42, coins: [3, 5] };
+    for (const generation of [undefined, 0, 1]) {
+        const start = buildGameStartPayload(new Map(), {
+            ...startPayload({ gameGeneration: generation }),
+            players: [{ index: 0, name: 'Alice', id: 'a' }],
+        }, () => 0.5);
+        assert.strictEqual(start.gameGeneration, generation);
+        const harness = createHarness();
+        harness.runtime.handle(start);
+        const stored = harness.calls.find(call => call[0] === 'writeRestoreJson' && call[1] === 'game-start')[2];
+        stored.actionSeq = 43;
+        request.sendRecreateRoomFromBundle({ gameStartPayload: stored, actionLog: [] });
+        assert.strictEqual(wire.schemaVersion, codec.schemaVersion);
+        assert.strictEqual(wire.recreateRoom.gameStartPayload.schemaVersion, undefined);
+        assert.strictEqual(wire.recreateRoom.gameStartPayload.actionSeq, 43);
+        assert.deepStrictEqual(wire.recreateRoom.gameStartPayload.gameSchema, start.gameSchema);
+        const restoreAudit = audit.buildRestoreSnapshotAudit(roomId, start, stateSnapshot);
+        request.sendRecreateRoomFromBundle({ gameStartPayload: stored, stateSnapshot, restoreAudit, actionLog: [] });
+        assert.strictEqual(stored.schemaVersion, 2);
+        assert.strictEqual(stored.actionSeq, 43);
+        const sent = codec.decode(true, wire).value;
+        assert.strictEqual(sent.gameStartPayload.actionSeq, start.actionSeq);
+        const verify = (patch = {}, snapshot = sent.stateSnapshot, record = sent.restoreAudit) =>
+            audit.isVerifiedClientRestoreSnapshot(roomId, { ...sent.gameStartPayload, ...patch }, snapshot, record);
+        assert.strictEqual(verify(), true);
+        assert.strictEqual(verify({ gameGeneration: generation === 1 ? 0 : 1 }), false);
+        assert.strictEqual(verify({ hostEpoch: 7 }), false);
+        assert.strictEqual(verify({ enabledCards: ['牧場'] }), false);
+        assert.strictEqual(verify({ gameSchema: { actionVersion: 2, snapshotVersion: 1 } }), false);
+        assert.strictEqual(verify({}, { ...stateSnapshot, coins: [5, 3] }), false);
+        assert.strictEqual(verify({}, stateSnapshot, { ...restoreAudit, signature: '00' }), false);
+        // Older log-only restores left the storage version in the next signed start.
+        const oldRecord = audit.buildRestoreSnapshotAudit(roomId,
+            { ...sent.gameStartPayload, schemaVersion: 2 }, stateSnapshot);
+        assert.strictEqual(verify({}, stateSnapshot, oldRecord), true);
+        assert.strictEqual(verify({ actionSeq: 43 }, stateSnapshot, oldRecord), false);
+    }
 });

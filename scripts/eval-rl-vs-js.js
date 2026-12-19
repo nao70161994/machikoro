@@ -1,4 +1,5 @@
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 
 const { integerOrDefault, parseIntegerOrDefault, parseLineups, parseRlOpponents } = require(path.join(__dirname, 'cli-args.js'));
@@ -55,9 +56,40 @@ function parseArgs(argv) {
     return { modelPath, games, seed, maxSteps, format, opponents, lineups, sharedSeeds, pairedSeats, progressEvery, abortOnExhaustion };
 }
 
+function validatePublishedRank(modelPath, sha256) {
+    if (!modelPath.endsWith('.browser.json')) return;
+    const checkpoint = modelPath.slice(0, -'.browser.json'.length);
+    let rankingPath = checkpoint + '.ranking.json';
+    let rank = 1;
+    // Match the Python loader, including a custom base name that itself ends in .topN.
+    if (!fs.existsSync(rankingPath)) {
+        const suffix = checkpoint.match(/\.top([0-9]+)$/);
+        if (!suffix || Number(suffix[1]) < 2) return;
+        rank = Number(suffix[1]);
+        rankingPath = checkpoint.slice(0, -suffix[0].length) + '.ranking.json';
+        if (!fs.existsSync(rankingPath)) return;
+    }
+    const ranking = JSON.parse(fs.readFileSync(rankingPath, 'utf8'));
+    const entry = Array.isArray(ranking) && ranking[rank - 1];
+    if (!entry || !/^[0-9a-f]{64}$/.test(entry.checkpointSha256)) {
+        throw new Error(`Invalid or missing checkpoint rank ${rank}: ${rankingPath}`);
+    }
+    const meta = JSON.parse(fs.readFileSync(checkpoint + '.meta.json', 'utf8'));
+    if (meta?.rank !== rank || meta.checkpointSha256 !== entry.checkpointSha256 ||
+            meta.browserSha256 !== sha256) {
+        throw new Error(`Published checkpoint does not match rank ${rank}: ${modelPath}`);
+    }
+}
+
+function readModelSnapshot(modelPath) {
+    const body = fs.readFileSync(modelPath);
+    const sha256 = crypto.createHash('sha256').update(body).digest('hex');
+    validatePublishedRank(modelPath, sha256);
+    return { body, sha256 };
+}
+
 function loadModel(modelPath) {
-    const body = fs.readFileSync(modelPath, 'utf8');
-    return JSON.parse(body);
+    return JSON.parse(readModelSnapshot(modelPath).body.toString('utf8'));
 }
 
 function maxLineupPlayers(lineups) {
@@ -407,6 +439,7 @@ if (require.main === module) {
 module.exports = {
     parseArgs,
     loadModel,
+    readModelSnapshot,
     effectiveStateSchema,
     effectiveActionSchema,
     RL_EVAL_SIMULATION_MODE,

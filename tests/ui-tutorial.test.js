@@ -102,9 +102,31 @@ runTest('tutorial messageは全選択phaseの既存案内を維持する', () =>
     }
 });
 
+runTest('駅のガイドは1個でも相手のカフェに支払う出目があることを考慮する', () => {
+    const runtime = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new runtime.GameManager(2);
+    game.currentPlayerIndex = 0;
+    game.players.forEach((player, index) => {
+        player.cards = [runtime.createCardByName(index ? 'カフェ' : '麦畑')];
+        player.coins = 3;
+    });
+    game.currentPlayer().landmarks['駅'] = true;
+    game.rollDice();
+    assert.strictEqual(game.phase, PHASES.SELECT_DICE);
+    for (const tutorialLevel of ['beginner', 'advanced']) {
+        const { body } = UiTutorial.getMessage({ ...makeOptions({ tutorialLevel }), game });
+        assert.match(body, /1個.*1〜6.*2個.*2〜12/);
+        assert.match(body, /相手の赤い施設/);
+        assert.doesNotMatch(body, /安全|赤カード帯にも入りやすく/);
+    }
+    game.selectDiceCount(false, 3);
+    assert.deepStrictEqual(Array.from(game.players, player => player.coins), [2, 4]);
+});
+
 runTest('tutorial messageはCPUと各pending種別を既存優先順で案内する', () => {
     const cpu = UiTutorial.getMessage(makeOptions({ currentCpuPlayerAt() { return {}; } }));
     assert.deepStrictEqual(cpu.tags, ['CPUターン']);
+    assert.match(cpu.body, /青と赤.*出目と収支/);
 
     const cases = [
         ['pendingTV', 1, 'テレビ局'],
@@ -146,7 +168,7 @@ runTest('tutorial messageは建設済み・建設不可・最安候補を同じ�
     }));
     assert.deepStrictEqual(available, {
         title: '初心者向けガイド',
-        body: '建設フェーズです。施設 安い施設（2コイン）、ランドマーク 駅（4コイン） が候補です。ログを見て不足している収入帯を補ってください。',
+        body: '施設 安い施設（2コイン）、ランドマーク 駅（4コイン） が候補です。施設の出目と効果を見比べましょう。',
         tags: ['所持 5コイン', '候補 3件'],
     });
 });
@@ -239,4 +261,90 @@ runTest('オンラインの操作待ちガイドは同名の手番を席で案�
     const waiting = UiTutorial.getMessage(options);
     assert.ok(waiting.body.includes('席1 · Aliceの操作待ち'));
     assert.strictEqual(waiting.tags[0], '席1 · Alice');
+});
+
+runTest('ガイドは取得順の先頭操作を示し、改装屋はモール建設済みでも8コインと案内する', () => {
+    const { GameManager, createCardByName } = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new GameManager(2);
+    const current = game.currentPlayer();
+    current.addCard(createCardByName('ビジネスセンター'));
+    current.addCard(createCardByName('テレビ局'));
+    game.rollDice(6);
+    const message = tutorialLevel => UiTutorial.getMessage({ ...makeOptions(), game, tutorialLevel });
+    assert.strictEqual(message('beginner').tags[0], 'ビジネスセンター');
+    assert.strictEqual(game.skipBusiness(), true);
+    assert.strictEqual(message('advanced').tags[0], 'テレビ局');
+
+    game.resetPendingState();
+    current.cards = [createCardByName('改装屋')];
+    current.landmarks['ショッピングモール'] = true;
+    game.lastDiceResult = 4;
+    game.processIncome();
+    assert.match(message('beginner').body, /8コイン/);
+    for (const level of ['beginner', 'advanced']) {
+        assert.deepStrictEqual(message(level).tags, ['改装屋', '+8コイン']);
+    }
+});
+
+runTest('最初の手番で実在庫から発動条件を比較し、建設後の相手の出目と照合する', () => {
+    const rt = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new rt.GameManager(2);
+    const player = game.currentPlayer();
+    const options = {
+        ...makeOptions(), game,
+        phases: rt.GAME_PHASES, buildLogType: rt.LOG_TYPES.BUILD, normalEffect: rt.CARD_EFFECTS.NORMAL,
+        cards: rt.CARDS, enabledCards: new Set(['麦畑', '牧場', 'パン屋']),
+        cardIncome: (card, owner) => rt.GameManager.calcCardIncome(card, owner, game),
+    };
+    const body = () => UiTutorial.getMessage(options).body;
+    assert.match(body(), /ランドマーク.*麦畑は誰が振っても、1で1コイン.*パン屋は自分が振ったときだけ、2・3/);
+    game.rollDice(1);
+    assert.match(body(), /麦畑を追加.*牧場を建設.*誰が振っても、2/);
+    options.getShopStockCount = (_, card) => card.name === '牧場' ? 0 : 1;
+    assert.doesNotMatch(body(), /牧場/);
+    options.enabledCards.clear();
+    assert.match(body(), /駅.*勝利/);
+    assert.strictEqual(game.buildCard(rt.createCardByName('牧場')), true);
+    assert.match(body(), /牧場は誰が振っても、2で営業中の1枚につき1コイン.*相手の手番/);
+    assert.doesNotMatch(UiTutorial.getMessage({ ...options, tutorialLevel: 'advanced' }).body, /牧場/);
+    const coins = player.coins;
+    game.nextTurn();
+    game.rollDice(2);
+    assert.strictEqual(player.coins, coins + 1);
+});
+
+runTest('特別な効果やランドマークの建設を定額収入と誤案内しない', () => {
+    const rt = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new rt.GameManager(2);
+    const options = {
+        ...makeOptions(), game, phases: rt.GAME_PHASES, buildLogType: rt.LOG_TYPES.BUILD,
+        normalEffect: rt.CARD_EFFECTS.NORMAL, cards: rt.CARDS, enabledCards: new Set(['チーズ工場']),
+        cardIncome: (card, owner) => rt.GameManager.calcCardIncome(card, owner, game),
+    };
+    game.rollDice(1);
+    game.currentPlayer().coins = 10;
+    assert.doesNotMatch(UiTutorial.getMessage(options).body, /収入が.*増えます/);
+    assert.strictEqual(game.buildLandmark('駅'), true);
+    assert.doesNotMatch(UiTutorial.getMessage(options).body, /1枚につき/);
+});
+
+runTest('休業中の同名施設は営業中の枚数に含めない', () => {
+    const rt = require('./helpers/runtime-loaders').loadGameRuntime();
+    const game = new rt.GameManager(2);
+    const current = game.currentPlayer();
+    current.makeDormant(current.cards.find(card => card.name === '麦畑'));
+    const options = {
+        ...makeOptions(), game, phases: rt.GAME_PHASES, buildLogType: rt.LOG_TYPES.BUILD,
+        normalEffect: rt.CARD_EFFECTS.NORMAL,
+        cardIncome: (card, owner) => rt.GameManager.calcCardIncome(card, owner, game),
+    };
+    assert.doesNotMatch(UiTutorial.getMessage(options).body, /麦畑は誰が/);
+    game.rollDice(2);
+    assert.strictEqual(game.buildCard(rt.createCardByName('麦畑')), true);
+    assert.match(UiTutorial.getMessage(options).body, /麦畑.*営業中の1枚につき1コイン/);
+    const before = current.coins;
+    game.nextTurn();
+    game.rollDice(1);
+    assert.strictEqual(current.coins, before + 1);
+    assert.strictEqual(current.countCard('麦畑'), 2);
 });

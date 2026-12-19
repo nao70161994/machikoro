@@ -10,6 +10,7 @@ import numpy as np
 
 from .cards import CARD_NAMES, LANDMARK_ORDER, NUM_CARDS
 from .encode import ACTION_SCHEMA_FLAT_V1, state_schema_for_dim
+from .model_files import MODEL_DIR, ensure_parent_dir
 from .network import CHECKPOINT_SCHEMA_VERSION
 
 
@@ -17,23 +18,8 @@ def vocabulary_fingerprint(card_names, landmark_names):
     return "v1:" + "\x1f".join(card_names) + "\x1e" + "\x1f".join(landmark_names)
 
 
-MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "models", "rl_model"
-)
-
 DEFAULT_INPUT = os.path.join(MODEL_DIR, "model.npz")
 DEFAULT_OUTPUT = os.path.join(MODEL_DIR, "model.browser.json")
-
-
-def _ensure_parent_dir(path):
-    directory = os.path.dirname(path)
-    if not directory or directory == os.path.sep:
-        return
-    abs_directory = os.path.abspath(directory)
-    if os.path.isdir(abs_directory):
-        return
-    os.makedirs(abs_directory, exist_ok=True)
 
 
 def _load_layer(data, prefix):
@@ -117,7 +103,7 @@ def export_checkpoint(input_path, output_path, fmt="json", var_name="RL_MODEL_DA
     if mover_target:
         bundle["layers"]["moverTargetHead"] = mover_target
 
-    _ensure_parent_dir(output_path)
+    ensure_parent_dir(output_path)
     if fmt == "js":
         body = f"globalThis.{var_name} = {json.dumps(bundle, ensure_ascii=False, separators=(',', ':'))};\n"
     else:

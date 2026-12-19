@@ -125,6 +125,7 @@ module.exports = {
     ONLINE_RESTORE_FIXTURE_NAMES,
     RESTORE_PLAYER_NAMES,
     RESTORE_TOKENS,
+    hashToken,
     makeRestoreGameStartPayload,
     makeRestoreStateSnapshot,
     makeSeqRankUsesMaxFieldsFixture,

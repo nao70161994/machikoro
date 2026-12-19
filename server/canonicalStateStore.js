@@ -1,3 +1,4 @@
+const { acceptedClientActionRefs } = require('./actionAcceptance');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -154,17 +155,6 @@ function isAuthoritativeCanonicalStateStore(store) {
     return validateCanonicalStateStoreAdapter(store, { requireAuthoritative: true }).ok;
 }
 
-function acceptedClientActionRefsFromRoom(room) {
-    if (!room || !room.acceptedClientActions) return [];
-    return Object.values(room.acceptedClientActions)
-        .filter(entry => entry && typeof entry.clientActionId === 'string' && Number.isInteger(entry.playerIndex))
-        .map(entry => {
-            const ref = { playerIndex: entry.playerIndex, clientActionId: entry.clientActionId };
-            if (Number.isInteger(entry.seq)) ref.seq = entry.seq;
-            return ref;
-        });
-}
-
 /**
  * @param {string} roomId
  * @param {Object} room
@@ -191,7 +181,7 @@ function buildCanonicalStateRecord(roomId, room, options = {}) {
         gameStartPayload: cloneJson(room.gameStartPayload || null),
         stateSnapshot: cloneJson(room.stateSnapshot || null),
         actionLog: cloneJson(Array.isArray(room.actionLog) ? room.actionLog : []),
-        acceptedClientActions: cloneJson(acceptedClientActionRefsFromRoom(room)),
+        acceptedClientActions: cloneJson(acceptedClientActionRefs(room)),
         hostPlayerIndex: Number.isInteger(room.hostPlayerIndex) ? room.hostPlayerIndex : null,
         hostEpoch: Number.isSafeInteger(room.hostEpoch) && room.hostEpoch >= 0 ? room.hostEpoch : 0,
         actionSeq: Number.isSafeInteger(room.actionSeq) && room.actionSeq >= 0 ? room.actionSeq : 0,

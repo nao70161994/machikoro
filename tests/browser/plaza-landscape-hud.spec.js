@@ -35,6 +35,8 @@ async function startPlazaGame(page, count, viewport = { width: 844, height: 390 
 
 test('横持ちの4人戦は全席を読みやすく並べ、広場と操作域を全幅に保つ', async ({ page }, testInfo) => {
     await startPlazaGame(page, 4);
+    await expect(page.locator('#tableReactions')).toHaveCount(1);
+    await expect(page.locator('#tableReactions')).toBeHidden();
     const layout = await page.evaluate(() => {
         const rect = selector => {
             const value = document.querySelector(selector).getBoundingClientRect();
@@ -63,15 +65,18 @@ test('横持ちの4人戦は全席を読みやすく並べ、広場と操作域�
             documentWidth: document.documentElement.scrollWidth,
             tools: rect('#plazaCameraTools'), hud: rect('#plazaPlayerHud'), field: rect('#plazaViewport'),
             events: rect('#plazaEvents'), actions: rect('.game-action-panel'), buttons,
-            toolbar: rect('.game-action-toolbar'), toolbarLabels: [...document.querySelectorAll('.game-action-toolbar summary')].map(summary => ({
-                className: summary.parentElement.className,
-                text: summary.textContent, fontSize: getComputedStyle(summary).fontSize,
-                clientWidth: summary.clientWidth, scrollWidth: summary.scrollWidth,
-                afterFont: getComputedStyle(summary, '::after').fontSize,
-                visibleLabel: getComputedStyle(summary, '::after').content,
-                textFits: summary.scrollWidth <= summary.clientWidth,
-                targetHeight: summary.getBoundingClientRect().height,
-            })),
+            toolbar: rect('.game-action-toolbar'),
+            toolbarLabels: [...document.querySelectorAll('.game-action-toolbar summary')]
+                .filter(summary => summary.getClientRects().length > 0)
+                .map(summary => ({
+                    className: summary.parentElement.className,
+                    text: summary.textContent, fontSize: getComputedStyle(summary).fontSize,
+                    clientWidth: summary.clientWidth, scrollWidth: summary.scrollWidth,
+                    afterFont: getComputedStyle(summary, '::after').fontSize,
+                    visibleLabel: getComputedStyle(summary, '::after').content,
+                    textFits: summary.scrollWidth <= summary.clientWidth,
+                    targetHeight: summary.getBoundingClientRect().height,
+                })),
             townArtHeights: townArt, wallets,
             allButtonsHit: [...document.querySelectorAll('#plazaPlayerHud button')].every(button => {
                 const r = button.getBoundingClientRect();

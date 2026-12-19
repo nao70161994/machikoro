@@ -1,5 +1,5 @@
 'use strict';
-/* global UiPlayerDisplay */
+/* global UiPlayerDisplay, GameCoinTransaction */
 
 function createStreakController(initial = {}) {
     const state = {
@@ -111,9 +111,19 @@ function buildWinnerStatsRows(players, winner, escapeHtml, options = {}) {
             ? Array.from(options.enabledLandmarks) : Object.keys(player.landmarks || {});
         const built = landmarkNames.filter(name => player.landmarks?.[name] === true).length;
         const facilityCount = Array.isArray(player.cards) ? player.cards.length : 0;
+        let lastGoal = '';
+        if (!isWinner && landmarkNames.length - built === 1) {
+            const target = landmarkNames.find(name => player.landmarks?.[name] !== true);
+            const cost = options.landmarkCost?.(target);
+            lastGoal = 'あと1棟';
+            if (Number.isFinite(cost)) {
+                const gap = cost - player.coins;
+                lastGoal += ` · ${target}（${cost}コイン）${gap > 0 ? `あと${gap}コイン` : '所持金で届く'}`;
+            }
+        }
         const progress = [landmarkNames.length ? `目標 ${built}/${landmarkNames.length}` : '',
             cardTable || portrait ? `施設 ${facilityCount}枚` : '',
-            !isWinner && landmarkNames.length - built === 1 ? 'あと1棟' : ''].filter(Boolean).join(' · ');
+            lastGoal].filter(Boolean).join(' · ');
         const label = progress
             ? `<span class="winner-result-name">${award}${kindIcon}${safeName}</span><small class="winner-result-progress">${escapeHtml(progress)}</small>`
             : `${award}${kindIcon}${safeName}`;
@@ -126,7 +136,44 @@ function buildWinStreakHtml(winner, winStreak, escapeHtml, players = []) {
     return `<div class="win-streak">🔥 ${escapeHtml(seatDisplayName(players, winner))} ${winStreak}連勝中！</div>`;
 }
 
-function buildGameReview(logEntries, logTypes, players, escapeHtml, reviewSummary = null) {
+// The device log is bounded and may start after a resume. Never present a
+// maximum from these entries as a lifetime or whole-match statistic.
+function buildRecentIncomeHighlight(entries, logTypes, playerCount, escapeHtml, options) {
+    if (!playerCount || !Array.isArray(options.cards)) return '';
+    const transactions = typeof GameCoinTransaction !== 'undefined' ? GameCoinTransaction : require('./gameCoinTransaction');
+    const incomeTypes = new Set([logTypes.GAIN, logTypes.LOSE, logTypes.SPECIAL]);
+    const cards = new Map(options.cards.map(card => [card.name, card]));
+    let maximum = 0;
+    let best = null;
+    let previous = null;
+    for (const entry of entries) {
+        if (!entry?.type || !incomeTypes.has(entry.type)) {
+            previous = null;
+            continue;
+        }
+        const event = transactions.readResolution(entry.coinResolution, playerCount);
+        if (!event || !cards.has(event.subject)) continue;
+        // Publisher and tax office repeat the same activation in the payer
+        // lines and total. The ordinal can be reused after a new roll.
+        if (previous && previous.owner === event.owner && previous.subject === event.subject &&
+                previous.activation === event.activation) continue;
+        previous = event;
+        // One stadium activation can have several payers. Redistribution
+        // through the park pool is not income collected by the owner.
+        if (!event.transfers.every(flow => flow.to === event.owner && flow.from !== 'pool')) continue;
+        const amount = event.transfers.reduce((sum, flow) => sum + flow.amount, 0);
+        if (amount > 0 && amount >= maximum) {
+            best = { amount, card: cards.get(event.subject), owner: event.owner, tied: amount === maximum };
+            maximum = amount;
+        }
+    }
+    if (!best) return '';
+    const art = typeof options.renderFacilityArt === 'function'
+        ? options.renderFacilityArt(best.card.name, false, best.card.category) : '';
+    return `<div class="winner-review-item winner-income-highlight">${art}<div><span>直近の記録で最高の施設収入</span><strong>席${best.owner + 1}の${escapeHtml(best.card.name)} · 1回で${best.amount}コイン</strong>${best.tied ? '<small>同額のうち最後の発動</small>' : ''}</div></div>`;
+}
+
+function buildGameReview(logEntries, logTypes, players, escapeHtml, reviewSummary = null, options = {}) {
     if (!Array.isArray(logEntries) || !logTypes || typeof escapeHtml !== 'function') return '';
     const counts = {
         [logTypes.GAIN]: 0,
@@ -167,11 +214,12 @@ function buildGameReview(logEntries, logTypes, players, escapeHtml, reviewSummar
             ['支払い総額', reviewSummary.totals.lose || 0]
         );
     }
+    const highlight = buildRecentIncomeHighlight(logEntries, logTypes, coinValues.length, escapeHtml, options);
     const historyTitle = complete ? '対戦全体のイベント' : 'この端末で観測した直近ログ';
     const historyNote = complete
         ? '対戦開始からの収支・建設ログの集計です。'
         : '最大300件。古い対局から再開すると以前の記録は含まれません。';
-    return `<section class="winner-review" aria-labelledby="winnerReviewTitle"><h3 id="winnerReviewTitle">対戦の振り返り</h3><h4>最終盤面</h4><div class="winner-review-grid winner-final-grid">${items.map(([label, value]) => `<div class="winner-review-item"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`).join('')}</div><h4>${historyTitle}</h4><p class="winner-review-note">${historyNote}</p><div class="winner-review-grid">${observedItems.map(([label, value]) => `<div class="winner-review-item"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
+    return `<section class="winner-review" aria-labelledby="winnerReviewTitle"><h3 id="winnerReviewTitle">対戦の振り返り</h3>${highlight}<h4>最終盤面</h4><div class="winner-review-grid winner-final-grid">${items.map(([label, value]) => `<div class="winner-review-item"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`).join('')}</div><h4>${historyTitle}</h4><p class="winner-review-note">${historyNote}</p><div class="winner-review-grid">${observedItems.map(([label, value]) => `<div class="winner-review-item"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`).join('')}</div></section>`;
 }
 
 function shouldCompactReview(design, viewportWidth) {
@@ -570,7 +618,7 @@ function buildWinnerScreenHtml(options = {}) {
         : (options.isCpuWinner ? '🤖 CPU' : '👤 人間');
     const resultAdSlot = typeof options.resultAdSlot === 'string' ? options.resultAdSlot : '';
     const reviewHtml = buildGameReview(
-        options.logEntries, options.logTypes, options.players, escapeHtml, options.reviewSummary
+        options.logEntries, options.logTypes, options.players, escapeHtml, options.reviewSummary, options
     );
     const marketReviewHtml = buildMarketReview(options.marketSupply, escapeHtml);
     const reviewBeforeActions = options.compactReview ? '' : reviewHtml + marketReviewHtml;
@@ -578,7 +626,7 @@ function buildWinnerScreenHtml(options = {}) {
         ? `<details class="winner-review-details"><summary>対戦の詳しい記録</summary>${reviewHtml}${marketReviewHtml}</details>`
         : '';
     const rematchButton = options.canOnlineRematch
-        ? `<div class="winner-rematch-actions"><div id="winnerRematchStatus" role="status">${escapeHtml(options.rematchStatus || '')}</div><button id="winnerRematchButton" class="winner-primary-action" data-ui-action="requestOnlineRematch">全員の同意で再戦</button><button class="winner-secondary-action" data-ui-action="declineOnlineRematch">今回は再戦しない</button></div>`
+        ? `<div class="winner-rematch-actions"><div id="winnerRematchStatus" role="status">${escapeHtml(options.rematchStatus || '')}</div><button id="winnerRematchButton" class="winner-primary-action" data-ui-action="requestOnlineRematch">再戦を提案する</button><button id="winnerDeclineButton" class="winner-secondary-action" data-ui-action="declineOnlineRematch" hidden>今回の提案を断る</button></div>`
         : (options.canRematch
             ? '<button id="winnerRematchButton" class="winner-primary-action" data-ui-action="rematchLocalGame">同じ設定でもう一度</button>'
             : '');
@@ -592,7 +640,7 @@ function buildWinnerScreenHtml(options = {}) {
     const completionHtml = lastBuild
         ? `<p class="winner-decisive-landmark">勝利を決めたランドマーク <strong>${escapeHtml(builtLandmarks.get(lastBuild.message))}</strong></p>` : '';
     const townHtml = collectionAfterActions && options.townHtml
-        ? `<details class="winner-collection-details"><summary>勝者の施設を見る</summary>${options.townHtml}</details>` : options.townHtml || '';
+        ? `<details class="winner-collection-details"><summary><span>勝者の施設を見る</span>${options.panoramaHtml || ''}</summary>${options.townHtml}</details>` : options.townHtml || '';
     return `<div class="winner-screen">${collectionAfterActions ? '<div class="winner-card-summary">' : ''}<svg class="winner-trophy-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="winnerGold" x1="18" y1="8" x2="46" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#ffe6a3"/><stop offset=".52" stop-color="#f1bd54"/><stop offset="1" stop-color="#c88732"/></linearGradient></defs><path d="M17 13H47V26C47 36 40.5 42 32 42S17 36 17 26V13Z" fill="url(#winnerGold)" stroke="#8b5a2d" stroke-width="2"/><path d="M17 18H10V24C10 31 14.5 35 21 35M47 18H54V24C54 31 49.5 35 43 35" fill="none" stroke="#d89b42" stroke-width="4" stroke-linecap="round"/><path d="M25 42V49H39V42M21 55H43L40 49H24L21 55Z" fill="url(#winnerGold)" stroke="#8b5a2d" stroke-width="2" stroke-linejoin="round"/><path d="M32 18L34.3 23.1L40 23.8L35.8 27.7L36.9 33.3L32 30.4L27.1 33.3L28.2 27.7L24 23.8L29.7 23.1L32 18Z" fill="#fff4d3"/><path d="M10 10L11.5 13.5L15 15L11.5 16.5L10 20L8.5 16.5L5 15L8.5 13.5L10 10ZM53 40L54.3 43.2L57.5 44.5L54.3 45.8L53 49L51.7 45.8L48.5 44.5L51.7 43.2L53 40Z" fill="#f2c86e"/></svg><div class="winner-title" role="heading" aria-level="1" tabindex="-1"><span class="winner-title-name">${escapeHtml(seatDisplayName(options.players, winner))}</span><span class="winner-title-outcome">の勝利！</span></div><div class="winner-sub"><span class="winner-sub-type">${winnerType}プレイヤーが勝ちました</span><span class="winner-sub-turn">${options.turnCount}ターン</span></div>${streakHtml}${completionHtml}${collectionAfterActions ? '' : townHtml}<div class="winner-stats"${collectionAfterActions ? ' tabindex="0"' : ''} role="list" aria-label="${collectionAfterActions ? '対戦結果・勝者と各席の最終状態' : '最終コイン'}">${scoreRows}</div>${rematchButton}${reviewBeforeActions}<div class="winner-share-actions"><button class="winner-secondary-action" data-ui-action="shareGameResult">結果を共有</button><button class="winner-secondary-action" data-ui-action="shareGameResultImage">画像を保存・共有</button></div><button id="winnerRestartButton" class="winner-secondary-action" data-ui-action="restartGame">タイトルへ戻る</button>${collectionAfterActions ? `</div>${townHtml}` : ''}${reviewAfterActions}${resultAdSlot}</div>`;
 }
 

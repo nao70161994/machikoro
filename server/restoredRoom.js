@@ -258,8 +258,10 @@ function makeRestoredRoom(dependencies = {}) {
             actionSeq: input.restoredActionSeq,
             gameGeneration: Number.isSafeInteger(input.gameGeneration) && input.gameGeneration >= 0
                 ? input.gameGeneration : 0,
-            enabledCards: input.enabledCards || [],
-            enabledLandmarks: input.enabledLandmarks || [],
+            // Legacy rooms without a selection use the full set. Keep null on the
+            // wire so rematches distinguish it from an explicitly empty market.
+            enabledCards: input.enabledCards ?? null,
+            enabledLandmarks: input.enabledLandmarks ?? null,
             marketRule: input.gameStartPayload?.marketRule === 'ten-type'
                 ? 'ten-type' : 'standard',
             cpuSpeed: input.cpuSpeed || 1500,

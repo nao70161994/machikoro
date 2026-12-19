@@ -20,6 +20,7 @@ function createHarness(admission, roomExists = false, existingResult = { handled
             calls.push(['lifecycle', socket, now, rooms]);
             return { ok: true };
         },
+        validateSocketCanEnterRoom: makeRoomLifecycle({}).validateSocketCanEnterRoom,
         rooms: {},
         markCreateRoomForSocket(socket, now) { calls.push(['mark-socket', socket, now]); },
         createRoomRateKeyForSocket(socket) {
@@ -64,6 +65,19 @@ runTest('recreate room runtimeはadmission拒否を既存error/result契約で�
         ['admission', { roomId: 'bad' }, { approved: true }],
         ['error', socket, 'bad'],
     ]);
+});
+
+runTest('recreate room runtimeは別室所属中のsocketを既存室の復帰・置換前に拒否する', () => {
+    const socket = { id: 'active', roomId: 'OTHER1', playerIndex: 0 };
+    const rooms = { OTHER1: { players: [{ id: socket.id, index: 0 }] } };
+    const harness = createHarness(acceptedAdmission(), true, { handled: false }, { rooms });
+    harness.runtime.handle(socket);
+    assert.deepStrictEqual(harness.calls, [
+        ['admission', {}, {}],
+        ['has-room', 'ROOM01'],
+        ['error', socket, 'すでに別のルームに参加しています'],
+    ]);
+    assert.strictEqual(socket.roomId, 'OTHER1');
 });
 
 runTest('recreate room runtimeは既存roomでhandledなら新規復元へ進まない', () => {

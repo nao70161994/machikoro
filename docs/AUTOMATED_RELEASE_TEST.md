@@ -1,6 +1,6 @@
 # Automated Release Test
 
-The release checks have two browser layers. `npm run test:release` uses the Node/vm harness for focused contracts without downloading browser binaries; `npm run test:browser-e2e` runs Playwright against WebKit and is required in release CI. Neither layer is a native Android TWA or iOS operating-system test.
+The release checks have two browser layers. `npm run test:release` uses the Node/vm harness for focused contracts without downloading browser binaries; `npm run test:browser-e2e` runs the full Playwright suite in nightly CI. Pull requests use the focused browser checks in `npm run test:browser-pr`. Neither layer is a native Android TWA or iOS operating-system test.
 
 Run the Node release contracts with:
 
@@ -68,4 +68,10 @@ Triggers:
 
 The release and APK workflows pass `-- --after-unit` to PWA and online groups following a successful unit run. This skips files already run by that job. Independent and nightly runs retain their full groups.
 
-The release workflow uses Node.js 20, Python 3.12, `npm ci`, `pip install -r scripts/rl/requirements-ci.txt`, `npm run test:static`, `npm test`, `npm run test:pwa`, `npm run test:online`, and `npm run test:release`; the separate `mobile-webkit` job runs `npm run test:browser-e2e`. Python is needed because RL parity fixtures import `scripts/rl/encode.py` and require `numpy`. Release tests do not send real ntfy notifications because `/api/client-error-test` uses a mocked `fetchImpl`. The APK validation workflow runs static, unit, PWA, release, and APK validation gates before any optional signed build. The nightly workflow runs release, PWA, and online tests; it posts to `NTFY_CI_TOPIC` only on failure.
+The release workflow uses Node.js 20, Python 3.12, `npm ci`, `pip install -r scripts/rl/requirements-ci.txt`, `npm run test:static`, `npm test`, `npm run test:pwa`, `npm run test:online`, and `npm run test:release`; the separate `mobile-webkit` matrix divides `npm run test:browser-pr` across five jobs. Python is needed because RL parity fixtures import `scripts/rl/encode.py` and require `numpy`. Release tests do not send real ntfy notifications because `/api/client-error-test` uses a mocked `fetchImpl`. The APK validation workflow runs static, unit, PWA, release, and APK validation gates before any optional signed build. The nightly workflow runs release, PWA, and online tests; it posts to `NTFY_CI_TOPIC` only on failure.
+
+## Browser selection
+
+The PR and visual review workflows select individual WebKit cases by Playwright tags. Keep tags on the test declaration when renaming a case. Use `@pr-card-table`, `@pr-receipts` or `@pr-browser` for the PR groups. The visual review reuses the receipt group and selects `@review-plaza`, `@review-construction` and `@review-profile`. The 320px and 844px activation checks belong to the PR browser group and both construction and profile reviews.
+
+Run `node scripts/nightly-browser-coverage.js tags` on a Playwright-supported host to check minimum group sizes without launching a browser. Inspect a group with `npx playwright test --list --project=mobile-webkit --grep '@pr-browser'`. Review the selected cases before changing the minimums. The full nightly inventory runs independently of these tags.

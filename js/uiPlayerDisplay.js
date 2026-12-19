@@ -100,9 +100,15 @@ const UiPlayerDisplay = (() => {
         return `<span class="landmark-badge ${built ? 'built' : ''}" aria-label="${safeLabel}">${icon} ${safeName}</span>`;
     }
 
+    // Names can also match a non-player transfer endpoint or a generated seat label.
+    function needsSeatPrefix(name, duplicate) {
+        return Boolean(name) && (duplicate || name === '銀行' || name === '分配プール' ||
+            /^席(?:[1-9]|10)(?:\s|[·・])/u.test(name));
+    }
+
     function seatDisplayName(players, index) {
         const name = players?.[index]?.name || '';
-        return name && players.some((other, seat) => seat !== index && other?.name === name)
+        return needsSeatPrefix(name, players?.some((other, seat) => seat !== index && other?.name === name))
             ? `席${index + 1} · ${name}` : name;
     }
 
@@ -196,7 +202,7 @@ const UiPlayerDisplay = (() => {
             .map(([name, info]) => {
                 const dormantText = info.dormant > 0 ? `（休${info.dormant}）` : '';
                 const safeName = options.escapeHtml(name);
-                return `<button type="button" class="card-badge" style="border-left:2px solid ${colorDot[info.color]}" data-action="showCardDetail" data-card-name="${safeName}">${safeName}×${info.count}${dormantText}</button>`;
+                return `<button type="button" class="card-badge" style="border-left:2px solid ${colorDot[info.color]}" data-action="showCardDetail" data-card-name="${safeName}">${colorLabels[info.color]} ${safeName}×${info.count}${dormantText}</button>`;
             })
             .join('');
         const renderStatusIcon = (name, fallback) => options.useSunsetIcons
@@ -265,6 +271,7 @@ const UiPlayerDisplay = (() => {
         playerKindAccessibleLabel,
         resolvePlayerSetting,
         buildLandmarkBadgeHtml,
+        needsSeatPrefix,
         seatDisplayName,
         playerBoxId,
         buildPlayerNavigationHtml,

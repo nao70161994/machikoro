@@ -7,6 +7,19 @@ const CPUGameEngineApi = typeof module !== 'undefined' && module.exports
     ? require('./gameEngine')
     : globalThis.GameEngine;
 
+function createBuildExecutionContext() {
+    return {
+        isOnlineGame: typeof isOnlineGame !== 'undefined' && isOnlineGame,
+        isRoomHost: typeof isRoomHost === 'undefined' || isRoomHost,
+        isReconnectingOnline: typeof isReconnectingOnline !== 'undefined' && isReconnectingOnline,
+        socketConnected: typeof socket === 'undefined' || !socket ? null : socket.connected,
+        sendAction: typeof sendAction === 'function' ? sendAction : null,
+        decrementShopStock: typeof decrementMarketShopStock === 'function'
+            ? (stock, card, game) => decrementMarketShopStock(game, stock, card)
+            : null,
+    };
+}
+
 function setBuildActionResult(cpu, result) {
     cpu._lastBuildActionResult = result;
     return result;
@@ -139,6 +152,7 @@ function executeAction(cpu, proposal, game, shopStock, context = {}) {
 }
 
 const CPUBuildExecution = Object.freeze({
+    createBuildExecutionContext,
     setBuildActionResult,
     onlineBuildBlocked,
     createCardBuildAction,

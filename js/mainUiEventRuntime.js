@@ -26,7 +26,6 @@ const MainUiEventRuntime = (() => {
                 typeof dependencies.resolveEffect !== 'function' ||
                 typeof dependencies.formatCpuSpeedLabel !== 'function' ||
                 typeof dependencies.getWindow !== 'function' ||
-                typeof dependencies.ensureCurrentScreenFocus !== 'function' ||
                 !dependencies.rangeControl ||
                 typeof dependencies.rangeControl.buildValueView !== 'function' ||
                 typeof dependencies.rangeControl.applyValueView !== 'function' ||
@@ -52,22 +51,8 @@ const MainUiEventRuntime = (() => {
             hidePwaUpdateBanner() {
                 const keepVisible = dependencies.resolveEffect('shouldKeepPwaUpdateBannerVisible');
                 if (typeof keepVisible === 'function' && keepVisible()) return;
-                const banner = dependencies.document.getElementById('pwaUpdateBanner');
-                const activeElement = dependencies.document.activeElement;
-                const restoreScreenFocus = !!(banner && activeElement &&
-                    (activeElement === banner || (typeof banner.contains === 'function' &&
-                        banner.contains(activeElement))));
-                if (banner) banner.style.display = 'none';
-                const showInstall = dependencies.resolveEffect('maybeShowPwaInstallBanner');
-                if (typeof showInstall === 'function') showInstall();
-                else {
-                    const installBanner = dependencies.document.getElementById('pwaInstallBanner');
-                    const visible = installBanner && installBanner.style.display === 'block';
-                    if (!visible && dependencies.document.body && dependencies.document.body.classList) {
-                        dependencies.document.body.classList.remove('pwa-banner-open');
-                    }
-                }
-                if (restoreScreenFocus) dependencies.ensureCurrentScreenFocus();
+                invoke('setPwaBannerVisible', 'pwaUpdateBanner', false);
+                invoke('maybeShowPwaInstallBanner');
             },
         });
 
@@ -131,6 +116,7 @@ const MainUiEventRuntime = (() => {
             }), 'data-ui-change');
         }
         function handleStaticKeydown(event) {
+            if (event?.altKey || event?.ctrlKey || event?.metaKey) return false;
             const target = event && event.target;
             const joinButton = dependencies.document.getElementById('onlineJoinSubmitButton');
             const joinPlan = dependencies.delegation.buildRoomJoinKeyboardPlan(event, {

@@ -221,7 +221,13 @@ test('人間席の実UI操作とCPU弱で開始から結果まで進める', asy
             // Use the existing direct construction shortcut. Camera inspection
             // is exercised separately, rather than adding two moves per buy.
             const beforeMarket = await read();
-            await click(page.locator('#btnBuildShortcut'), '建設候補を見る');
+            const market = page.locator('#cardboardMarketDialog');
+            const shortcut = page.locator('#btnBuildShortcut');
+            // Portrait may already have opened the market. Focusing the
+            // shortcut signals manual navigation to the delayed opener.
+            if (!await market.isVisible()) await shortcut.focus();
+            if (!await market.isVisible()) await click(shortcut, '建設候補を見る');
+            await expect(market).toBeVisible();
             expect((await read()).key, '市場を開いても対局状態を変えない').toBe(beforeMarket.key);
             report.marketOpens = (report.marketOpens || 0) + 1;
             if (action === 'buildLandmark') {
@@ -245,6 +251,14 @@ test('人間席の実UI操作とCPU弱で開始から結果まで進める', asy
                 await click(page.locator('[data-cardboard-camera="overview"]'), '全員の施設カードへ戻る');
             }
         } else if (action === 'rollDice' || action === 'nextTurn') {
+            if (action === 'nextTurn') {
+                const market = page.locator('#cardboardMarketDialog');
+                if (!await market.isVisible()) await page.locator('#btnSkip').focus();
+                if (await market.isVisible()) {
+                    await click(page.locator('#cardboardMarketClose'), '建設せず盤面に戻る');
+                    await expect(market).toBeHidden();
+                }
+            }
             await click(page.locator(action === 'rollDice' ? '#btnRoll' : '#btnSkip'), action);
             if (action === 'nextTurn' && await page.locator('#confirmModal').isVisible()) {
                 await click(page.locator('#confirmOkBtn'), '建設を見送り手番を終了');

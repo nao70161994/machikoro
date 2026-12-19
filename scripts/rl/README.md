@@ -13,6 +13,8 @@ Termuxでの開発・学習は `python3 -m pip install -r scripts/rl/requirement
 - `train.py` は学習ループ、`js_eval_metrics.py` はJS CPU対戦のログ、CSV、候補選択で共通の集計を担当します。
 - `heuristic.py` はJS oracleとPython代替方策を切り替えます。代替方策の建設選択と購入評価は `heuristic_build.py` にまとめています。
 
+学習・教材・評価・トレースは `encode_for_agent` で同じ入力次元を使う。145次元のモデルは2人戦専用で、353次元のモデルは混合学習で2人戦にも使える。未対応の次元や人数の不一致は推論前にエラーとする。モデルの出力先は実際の保存時に作成する。
+
 ## ゴール監査
 
 改善ゴールの要件と証拠パスは、リポジトリ直下の
@@ -29,9 +31,16 @@ Termuxでの開発・学習は `python3 -m pip install -r scripts/rl/requirement
 | `cards.py` | カード・ランドマーク定義（基本 + プラス + シャープ、計 38 枚） |
 | `game_env.py` | 学習用ゲームエンジン（2〜10人、全フェーズ・全カード効果実装） |
 | `encode.py` | 局面ベクトル化・行動マスク生成 |
+| `model_files.py` | 保存先の作成と一時ファイルを使った単一ファイルの置換 |
 | `network.py` | numpy 製 MLP（Layer + PolicyValueNet） |
 | `agent.py` | GAE Actor-Critic エージェント |
-| `train.py` | 学習ループ（JS oracle / self / pool / 報酬設計 / metrics 出力） |
+| `train.py` | 学習、評価、保存の進行管理、従来の呼び出し口 |
+| `training_options.py` | CLI 引数と報酬・教材設定 |
+| `training.py` | 対戦相手の抽選、対局、遷移の記録と再利用 |
+| `curriculum.py` | 模倣学習と対象選択の教材生成 |
+| `evaluation.py` | 周期・最終評価、JS CPU 対戦、建設統計 |
+| `training_metrics.py` | 評価区間の平均、CSV、集計レポート |
+| `checkpoints.py` | 進捗、候補の採点、順位表、最終モデルの復元と出力 |
 | `heuristic.py` | 評価用ヒューリスティックエージェント（4段階） |
 | `js_cpu_action_oracle.js` | JS 側 `CPU.js` を Node から呼ぶ行動 oracle |
 | `js_cpu_oracle.py` | Python 学習ループから JS CPU oracle を使うための subprocess wrapper |
@@ -126,6 +135,14 @@ player_count正規化         1
 ```
 
 現時点の多人数モデルは、行動空間は2人モデルと同じ `NUM_ACTIONS = 1580` を使う。テレビ局・ビジネスセンター・引越し屋の対象プレイヤーは、Python checkpoint 内部名 `tv_target` / `bc_target` / `mover_target`、browser export / JS 側 `tvTargetHead` / `businessTargetHead` / `moverTargetHead` の optional target head があればその出力を使う。head が無い既存モデルでは、テレビ局・ビジネスセンターは脅威度最大の相手へ fallback し、引越し屋は渡すカードの価値と相手脅威度から recipient を選ぶ JS runtime fallback を使う。清掃業は action head が選んだカード名を基本にしつつ、相手被害と自分被害の差が明確に大きい場合だけ heuristic の最良カード名へ上書きする。target head の checkpoint / browser export / `js/RLCPU.js` / Python 推論 / 学習更新は実装済みで、学習ログでは `tgt=` として pending 発生率と更新率を確認できる。実装棚卸しと導入方針は [TARGET_HEAD_DESIGN.md](./TARGET_HEAD_DESIGN.md) を参照。
+
+テレビ局で JS CPU が指定した他席は残高が0でも有効です。未指定の自動選択では残高のある相手を優先し、全員0の場合も脅威度順で選びます。対戦の比較記録では、ビジネスセンターで交換相手を選ぶヘッドがない場合は全席の交換候補をまとめ、ヘッドがある場合は選んだ席の候補を記録します。交換を見送った手に相手の席番号は記録しません。
+
+ビジネスセンターと引越し屋では、JS CPU oracle が指定した施設の位置をその手だけ使います。同名の施設が複数ある場合も、選んだ個体の休業状態を引き継ぎます。施設名だけを選ぶモデルでは従来どおり、渡す施設は休業中、受け取る施設は営業中の個体を優先します。
+
+学習中の `train` 勝率では勝者が学習席に確定した試合だけを勝ちに数えます。学習席の初手までに手数上限に達した場合も未決着です。Python の対戦記録では手数上限とターン上限のどちらで未決着になっても `exhausted` が真になります。
+
+JS CPU oracle の初回起動や通信に失敗すると、その失敗を数え、当該手は Python の代替方策で進めます。次の呼び出しで再起動を試みます。`MACHIKORO_RL_JS_CPU_ORACLE_STRICT=1` では初回起動時も含め、エラーを呼び出し元に返して停止します。
 
 ### 2〜10人ランダム化実験の導線
 
@@ -228,7 +245,9 @@ TV / Business / Moverの対象選択は前者へ分離する。
 均等に含むランダム多人数局面を生成する。継続学習では
 `--pending-curriculum-refresh-samples 40 --pending-curriculum-refresh-every 250` を併用できる。
 多人数では脅威度上位3枠のtarget headとBusiness give / take / skipを教師付き更新し、2人戦ではtarget headを
-作らずBusiness交換と見送りだけを更新する。これらも既定は0である。
+作らずBusiness交換と見送りだけを更新する。2人戦では交互に交換と見送りを出し、2例ごとに担当席を入れ替える。
+12例で渡す施設2種（パン屋・麦畑）と受け取る施設3種（鉱山・サンマ漁船・マグロ漁船）の全6通りを扱う。
+事前学習・追加学習とも既定の教材数は0である。
 Business教師局面は、低価値施設を渡して高価値施設を取る交換、自分のエンジンを守る交換、価値が上がらない
 交換の見送りを分けて生成する。見送りgateを持たない旧checkpointへcurriculumを適用した場合はgate version 1へ
 明示的に移行してから学習し、見送りサンプルがno-opになることを防ぐ。
@@ -242,7 +261,8 @@ Business give / take / skipも低い微調整率から立ち上げる場合は�
 
 3人以上のrunをtarget headなしの旧checkpointから開始した場合、共有層・方策・価値・Business headは読み継ぎ、
 要求されたTV / Business / Mover target headだけを新規初期化する。更新後checkpointには3 headが保存されるため、
-次回以降は学習済みheadをそのまま復元する。
+次回以降は学習済みheadをそのまま復元する。3種類のうち一部だけを持つcheckpointでも、
+保存済みの重み・バイアスとAdamの更新履歴を引き継ぎ、不足しているheadだけを追加する。
 
 **エージェント席はゲームごとにランダム化**（先手/後手を均等に経験）。
 
@@ -538,7 +558,7 @@ js=weak=25%(f50%/s0%/d0%)/0@122.5 normal=0%(f0%/s0%/d0%)/0@72.0 strong=25%(f0%/s
 
 3人以上の lineup 評価では `STATE_DIM = 353` の多人数モデルだけを使う。`STATE_DIM = 145` の2人用モデルを多人数 lineup に混ぜると比較対象がずれるため、JS評価 / build pass 診断は2人用モデルを検出した時点でエラーにする。
 
-### 4人 trace 比較
+### 2〜10人の trace 比較
 
 4人用モデルは Python 学習環境と JS 実戦環境のズレが致命的になりやすい。固定ダイス列で同じ lineup を走らせ、最初の差分を検出する。
 
@@ -552,7 +572,9 @@ npm run compare-rl-match-trace -- \
   --js-cpu-oracle
 ```
 
-`trace matched: steps=30` なら、その範囲では状態・合法手・選択手・ロール消費が一致している。`--lineup` は `rl,weak,normal,strong` などに差し替えられる。
+`trace matched: steps=30` なら、その範囲では状態・合法手・選択手・ロール消費に加え、記録終了時の勝者・ターン数・未決着の判定が一致している。`--lineup` は `rl,weak,normal,strong` などに差し替えられる。指定する場合は2〜10席のうち1席以上を `rl` とし、空席や未知のCPU名は指定できない。
+
+2人用モデルでは `--lineup rl,weak` で弱CPUと比較できる。`--js-cpu-oracle` 付きの対戦記録では、Python 側でも弱CPUを含むすべての相手を JS CPU に任せる。対局ごとに `--seed` から初期化した JS の乱数列を全CPU席で共有し、固定のダイス列とは別に消費する。oracle が停止した場合は比較も停止する。学習時の弱CPUは従来どおり Python で合法手から一様に選ぶ。
 
 ### JS CPU との比較評価
 
@@ -790,9 +812,21 @@ npm run summarize-rl-metrics -- \
 長時間学習の途中checkpointを自動で足切りする場合は `sh scripts/rl/await-candidate-screen.sh <2p|mp> <candidate.browser.json> <baseline.browser.json> <output-dir> <producer-pgid>` を別processで起動する。checkpoint出現後に学習process groupを一時停止し、ブラウザモデルのSHA-256がmetadataと一致することを確認してから `candidate.snapshot.browser.json` に固定する。公開途中なら学習を再開して次の確認を待つ。screenの成功・失敗どちらでも学習を再開する。結果は通常のscreen artifactに加えて `await-screen.status` へ残る。
 
 screenの `review.json` が `advance-strength-100` または `advance-diversity-100` の候補は、`npm run promote-rl-candidate -- <2p|mp> <100|300> <candidate.browser.json> <baseline.browser.json> <output-dir>` で次段へ進める。2人用は同じ直接比較を100/300戦へ拡大し、100戦では `advance-*-300`、300戦で初めて `adopt-*` を返す。多人数用は3p/4p/5p/10pを各同一ゲーム数・paired-seatで候補と現行モデルの両方について測り、各人数で候補と現行RLを同席させた直接対戦も保存する。`review-rl-candidate-promotion` は全人数帯・直接対戦・特殊pendingをまとめ、step枯渇、特殊局面退行、人数別10ポイント超の退行、不完全な統計証拠をfail closedで拒否する。300戦は100戦で根拠を維持した主採用候補だけに使う。
-`--best-checkpoint` を付けると、各評価時点で最良だったモデルを `.npz` と `.browser.json`、さらに参照用の `.meta.json` で別保存する。判定は JS 評価があればその重み付き score、無ければ `expert/strong/normal/rnd` の重み付き代替スコアを使う。`--summary-output` も併用していれば、学習終了後に `meta.json` へ `bestRuns` / `bestConfigs` の抜粋に加えて、この run 自身に対応する `summaryRunContext` も追記される。`summaryRunContext` には `runIndexEntry` として run 全体順位、`configIndexEntry` として設定全体順位、`combinedTop` に入っていればその順位と entry も入る。`meta.json` には `artifacts` として `checkpointPath` / `browserCheckpointPath` / `metaPath` / `summaryPath` / `runIndexCsvPath` / `configIndexCsvPath` もまとまって入る。
+
+昇格審査では候補と基準に同じ対戦相手の構成と同じ実効試合数を使う。多人数の昇格では対JSと直接対戦のそれぞれで3・4・5・10人を1構成ずつ記録する。同人数の重複、勝数と勝率の不一致、信頼区間の逆転は無効な証拠として扱う。試合の枯渇がある場合は枯渇を先に報告する。
+
+`--best-checkpoint` を付けると、各評価時点で最良だったモデルを `.npz` と `.browser.json`、さらに参照用の `.meta.json` で別保存する。JS 評価を有効にすると JS の重み付きスコアを使い、失敗や結果なしの周期は順位を更新しない。JS 評価を無効にした場合のみ `expert/strong/normal/rnd` のうち評価済みの勝率を重み付きで合計する。未評価は JSON で `null` とし、全項目が未評価なら更新を見送る。`--summary-output` も併用していれば、学習終了後に `meta.json` へ `bestRuns` / `bestConfigs` の抜粋に加えて、この run 自身に対応する `summaryRunContext` も追記される。`summaryRunContext` には `runIndexEntry` として run 全体順位、`configIndexEntry` として設定全体順位、`combinedTop` に入っていればその順位と entry も入る。`meta.json` には `artifacts` として `checkpointPath` / `browserCheckpointPath` / `metaPath` / `summaryPath` / `runIndexCsvPath` / `configIndexCsvPath` もまとまって入る。
+
+順位表の各候補には採点条件を `scoreConfig` として保存する。継続学習で新しい候補を採点するときは、Python の評価対象、または JS の座席構成・試合数・重み指定・ペナルティが保存時と一致することを確認する。旧形式では対戦結果から同じ条件で点数を再現できるか確認する。条件が異なる場合や比較に必要な情報がない場合は、学習元を `--load-checkpoint` で指定し、`--best-checkpoint` に新しい保存先を使う。新しい採点がない場合は従来どおり復元だけ行える。
+
+進捗保存では `.progress.npz`、ブラウザ出力、両者の SHA-256 を含むメタデータを一時ディレクトリで生成し、メタデータを最後に置き換える。生成失敗時は以前の一式を維持する。3ファイルの置換は個別に行うため、置換途中の強制終了には注意。`--load-checkpoint` は進捗に記録された学習用ファイルのハッシュがあれば照合し、不一致なら停止する。旧形式のハッシュなしファイルも読み込める。再開は学習済みパラメーターと最適化状態を引き継ぐ。乱数の状態や対戦相手のプールは保存しない。
 
 順位を更新するときは、候補原本の `.candidate-<game>.npz` と順位表の `.ranking.json` を先に確定する。同じ `--best-checkpoint` で継続学習すると、候補原本の SHA-256 を確認し、公開途中で止まった順位付きファイルを再生成する。順位付きモデルを `--load-checkpoint` で直接指定した場合も、順位表があれば対応する候補原本を読み込む。継続学習用の成果物を移動・保管する場合は、順位表とそこから参照される候補原本を含める。
+
+`eval-rl-models` と `eval-rl-vs-js` は順位表がある場合、対象順位の有無と、順位表・公開済みメタデータ・ブラウザ出力の SHA-256 の対応を確認する。保存する順位数を減らしても以前のファイルは削除されない。後評価の `--run-ranks` には現在の順位表にある順位だけを指定する。公開途中で止まった場合は同じ条件で継続学習して公開を完了させる。順位表のない旧形式のモデルは引き続き直接評価できる。
+
+`--restore-best-at-end` と `--best-checkpoint` の併用時には、今回の評価結果と、`--load` または `--load-checkpoint` で実際に読み込んで継続した順位表から、1位の候補原本の SHA-256 を再確認して復元する。新規学習では以前の候補番号を避けて保存する。定期評価前に終えた新規学習や教材だけの学習で候補がない場合、最終学習結果を `model.npz` と `model.browser.json` に残す。以前の `best_model` と評価メタ情報はそのまま残るため、今回の結果を確認するときは `model` を使う。
+
 集計結果には run 別だけでなく `hidden/lr` ごとの best config も含まれる。
 
 ### 現行の実験方針（2026-05）
@@ -1108,7 +1142,7 @@ active 採用や主採用の判断では、台帳の `minimumAdoptionGamesPerOpp
 
 ## ヒューリスティックエージェント（heuristic.py）
 
-評価専用の固定方策。JS 側 CPU.js とは独立した Python 実装。
+学習と評価で使う Python の固定方策。複数の相手から1人を比較対象にする場合は、自分以外で最も脅威度が高い席を選ぶ。購入の先読みでは対象外のランドマークと在庫のない施設を除く。ビジネスセンターの評価は、相手が持つ交換可能な施設の枚数を使い、休業中も含める。
 
 | レベル | 行動方針 |
 |--------|---------|

@@ -75,10 +75,13 @@ def env_to_js_state(env) -> dict[str, Any]:
 
 
 class JsCpuOracle:
-    def __init__(self, timeout_seconds: float = 30.0) -> None:
+    def __init__(self, timeout_seconds: float = 30.0, *, trace_seed: int | None = None) -> None:
         self._timeout_seconds = timeout_seconds
+        command = ["node", str(ORACLE_SCRIPT)]
+        if trace_seed is not None:
+            command.extend(["--trace-seed", str(trace_seed)])
         self._proc = subprocess.Popen(
-            ["node", str(ORACLE_SCRIPT)],
+            command,
             cwd=str(ROOT),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -113,8 +116,9 @@ class JsCpuOracle:
         result = json.loads(line)
         if "error" in result:
             raise RuntimeError(f"JS CPU oracle error: {result['error']}")
-        if "targetIndex" in result:
-            env.set_pending_target_index(int(result["targetIndex"]))
-        else:
-            env.set_pending_target_index(None)
+        env.set_pending_target_index(
+            result.get("targetIndex"),
+            give_index=result.get("giveCardIndex"),
+            take_index=result.get("takeCardIndex"),
+        )
         return int(result["action"])

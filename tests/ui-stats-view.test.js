@@ -88,10 +88,10 @@ runTest('stats viewはfilter名とランキング名をescapeして既存HTMLを
     assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;の成績'));
     assert.ok(html.includes('67%'));
     assert.ok(!html.includes('<img src=x onerror=alert(1)>'));
-    assert.ok(html.includes('role="list" aria-label="カード勝率ランキング"'));
+    assert.ok(html.includes('role="list" aria-label="勝者の保有枚数比"'));
     assert.ok(html.includes('role="list" aria-label="ランドマーク建設時勝率"'));
-    assert.ok(html.includes('role="listitem" aria-label="第1位、&lt;img src=x onerror=alert(1)&gt;、勝率67%、3戦"'));
-    assert.ok(html.includes('role="listitem" aria-label="第1項目、&lt;img src=x onerror=alert(1)&gt;、勝率67%、3戦"'));
+    assert.ok(html.includes('role="listitem" aria-label="第1位、&lt;img src=x onerror=alert(1)&gt;、勝者の保有分67%、3枚"'));
+    assert.ok(html.includes('role="listitem" aria-label="第1項目、&lt;img src=x onerror=alert(1)&gt;、勝率67%、3席"'));
     assert.strictEqual((html.match(/class="stats-bar-wrap" aria-hidden="true"/g) || []).length, 2);
     assert.ok(html.includes('data-action="clearStats"'));
 });
@@ -109,18 +109,18 @@ runTest('stats viewは順位・visible値を保ったlistをpureに生成する'
     };
 
     const cards = UiStatsView.buildCardRowsHtml(bucket, escapeHtml);
-    assert.ok(cards.includes('aria-label="第1位、パン屋、勝率75%、4戦"'));
-    assert.ok(cards.includes('aria-label="第2位、麦畑、勝率25%、4戦"'));
+    assert.ok(cards.includes('aria-label="第1位、パン屋、勝者の保有分75%、4枚"'));
+    assert.ok(cards.includes('aria-label="第2位、麦畑、勝者の保有分25%、4枚"'));
     assert.ok(!cards.includes('牧場'));
     assert.ok(cards.includes('<span class="stats-pct">75%</span>'));
-    assert.ok(cards.includes('<span class="stats-count">4戦</span>'));
+    assert.ok(cards.includes('<span class="stats-count">4枚</span>'));
 
     const landmarks = UiStatsView.buildLandmarkRowsHtml(bucket, escapeHtml);
-    assert.ok(landmarks.includes('aria-label="第1項目、駅、勝率50%、4戦"'));
-    assert.ok(landmarks.includes('aria-label="第2項目、港、勝率25%、4戦"'));
+    assert.ok(landmarks.includes('aria-label="第1項目、駅、勝率50%、4席"'));
+    assert.ok(landmarks.includes('aria-label="第2項目、港、勝率25%、4席"'));
 });
 
-runTest('stats viewは長い実名称と999戦のaria全文・visible値を保つ', () => {
+runTest('stats viewは長い実名称と999枚・999席のaria全文・visible値を保つ', () => {
     const bucket = makeStats().all;
     bucket.cardStats = {
         コンベンションセンター: { winWith: 999, loseWith: 0 },
@@ -130,16 +130,16 @@ runTest('stats viewは長い実名称と999戦のaria全文・visible値を保�
     };
 
     const cards = UiStatsView.buildCardRowsHtml(bucket, escapeHtml);
-    assert.ok(cards.includes('aria-label="第1位、コンベンションセンター、勝率100%、999戦"'));
+    assert.ok(cards.includes('aria-label="第1位、コンベンションセンター、勝者の保有分100%、999枚"'));
     assert.ok(cards.includes('<span class="stats-card-name">コンベンションセンター</span>'));
     assert.ok(cards.includes('<span class="stats-pct">100%</span>'));
-    assert.ok(cards.includes('<span class="stats-count">999戦</span>'));
+    assert.ok(cards.includes('<span class="stats-count">999枚</span>'));
 
     const landmarks = UiStatsView.buildLandmarkRowsHtml(bucket, escapeHtml);
-    assert.ok(landmarks.includes('aria-label="第1項目、ショッピングモール、勝率100%、999戦"'));
+    assert.ok(landmarks.includes('aria-label="第1項目、ショッピングモール、勝率100%、999席"'));
     assert.ok(landmarks.includes('<span class="stats-card-name">ショッピングモール</span>'));
     assert.ok(landmarks.includes('<span class="stats-pct">100%</span>'));
-    assert.ok(landmarks.includes('<span class="stats-count">999戦</span>'));
+    assert.ok(landmarks.includes('<span class="stats-count">999席</span>'));
 });
 
 runTest('stats viewはempty stateをlistとして宣言しない', () => {
@@ -198,6 +198,8 @@ runTest('stats viewは人数別bucketと最終盤面平均を表示する', () =
     assert.ok(html.includes('data-player-name="人数:4" aria-pressed="true"'));
     assert.ok(html.includes('4人戦'));
     assert.ok(html.includes('人数:4の成績'));
+    assert.ok(html.includes('延べ参加席数'));
+    assert.match(html, /stats-big">9<\/div>\s*<div class="stats-ov-label">平均ターン/);
     assert.ok(html.includes('<div class="stats-big">7.5</div><div class="stats-ov-label">コイン</div>'));
     assert.ok(html.includes('<div class="stats-big">4.5</div><div class="stats-ov-label">施設枚数</div>'));
     assert.ok(html.includes('<div class="stats-big">2.5</div><div class="stats-ov-label">ランドマーク</div>'));

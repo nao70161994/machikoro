@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -273,7 +274,7 @@ runTest('static assets はclient version scriptをhead末尾へ安全に注入�
 
     assert.ok(injected.includes('window.MACHIKORO_CLIENT_VERSION="a\\\"\\u003c/script\\u003e";'));
     assert.ok(!injected.includes('a\\\"</script>'));
-    assert.ok(injected.indexOf('window.MACHIKORO_CLIENT_VERSION') < injected.indexOf('</head>'));
+    assertOrder(injected, 'window.MACHIKORO_CLIENT_VERSION', '</head>');
 });
 
 runTest('static assets はschema negotiation flagを明示有効時だけ注入する', () => {

@@ -39,7 +39,7 @@ const OFFICIAL_CARD_DEFINITION_ROWS = Object.freeze([
     ['corn_field', 'コーン畑', 2, [3, 4], 1, 'blue', 'cornfield'],
     ['vineyard', 'ブドウ園', 3, [7], 3, 'blue', 'normal'],
     ['general_store', '雑貨屋', 0, [2], 2, 'green', 'fewlandmark'],
-    ['renovation_company', '改装屋', 1, [4], 8, 'green', 'renovation'],
+    ['renovation_company', '改装屋', 2, [4], 8, 'green', 'renovation'],
     ['loan_office', '貸金業', 0, [5, 6], 0, 'green', 'loan'],
     ['winery', 'ワイナリー', 3, [9], 6, 'green', 'winery'],
     ['moving_company', '引越し屋', 2, [9, 10], 4, 'green', 'mover'],

@@ -296,7 +296,7 @@ function loadIntegrationRuntime(options = {}) {
         'js/uiTabEffects.js',
         'js/uiCpuTournament.js',
         'js/appDiagnostics.js',
-        'js/appBackup.js',
+        'js/storageSettings.js',
         'js/gameSetupPresets.js',
         'js/roomQrCode.js',
         'js/undoPreview.js',
@@ -326,9 +326,10 @@ function loadIntegrationRuntime(options = {}) {
         'js/snapshotInventoryValidation.js',
         'js/dicePresentation.js',
         'js/savedGameValidation.js',
-        'js/storageSettings.js',
+        'js/appBackup.js',
         'js/localResumePolicy.js',
         'js/localResumePreloadState.js',
+        'js/uiPlayerDisplay.js',
         'js/localResumeView.js',
         'js/localResumeEffects.js',
         'js/localResumePreloadRuntime.js',
@@ -341,9 +342,10 @@ function loadIntegrationRuntime(options = {}) {
         'js/uiLogDisplay.js',
         'js/uiLogHighlightEffects.js',
         'js/uiCardOrder.js',
-        'js/uiPlayerDisplay.js',
         'js/uiInputPolicy.js',
+        'js/uiInputRuntime.js',
         'js/uiBuildMenu.js',
+        'js/uiBuildMenuRuntime.js',
         'js/uiPendingMenu.js',
         'js/uiPendingEffects.js',
         'js/uiCardDetail.js',
@@ -385,6 +387,8 @@ function loadIntegrationRuntime(options = {}) {
         files.push('js/onlineActionCommit.js');
         files.push('js/onlineSocketConnect.js');
         files.push('js/onlineSocketRegistry.js');
+        files.push('js/onlineConnectionLifecycleRuntime.js');
+        files.push('js/onlineSessionNotices.js');
         files.push('js/onlineInboundActionRuntime.js');
         files.push('js/onlineGameEngineRuntime.js');
         files.push('js/onlineLobbyRequestRuntime.js');

@@ -8,13 +8,20 @@ function recordTestResult(name, fn) {
     try {
         const result = fn();
         if (result && typeof result.then === 'function') {
-            return result
+            // A pending promise alone does not keep the Node event loop alive.
+            const unfinished = () => {
+                console.error(`テスト未完了: ${name}`);
+                process.exitCode = 1;
+            };
+            process.once('beforeExit', unfinished);
+            return Promise.resolve(result)
                 .then(() => console.log(`テスト成功: ${name}`))
                 .catch(error => {
                     console.error(`テスト失敗: ${name}`);
                     console.error(error && error.stack || error);
                     process.exitCode = 1;
-                });
+                })
+                .finally(() => process.off('beforeExit', unfinished));
         }
         console.log(`テスト成功: ${name}`);
     } catch (error) {

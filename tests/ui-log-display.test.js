@@ -439,3 +439,76 @@ assert.strictEqual(UiLogDisplay.extractLogDetails('👤 ほのかのターン').
 assert.deepStrictEqual(UiLogDisplay.extractLogDetails('🌽 ほのかのコーン畑発動 → +2コイン'), {
     actor: 'ほのか', target: '', subject: 'コーン畑', amount: '+2',
 });
+
+{
+    const { GameManager, createCardByName } = require('./helpers/runtime-loaders').loadGameRuntime();
+    for (const [name, die, sign] of [['森林', 5, '+'], ['カフェ', 3, '-']]) {
+        const game = new GameManager(3);
+        game.players.forEach((player, index) => {
+            player.name = index === 0 ? '親' : '空';
+            player.cards = Array.from({ length: index }, () => createCardByName(name));
+        });
+        game.rollDice(die);
+        const source = JSON.stringify(game.log);
+        const options = { players: game.players, turnPlayerName: '親' };
+        const entries = game.log.filter(entry => entry.coinResolution);
+        const grouped = UiLogDisplay.groupCoinEvents(entries, display, options);
+        assert.strictEqual(grouped.length, 2);
+        const recent = UiLogDisplay.buildRecentEventsHtml(entries, entries, display, escapeHtml, options);
+        for (const item of grouped) {
+            const owner = item.coinResolution.owner;
+            const actor = `席${owner + 1} · 空`;
+            assert.strictEqual(item.count, owner);
+            assert.strictEqual(item.coinEvent.amount, owner);
+            assert.ok(item.message.includes(actor));
+            assert.ok(recent.includes(actor));
+            const raw = entries.find(entry => entry.coinResolution.owner === owner);
+            const summary = UiLogDisplay.buildLogSummaryHtml([raw], display, escapeHtml, options);
+            assert.ok(summary.includes(actor));
+            assert.ok(summary.includes(sign + '1コイン'));
+        }
+        const history = UiLogDisplay.createTownCoinHistory(display);
+        const container = {}, session = {};
+        const state = { ...game, log: [] };
+        history.read(container, state, session, false);
+        state.log = entries;
+        assert.deepStrictEqual(history.read(container, state, session, false)
+            .map(event => [event.index, event.amount]).sort(), [[1, 1], [2, 2]]);
+        const legacy = entries.map(({ type, message }) => ({ type, message }));
+        assert.strictEqual(UiLogDisplay.groupCoinEvents(legacy, display, options).length, 3);
+        assert.strictEqual(JSON.stringify(game.log), source);
+    }
+}
+
+// The radio tower replaces the log even if its length is unchanged or grows.
+{
+    const runtime = require('./helpers/runtime-loaders').loadGameRuntime();
+    for (const outcome of [4, 2]) {
+        const game = new runtime.GameManager(2);
+        const history = UiLogDisplay.createHistoryController({ buildType: runtime.LOG_TYPES.BUILD });
+        game.currentPlayer().landmarks['電波塔'] = true;
+        game.addLog(runtime.LOG_TYPES.SYSTEM, '👤 空のターン');
+        game.rollDice(5);
+        const original = history.append(game.log).entries;
+        game.rerollDice(outcome);
+        const restored = JSON.parse(JSON.stringify(game.log));
+        assert.deepStrictEqual(history.append(game.log).entries, [...original, ...game.log]);
+        assert.deepStrictEqual(history.append(restored).entries, [...original, ...game.log]);
+        game.buildCard(runtime.createCardByName('貸金業'));
+        history.append(game.log);
+        assert.deepStrictEqual(history.append(restored).entries, [...original, ...game.log.slice(0, -2)]);
+    }
+}
+
+// An Undo snapshot may contain just the tail of a long turn.
+{
+    const history = UiLogDisplay.createHistoryController({ buildType: logTypes.BUILD });
+    const turn = Array.from({ length: 40 }, (_, i) => ({ type: logTypes.GAIN, message: String(i) }));
+    history.append([...turn, { type: logTypes.BUILD, message: '🏗️ 麦畑を建設！' },
+        { type: logTypes.SYSTEM, message: '🏪 市場補充' }]);
+    const restored = turn.slice(-30);
+    assert.deepStrictEqual(history.append(restored).entries, turn);
+    const next = { type: logTypes.BUILD, message: '🏆 駅を建設！' };
+    assert.deepStrictEqual(history.append([...restored, next]).entries, [...turn, next]);
+    assert.deepStrictEqual(history.append(restored).entries, turn);
+}

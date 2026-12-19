@@ -120,7 +120,7 @@ ALL_CARDS = [
     CardDef("ブドウ園", 3, (7,),   3, "blue",   FARM,     NORMAL),
     # 緑カード
     CardDef("雑貨屋",   0, (2,),   2, "green",  SHOP,     FEWLANDMARK),
-    CardDef("改装屋",   1, (4,),   8, "green",  SHOP,     RENOVATION),
+    CardDef("改装屋",   2, (4,),   8, "green",  SPECIAL,  RENOVATION),
     CardDef("貸金業",   0, (5, 6), 0, "green",  SPECIAL,  LOAN),
     CardDef("ワイナリー",3,(9,),   6, "green",  INDUSTRY, WINERY),
     CardDef("引越し屋", 2, (9, 10),4, "green",  SPECIAL,  MOVER),

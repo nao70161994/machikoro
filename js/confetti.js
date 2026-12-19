@@ -88,12 +88,14 @@ function startConfetti() {
     });
     confettiInterval = setInterval(() => {
         ctx.clearRect(0, 0, confettiViewportWidth, confettiViewportHeight);
+        let drawn = false;
         for (const p of confettiPieces) {
             p.x += p.drift;
             p.y += p.speed;
             p.speed += p.gravity;
             p.angle += p.spin;
             if (p.y > confettiViewportHeight) continue;
+            drawn = true;
             ctx.save();
             ctx.globalAlpha = p.opacity;
             ctx.translate(p.x, p.y);
@@ -102,6 +104,8 @@ function startConfetti() {
             ctx.fillRect(-p.width / 2, -p.height / 2, p.width, p.height);
             ctx.restore();
         }
+        // All pieces fall once. The first empty frame has already cleared the last one.
+        if (!drawn) stopConfetti();
     }, 16);
     confettiResizeHandler = () => resizeConfettiCanvas(canvas, ctx);
     window.addEventListener?.('resize', confettiResizeHandler, { passive: true });
@@ -156,12 +160,13 @@ function stopConfetti() {
     confettiMotionHandler = null;
     confettiMotionObserver?.disconnect();
     confettiMotionObserver = null;
+    confettiPieces = [];
     const canvas = /** @type {HTMLCanvasElement|null} */ (document.getElementById('confettiCanvas'));
     if (canvas) {
-        const ctx = canvas.getContext('2d');
-        ctx?.setTransform?.(1, 0, 0, 1, 0, 0);
-        ctx?.clearRect(0, 0, canvas.width, canvas.height);
         canvas.style.display = 'none';
+        // Resizing clears the bitmap. The next celebration sets its own scale.
+        if (canvas.width) canvas.width = 0;
+        if (canvas.height) canvas.height = 0;
     }
     confettiViewportWidth = 0;
     confettiViewportHeight = 0;

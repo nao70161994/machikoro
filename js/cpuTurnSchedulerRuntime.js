@@ -212,7 +212,8 @@ const CpuTurnSchedulerRuntime = (() => {
                     runNextStep();
                     return;
                 }
-                queueStep(token, dependencies.getCpuSpeed(), () => {
+                const delay = dependencies.policy.stepDelay(step.name, dependencies.getCpuSpeed(), online.isOnlineGame);
+                queueStep(token, delay, () => {
                     const stepOnline = dependencies.getOnlineState();
                     if (stepOnline.isReplaying || (stepOnline.isOnlineGame && !stepOnline.isRoomHost) ||
                             onlineBlocked(stepOnline)) return;

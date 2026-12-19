@@ -159,6 +159,10 @@ test('市場の絞込・目標・ガイド・ログは補助パネルを重ね�
     await page.locator('#cardboardMarketClose').click();
     await guide.locator('summary').click();
     await expect(guide).toHaveAttribute('open', '');
+    await guide.locator('summary').focus();
+    await page.evaluate(() => render());
+    await expect(guide.locator('summary')).toBeFocused();
+    await expect(guide).toHaveAttribute('open', '');
     await expect(goals).not.toHaveAttribute('open', '');
     await page.locator('#cardboardMoreMenu > summary').click();
     await page.locator('#cardboardLogToggle').click();
@@ -262,7 +266,7 @@ test('横持ちの実出目と振り直し操作・市場・各席HUDが祖先�
 // One controlled market covers every printed facility and both unavailable
 // reasons. Refill captions exercise the longest stock label without changing
 // the rule used to decide whether a facility can be built.
-test('市場の全38施設は4画面で価格と在庫と建設不可理由をカード内に分けて表示する', async ({ page }, testInfo) => {
+test('市場の全38施設は4画面で価格と在庫と建設不可理由をカード内に分けて表示する', { tag: ['@review-construction', '@review-profile'] }, async ({ page }, testInfo) => {
     await prepare(page);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -357,7 +361,7 @@ test('キーボードでログを開閉すると見出しからメニューに�
     await expect(summary).toBeFocused();
 });
 
-test('過去ログを閲覧中は追記後も位置とキーボードフォーカスを保つ', async ({ page }) => {
+test('過去ログを閲覧中は追記後も位置とキーボードフォーカスを保つ', { tag: '@pr-card-table' }, async ({ page }) => {
     await prepare(page);
     await page.evaluate(() => {
         const game = GameRuntimeState.runtime.snapshot().game;
@@ -380,6 +384,66 @@ test('過去ログを閲覧中は追記後も位置とキーボードフォー�
     expect(Math.abs((await button.boundingBox()).y - top)).toBeLessThan(2);
 });
 
+async function expectRevealThenBuild(page, button, key, before) {
+    const name = await button.getAttribute('data-card-name');
+    await expect(button).toBeFocused();
+    await expect(button).not.toBeInViewport();
+    await page.keyboard.down(key);
+    await expect(button).toBeInViewport();
+    await page.keyboard.down(key); // Auto-repeat after the scroll must not buy the card.
+    await page.keyboard.up(key);
+    await expect(button).toBeFocused();
+    expect(await state(page)).toEqual(before);
+    await expect(page.locator('#cardboardMarketDialog')).toBeVisible();
+
+    await page.keyboard.press(key);
+    const after = await state(page);
+    expect(after.builtThisTurn).toBe(true);
+    expect(after.shopStock[name]).toBe(before.shopStock[name] - 1);
+}
+
+test('市場の固定見出しは選択カードに覆われず、隠れた詳細は再表示してから開く', async ({ page }) => {
+    await prepare(page, { width: 320, height: 568 });
+    await page.locator('#cardboardPurchaseMarket').click();
+    await page.locator('#cardboardMarketLandmarksTab').click();
+    const info = page.locator('#cardboardMarket .compact-market-landmarks .compact-market-detail').first();
+    await page.keyboard.press('Tab');
+    await info.focus();
+    await info.evaluate(button => {
+        const dialog = button.closest('dialog');
+        const header = dialog.querySelector('.cardboard-market-dialog-header');
+        dialog.scrollTop += button.getBoundingClientRect().top - header.getBoundingClientRect().top - 6;
+    });
+    const header = page.locator('.cardboard-market-dialog-header');
+    const bottom = await header.evaluate(element => element.getBoundingClientRect().bottom);
+    expect(await info.evaluate(button => button.getBoundingClientRect().bottom)).toBeLessThanOrEqual(bottom);
+    await expect(info).toBeFocused();
+    // Playwright click (even trial) scrolls the dialog and reveals the card.
+    expect(await info.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return Boolean(hit?.closest('#cardboardMarketClose'));
+    })).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#cardDetailModal')).toBeHidden();
+    expect(await info.evaluate(button => button.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#cardDetailModal')).toBeVisible();
+});
+
+for (const key of ['Enter', 'Space']) {
+    test(`縦に溢れた市場で画面外の建設を防ぎ、押し直すと建設する ${key}`, async ({ page }) => {
+        await prepare(page);
+        await page.locator('#cardboardPurchaseMarket').click();
+        const shelf = page.locator('#cardboardMarketDialog .compact-market-facilities');
+        const before = await state(page);
+        const button = shelf.locator('.compact-market-buy:not(:disabled)').first();
+        await button.focus();
+        await shelf.evaluate(element => { element.scrollTop = element.scrollHeight; });
+        await expectRevealThenBuild(page, button, key, before);
+    });
+}
+
 test('横に溢れた市場で矢印は同種のボタンへ移動し画面外の建設を防ぐ', async ({ page }) => {
     await prepare(page);
     await page.locator('#cardboardPurchaseMarket').click();
@@ -398,9 +462,5 @@ test('横に溢れた市場で矢印は同種のボタンへ移動し画面外�
         await expect(buttons.nth(i)).toBeInViewport();
     }
     await shelf.evaluate(element => { element.scrollLeft = 0; });
-    await expect(buttons.nth(4)).not.toBeInViewport();
-    await page.keyboard.press('Enter');
-    await expect(buttons.nth(4)).toBeInViewport();
-    expect(await state(page)).toEqual(before);
-    await expect(page.locator('#cardboardMarketDialog')).toBeVisible();
+    await expectRevealThenBuild(page, buttons.nth(4), 'Enter', before);
 });

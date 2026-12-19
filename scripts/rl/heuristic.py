@@ -34,15 +34,16 @@ def _oracle_action(env, level: str):
         return None
     if level not in ("normal", "strong", "expert"):
         return None
-    if _JS_CPU_ORACLE is None:
-        from .js_cpu_oracle import JsCpuOracle
-        _JS_CPU_ORACLE = JsCpuOracle()
     try:
+        if _JS_CPU_ORACLE is None:
+            from .js_cpu_oracle import JsCpuOracle
+            _JS_CPU_ORACLE = JsCpuOracle()
         return _JS_CPU_ORACLE.action(env, level)
     except (RuntimeError, OSError, ValueError) as exc:
         _JS_CPU_ORACLE_FAILURES += 1
         try:
-            _JS_CPU_ORACLE.close()
+            if _JS_CPU_ORACLE is not None:
+                _JS_CPU_ORACLE.close()
         except Exception:
             pass
         _JS_CPU_ORACLE = None
@@ -60,9 +61,19 @@ def js_cpu_oracle_failure_count() -> int:
     return _JS_CPU_ORACLE_FAILURES
 
 
+def _evaluation_opponent(env, player_index: int):
+    """1人を比較対象にする評価では、自分以外で最も脅威度の高い席を使う。"""
+    if len(env.players) == 2:
+        return env.players[1 - player_index]
+    return max(
+        (player for index, player in enumerate(env.players) if index != player_index),
+        key=env._player_threat_score,
+    )
+
+
 def _expected_dice_score(env, use_two: bool) -> float:
     me = env.players[env.current]
-    opp = env.players[1 - env.current]
+    opp = _evaluation_opponent(env, env.current)
     probs = _dice_probabilities(use_two)
     score = 0.0
 
@@ -93,7 +104,7 @@ def _expected_dice_score(env, use_two: bool) -> float:
 
 def _state_value(env, player_index: int) -> float:
     me = env.players[player_index]
-    opp = env.players[1 - player_index]
+    opp = _evaluation_opponent(env, player_index)
     score = float(me.coins - opp.coins) * 0.6
     score += me.built_lm_count() * 4.0
     score -= opp.built_lm_count() * 2.5
@@ -129,11 +140,11 @@ def _landmark_urgency(me, opp, name: str) -> float:
 
 def _estimate_purchase_plan_value(env, player_index: int, level: str) -> float:
     me = env.players[player_index]
-    opp = env.players[1 - player_index]
+    opp = _evaluation_opponent(env, player_index)
     best = 0.0
 
     for landmark_name in LANDMARK_ORDER:
-        if me.landmarks.get(landmark_name):
+        if landmark_name not in env.enabled_lm or me.landmarks.get(landmark_name):
             continue
         cost = LANDMARK_COSTS[landmark_name]
         if me.coins < cost:
@@ -144,7 +155,7 @@ def _estimate_purchase_plan_value(env, player_index: int, level: str) -> float:
 
     for card_name in CARD_NAMES:
         cd = CARD_DEF[card_name]
-        if me.coins < cd.cost:
+        if env.shop_stock.get(card_name, 0) <= 0 or me.coins < cd.cost:
             continue
         if cd.color == "purple" and me.cards.get(card_name, 0) > 0:
             continue
@@ -169,7 +180,7 @@ def _estimate_player_turn_value(env, player_index: int) -> float:
 
 def _estimate_stable_income(env, player_index: int, level: str) -> float:
     me = env.players[player_index]
-    opp = env.players[1 - player_index]
+    opp = _evaluation_opponent(env, player_index)
     total = 0.0
     for card_name in CARD_NAMES:
         cd = CARD_DEF[card_name]
@@ -183,7 +194,7 @@ def _estimate_stable_income(env, player_index: int, level: str) -> float:
 
 
 def _estimate_red_pressure(env, player_index: int, level: str) -> float:
-    opp = env.players[1 - player_index]
+    opp = _evaluation_opponent(env, player_index)
     me = env.players[player_index]
     pressure = 0.0
     for card_name in CARD_NAMES:
@@ -270,7 +281,6 @@ def heuristic_action(env, level: str = 'normal') -> int:
         return oracle
 
     me  = env.players[env.current]
-    opp = env.players[1 - env.current]
     phase = env.phase
 
     # ── ロール系 ──
@@ -812,6 +822,6 @@ def heuristic_action(env, level: str = 'normal') -> int:
         if level == 'normal':
             return _normal_build(valid, me)
         else:
-            return _strong_build(valid, me, opp, env, level)
+            return _strong_build(valid, me, _evaluation_opponent(env, env.current), env, level)
 
     return random.choice(valid)

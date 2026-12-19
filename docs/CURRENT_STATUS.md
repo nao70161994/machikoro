@@ -19,6 +19,8 @@ CIは対象のコミットを確認し、`release-test`、`cpu-difficulty-smoke`
 - バニラJavaScriptのbrowser-global構成です。`index.html`がクライアントの読み込み順を定義し、`tests/runtime-dependencies.test.js`が主要な依存と読み込み順を検証します。ルールは`GameManager`、実行状態はruntime adapter、描画はUI helperとcomposition rootに分かれています。
 - オンラインの検証・アクション生成・replay・snapshot・再接続はクライアントと`server/`の専用モジュールが担当します。待機室の見た目を変える際も、サーバー上の席とプレイヤー対応を変えません。
 - 見た目の編集元は`styles/*.css`（配信は`style.css`）、施設・街の描画は`js/uiBuildMenu.js`、広場のカメラ・HUDは`js/plazaField.js`が中心です。既存テーマの切り替えを維持します。
+- 部屋作成・参加待ち、待機室、オンライン対戦、再接続中は `OnlineRuntimeState.hasActiveFlow()` により端末内の保存復帰とPWA更新を保留します。保存復帰の判定はService Worker非対応時も有効です。`PwaShell.canApplyUpdate()` はローカル対戦中の手動更新を許可し、再読み込み直前にもオンライン状態を再評価します。
+- 建設メニューと操作不能の監視は `UiBuildMenu` の候補判定を共有します。表示対象、在庫、所持金、紫施設の重複、絞り込みを変える場合は `tests/integration.test.js` で購入可能なボタンがない正常な状態と、必要なボタンの欠落の両方を確認します。
 - 静的検査は`npm run test:static`、通常の回帰テストは`npm test`。追加のオンライン・PWA・release・WebKit検証は変更の影響範囲に合わせて実行します。
 
 ## 2026-12-12 保守レビュー対応

@@ -303,11 +303,15 @@ function summarizeTraceState(runtimeOrGame, gameOrShopStock, maybeShopStock) {
         pendingIT: !!game.pendingIT,
         usedReroll: !!game.usedReroll,
         builtThisTurn: !!game.builtThisTurn,
+        hadAmusementParkAtRoll: !!game.hadAmusementParkAtRoll,
+        enabledLandmarks: Array.from(game.enabledLandmarks || []),
         shopStock: shopStock ? Object.fromEntries(Object.entries(shopStock).filter(([, count]) => count !== 6)) : {},
         players: game.players.map(player => ({
             coins: player.coins,
             itVentureCoins: player.itVentureCoins || 0,
             landmarks: Object.fromEntries(Object.entries(player.landmarks).filter(([, built]) => built).map(([name]) => [name, true])),
+            cardOrder: player.cards.map(card => card.name),
+            cardDormantOrder: player.cards.map(card => player.dormantCards.includes(card)),
             cards: player.cards.reduce((counts, card) => {
                 counts[card.name] = (counts[card.name] || 0) + 1;
                 return counts;
@@ -904,6 +908,7 @@ function recordBuildStat(game, cpu, options, outcome) {
         buckets.push(options.buildStatsByDifficulty[difficulty]);
     }
     for (const stats of buckets) {
+        if (stats.total === 0 && stats.firstDecision === null) stats.firstDecision = outcome.name || 'パス';
         stats.total++;
         if (outcome.type === 'pass') {
             stats.pass++;
@@ -1135,6 +1140,7 @@ function playCpuStep(runtime, game, cpu, shopStock, rng) {
                 game.phase = runtime.GAME_PHASES.BUILD;
                 return;
             case runtime.GAME_PHASES.BUILD:
+                runtime.__selfplayOptions?.observeBuild?.(game, shopStock);
                 const beforeBuild = snapshotBuildState(game);
                 const beforeTrace = Array.isArray(traceEntries) ? traceEntries.length : 0;
                 if (Array.isArray(traceEntries)) {
@@ -1307,6 +1313,7 @@ function simulateGame(options = {}) {
             result.finalState = null;
         }
         result.traceEntries = Array.isArray(options.traceEntries) ? options.traceEntries.slice() : null;
+        if (result.traceEntries) result.finalTraceState = summarizeTraceState(runtime, game, shopStock);
         result.buildStats = options.buildStats ? options.buildStats.map(stats => ({
             total: stats.total,
             pass: stats.pass,
@@ -1680,6 +1687,7 @@ module.exports = {
     playCpuStep,
     simulateGame,
     simulateGameLightweight,
+    rotatePlayers,
     runSeries,
     SERIES_SEED_POLICIES,
     seriesSeedForGame,

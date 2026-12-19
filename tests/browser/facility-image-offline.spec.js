@@ -59,3 +59,71 @@ test('生成した施設画像はSW保存後にオフライン再起動でも全
         await context.close();
     }
 });
+
+test('対局中のSW更新をキーで適用してオフライン再読込後に手番と在庫を復元する', async ({ browser }, testInfo) => {
+    test.setTimeout(180000);
+    const context = await browser.newContext({
+        serviceWorkers: 'allow', viewport: { width: 390, height: 844 }, reducedMotion: 'reduce',
+    });
+    try {
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        let loads = 0;
+        page.on('load', () => { loads++; });
+        await page.addInitScript(() => localStorage.setItem('machikoroDesignTheme', 'cardboard'));
+        await page.goto('/');
+        await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        const snapshot = () => page.evaluate(() => {
+            const game = GameRuntimeState.runtime.snapshot().game;
+            const { players, currentPlayerIndex, phase, turnCount, shopStock } = GameSnapshot.serializeGameState(game, SHOP_STOCK);
+            return { players, currentPlayerIndex, phase, turnCount, shopStock };
+        });
+        await page.evaluate(() => {
+            startGameNow(2, [{ type: 'human', name: '更新前' }, { type: 'human', name: '再開後' }]);
+            acceptHotseatHandoff();
+            const game = GameRuntimeState.runtime.snapshot().game;
+            game.rollDice(1);
+            if (!game.buildCard(createCardByName('麦畑'))) throw new Error('麦畑を購入できません');
+            SHOP_STOCK['麦畑']--;
+            game.nextTurn();
+            render();
+            saveGameState();
+        });
+        const handoff = page.locator('#hotseatHandoffButton');
+        await expect(handoff).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(handoff).toBeHidden();
+        const before = await snapshot();
+        expect(before.turnCount).toBe(1);
+        expect(before.currentPlayerIndex).toBe(1);
+        expect(before.shopStock['麦畑']).toBeGreaterThanOrEqual(0);
+        await page.evaluate(async () => {
+            // A different URL triggers a real second installation without deploying another build.
+            await caches.open('machikoro-test-obsolete');
+            await navigator.serviceWorker.register('/sw.js?upgrade-test=1');
+        });
+        const update = page.locator('#pwaUpdateBtn');
+        await expect(update).toBeVisible({ timeout: 60000 });
+        await expect(update).toHaveAccessibleName('今すぐ更新');
+        await expect(page.locator('#gameScreen')).toBeVisible();
+        await update.focus();
+        await expect(update).toBeFocused();
+        await page.screenshot({ path: testInfo.outputPath('waiting-update.png'), scale: 'css' });
+        expect(await snapshot()).toEqual(before);
+        expect(loads).toBe(1);
+        await context.setOffline(true);
+        await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
+        await expect(page.locator('#btnResume')).toBeVisible();
+        expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toContain('upgrade-test=1');
+        expect(await page.evaluate(() => caches.keys())).not.toContain('machikoro-test-obsolete');
+        await page.locator('#btnResume').press('Enter');
+        await expect(page.locator('#gameScreen')).toBeVisible();
+        expect(await snapshot()).toEqual(before);
+        expect(loads).toBe(2);
+        expect(errors).toEqual([]);
+    } finally {
+        await context.close();
+    }
+});

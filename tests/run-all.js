@@ -19,6 +19,7 @@ const TEST_GROUPS = {
         'action-contract-report.test.js',
         'card-contract.test.js',
         'server.test.js',
+        'server-restore.test.js',
         'server-room-lifecycle.test.js',
         'server-dice.test.js',
         'canonical-mirror-metadata.test.js',
@@ -117,6 +118,9 @@ const TEST_GROUPS = {
         'reporting-policy.test.js',
         'report-throttle.test.js',
         'cpu.test.js',
+        'cpu-facility-evaluation.test.js',
+        'cpu-build-decisions.test.js',
+        'cpu-pending-choices.test.js',
         'cpu-pending-contract-matrix.test.js',
         'strong-live-performance.test.js',
         'cpu-profile.test.js',
@@ -146,6 +150,8 @@ const TEST_GROUPS = {
         'online-hostless-restore-state.test.js',
         'online-storage.test.js',
         'online.test.js',
+        'online-hostless-restore.test.js',
+        'online-restore-bundle.test.js',
         'online-recovery-runtime.test.js',
         'online-payload.test.js',
         'online-restore-queue.test.js',
@@ -162,6 +168,8 @@ const TEST_GROUPS = {
         'online-action-commit.test.js',
         'online-socket-connect.test.js',
         'online-socket-registry.test.js',
+        'online-connection-lifecycle-runtime.test.js',
+        'online-session-notices.test.js',
         'online-inbound-action-runtime.test.js',
         'online-game-engine-runtime.test.js',
         'online-lobby-request-runtime.test.js',
@@ -236,7 +244,8 @@ const TEST_GROUPS = {
         'ui-range-control.test.js',
         'ui-player-count.test.js',
         'city-skyline.test.js',
-    'main.test.js',
+        'main.test.js',
+        'main-settings.test.js',
         'client-reporting.test.js',
         'client-storage.test.js',
         'app-shell-storage.test.js',
@@ -270,6 +279,7 @@ const TEST_GROUPS = {
         'ui-player-display.test.js',
         'audio.test.js',
         'ui-input-policy.test.js',
+        'ui-input-runtime.test.js',
         'game-selection-state.test.js',
         'ui-card-select.test.js',
         'ui-card-select-effects.test.js',
@@ -315,6 +325,7 @@ const TEST_GROUPS = {
         'pwa-shell.test.js',
         'app-shell-startup-runtime.test.js',
         'ui.test.js',
+        'ui-build-menu.test.js',
         'integration.test.js',
         'rlcpu.test.js',
         'rl-model-portfolio.test.js',
@@ -339,6 +350,7 @@ const TEST_GROUPS = {
         'rl-training-workflow.test.js',
         'rl-strategy-diversity-workflow.test.js',
         'rl-train.test.js',
+        'rl-target-selection.test.js',
         'rl-match-trace.test.js',
         'compare-rl-match-trace.test.js',
         'js-cpu-oracle.test.js',
@@ -371,6 +383,7 @@ const TEST_GROUPS = {
         'summarize-rl-metrics.test.js',
         'cli-args.test.js',
         'test-utils.test.js',
+        'test-coverage.test.js',
         'test-process-runner.test.js',
         'check-static-files.test.js',
         'batch-test-script.test.js',
@@ -397,6 +410,7 @@ const TEST_GROUPS = {
         'card-contract.test.js',
         'integration.test.js',
         'main.test.js',
+        'main-settings.test.js',
         'ui-color-contrast.test.js',
         'design-theme.test.js',
         'facility-art.test.js',
@@ -424,6 +438,7 @@ const TEST_GROUPS = {
         'ui-card-detail.test.js',
         'ui-player-display.test.js',
         'ui-input-policy.test.js',
+        'ui-input-runtime.test.js',
         'game-selection-state.test.js',
         'ui-card-select.test.js',
         'ui-card-select-effects.test.js',
@@ -464,6 +479,7 @@ const TEST_GROUPS = {
         'checkjs-config.test.js',
         'runtime-dependencies.test.js',
         'ui.test.js',
+        'ui-build-menu.test.js',
     ],
     online: [
         'gamemanager.test.js',
@@ -477,6 +493,7 @@ const TEST_GROUPS = {
         'game-pending-resolution-policy.test.js',
         'action-ui-registry.test.js',
         'server.test.js',
+        'server-restore.test.js',
         'server-room-lifecycle.test.js',
         'server-dice.test.js',
         'canonical-mirror-metadata.test.js',
@@ -569,6 +586,8 @@ const TEST_GROUPS = {
         'online-hostless-restore-state.test.js',
         'online-storage.test.js',
         'online.test.js',
+        'online-hostless-restore.test.js',
+        'online-restore-bundle.test.js',
         'online-recovery-runtime.test.js',
         'online-payload.test.js',
         'online-restore-queue.test.js',
@@ -585,6 +604,8 @@ const TEST_GROUPS = {
         'online-action-commit.test.js',
         'online-socket-connect.test.js',
         'online-socket-registry.test.js',
+        'online-connection-lifecycle-runtime.test.js',
+        'online-session-notices.test.js',
         'online-inbound-action-runtime.test.js',
         'online-game-engine-runtime.test.js',
         'online-lobby-request-runtime.test.js',
@@ -636,7 +657,9 @@ const TEST_GROUPS = {
         'pwa-shell.test.js',
         'app-shell-startup-runtime.test.js',
         'action-ui-registry.test.js',
+        'runtime-dependencies.test.js',
         'main.test.js',
+        'main-settings.test.js',
         'ui-color-contrast.test.js',
         'design-theme.test.js',
         'facility-art.test.js',
@@ -656,6 +679,9 @@ const TEST_GROUPS = {
     cpu: [
         'cpu-tournament.test.js',
         'cpu.test.js',
+        'cpu-facility-evaluation.test.js',
+        'cpu-build-decisions.test.js',
+        'cpu-pending-choices.test.js',
         'cpu-pending-contract-matrix.test.js',
         'strong-live-performance.test.js',
         'cpu-profile.test.js',
@@ -718,6 +744,7 @@ const TEST_GROUPS = {
         'rl-training-workflow.test.js',
         'rl-strategy-diversity-workflow.test.js',
         'rl-train.test.js',
+        'rl-target-selection.test.js',
         'rl-match-trace.test.js',
         'compare-rl-match-trace.test.js',
         'js-cpu-oracle.test.js',
@@ -789,6 +816,12 @@ function validateTestGroups() {
     const actualSet = new Set(actualFiles);
     const listedFiles = new Set();
     const errors = [];
+
+    for (const suite of fs.readdirSync(path.join(__dirname, 'suites'), { withFileTypes: true })) {
+        if (suite.isDirectory() && !actualSet.has(suite.name + '.test.js')) {
+            errors.push(`missing test entry for suites/${suite.name}`);
+        }
+    }
 
     for (const [group, files] of Object.entries(TEST_GROUPS)) {
         const seenInGroup = new Set();

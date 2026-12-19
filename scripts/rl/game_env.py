@@ -136,13 +136,13 @@ class MachikoroEnv:
         self.pending_reno  = 0
         self.pending_it    = False
         self.pending_action_queue = []
-        self.pending_target_index = None
+        self.set_pending_target_index(None)
         self.turn_count    = 0
         self.done   = False
         self.winner = None
 
     # ---- 有効行動 ----
-    def valid_actions(self) -> list:
+    def valid_actions(self, *, all_business_targets: bool = False) -> list:
         p = self.players[self.current]
 
         if self.phase == PHASE_ROLL:
@@ -163,15 +163,16 @@ class MachikoroEnv:
             return [ACT_HARBOR_YES, ACT_HARBOR_NO]
 
         if self.phase == PHASE_PENDING:
-            opp = self.players[self._pending_target_index()]
             pending_field = self._next_pending_field()
             if pending_field == "pendingTV" and self.pending_tv > 0:
                 return [ACT_TV_TARGET]
             if pending_field == "pendingBusiness" and self.pending_biz > 0:
                 acts = []
-                # JS inference contract: a legal selected target restricts BC take candidates.
+                # 推論は選択した席に限定。JS比較記録では対象選択前の候補も列挙する。
+                targets = ([player for player in self.players if player is not p]
+                           if all_business_targets else [self.players[self._pending_target_index()]])
                 target_cards = {name for name in CARD_NAMES
-                                if opp.cards[name] > 0 and CARD_DEF[name].color != "purple"}
+                                if CARD_DEF[name].color != "purple" and any(opp.cards[name] > 0 for opp in targets)}
                 for give_ci, give_name in enumerate(CARD_NAMES):
                     if p.cards[give_name] <= 0 or CARD_DEF[give_name].color == "purple":
                         continue
@@ -236,6 +237,8 @@ class MachikoroEnv:
         p   = self.players[self.current]
         oi  = self._pending_target_index()
         opp = self.players[oi]
+        give_index, take_index = self.pending_give_index, self.pending_take_index
+        self.set_pending_target_index(None)
 
         # --- サイコロ ---
         if self.phase == PHASE_ROLL:
@@ -307,8 +310,10 @@ class MachikoroEnv:
                 if (p.cards[give_name] > 0 and target.cards[take_name] > 0 and
                         CARD_DEF[give_name].color != "purple" and
                         CARD_DEF[take_name].color != "purple"):
-                    give_dormant = self._remove_one_card(p, give_name, prefer_dormant=True)
-                    take_dormant = self._remove_one_card(target, take_name, prefer_dormant=False)
+                    give_dormant = self._remove_one_card(p, give_name, card_index=give_index)
+                    take_dormant = self._remove_one_card(
+                        target, take_name, prefer_dormant=False, card_index=take_index
+                    )
                     self._add_one_card(p, take_name, take_dormant)
                     self._add_one_card(target, give_name, give_dormant)
             self.pending_biz -= 1
@@ -338,7 +343,7 @@ class MachikoroEnv:
             if 0 <= ci < NUM_CARDS:
                 name = CARD_NAMES[ci]
                 if p.cards[name] > 0 and CARD_DEF[name].color != "purple":
-                    self._transfer_one_card(p, opp, name)
+                    self._transfer_one_card(p, opp, name, card_index=give_index)
                     p.coins += 4
             self.pending_mover -= 1
             self._consume_pending("pendingMover")
@@ -350,7 +355,7 @@ class MachikoroEnv:
             if 0 <= li < NUM_LANDMARKS:
                 lm = LANDMARK_ORDER[li]
                 if p.landmarks[lm]:
-                    reward = 8 + (1 if p.landmarks[LM_MALL] else 0)
+                    reward = CARD_DEF["改装屋"].income
                     p.landmarks[lm] = False
                     p.coins += reward
             self.pending_reno -= 1
@@ -466,34 +471,15 @@ class MachikoroEnv:
                 elif cd.effect == MEMBERBAR:
                     would_activate = cur.built_lm_count() >= 3
                 count = self._activation_count(opp, name, would_activate)
-                if count == 0:
+                if not would_activate or count == 0:
                     continue
 
-                if cd.effect == HARBOR_RED:
-                    if not opp.landmarks[LM_HARBOR]:
-                        continue
-                    amount = cd.income
-                    if opp.landmarks[LM_MALL]:
-                        amount += 1
-                    steal = min(amount * count, cur.coins)
-                    cur.coins -= steal
-                    opp.coins += steal
-
-                elif cd.effect == FRENCHR:
-                    if cur.built_lm_count() < 2:
-                        continue
-                    steal = min(cd.income * count, cur.coins)
-                    cur.coins -= steal
-                    opp.coins += steal
-
-                elif cd.effect == MEMBERBAR:
-                    if cur.built_lm_count() < 3:
-                        continue
+                if cd.effect == MEMBERBAR:
                     steal = cur.coins
                     cur.coins = 0
                     opp.coins += steal
 
-                else:  # NORMAL
+                else:  # Fixed price per active restaurant, including conditional ones.
                     amount = cd.income
                     if opp.landmarks[LM_MALL] and cd.category in (RESTAURANT, SHOP):
                         amount += 1
@@ -723,7 +709,7 @@ class MachikoroEnv:
                 self.pending_clean <= 0 and self.pending_mover <= 0 and
                 self.pending_reno <= 0):
             self.pending_action_queue = []
-            self.pending_target_index = None
+            self.set_pending_target_index(None)
             if self.players[self.current].coins == 0:
                 self.players[self.current].coins += 1
             self.phase = PHASE_BUILD
@@ -766,26 +752,30 @@ class MachikoroEnv:
         self.pending_reno  = 0
         self.pending_it    = False
         self.pending_action_queue = []
-        self.pending_target_index = None
+        self.set_pending_target_index(None)
         if clear_dice:
             self.last_dice = self.last_d1 = self.last_d2 = 0
 
-    def _remove_one_card(self, player: PlayerState, name: str, prefer_dormant: bool = True) -> bool:
+    def _remove_one_card(self, player: PlayerState, name: str, prefer_dormant: bool = True,
+                         card_index: int | None = None) -> bool:
         if player.cards[name] <= 0:
             return False
         self._sync_card_order(player)
-        dormant_count = player.dormant.get(name, 0)
-        active_count = player.active(name)
-        was_dormant = dormant_count > 0 if prefer_dormant else active_count <= 0
-        remove_index = next(
-            index for index, (card_name, dormant) in enumerate(
-                zip(player.card_order, player.card_order_dormant)
+        # JS CPU は同名施設の個体を指定する。名前だけの行動では従来の優先順を使う。
+        if (isinstance(card_index, int) and 0 <= card_index < len(player.card_order)
+                and player.card_order[card_index] == name):
+            remove_index = card_index
+        else:
+            choose_dormant = player.dormant.get(name, 0) > 0 if prefer_dormant else player.active(name) <= 0
+            remove_index = next(
+                index for index, (card_name, dormant) in enumerate(
+                    zip(player.card_order, player.card_order_dormant)
+                )
+                if card_name == name and dormant == choose_dormant
             )
-            if card_name == name and dormant == was_dormant
-        )
         player.cards[name] -= 1
         player.card_order.pop(remove_index)
-        player.card_order_dormant.pop(remove_index)
+        was_dormant = player.card_order_dormant.pop(remove_index)
         if was_dormant:
             player.dormant[name] = max(0, player.dormant.get(name, 0) - 1)
         return was_dormant
@@ -849,11 +839,11 @@ class MachikoroEnv:
     def _ordered_distinct_card_names(self, player: PlayerState) -> list[str]:
         return list(dict.fromkeys(self._sync_card_order(player)))
 
-    def _transfer_one_card(self, src: PlayerState, dst: PlayerState, name: str) -> bool:
-        """カード1枚を移動する。同名に休業中カードがあればそれを優先して動かす。"""
+    def _transfer_one_card(self, src: PlayerState, dst: PlayerState, name: str, card_index: int | None = None) -> bool:
+        """カード1枚を移動する。個体指定がなければ同名の休業中カードを優先する。"""
         if src.cards[name] <= 0:
             return False
-        was_dormant = self._remove_one_card(src, name)
+        was_dormant = self._remove_one_card(src, name, card_index=card_index)
         self._add_one_card(dst, name, was_dormant)
         return True
 
@@ -913,8 +903,6 @@ class MachikoroEnv:
         if index == self.current:
             return False
         player = self.players[index]
-        if kind == "tv":
-            return player.coins > 0
         if kind == "business":
             current = self.players[self.current]
             current_has_card = any(current.cards[n] > 0 and CARD_DEF[n].color != "purple" for n in CARD_NAMES)
@@ -928,12 +916,17 @@ class MachikoroEnv:
         for index, player in enumerate(self.players):
             if not self._is_legal_pending_target(index, kind):
                 continue
+            # JSのテレビ局は残高0の他席も指定できる。残高による絞り込みは自動選択時のみ。
+            if kind == "tv" and player.coins <= 0:
+                continue
             score = self._player_threat_score(player)
             if best_index is None or score > best_score:
                 best_index = index
                 best_score = score
         if best_index is not None:
             return best_index
+        if kind == "tv":
+            return self._target_opponent_slots()[0]
         for index in range(len(self.players)):
             if index != self.current:
                 return index
@@ -959,15 +952,17 @@ class MachikoroEnv:
             return self._target_opponent_index(kind)
         return int(target_index)
 
-    def set_pending_target_index(self, target_index: int | None):
+    def set_pending_target_index(self, target_index: int | None, *, give_index=None, take_index=None):
         self.pending_target_index = None if target_index is None else int(target_index)
+        self.pending_give_index = give_index
+        self.pending_take_index = take_index
 
     def set_pending_target_slot(self, slot_index: int):
         slots = self._target_opponent_slots()
         if 0 <= int(slot_index) < len(slots):
-            self.pending_target_index = slots[int(slot_index)]
+            self.set_pending_target_index(slots[int(slot_index)])
         else:
-            self.pending_target_index = None
+            self.set_pending_target_index(None)
 
     def clone(self) -> "MachikoroEnv":
         env = object.__new__(MachikoroEnv)

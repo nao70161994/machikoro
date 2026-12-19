@@ -43,6 +43,10 @@ runTest('recreateの一時的appErrorをstable reasonへ分類する', () => {
         ATTEMPT_RATE_LIMIT: 'attempt-rate-limit',
         REJOIN_COOLDOWN: 'rejoin-cooldown',
         REJOIN_IDENTITY_RATE_LIMIT: 'rejoin-identity-rate-limit',
+        REJOIN_IDENTITY_DELIVERY: 'rejoin-identity-delivery',
+        CLIENT_INCOMPATIBLE: 'client-incompatible',
+        RESTORE_HOST_REQUIRED: 'restore-host-required',
+        CANONICAL_STATE_UNAVAILABLE: 'canonical-state-unavailable',
     });
     const cases = [
         ['復元処理を続けて実行できません', reasons.RECREATE_COOLDOWN],
@@ -51,6 +55,13 @@ runTest('recreateの一時的appErrorをstable reasonへ分類する', () => {
         ['ルーム作成が短時間に集中しています。少し待ってから再試行してください', reasons.IP_RATE_LIMIT],
         ['復元処理が短時間に集中しています。少し待ってから再試行してください', reasons.ATTEMPT_RATE_LIMIT],
         ['再接続処理を続けて実行できません', reasons.REJOIN_COOLDOWN],
+        ['再接続情報を更新できませんでした', reasons.REJOIN_IDENTITY_DELIVERY],
+        ['SCHEMA_CAPABILITY_INVALID', reasons.CLIENT_INCOMPATIBLE],
+        ['SCHEMA_VERSION_UNSUPPORTED', reasons.CLIENT_INCOMPATIBLE],
+        ['この市場ルールで遊ぶにはアプリを更新してください', reasons.CLIENT_INCOMPATIBLE],
+        ['復元は元のホストのみ実行できます', reasons.RESTORE_HOST_REQUIRED],
+        ['サーバー側に復元可能な正本があります', reasons.RESTORE_HOST_REQUIRED],
+        ['CANONICAL_STATE_UNAVAILABLE', reasons.CANONICAL_STATE_UNAVAILABLE],
         ['再接続処理が短時間に集中しています。少し待ってから再試行してください', reasons.REJOIN_IDENTITY_RATE_LIMIT],
     ];
     for (const [message, reason] of cases) {
@@ -86,6 +97,7 @@ runTest('recreate appError planは通常hostとhostless選出中だけ一時拒�
     }), {
         decision: decisions.RETRYABLE,
         reason: OnlineRetryPolicy.recreateRetryableReasons.ROOM_CAPACITY,
+        requiresCompatibleClient: false,
         clearHostlessPending: false,
     });
     assert.deepStrictEqual(OnlineRetryPolicy.recreateAppErrorPlan(message, {
@@ -95,6 +107,7 @@ runTest('recreate appError planは通常hostとhostless選出中だけ一時拒�
     }), {
         decision: decisions.RETRYABLE,
         reason: OnlineRetryPolicy.recreateRetryableReasons.ROOM_CAPACITY,
+        requiresCompatibleClient: false,
         clearHostlessPending: true,
     });
     for (const state of [
@@ -112,6 +125,7 @@ runTest('recreate appError planは通常hostとhostless選出中だけ一時拒�
     }), {
         decision: decisions.TERMINAL,
         reason: '',
+        requiresCompatibleClient: false,
         clearHostlessPending: false,
     });
 });
@@ -382,4 +396,14 @@ runTest('online retry attempt controllerは明示した初期stateを正規化�
         OnlineRetryPolicy.createRejoinAttemptController({ attemptCount: -1, exhausted: 'yes' }).snapshot(),
         { attemptCount: 0, exhausted: false }
     );
+});
+
+runTest('正本の一時障害と復元できないデータの通知を区別する', () => {
+    const state = { isReconnectingOnline: true, isRoomHost: true };
+    for (const message of ['サーバー側の復元状態が見つかりません', 'サーバー側の復元状態が不完全です',
+        'INVALID_TOKEN', '再接続情報が一致しません', 'WAITING_RESERVATION_EXPIRED',
+        '復元データが壊れています', '復元署名メタデータが無効です', 'constructor', 'toString']) {
+        assert.strictEqual(OnlineRetryPolicy.recreateAppErrorPlan(message, state).decision,
+            OnlineRetryPolicy.recreateAppErrorDecisions.TERMINAL);
+    }
 });

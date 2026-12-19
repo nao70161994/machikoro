@@ -1,3 +1,4 @@
+const { assertOrder } = require('./helpers/assert-order');
 const assert = require('assert');
 const UiCardDetail = require('../js/uiCardDetail');
 const { runTest } = require('./helpers/test-utils');
@@ -19,7 +20,7 @@ runTest('sunsetのカード詳細は共通施設アートを名称と効果よ�
             '<svg data-facility="' + name + '" data-landmark="' + landmark + '" data-category="' + category + '"></svg>',
     };
     const sunset = UiCardDetail.buildCardDetailContent({ ...options, useSunsetIcons: true });
-    assert.ok(sunset.html.indexOf('card-detail-art card-color-blue') < sunset.html.indexOf('card-detail-section'));
+    assertOrder(sunset.html, 'card-detail-art card-color-blue', 'card-detail-section');
     assert.ok(sunset.html.includes('data-facility="パン屋" data-landmark="false" data-category="商店"'));
     assert.ok(sunset.html.includes('card-detail-coin'));
     assert.ok(sunset.html.includes('card-detail-dice'));
@@ -92,7 +93,7 @@ runTest('卓の短い効果は共通説明から条件・倍率・負担を保�
         '貸金業': '建設時+5／出目5・6で−2',
         'ワイナリー': 'ブドウ園×6・自身休業',
         'マグロ漁船': '港あり：ダイス2個分',
-        '清掃業': '1種休業→銀行から休業数',
+        '清掃業': '1種休業→新規休業分を銀行から',
         '出版社': '相手の飲食店・商店×1徴収',
         'ドリンク工場': '全員のカップ施設×+1(銀行)',
     };

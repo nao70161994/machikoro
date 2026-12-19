@@ -2,7 +2,7 @@ const path = require('path');
 
 const { integerOrDefault, parseIntegerOrDefault } = require(path.join(__dirname, 'cli-args.js'));
 const { loadRuntime, runSeries } = require(path.join(__dirname, 'selfplay.js'));
-const { profilePlayers } = require(path.join(__dirname, 'tune-expert.js'));
+const { tuningProfile } = require('./expert-profiles.js');
 
 function parseArgs(argv) {
     let games = 4;
@@ -22,10 +22,11 @@ function parseArgs(argv) {
         else if (arg === '--seed') seed = parseIntegerOrDefault(argv[++i], 1);
         else if (arg === '--max-steps') maxSteps = parseIntegerOrDefault(argv[++i], 5000);
         else if (arg === '--base-preset') basePreset = argv[++i] || 'default';
-        else if (arg === '--profile') profile = argv[++i] || 'crowdNormal';
+        else if (arg === '--profile') profile = (argv[++i] || '').trim();
         else if (arg === '--format') format = argv[++i] || 'text';
     }
 
+    tuningProfile(profile);
     return { games, rounds, candidates, seed, maxSteps, basePreset, profile, format };
 }
 
@@ -45,10 +46,8 @@ function mutateValue(value, rng, min, max, amount = 0.18) {
 
 function baseProfileTuning(runtime, profile) {
     const defaults = runtime.CPU._defaultExpertProfileTunings();
-    if (profile === 'crowdNormal' || profile === 'crowd-normal') {
-        return Object.assign({}, defaults.crowd || {});
-    }
-    return Object.assign({}, defaults[profile] || {});
+    const { profileKey } = tuningProfile(profile);
+    return Object.assign({}, defaults[profileKey] || {});
 }
 
 function mutateCrowdTuning(base, rng) {
@@ -82,21 +81,20 @@ function mutateTrioTuning(base, rng) {
     return tuning;
 }
 
-function tuningForProfile(base, profile, rng) {
-    if (profile === 'trio') {
+function tuningForProfile(base, profileKey, rng) {
+    if (profileKey === 'trio') {
         return mutateTrioTuning(base, rng);
     }
-    if (profile === 'crowd' || profile === 'crowdNormal' || profile === 'crowd-normal') {
+    if (profileKey === 'crowd') {
         return mutateCrowdTuning(base, rng);
     }
     return Object.assign({}, base);
 }
 
 function evaluateTuning(options) {
-    const players = profilePlayers(options.profile);
-    const runtime = options.runtime || loadRuntime();
-    const profileKey = players.length >= 4 ? 'crowd' : (players.length === 3 ? 'trio' : 'duel');
+    const { players, profileKey } = tuningProfile(options.profile);
     const result = runSeries({
+        runtime: options.runtime,
         games: options.games,
         seed: options.seed,
         maxSteps: options.maxSteps,
@@ -120,6 +118,7 @@ function evaluateTuning(options) {
 }
 
 function trainExpertCrowd(options = {}) {
+    const profile = options.profile ?? 'crowdNormal';
     const runtime = loadRuntime();
     const games = integerOrDefault(options.games, 4);
     const rounds = integerOrDefault(options.rounds, 12);
@@ -133,8 +132,8 @@ function trainExpertCrowd(options = {}) {
         seed,
         maxSteps,
         basePreset: options.basePreset || 'default',
-        profile: options.profile || 'crowdNormal',
-        tuning: baseProfileTuning(runtime, options.profile || 'crowdNormal'),
+        profile,
+        tuning: baseProfileTuning(runtime, profile),
     });
     const history = [Object.assign({ round: 0 }, best)];
 
@@ -147,8 +146,8 @@ function trainExpertCrowd(options = {}) {
                 seed: seed + round * 100 + i * 7,
                 maxSteps,
                 basePreset: options.basePreset || 'default',
-                profile: options.profile || 'crowdNormal',
-                tuning: tuningForProfile(best.tuning, options.profile || 'crowdNormal', rng),
+                profile,
+                tuning: tuningForProfile(best.tuning, best.profileKey, rng),
             });
             if (
                 candidate.fitness > roundBest.fitness ||
@@ -163,11 +162,11 @@ function trainExpertCrowd(options = {}) {
 
     return {
         basePreset: options.basePreset || 'default',
-        profile: options.profile || 'crowdNormal',
+        profile,
         games,
         rounds,
         candidates,
-        players: profilePlayers(options.profile || 'crowdNormal'),
+        players: best.players.slice(),
         best,
         history,
     };

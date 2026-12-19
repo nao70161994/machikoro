@@ -1,3 +1,4 @@
+const { buildIndexBootstrapScripts, extractIndexInlineScripts } = require('../server/staticAssets');
 const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
@@ -42,6 +43,7 @@ function requestUrl(url, timeoutMs = DEFAULT_TIMEOUT_MS) {
     return new Promise((resolve, reject) => {
         const req = client.request(target, { method: 'GET', timeout: timeoutMs }, (res) => {
             const chunks = [];
+            res.once('error', reject);
             res.on('data', chunk => chunks.push(chunk));
             res.on('end', () => {
                 resolve({
@@ -88,6 +90,13 @@ function assertHeaderIncludes(response, headerName, expected, label) {
     }
 }
 
+function assertJavaScriptResponse(response, label) {
+    const mime = String(response.headers['content-type'] || '').split(';')[0].trim();
+    if (!/^(application|text)\/javascript$/i.test(mime)) {
+        throw new Error(label + ' did not return JavaScript');
+    }
+}
+
 async function checkOnlineDelivery(origin, timeoutMs = DEFAULT_TIMEOUT_MS) {
     const results = {};
     results.version = await requestUrl(origin + '/api/version', timeoutMs);
@@ -100,7 +109,9 @@ async function checkOnlineDelivery(origin, timeoutMs = DEFAULT_TIMEOUT_MS) {
 
     results.socketIo = await requestUrl(origin + '/socket.io/socket.io.js', timeoutMs);
     assertOkResponse(results.socketIo, '/socket.io/socket.io.js');
-    if (!/io|socket\.io/i.test(results.socketIo.body)) {
+    assertJavaScriptResponse(results.socketIo, '/socket.io/socket.io.js');
+    // Check the browser export without executing the remote script.
+    if (!/\.io\s*=(?!=)/.test(results.socketIo.body)) {
         throw new Error('/socket.io/socket.io.js did not look like a Socket.IO client script');
     }
 
@@ -109,14 +120,17 @@ async function checkOnlineDelivery(origin, timeoutMs = DEFAULT_TIMEOUT_MS) {
     if (!results.index.body.includes('/socket.io/socket.io.js')) {
         throw new Error('index.html does not load /socket.io/socket.io.js from same origin');
     }
-    if (!results.index.body.includes(versionJson.hash)) {
+    const [bootstrap] = buildIndexBootstrapScripts(versionJson.hash);
+    if (!extractIndexInlineScripts(results.index.body).some(script => script.trim() === bootstrap)) {
         throw new Error('index.html does not include the current server build hash');
     }
 
     results.serviceWorker = await requestUrl(origin + '/sw.js', timeoutMs);
     assertOkResponse(results.serviceWorker, '/sw.js');
     assertHeaderIncludes(results.serviceWorker, 'cache-control', 'no-store', '/sw.js');
-    if (!results.serviceWorker.body.includes('machikoro-' + versionJson.hash)) {
+    assertJavaScriptResponse(results.serviceWorker, '/sw.js');
+    const cacheName = results.serviceWorker.body.match(/^\s*const\s+CACHE_NAME\s*=\s*(['"])([^'"]+)\1\s*;/m);
+    if (cacheName?.[2] !== 'machikoro-' + versionJson.hash) {
         throw new Error('sw.js cache name does not include the current server build hash');
     }
 
