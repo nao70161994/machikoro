@@ -646,6 +646,7 @@ html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmSus
 
 #confirmModal .confirm-buttons > button {
     min-height: 44px;
+    text-align: center;
     padding-inline: 6px;
     overflow-wrap: anywhere;
 }

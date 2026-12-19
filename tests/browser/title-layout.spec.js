@@ -143,6 +143,7 @@ for (const viewport of VIEWPORTS) {
         await expect(page.locator('#confirmMessage')).toContainText('最新の保存と過去の履歴がすべて消えます');
         await expect(page.locator('#confirmOkBtn')).toHaveText('保存と履歴を削除');
         await expect(page.locator('#confirmOkBtn')).toHaveCSS('background-color', 'rgb(170, 41, 64)');
+        await page.screenshot({ path: testInfo.outputPath(`delete-save-${viewport.name}.png`), scale: 'css' });
         await expect(page.locator('#confirmCancelBtn')).toBeFocused();
         await page.locator('#confirmCancelBtn').click();
         await expect(page.locator('#confirmModal')).toBeHidden();
