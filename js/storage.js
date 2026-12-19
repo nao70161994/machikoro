@@ -276,7 +276,7 @@ function cancelPendingOnlineReconnectTransport() {
 }
 
 function reconnectOnline() {
-    if (typeof isOnlineLobbyEntryBlocked === 'function' && isOnlineLobbyEntryBlocked()) return;
+    if (typeof prepareOnlineLobbyEntry === 'function' && !prepareOnlineLobbyEntry()) return;
     const record = readOnlineSessionRecord();
     const session = record.session;
     if (!session) {

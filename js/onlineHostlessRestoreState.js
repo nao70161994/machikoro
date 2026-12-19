@@ -40,7 +40,7 @@ const OnlineHostlessRestoreState = (() => {
      *   getSocket: () => HostlessRestoreSocket|null,
      *   confirmRestore: (payload: {roomId: string, approved: boolean}, socket: HostlessRestoreSocket) => any,
      *   showConfirmation: ((message: string, onConfirm: () => void, onCancel: () => void) => any)|null,
-     *   clearState: () => any,
+     *   clearState: (disposition?: string) => any,
      *   clearRetry: () => any,
      *   setReconnectFlag: (value: boolean) => any,
      *   emitRejoinRequest: () => any,
@@ -132,7 +132,7 @@ const OnlineHostlessRestoreState = (() => {
                 return;
             }
             if (disposition === statusDispositions.IGNORE) return;
-            clearState();
+            clearState(disposition);
             if (disposition === statusDispositions.RETRYABLE) {
                 setReconnectFlag(true);
                 setStatusText(
@@ -164,31 +164,33 @@ const OnlineHostlessRestoreState = (() => {
 
     function createController(initialPending = false) {
         let pending = initialPending === true;
+        let retryable = false;
 
         function isPending() {
             return pending;
         }
 
         function setPending(value) {
+            retryable = false;
             pending = value === true;
             return pending;
         }
 
         function tryBegin(socketConnected) {
             if (socketConnected !== true || pending) return false;
-            pending = true;
-            return true;
+            return setPending(true);
         }
 
-        function clear() {
+        function clear(disposition = '') {
             pending = false;
+            retryable = disposition === statusDispositions.RETRYABLE;
         }
 
         function snapshot() {
             return Object.freeze({ pending });
         }
 
-        return Object.freeze({ isPending, setPending, tryBegin, clear, snapshot });
+        return Object.freeze({ isPending, isRetryable: () => retryable, setPending, tryBegin, clear, snapshot });
     }
 
     return Object.freeze({

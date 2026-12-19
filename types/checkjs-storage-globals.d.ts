@@ -83,6 +83,6 @@ interface Document {
 
 declare function cancelPendingLocalGameStart(): void;
 
-declare var isOnlineLobbyEntryBlocked: (() => boolean) | undefined;
+declare var prepareOnlineLobbyEntry: (() => boolean) | undefined;
 declare var finishOnlineLobbyRequest: ((kind?: string) => boolean) | undefined;
 declare var resetStatsRecorded: (() => void) | undefined;

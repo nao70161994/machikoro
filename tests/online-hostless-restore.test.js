@@ -149,6 +149,23 @@ runTest('hostless rate/cap拒否はpendingを解除し保存を保持して再�
     }
 });
 
+runTest('対局前のホスト不在復元は承認待ちを保ち、拒否後の明示操作だけで切り替える', () => {
+    for (const reason of ['session-limit', 'invalid-payload']) {
+        const runtime = loadOnlineRuntime();
+        const { handlers, gameStartPayload } = seedHostlessRestoreBundle(runtime);
+        runtime._requestHostlessRestore();
+        handlers.hostlessRestoreStatus({ roomId: 'ROOM01', reason: 'quorum-ready', stage: 'confirming' });
+        assert.strictEqual(runtime.prepareOnlineLobbyEntry(), false);
+        assert.strictEqual(runtime.getOnlineState().hostlessRestorePending, true);
+        handlers.hostlessRestoreStatus({ roomId: 'ROOM01', reason });
+        assert.strictEqual(runtime.onlineSessionSnapshot().myRoomId, 'ROOM01');
+        assert.strictEqual(runtime.prepareOnlineLobbyEntry(), true);
+        assert.strictEqual(runtime.onlineSessionSnapshot().myRoomId, null);
+        assert.strictEqual(runtime.getOnlineState().isReconnectingOnline, false);
+        assert.strictEqual(runtime.localStorage.getItem('onlineGameStart'), JSON.stringify(gameStartPayload));
+    }
+});
+
 runTest('hostless未知拒否はpendingを必ず解除してfailedへ遷移する', () => {
     for (const reason of ['invalid-token', 'invalid-payload', 'future-server-rejection']) {
         const runtime = loadOnlineRuntime();

@@ -1095,6 +1095,37 @@ runTest('online integration: ROOM_NOT_FOUND で非ホストは再接続リトラ
     assert.strictEqual(rt.__test.elements.onlineStatus.textContent.includes('タイムアウト'), true);
 });
 
+runTest('online integration: 消えた待機室の再接続上限後は保存を残し再試行・作成・別室参加に戻れる', () => {
+    for (const [method, event] of [
+        ['reconnectOnline', 'rejoinRoom'], ['showCreateRoom', 'createRoom'], ['joinRoom', 'joinRoom'],
+    ]) {
+        const rt = loadIntegrationRuntime({ includeOnline: true });
+        const saved = JSON.stringify({
+            roomId: 'ROOM01', playerIndex: 1, playerName: 'Alice', reconnectToken: 'token-1', isRoomHost: false,
+        });
+        rt.localStorage.setItem('onlineSession', saved);
+        rt.__test.elements.roomIdInput.value = 'ROOM02';
+        rt.reconnectOnline();
+        const oldHandlers = { ...rt.__test.socketHandlers };
+        oldHandlers.appError('ROOM_NOT_FOUND');
+        rt[method]();
+        assert.strictEqual(rt.__test.socketEmits.length, 1, '応答待ちの再接続は置き換えない');
+        rt.__test.flushTimeouts();
+        assert.strictEqual(rt.__test.socketEmits.length, 8);
+        assert.match(rt.__test.elements.onlineStatus.textContent, /タイムアウト/);
+        rt[method]();
+        const sent = rt.__test.socketEmits;
+        assert.strictEqual(sent.length, 9, method);
+        assert.strictEqual(sent.at(-1).name, event);
+        if (event === 'rejoinRoom') assert.strictEqual(sent.at(-1).payload.roomId, 'ROOM01');
+        if (event === 'joinRoom') assert.strictEqual(sent.at(-1).payload.roomId, 'ROOM02');
+        oldHandlers.appError('INVALID_TOKEN');
+        oldHandlers.disconnect();
+        assert.strictEqual(rt.localStorage.getItem('onlineSession'), saved);
+        assert.strictEqual(rt.__test.getOnlineState().isReconnectingOnline, event === 'rejoinRoom');
+    }
+});
+
 runTest('online integration: rejoin retry は正規化済みsessionで再送する', () => {
     const rt = loadIntegrationRuntime({ includeOnline: true });
     rt.localStorage.setItem('onlineSession', JSON.stringify({
@@ -1288,6 +1319,8 @@ runTest('online integration: rejoin retry timeout 後も入力をブロックす
     assert.strictEqual(rt.__test.elements.onlineStatus.textContent.includes('タイムアウト'), true);
     assert.strictEqual(rt.__test.elements.btnSkip.disabled, true);
     assert.strictEqual(rt.__test.getOnlineState().isReconnectingOnline, true);
+    assert.strictEqual(rt.prepareOnlineLobbyEntry(), false);
+    assert.strictEqual(rt.__test.getOnlineState().myRoomId, 'ROOM01');
 });
 
 runTest('online integration: 未接続で予約した再接続はconnect後に送信する', () => {
