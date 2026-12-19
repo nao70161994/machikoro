@@ -118,7 +118,7 @@ def _legal_actions(env, agent=None):
 def _trace_entry(env, actor_difficulty, action, include_state, roll_cursor=0, agent=None):
     target_index = None
     if env.phase == PHASE_PENDING and action != ACT_PASS and env._pending_target_kind() is not None:
-        target_index = int(env._pending_target_index())
+        target_index = int(env._pending_target_index(action))
     entry = {
         "actorIndex": env.current,
         "actorDifficulty": actor_difficulty,

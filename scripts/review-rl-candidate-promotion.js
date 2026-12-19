@@ -6,6 +6,7 @@ const {
     summarizeSpecial,
     hasSpecialEvidence,
     comparableGames,
+    sharedEvaluationSeeds,
     validDirectAdvantage,
     validBootstrap,
     lineupComparison,
@@ -117,7 +118,8 @@ function buildPromotionReview(options) {
     const strategy = strategyDifference(candidate, baseline);
     strategy.targetChoices = targetDistributionDistance(candidateTargets, baselineTargets);
     strategy.materiallyDifferent = strategy.materiallyDifferent || strategy.targetChoices.materiallyDifferent;
-    const valid = lineupPair.complete && lineupCoverage && stage > 0 && pairedCoverage && runtimeLimitCoverage &&
+    const seedCoverage = sharedEvaluationSeeds(lineups);
+    const valid = lineupPair.complete && lineupCoverage && stage > 0 && seedCoverage && pairedCoverage && runtimeLimitCoverage &&
         seatCycleCoverage && directCoverage && bootstrapCoverage && aggregateDirectCoverage &&
         specialCoverage && candidateTargets.complete && baselineTargets.complete;
     let recommendation = 'hold-inconclusive';
@@ -127,7 +129,8 @@ function buildPromotionReview(options) {
         reasons.push('step枯渇が発生した');
     } else if (!valid) {
         recommendation = 'reject-invalid-promotion';
-        reasons.push('3p/4p/5p/10pの100戦以上paired-seat証拠が揃っていない');
+        reasons.push(seedCoverage ? '3p/4p/5p/10pの100戦以上paired-seat証拠が揃っていない'
+            : '対JS評価の候補と基準で同じseedを共有したことを確認できない');
     } else if (specialRegression) {
         recommendation = 'reject-special-regression';
         reasons.push(`特殊pendingが現行モデルより退行した${specialRegressionScenarios.length > 0 ? `: ${specialRegressionScenarios.join(',')}` : ''}`);
@@ -156,6 +159,7 @@ function buildPromotionReview(options) {
         candidate: { id: candidate.id, path: candidate.path, special: candidateSpecial, targets: candidateTargets },
         baseline: { id: baseline.id, path: baseline.path, special: baselineSpecial, targets: baselineTargets },
         minimumGames,
+        seedCoverage,
         pairedCoverage,
         runtimeLimitCoverage,
         seatCycleCoverage,

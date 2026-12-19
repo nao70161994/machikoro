@@ -138,6 +138,8 @@ player_count正規化         1
 
 テレビ局で JS CPU が指定した他席は残高が0でも有効です。未指定の自動選択では残高のある相手を優先し、全員0の場合も脅威度順で選びます。対戦の比較記録では、ビジネスセンターで交換相手を選ぶヘッドがない場合は全席の交換候補をまとめ、ヘッドがある場合は選んだ席の候補を記録します。交換を見送った手に相手の席番号は記録しません。
 
+引越し屋は対象層や JS CPU が指定した席を優先します。未指定時には渡す施設の価値、受け手の同名施設の営業枚数、脅威度を使い、上位3席に限らず全相手から選びます。同点なら席番号の小さい相手を優先します。Python のランダム・簡易 CPU も相手を指定しない場合はこの選び方を使います。以前の実験では未指定時に脅威度最大の相手に渡していたため、同じ乱数でも対局経過が変わることがあります。
+
 ビジネスセンターと引越し屋では、JS CPU oracle が指定した施設の位置をその手だけ使います。同名の施設が複数ある場合も、選んだ個体の休業状態を引き継ぎます。施設名だけを選ぶモデルでは従来どおり、渡す施設は休業中、受け取る施設は営業中の個体を優先します。
 
 学習中の `train` 勝率では勝者が学習席に確定した試合だけを勝ちに数えます。学習席の初手までに手数上限に達した場合も未決着です。Python の対戦記録では手数上限とターン上限のどちらで未決着になっても `exhausted` が真になります。
@@ -798,6 +800,8 @@ npm run summarize-rl-metrics -- \
 `scripts/rl/run-baseline.sh` は baseline 用の既定引数を固定したラッパーで、末尾に追加オプションも渡せる。既定値は `--games 1000 --eval-every 500 --hidden 128 --js-eval-games 1 --js-eval-opponents weak,normal,strong` に加えて、初期評価はスキップし、定期評価・最終評価のゲーム数もかなり軽くしている。さらに `--max-steps 1200 --eval-max-steps 1200` で1試合の長さも抑え、`--progress-every 50` で進捗表示、`--checkpoint-every 50` で評価とは独立した `model.progress.npz` / `model.progress.browser.json` / metadata を上書き保存する。metadataは観測済みの `game` と、batch学習が反映済みの `trainedThroughGame` を分けるため、端末停止時も過大な再開位置を誤認せず直近50戦以内の重みから候補評価や再開判断ができる。出力先は既定で `models/rl_model/runs/<run-label>/` になり、`--run-label` を変えれば衝突せず並列に回せる。例えば `sh scripts/rl/run-baseline.sh --games 5000` でゲーム数だけ上書きできる。
 
 候補checkpointの最初の足切りは `npm run screen-rl-candidate -- <2p|mp> <candidate.browser.json> <baseline.browser.json> <output-dir>` を使う。最低50戦（`RL_SCREEN_GAMES` で増加のみ可）をpaired-seatで実行し、席順を完全に均等化するため実効戦数は2人用なら2、4人screenなら4の倍数へ切り上げる（既定の多人数screenは52戦）。2人用は weak/normal/strong/expert と現行2人RL、多人数用は4人の `normal,normal,strong` / `strong,strong,strong` と現行多人数RLを直接比較する。どちらも特殊pending局面を同じ出力先へ保存する。このscreenを通った候補だけ3p/5p/10p、100戦、300戦へ進める。多人数promotionは3/4/5/10人すべての席順cycleを揃えるため、100戦段階を実効120戦、300戦段階を300戦で評価する。モデル単位の並列数はTermux向け既定1で、余裕のある環境では `RL_EVAL_PARALLEL_MODELS=2` などへ上書きできる。いずれも同じseed scheduleを使うためpaired比較条件は変わらない。学習・標準評価と同じ `max_steps=1200` を採用gateにも使い、到達した対局はstep枯渇として候補を拒否する。長時間評価は標準エラーへ10戦ごとの進捗とstep枯渇数を表示する。
+
+一次審査と採用審査では、対 JS 評価の候補と基準の `evaluationConfig` で同一の整数 `seed` と `baseSeed`、`sharedSeeds=true`、`independentSeeds=false` を確認する。結果の `seedCoverage` が偽なら候補を進めない。古い記録に条件がない場合は、値を補記せず標準手順で再評価する。学習用 seed と候補・基準の直接対戦用 seed は照合の対象外。
 
 端末切断後もscreenを継続する場合は `sh scripts/rl/run-candidate-screen-background.sh <2p|mp> <candidate.browser.json> <baseline.browser.json> <output-dir> [reuse-results.json]` を使う。独立sessionで起動し、出力先へ `screen.pid`、`screen.status`、`screen.log`、`screen.cmd` を保存する。同じ出力先の生存PIDがある場合と、指定した再利用artifactが存在しない場合はfail closedで起動しない。
 

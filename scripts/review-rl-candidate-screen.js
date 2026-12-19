@@ -321,6 +321,16 @@ function lineupComparison(candidate, baseline, playerCount) {
     };
 }
 
+// 直接対戦には別のseedを使う。対JSの候補と基準の間だけで乱数条件を照合する。
+function sharedEvaluationSeeds(lineups) {
+    const seed = lineups[0]?.evaluationConfig?.seed;
+    return lineups.length === 2 && Number.isSafeInteger(seed) && lineups.every(model => {
+        const config = model?.evaluationConfig;
+        return config?.seed === seed && config.baseSeed === seed &&
+            config.sharedSeeds === true && config.independentSeeds === false;
+    });
+}
+
 // 両評価スクリプトは対JS・直接対戦をすべて同一試合数で実行する。
 function comparableGames(lineups, headToHead) {
     const entries = headToHead.entries;
@@ -411,7 +421,8 @@ function buildReview(options) {
     strategy.materiallyDifferent = strategy.materiallyDifferent || strategy.targetChoices.materiallyDifferent;
     const specialRegressionScenarios = newSpecialFailures(candidateSpecial, baselineSpecial);
     const specialRegression = candidateSpecial.passed < baselineSpecial.passed || specialRegressionScenarios.length > 0;
-    const gateValid = comparableGames(lineups, headToHead) && seatCycleCoverage && headToHead.pairedSeats === true &&
+    const seedCoverage = sharedEvaluationSeeds(lineups);
+    const gateValid = seedCoverage && comparableGames(lineups, headToHead) && seatCycleCoverage && headToHead.pairedSeats === true &&
         lineupCoverage && specialCoverage && directCoverage && bootstrapCoverage &&
         runtimeLimitCoverage && candidateTargets.complete && baselineTargets.complete && lineup.complete;
     let recommendation = 'hold-inconclusive';
@@ -421,7 +432,8 @@ function buildReview(options) {
         reasons.push('step枯渇が発生した');
     } else if (!gateValid) {
         recommendation = 'reject-invalid-screen';
-        reasons.push('50戦以上の同一試合数・編成・paired-seatの比較に必要な証拠が揃っていない');
+        reasons.push(seedCoverage ? '50戦以上の同一試合数・編成・paired-seatの比較に必要な証拠が揃っていない'
+            : '対JS評価の候補と基準で同じseedを共有したことを確認できない');
     } else if (specialRegression) {
         recommendation = 'reject-special-regression';
         reasons.push(`特殊pendingが現行モデルより退行した${specialRegressionScenarios.length > 0 ? `: ${specialRegressionScenarios.join(',')}` : ''}`);
@@ -460,6 +472,7 @@ function buildReview(options) {
             targets: baselineTargets,
         },
         minimumGames,
+        seedCoverage,
         runtimeLimitCoverage,
         seatCycleCoverage,
         pairedSeats: headToHead.pairedSeats === true,
@@ -511,6 +524,7 @@ module.exports = {
     summarizeSpecial,
     hasSpecialEvidence,
     comparableGames,
+    sharedEvaluationSeeds,
     validDirectAdvantage,
     validBootstrap,
     newSpecialFailures,

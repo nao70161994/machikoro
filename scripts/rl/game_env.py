@@ -235,7 +235,7 @@ class MachikoroEnv:
             return True, self.winner
 
         p   = self.players[self.current]
-        oi  = self._pending_target_index()
+        oi  = self._pending_target_index(action)
         opp = self.players[oi]
         give_index, take_index = self.pending_give_index, self.pending_take_index
         self.set_pending_target_index(None)
@@ -941,10 +941,32 @@ class MachikoroEnv:
         slots.sort(key=lambda item: -item[0])
         return [index for _, index in slots]
 
-    def _pending_target_index(self) -> int:
+    def _mover_target_index(self, name: str) -> int:
+        # RLCPU._selectMoverTargetIndex と同じく、対象層がない場合は全相手を評価する。
+        card = CARD_DEF[name]
+
+        def score(index):
+            player = self.players[index]
+            owned = player.active(name)
+            if card.effect == LOAN:
+                value = -2.5 * (owned + 1)
+            elif card.effect == RENOVATION:
+                value = 6 - (owned + 1) * 5
+            elif card.effect == PARK:
+                value = 0
+            else:
+                value = card.cost * 0.5 + card.income + owned * 0.25
+            threat = self._player_threat_score(player) * 0.02
+            return -value + (threat if value < 0 else -threat)
+
+        return max((i for i in range(len(self.players)) if i != self.current), key=score)
+
+    def _pending_target_index(self, action: int | None = None) -> int:
         kind = self._pending_target_kind()
         target_index = self.pending_target_index
         if target_index is None:
+            if kind == "mover" and action is not None and ACT_MOVER_BASE <= action < ACT_RENO_BASE:
+                return self._mover_target_index(CARD_NAMES[action - ACT_MOVER_BASE])
             return self._target_opponent_index(kind)
         if not (0 <= int(target_index) < len(self.players)):
             return self._target_opponent_index(kind)
