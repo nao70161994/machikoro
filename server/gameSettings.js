@@ -14,7 +14,7 @@ function cpuDifficultyLabel(difficulty) {
     return '最強';
 }
 
-function makeGameSettings({ cardNames, allowedCpuDifficulties, allowedRlModelIds, allowedRlModelDigests = null }) {
+function makeGameSettings({ cardNames, allowedCpuDifficulties, allowedRlModelIds, allowedRlModelDigests = null, supportsRlModel = null }) {
     const digestForModel = modelId => allowedRlModelDigests && typeof allowedRlModelDigests.get === 'function'
         ? allowedRlModelDigests.get(modelId)
         : null;
@@ -62,8 +62,11 @@ function makeGameSettings({ cardNames, allowedCpuDifficulties, allowedRlModelIds
         );
     }
 
-    function hasInvalidOnlineRlModelSettings(playerSettings) {
-        return hasMissingRlModelId(playerSettings) || hasInvalidRlModelId(playerSettings);
+    function hasInvalidOnlineRlModelSettings(playerSettings, playerCount) {
+        if (hasMissingRlModelId(playerSettings) || hasInvalidRlModelId(playerSettings)) return true;
+        if (!supportsRlModel || !Number.isInteger(playerCount) || !Array.isArray(playerSettings)) return false;
+        return playerSettings.some(setting => setting?.type === 'cpu' && setting.difficulty === 'rl' &&
+            !supportsRlModel(setting.rlModelId, playerCount));
     }
 
     function normalizeCpuSpeed(cpuSpeed) {

@@ -505,3 +505,40 @@ runTest('オンラインの人数変更は適用不能なRLモデルを解除し
     assert.ok(emitted);
     assert.strictEqual(emitted.payload.playerSettings[1].rlModelId, seat().rlModelId);
 });
+
+runTest('参加先と復元元の設定を読み込んでも自分の作成席や手動モデルを上書きしない', async () => {
+    const { RLModelPortfolio: portfolio } = require('../../helpers/rl-model-portfolio').loadPortfolio();
+    const runtime = loadOnlineRuntime();
+    const human = { type: 'human' };
+    const own = portfolio.modelById('seed71', 2);
+    runtime.RLModelPortfolio = {
+        ...portfolio,
+        preloadSelectedModels(count, settings) {
+            return Promise.resolve(portfolio.selectedModels(count, settings));
+        },
+        selectedLoadState: () => ({ status: 'ready', ready: 1, total: 1, errors: [] }),
+    };
+    runtime.setOnlineSelectedCount(2);
+    runtime.setOnlinePlayerSettings([human, {
+        type: 'cpu', difficulty: 'rl', rlModelId: own.id, rlModelSelection: 'manual',
+    }]);
+    const snapshot = () => vm.runInContext('onlineSetupStateController.snapshot()', runtime);
+    const before = snapshot();
+    const preload = vm.runInContext('preloadOnlineRlModelsForSettings', runtime);
+    const remote = portfolio.assignModelIds([human, { type: 'cpu', difficulty: 'rl' }, human], 3);
+    assert.strictEqual(preload(2, [human, human]), null);
+    assert.deepStrictEqual(snapshot(), before);
+    const models = await preload(3, remote);
+    assert.strictEqual(models[0].id, remote[1].rlModelId);
+    await assert.rejects(preload(2, remote.slice(0, 2)), /RL model is not available/);
+    await assert.rejects(preload(3, [human, { ...remote[1], rlModelSha256: 'wrong' }, human]), /digest mismatch/);
+    assert.deepStrictEqual(snapshot(), before);
+    runtime.document.getElementById('playerNameInput').value = 'Alice';
+    runtime.document.getElementById('onlineCpuSpeed').value = '1500';
+    runtime.showCreateRoom();
+    await Promise.resolve();
+    const emitted = runtime.getSocketEmits().find(event => event.name === 'createRoom');
+    assert.strictEqual(emitted.payload.playerCount, 2);
+    assert.strictEqual(emitted.payload.playerSettings[1].rlModelId, own.id);
+    assert.strictEqual(snapshot().playerSettings[1].rlModelSelection, 'manual');
+});

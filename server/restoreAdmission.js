@@ -114,7 +114,7 @@ function makeRestoreAdmission({
         if (!isValidGameStartPayload(gameStartPayload, playerNames.length)) {
             return reject('復元データが不完全です');
         }
-        if (hasInvalidOnlineRlModelSettings(gameStartPayload.playerSettings)) {
+        if (hasInvalidOnlineRlModelSettings(gameStartPayload.playerSettings, gameStartPayload.playerNames.length)) {
             return reject('RLモデルIDが無効です');
         }
         return Object.freeze({
@@ -231,7 +231,7 @@ function makeRestoreAdmission({
                 gameStartPayload,
                 Array.isArray(gameStartPayload.playerNames) ? gameStartPayload.playerNames.length : 0
             ) &&
-            !hasInvalidOnlineRlModelSettings(gameStartPayload.playerSettings) &&
+            !hasInvalidOnlineRlModelSettings(gameStartPayload.playerSettings, gameStartPayload.playerNames.length) &&
             existingHostRestoreAuthenticated &&
             clientSnapshotTrusted &&
             canReplaceRestoredRoom(

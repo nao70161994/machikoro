@@ -1998,3 +1998,42 @@ runTest('再接続情報の一時的な読取失敗・未保存・破損直後�
         assert.strictEqual(rt.emits[0].name, 'rejoinRoom');
     }
 });
+
+runTest('RL再開待ちで保存の差替・世代回転・選択変更があれば旧CPU設定を適用しない', async () => {
+    for (const change of ['replace', 'rotate', 'latest', 'select']) {
+        const rt = loadStorageRuntime();
+        const saved = makeSavedGameState({ cpuSettings: [null, { type: 'cpu', difficulty: 'rl' }] });
+        const other = makeSavedGameState({ turnCount: 15, cpuSettings: [null, null] });
+        const history = change === 'rotate' || change === 'latest';
+        rt.elements.localSaveGeneration = makeElement({ value: history ? '1' : '0' });
+        rt.localStorage.setItem('savedGame', JSON.stringify(saved));
+        rt.localStorage.setItem('savedGameHistoryV1', JSON.stringify([{ state: saved }]));
+        let release;
+        rt.RLModelPortfolio = {
+            assignModelIds: settings => settings.map(setting => setting ? { ...setting, rlModelId: 'selected' } : null),
+            selectedLoadState: () => ({ status: 'idle' }),
+            preloadSelectedModels: () => new Promise(resolve => { release = resolve; }),
+        };
+        assert.strictEqual(rt.resumeGame(), true);
+        if (change === 'select') {
+            for (const index of [1, 0]) {
+                rt.elements.localSaveGeneration.value = String(index);
+                rt.onChangeLocalSaveGeneration(index);
+            }
+        } else if (change === 'rotate') {
+            rt.localStorage.setItem('savedGameHistoryV1', JSON.stringify([{ state: other }, { state: saved }]));
+        } else {
+            rt.localStorage.setItem('savedGame', JSON.stringify(other));
+        }
+        const snapshot = () => ['savedGame', 'savedGameHistoryV1'].map(key => rt.localStorage.getItem(key));
+        const expected = snapshot();
+        release([]);
+        await Promise.resolve();
+        await Promise.resolve();
+        assert.strictEqual(rt.renderCount || 0, 0, change);
+        assert.strictEqual(rt.createdCpuPlayers.length, 0, change);
+        assert.strictEqual(rt.elements.btnResume.disabled, false);
+        assert.deepStrictEqual(snapshot(), expected);
+        if (change !== 'select') assert.match(rt.alerts.at(-1), /保存データが変更/);
+    }
+});

@@ -56,7 +56,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
             emitAppError(socket, 'プレイヤー数が無効です');
             return;
         }
-        if (hasInvalidOnlineRlModelSettings(playerSettings)) {
+        if (hasInvalidOnlineRlModelSettings(playerSettings, playerCount)) {
             emitAppError(socket, 'RLモデルIDが無効です');
             return;
         }
@@ -293,18 +293,21 @@ function registerLobbySocketHandlers(socket, dependencies) {
                     return;
                 }
                 room.maxPlayers = next;
-            } else if (delta > 0) {
-                if (room.playerSettings.length >= 10) { emitAppError(socket, '参加枠を変更できません'); return; }
-                room.playerSettings.push({ type: 'human', name: '', difficulty: 'human' });
-                room.maxPlayers = room.playerSettings.length;
             } else {
-                const lastIndex = room.playerSettings.length - 1;
-                if (room.playerSettings.length <= 2 || room.players.some(player => player.index === lastIndex)) {
+                const nextCount = room.playerSettings.length + delta;
+                if (nextCount < 2 || nextCount > 10 ||
+                        (delta < 0 && room.players.some(player => player.index >= nextCount))) {
                     emitAppError(socket, '参加枠を変更できません');
                     return;
                 }
-                room.playerSettings.pop();
-                room.maxPlayers = room.playerSettings.length;
+                const nextSettings = room.playerSettings.slice(0, nextCount);
+                if (delta > 0) nextSettings.push({ type: 'human', name: '', difficulty: 'human' });
+                if (hasInvalidOnlineRlModelSettings(nextSettings, nextCount)) {
+                    emitAppError(socket, '選択中の深層学習AIは変更後の人数に対応していません。参加枠は変更されませんでした。');
+                    return;
+                }
+                room.playerSettings = nextSettings;
+                room.maxPlayers = nextCount;
             }
             io.to(roomId).emit('playerList', buildPlayerList(room), buildLobbyState(room));
             checkGameStart(io, roomId);

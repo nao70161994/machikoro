@@ -12,9 +12,7 @@ const RLModelPortfolio = (() => {
         const count = Number(playerCount) || 2;
         const models = RL_MODEL_PORTFOLIO.filter((model) => {
             if (options.productionOnly === true && model.productionActive === false) return false;
-            if (model.minPlayers && count < model.minPlayers) return false;
-            if (model.maxPlayers && count > model.maxPlayers) return false;
-            return true;
+            return RLModelCatalog.supportsCount(model, count);
         });
         return models;
     }

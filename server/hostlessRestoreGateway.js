@@ -103,7 +103,7 @@ function makeHostlessRestoreGateway(options = {}) {
         }
         const playerCount = gameStartPayload.playerNames.length;
         if (!isValidGameStartPayload(gameStartPayload, playerCount)) return failure('game-start');
-        if (hasInvalidOnlineRlModelSettings(gameStartPayload.playerSettings)) return failure('player-settings');
+        if (hasInvalidOnlineRlModelSettings(gameStartPayload.playerSettings, playerCount)) return failure('player-settings');
         if (capabilityVersion !== HOSTLESS_RESTORE_SCHEMA_VERSION ||
                 !supportsHostlessRestore(gameStartPayload)) {
             return failure('unsupported-client');
@@ -155,7 +155,7 @@ function makeHostlessRestoreGateway(options = {}) {
         }
         const playerCount = rawGameStartPayload.playerNames.length;
         if (!isValidGameStartPayload(rawGameStartPayload, playerCount)) return failure('game-start');
-        if (hasInvalidOnlineRlModelSettings(rawGameStartPayload.playerSettings)) return failure('player-settings');
+        if (hasInvalidOnlineRlModelSettings(rawGameStartPayload.playerSettings, playerCount)) return failure('player-settings');
         if (capabilityVersion !== HOSTLESS_RESTORE_SCHEMA_VERSION ||
                 !supportsHostlessRestore(rawGameStartPayload)) {
             return failure('unsupported-client');

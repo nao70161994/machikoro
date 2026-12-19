@@ -168,15 +168,20 @@ const OnlineLobbyRequestRuntime = (() => {
         }
 
         function preloadForSettings(playerCount, settings) {
-            const frozen = freezeRlSettings(playerCount, settings);
-            if (!hasRlCpu(playerCount, frozen)) return null;
+            // Received seats are authoritative for this match only. Preserve
+            // the creation form and validate the original model IDs and digests.
+            if (!hasRlCpu(playerCount, settings)) return null;
             const portfolio = modelPortfolio();
             if (!canPreloadModels()) {
                 return Promise.reject(new Error('RL model loader is not available'));
             }
-            return typeof portfolio.preloadSelectedModels === 'function'
-                ? portfolio.preloadSelectedModels(playerCount, frozen, { attempts: 3 })
-                : portfolio.preloadEligibleModels(playerCount, { attempts: 3 });
+            try {
+                return typeof portfolio.preloadSelectedModels === 'function'
+                    ? portfolio.preloadSelectedModels(playerCount, settings, { attempts: 3 })
+                    : portfolio.preloadEligibleModels(playerCount, { attempts: 3 });
+            } catch (error) {
+                return Promise.reject(error);
+            }
         }
 
         function preloadForCreate(playerCount,
