@@ -162,3 +162,5 @@ interface Window {
     MACHIKORO_LOCAL_GAME_ENGINE_SHADOW_ENABLED?: boolean;
     MACHIKORO_LOCAL_GAME_ENGINE_AUTHORITY_ENABLED?: boolean;
 }
+
+declare function saveGameState(options?: { verifyReadable?: boolean }): { saved: boolean } | undefined;

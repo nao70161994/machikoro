@@ -204,6 +204,26 @@ runTest('online DOM effectsは除外済み操作のfocusを安全なhost操作�
     assert.strictEqual(elements.onlineWaitingPanel.innerHTML, '');
 });
 
+runTest('online DOM effectsは開始不可に変わったとき有効なホスト操作にフォーカスを戻す', () => {
+    const calls = [];
+    const start = {
+        getAttribute: name => name === 'data-ui-action' ? 'startOnlineLobbyNow' : null,
+        disabled: true, focus: () => calls.push('start'),
+    };
+    const slots = {
+        getAttribute: name => name === 'data-ui-action' ? 'changeOnlineLobbySlots' : null,
+        focus: () => calls.push('slots'),
+    };
+    const panel = { innerHTML: '', contains: () => true, querySelectorAll: () => [start, slots] };
+    const runtime = OnlineDomEffects.createRuntime({
+        getDocument: () => ({
+            activeElement: start, getElementById: id => id === 'onlineWaitingPanel' ? panel : {},
+        }),
+    });
+    runtime.renderWaitingLobby('更新しました', '<button disabled>start</button>');
+    assert.deepStrictEqual(calls, ['slots']);
+});
+
 runTest('online DOM effectsは予約席の残り秒数をDOMだけで更新する', () => {
     const attributes = {
         'data-reserved-until': '61500',

@@ -152,7 +152,7 @@ const OnlineDomEffects = (() => {
         }
 
         function focusWithoutScroll(target) {
-            if (!target || typeof target.focus !== 'function') return false;
+            if (!target || target.disabled || typeof target.focus !== 'function') return false;
             try {
                 target.focus({ preventScroll: true });
             } catch (_) {
@@ -172,7 +172,7 @@ const OnlineDomEffects = (() => {
             const safeHostControl = controls.find(control => {
                 const action = typeof control.getAttribute === 'function'
                     ? control.getAttribute('data-ui-action') : '';
-                return action === 'changeOnlineLobbySlots' || action === 'startOnlineLobbyNow';
+                return !control.disabled && (action === 'changeOnlineLobbySlots' || action === 'startOnlineLobbyNow');
             });
             return focusWithoutScroll(safeHostControl) || focusWithoutScroll(status);
         }

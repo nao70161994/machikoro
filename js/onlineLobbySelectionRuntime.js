@@ -30,6 +30,19 @@ const OnlineLobbySelectionRuntime = (() => {
         }
 
         let selectionBeforeEdit = null;
+        /** @type {Session | null} */
+        let startableSession = null;
+
+        function invalidateStart() {
+            startableSession = null;
+        }
+
+        function canStart() {
+            const session = dependencies.getSession();
+            return !!startableSession && !!session.socket && session.socket.connected !== false &&
+                !session.isOnlineGame && session.isRoomHost && !!session.myRoomId && !selectionBeforeEdit &&
+                session.myRoomId === startableSession.myRoomId && session.socket === startableSession.socket;
+        }
 
         function begin() {
             selectionBeforeEdit = null;
@@ -44,6 +57,7 @@ const OnlineLobbySelectionRuntime = (() => {
                 return false;
             }
             selectionBeforeEdit = { roomId: session.myRoomId, selection: dependencies.getSelection() };
+            invalidateStart();
             dependencies.setReady(false);
             return true;
         }
@@ -76,8 +90,9 @@ const OnlineLobbySelectionRuntime = (() => {
             return sent;
         }
 
-        function sync(lobbyState) {
+        function sync(lobbyState, startable = false) {
             const session = dependencies.getSession();
+            startableSession = startable && session.isRoomHost && !session.isOnlineGame ? session : null;
             const selection = lobbyState && lobbyState.setupSummary;
             if (session.isOnlineGame || !selection || selectionBeforeEdit) return;
             if (Array.isArray(selection.enabledCards)) dependencies.replaceCards(selection.enabledCards);
@@ -87,10 +102,11 @@ const OnlineLobbySelectionRuntime = (() => {
         }
 
         function reset() {
+            invalidateStart();
             selectionBeforeEdit = null;
         }
 
-        return Object.freeze({ begin, save, sync, reset });
+        return Object.freeze({ begin, save, sync, reset, canStart, invalidateStart });
     }
 
     return Object.freeze({ createRuntime });

@@ -728,6 +728,8 @@ const PlazaField = (() => {
         if (sessionToken !== undefined) insightsSession = sessionToken;
         insightsFacts = { players, escapeHtml, enabledLandmarks, cardDefinitions, renderFacilityArt };
 
+        const handedOver = primaryIndex >= 0 && selfIndex !== primaryIndex;
+        if (handedOver) closePlayerInsights();
         selfIndex = primaryIndex >= 0 ? primaryIndex : currentIndex;
         playerCount = players.length;
         townObserver.disconnect();
@@ -782,6 +784,7 @@ const PlazaField = (() => {
         hudCurrentIndex = currentIndex;
         renderPlayerInsights();
         layout();
+        if (handedOver) focusTarget('self', false);
     }
     return Object.freeze({ render, sync, focusTarget, toggleComparison, selectedPlayerIndex: () => insightsIndex, setInsightsListener: listener => { insightsListener = listener; } });
 })();

@@ -59,6 +59,81 @@ runTest('integration: クイック開始は2人・普通CPU戦を確認モーダ
     assert.strictEqual(rt.__test.elements.confirmModal.style.display, 'none');
 });
 
+runTest('integration: 中断は保存を検証して履歴を残し、建設済みの対局へ復帰する', () => {
+    const rt = loadIntegrationRuntime();
+    const game = rt.__test.startLocalGame();
+    const buttons = rt.__test.elements;
+    game.currentPlayer().coins = 8;
+    game.phase = rt.GAME_PHASES.BUILD;
+    assert.strictEqual(rt.__test.runLocalEngineAction('buildCard', { cardName: '麦畑' }), true);
+    rt.__test.getGame().turnCount = 4;
+    rt.saveGameState();
+    const saved = rt.localStorage.getItem('savedGame');
+    rt.restartGame();
+    assert.strictEqual(buttons.confirmSuspendBtn.hidden, false);
+    assert.strictEqual(buttons.confirmOkBtn.textContent, '保存と履歴を削除');
+    const staleChoice = buttons.confirmSuspendBtn.onclick;
+    buttons.confirmCancelBtn.onclick();
+    assert.strictEqual(rt.localStorage.getItem('savedGame'), saved);
+    rt.showConfirm('別の確認', () => {});
+    assert.strictEqual(buttons.confirmSuspendBtn.hidden, true);
+    assert.strictEqual(buttons.confirmOkBtn.textContent, 'はい');
+    staleChoice();
+    assert.ok(rt.__test.getGame());
+    buttons.confirmCancelBtn.onclick();
+    rt.restartGame();
+    buttons.confirmSuspendBtn.onclick();
+    assert.strictEqual(rt.__test.getGame(), null);
+    assert.strictEqual(buttons.titleScreen.style.display, 'block');
+    assert.ok(rt.localStorage.getItem('savedGame'));
+    assert.ok(rt.localStorage.getItem('savedGameHistoryV1'));
+    rt.resumeGame();
+    const restored = rt.__test.getGame();
+    assert.strictEqual(restored.turnCount, 4);
+    assert.strictEqual(restored.currentPlayer().coins, 7);
+    assert.strictEqual(restored.builtThisTurn, true);
+    assert.strictEqual(restored.currentPlayer().countCard('麦畑'), 2);
+});
+
+runTest('integration: 中断を選ぶ前に勝者が決まると中断と削除の古い操作を破棄する', () => {
+    const rt = loadIntegrationRuntime();
+    const game = rt.__test.startLocalGame();
+    rt.restartGame();
+    const buttons = rt.__test.elements;
+    const suspend = buttons.confirmSuspendBtn.onclick;
+    const remove = buttons.confirmOkBtn.onclick;
+    for (const name of rt.enabledLandmarks) game.players[1].landmarks[name] = true;
+    rt.render();
+    assert.strictEqual(buttons.confirmModal.style.display, 'none');
+    suspend();
+    remove();
+    assert.strictEqual(rt.__test.getGame(), game);
+    assert.strictEqual(buttons.gameScreen.style.display, 'block');
+    assert.strictEqual(buttons.status.classList.contains('game-winner'), true);
+});
+
+runTest('integration: 保存を再読込できないときは中断操作で対局や手番を失わない', () => {
+    const rt = loadIntegrationRuntime();
+    const game = rt.__test.startLocalGame();
+    const buttons = rt.__test.elements;
+    const save = rt.saveGameState;
+    let verified = false;
+    rt.saveGameState = options => {
+        verified = options?.verifyReadable === true;
+        return { saved: false };
+    };
+    rt.restartGame();
+    buttons.confirmSuspendBtn.onclick();
+    assert.strictEqual(verified, true);
+    assert.strictEqual(rt.__test.getGame(), game);
+    assert.strictEqual(buttons.gameScreen.style.display, 'block');
+    assert.strictEqual(buttons.confirmModal.style.display, 'none');
+    rt.saveGameState = save;
+    rt.restartGame();
+    buttons.confirmSuspendBtn.onclick();
+    assert.strictEqual(rt.__test.getGame(), null);
+});
+
 runTest('integration: セーブ→再開でゲーム状態を復元する', () => {
     const rt = loadIntegrationRuntime();
     const game = rt.__test.startLocalGame();

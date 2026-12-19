@@ -2435,6 +2435,12 @@ test('320pxの初回貸金業建設通知は所有施設と名前と市場操作
     await expect(market).toBeVisible();
     await market.locator('[data-action="buildCard"][data-card-name="貸金業"]').click();
     const purchased = await state(page);
+    expect(await page.evaluate(() => {
+        const undo = document.getElementById('btnUndoShortcut').getBoundingClientRect();
+        const end = document.getElementById('btnSkip').getBoundingClientRect();
+        return undo.height >= 44 && end.height >= 44 && Math.abs(undo.top - end.top) < 1 &&
+            undo.left >= 0 && undo.right <= end.left && end.right <= innerWidth;
+    })).toBe(true);
     expect(await page.evaluate(() => new Set(GameRuntimeState.runtime.snapshot().game.currentPlayer().cards.map(card => card.name)).size)).toBe(3);
     await page.evaluate(owner => {
         window.buildNoticeGeometry = new Promise(resolve => {

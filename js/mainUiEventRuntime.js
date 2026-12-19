@@ -8,7 +8,7 @@ const MainUiEventRuntime = (() => {
         'cycleTutorialLevel', 'onRoll', 'onReroll', 'onSkip', 'toggleLog', 'restartGame', 'rematchLocalGame', 'requestOnlineRematch', 'declineOnlineRematch',
         'closeRules', 'closeCardDetail', 'hideNotice', 'crashResume', 'pwaInstallPrompt',
         'pwaInstallDismiss', 'copyOnlineRoomId', 'toggleOnlineRoomQr', 'leaveOnlineLobby', 'removeOnlineLobbyPlayer',
-        'changeOnlineLobbySlots', 'startOnlineLobbyNow', 'focusBuildMenu',
+        'changeOnlineLobbySlots', 'startOnlineLobbyNow', 'focusBuildMenu', 'undoBuild',
         'setOnlineLobbyReady',
         'startCpuTournament', 'cancelCpuTournament',
         'showCpuTournamentHistory', 'replayCpuTournamentGame',

@@ -66,6 +66,53 @@ runTest('カード盤面の診断は非表示の旧市場でなく表示中の�
     assert.strictEqual(snapshot.dom.ui.buildMenu.id, 'cardboardMarket');
 });
 
+runTest('縦の自席で意図的に隠れた市場は盤面の建設・取り消しボタン経由で検査し、手番終了も監視する', () => {
+    const uiWatchdog = require('../js/uiWatchdog');
+    const game = { builtThisTurn: true, currentPlayer: () => ({}) };
+    const state = { game, undoState: {} };
+    const elements = { cardboardMarket: {}, cardboardTableViewport: { dataset: { tableOwnView: 'true' } } };
+    const runtime = createRuntime({
+        uiWatchdog,
+        document: {
+            documentElement: { dataset: { design: 'cardboard' } },
+            getElementById: id => elements[id] || null,
+            defaultView: { matchMedia: () => ({ matches: true }) },
+        },
+        getGameRuntimeSnapshot: () => state,
+        resolveDependency: () => () => true,
+        actionUiRegistry: {
+            childSelectors: { buildCard: {}, buildLandmark: {}, undoBuild: {} },
+            containerSpecForAction: (_, action) => action === 'nextTurn'
+                ? { targetId: 'btnSkip' } : { targetId: 'buildMenu', requiresContent: true },
+            missingContainerEntries: () => [], snapshot: () => ({}),
+        },
+    });
+    const snapshot = {
+        phase: 'build', builtThisTurn: true, allowedActions: ['buildCard', 'buildLandmark', 'undoBuild', 'nextTurn'],
+        ui: {
+            buildMenu: { id: 'cardboardMarket', computedVisibility: 'hidden', htmlLength: 20 },
+            btnUndoShortcut: { id: 'btnUndoShortcut' }, btnSkip: { id: 'btnSkip' },
+            btnBuildShortcut: { id: 'btnBuildShortcut' },
+        },
+    };
+    const issues = () => runtime.validateUiInteractability(snapshot).map(issue => issue.action);
+    assert.deepStrictEqual(issues(), []);
+    snapshot.ui.btnUndoShortcut.disabled = true;
+    assert.deepStrictEqual(issues(), ['undoBuild']);
+    snapshot.ui.btnSkip.inert = true;
+    assert.deepStrictEqual(issues(), ['undoBuild', 'nextTurn']);
+    state.undoState = null;
+    assert.deepStrictEqual(issues(), ['nextTurn']);
+    snapshot.ui.btnSkip.inert = false;
+    snapshot.builtThisTurn = game.builtThisTurn = false;
+    assert.deepStrictEqual(issues(), []);
+    snapshot.ui.btnBuildShortcut.hidden = true;
+    assert.deepStrictEqual(issues(), ['buildCard', 'buildLandmark']);
+    snapshot.ui.btnBuildShortcut.hidden = false;
+    elements.cardboardTableViewport.dataset.tableOwnView = 'false';
+    assert.deepStrictEqual(issues(), ['buildCard', 'buildLandmark']);
+});
+
 runTest('app shell observation runtimeはgame/cpu/online/DOM factを既存snapshot形状へ組み立てる', () => {
     const game = {
         phase: 'build', builtThisTurn: false, turnCount: 3, currentPlayerIndex: 1,

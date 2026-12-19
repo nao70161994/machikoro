@@ -587,6 +587,42 @@ html:is([data-design="sunset"], [data-design="plaza"]) .turn-announcer-kind-icon
     gap: 10px;
 }
 
+.confirm-buttons:has(#confirmSuspendBtn:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.confirm-buttons:has(#confirmSuspendBtn:not([hidden])) > button {
+    min-height: 44px;
+    padding: 6px 3px;
+    font-size: 14px;
+    text-align: center;
+}
+
+#confirmSuspendBtn:not([hidden]) {
+    border-radius: 10px;
+    background: #225e49;
+    color: #fff;
+    border: 1px solid currentColor;
+    font-weight: 700;
+}
+
+#confirmSuspendBtn:not([hidden]) + #confirmOkBtn {
+    grid-column: 1 / -1;
+}
+
+body:not(.accessibility-high-contrast) #confirmSuspendBtn:not([hidden]) + #confirmOkBtn {
+    background: transparent;
+    color: #ffacb8;
+    border: 1px solid currentColor;
+    box-shadow: none;
+}
+
+html[data-design="cardboard"] body:not(.accessibility-high-contrast) #confirmSuspendBtn:not([hidden]) + #confirmOkBtn {
+    color: #992a3e;
+}
+
 .confirm-btn-cancel {
     flex: 1;
     padding: 11px;
