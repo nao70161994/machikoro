@@ -417,8 +417,8 @@ const cpuTurnSchedulerRuntime = CpuTurnSchedulerRuntime.createRuntime({
     policy: CpuSchedulerState,
     requestVisibleFrame(callback) {
         if (typeof document === 'undefined' || document.visibilityState !== 'visible' ||
-                typeof requestAnimationFrame !== 'function') return false;
-        requestAnimationFrame(callback);
+                typeof globalThis.requestAnimationFrame !== 'function') return false;
+        globalThis.requestAnimationFrame(callback);
         return true;
     },
     recoverBuildError({ game: failedGame }) {
