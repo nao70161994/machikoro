@@ -1069,16 +1069,17 @@ runTest('多人数の強と実戦最強は収入条件と出目がそろう施�
 runTest('5人の実戦最強は残り1棟の不足分だけを貸金業で補い、勝利と空港を優先する', () => {
     const goal = LANDMARK_NAMES.RADIO_TOWER;
     for (const [mode, expected] of [
-        ['one', '貸金業'], ['five', '貸金業'], ['win', goal], ['airport', 'pass'],
+        ['one', '貸金業'], ['five', '貸金業'], ['win', goal], ['airport', 'pass'], ['airportWin', goal],
         ['six'], ['twoLeft'], ['soldOut'], ['owned'], ['strong'], ['training'], ['four'],
     ]) {
         const game = new GameManager(mode === 'four' ? 4 : 5);
         game.phase = runtime.GAME_PHASES.BUILD;
         game.enabledLandmarks = new Set([goal]);
-        if (mode === 'twoLeft' || mode === 'airport') game.enabledLandmarks.add(LANDMARK_NAMES.AIRPORT);
+        const hasAirport = mode === 'airport' || mode === 'airportWin';
+        if (mode === 'twoLeft' || hasAirport) game.enabledLandmarks.add(LANDMARK_NAMES.AIRPORT);
         const current = game.currentPlayer();
-        current.landmarks[LANDMARK_NAMES.AIRPORT] = mode === 'airport';
-        current.coins = Player.landmarkCost(goal) - ({ one: 1, win: 0, six: 6 }[mode] ?? 5);
+        current.landmarks[LANDMARK_NAMES.AIRPORT] = hasAirport;
+        current.coins = Player.landmarkCost(goal) - ({ one: 1, win: 0, airportWin: 0, six: 6 }[mode] ?? 5);
         if (mode === 'owned') current.addCard(createCardByName('貸金業'));
         const stock = makeFullShopStock(CARDS);
         if (mode === 'soldOut') stock['貸金業'] = 0;
