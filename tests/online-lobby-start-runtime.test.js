@@ -145,7 +145,7 @@ runTest('online lobby start runtimeはhostへ参加者管理metadataを渡す', 
         hostPlayerIndex: 0,
         participants: [
             { index: 0, name: 'Alice', connected: true, ready: false },
-            { index: 1, name: 'Bob', connected: true, ready: true },
+            { index: 1, name: 'Bob', participantId: 'p2', connected: true, ready: true },
         ],
         setupSummary: {
             playerSlots: ['人間', '人間'],

@@ -1,6 +1,15 @@
+const { randomUUID } = require('node:crypto');
 const { parseNumericSetting } = require('./gameSettings');
 const { leaveRoomMembership } = require('./roomSocketRuntime');
 const { planCreateRoomAdmission, planJoinRoomAdmission } = require('./lobbyAdmission');
+
+// Public identity for this admission only. Reconnecting keeps it, leaving and rejoining replaces it.
+function createWaitingPlayer(socket, name, index, reconnectToken) {
+    return {
+        id: socket.id, name, index, participantId: randomUUID(), reconnectToken, ready: false,
+        gameSchemaCapabilities: socket.gameSchemaCapabilities,
+    };
+}
 
 function registerLobbySocketHandlers(socket, dependencies) {
     const {
@@ -94,7 +103,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
             enabledCards: selectedCards,
             enabledLandmarks: selectedLandmarks,
             marketRule: normalizedMarketRule(marketRule),
-            players: [{ id: socket.id, name: playerName, index: hostIndex, reconnectToken, ready: false, gameSchemaCapabilities: schemaResolution.capabilities }],
+            players: [createWaitingPlayer(socket, playerName, hostIndex, reconnectToken)],
             hostPlayerIndex: hostIndex,
             hostEpoch: 0,
             actionSeq: 0,
@@ -143,7 +152,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
         if (!schemaCandidate.ok) { emitAppError(socket, 'SCHEMA_VERSION_UNSUPPORTED'); return; }
         const reconnectToken = generateReconnectToken();
         room.lastTouchedAt = now();
-        room.players.push({ id: socket.id, name: playerName, index: playerIndex, reconnectToken, ready: false, gameSchemaCapabilities: schemaResolution.capabilities });
+        room.players.push(createWaitingPlayer(socket, playerName, playerIndex, reconnectToken));
         socket.join(roomId);
         socket.roomId = roomId;
         socket.playerIndex = playerIndex;
@@ -191,6 +200,7 @@ function registerLobbySocketHandlers(socket, dependencies) {
         const room = rooms[roomId];
         if (!room || room.started || socket.roomId !== roomId ||
                 socket.playerIndex !== room.hostPlayerIndex ||
+                !room.players.some(player => player.index === room.hostPlayerIndex && player.id === socket.id) ||
                 !Number.isInteger(playerIndex) || playerIndex < 0 ||
                 playerIndex === room.hostPlayerIndex) {
             emitAppError(socket, '待機中の参加者を外せません');
@@ -199,6 +209,14 @@ function registerLobbySocketHandlers(socket, dependencies) {
         const target = room.players.find(player => player.index === playerIndex);
         if (!target) {
             emitAppError(socket, '待機中の参加者が見つかりません');
+            return;
+        }
+        if (typeof payload.participantId !== 'string' || !payload.participantId) {
+            emitAppError(socket, '参加者を確認できません。アプリを更新してください。');
+            return;
+        }
+        if (payload.participantId !== target.participantId) {
+            emitAppError(socket, '待機室の参加者が変わりました。もう一度選んでください。');
             return;
         }
         room.players = room.players.filter(player => player !== target);

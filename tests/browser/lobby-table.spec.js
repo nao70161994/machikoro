@@ -14,7 +14,7 @@ for (const width of [320, 390, 844, 1440]) {
                     ? '待機中...' : index === 2 ? 'CPU（普通）'
                     : `参加者${index + 1}・長い名前の街を育てる仲間`);
                 const participants = names.flatMap((name, index) => name === '待機中...' || name === 'CPU（普通）' ? [] : [{
-                    index, name, connected: index !== 1, ready: index !== 0,
+                    index, name, participantId: `p${index}`, connected: index !== 1, ready: index !== 0,
                     ...(index === 1 ? { reservedUntil: 61000 } : {}),
                 }]);
                 document.getElementById('onlineWaitingPanel').innerHTML = OnlineRoomShare.buildWaitingHtml('ABC123', names, {
@@ -75,7 +75,7 @@ test('にぎわい広場の320×568待機室ではルーム操作と参加席を
     await page.locator('#tabOnline').click();
     await page.evaluate(() => {
         const players = ['街A', '街B', '街C', '街D'];
-        const participants = players.map((name, index) => ({ index, name, connected: true, ready: index !== 0 }));
+        const participants = players.map((name, index) => ({ index, name, participantId: `p${index}`, connected: true, ready: index !== 0 }));
         document.getElementById('onlineWaitingPanel').innerHTML = OnlineRoomShare.buildWaitingHtml('ABC123', players, {
             isHost: true, myPlayerIndex: 0, hostPlayerIndex: 0, participants,
         });

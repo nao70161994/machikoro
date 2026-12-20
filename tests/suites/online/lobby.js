@@ -186,11 +186,11 @@ function prepareLobbyRemoval() {
     const handlers = rt.getSocketHandlers();
     const room = { roomId: 'ROOM01', hostPlayerIndex: 0, playerIndex: 0, reconnectToken: 'token' };
     handlers.roomCreated(room);
-    const update = (name = 'Bob') => handlers.playerList(['Alice', name, 'CPU（普通）', '待機中...'], {
+    const update = (name = 'Bob', participantId = 'p2') => handlers.playerList(['Alice', name, 'CPU（普通）', '待機中...'], {
         hostPlayerIndex: 0,
         participants: [
             { index: 0, name: 'Alice', ready: true, connected: true },
-            { index: 1, name, ready: false, connected: false },
+            { index: 1, name, ready: false, connected: false, participantId },
         ],
     });
     return { rt, handlers, room, update, notices };
@@ -198,6 +198,8 @@ function prepareLobbyRemoval() {
 
 runTest('待機室から外す確認は実行内容を示し決定前には送信しない', () => {
     const { rt, update } = prepareLobbyRemoval();
+    assert.strictEqual(rt.removeOnlineLobbyPlayer(1), false);
+    update('Bob', null);
     assert.strictEqual(rt.removeOnlineLobbyPlayer(1), false);
     update('<Bob>');
     const before = rt.getSocketEmits().length;
@@ -209,7 +211,7 @@ runTest('待機室から外す確認は実行内容を示し決定前には送�
     assert.strictEqual(rt.getSocketEmits().length, before);
     confirmation.onOk();
     assert.strictEqual(rt.getSocketEmits().at(-1).name, 'removeWaitingPlayer');
-    assert.deepStrictEqual({ ...rt.getSocketEmits().at(-1).payload }, { roomId: 'ROOM01', playerIndex: 1 });
+    assert.deepStrictEqual({ ...rt.getSocketEmits().at(-1).payload }, { roomId: 'ROOM01', playerIndex: 1, participantId: 'p2' });
 });
 
 runTest('待機室の同じ席が同名で更新されても確認をやり直し、新しい相手だけを外せる', () => {

@@ -140,7 +140,8 @@ const OnlineRoomShare = (() => {
             const countdown = reservation && reservation.seconds > 0
                 ? ` data-reserved-until="${player.reservedUntil}" data-player-name="${escapeText(name)}"` : '';
             const displayName = reservation ? reservation.label : name;
-            const remove = options.isHost === true && player && index !== options.hostPlayerIndex
+            const remove = options.isHost === true && player && index !== options.hostPlayerIndex &&
+                typeof player.participantId === 'string' && player.participantId
                 ? `<button type="button" class="room-seat-remove" data-ui-action="removeOnlineLobbyPlayer" data-player-index="${index}" aria-label="${escapeText(`${name}${disconnected ? '（再接続待ち）' : ''}を待機室から外す`)}">外す</button>` : '';
             const side = position < tableColumns ? 'near' : 'far';
             const self = index === options.myPlayerIndex && !!player;

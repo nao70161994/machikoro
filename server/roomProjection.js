@@ -29,7 +29,8 @@ function makeRoomProjection({
                 name: player.name,
                 connected: !!player.id,
                 ready: player.ready !== false,
-            }, !player.id && Number.isFinite(player.reservedUntil)
+            }, player.participantId ? { participantId: player.participantId } : {},
+            !player.id && Number.isFinite(player.reservedUntil)
                 ? { reservedUntil: player.reservedUntil }
                 : {})),
             setupSummary: buildLobbySetupSummary(room),
