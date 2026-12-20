@@ -67,6 +67,21 @@ function openingCrop(cpu, game, current, shopStock, landmark) {
         shopStock[card.name] > 0 && card.cost <= current.coins);
 }
 
+// With one landmark left, an airport pass earns more than a loan. Otherwise
+// only take on the recurring payments if the advance covers the entire gap.
+function tryFundLastLandmark(cpu, game, current, shopStock) {
+    if (game.players.length !== 5 || !usesExpertCrowdPolicy(cpu, game.players.length)) return false;
+    const remaining = cpu._remainingEnabledLandmarks(current, game);
+    if (remaining.length !== 1) return false;
+    if (current.landmarks[LANDMARK_NAMES.AIRPORT]) return true;
+    const shortfall = Player.landmarkCost(remaining[0]) - current.coins;
+    if (shortfall <= 0 || shortfall > 5) return false;
+    const loan = CARDS.find(card => card.id === CARD_IDS.LOAN_OFFICE);
+    if (!loan || !(shopStock[loan.name] > 0) || current.countCardIncludingDormant(loan.name)) return false;
+    cpu._buyCard(loan, game, shopStock);
+    return true;
+}
+
 const CPUBuildStrategy = Object.freeze({
     /**
      * Selects a detached canonical action and leaves application to the caller.
@@ -177,6 +192,7 @@ const CPUBuildStrategy = Object.freeze({
             if (game.players.length >= 4) {
                 const current = game.currentPlayer();
                 if (cpu._buyWinningLandmark(current, game)) return;
+                if (tryFundLastLandmark(cpu, game, current, shopStock)) return;
                 if (cpu._tryEndgameBuild(current, game, shopStock, "strong")) return;
                 
                 const bestAffordableLandmark = cpu._bestAffordableLandmark(current, game);
