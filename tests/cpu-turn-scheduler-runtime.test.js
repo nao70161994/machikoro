@@ -38,6 +38,7 @@ function createHarness(options = {}) {
             }
             return options.recoverBuildResult === true;
         },
+        requestVisibleFrame: options.requestVisibleFrame,
         reportSlowStep: options.reportSlowStep || (details => calls.push(['slow-report', details])),
         setTimeout: (fn, delay) => { timers.push({ fn, delay }); return timers.length; },
         slowStepThresholdMs: options.slowStepThresholdMs,
@@ -131,6 +132,55 @@ runTest('駅の個数選択だけローカルの待機を最大600msにし、収
             timer.fn();
         }
         assert.deepStrictEqual(steps, ['roll', 'selectDice', 'build']);
+    }
+});
+
+runTest('駅の個数選択は描画が遅れたときだけ次のフレームを待ち、停止・取消・二重実行を避ける', () => {
+    for (const mode of ['late', 'normal', 'stalled', 'cancel', 'hidden', 'online', 'instant']) {
+        let frame;
+        let selections = 0;
+        const h = createHarness({
+            speed: mode === 'instant' ? 0 : 1500,
+            online: mode === 'online' ? { isOnlineGame: true, isRoomHost: true, socket: { connected: true } } : undefined,
+            requestVisibleFrame(callback) {
+                assert.notStrictEqual(mode, 'online');
+                assert.notStrictEqual(mode, 'instant');
+                if (mode === 'hidden') return false;
+                frame = callback;
+                return true;
+            },
+            handlers: [{ name: 'selectDice', run() { selections++; return false; } }],
+        });
+        h.game.phase = 'selectDice';
+        h.runtime.schedule();
+        const timer = h.timers.shift();
+        assert.strictEqual(timer.delay, mode === 'online' ? 1500 : mode === 'instant' ? 0 : 600);
+        if (mode === 'normal') frame();
+        assert.strictEqual(selections, 0);
+        if (mode === 'late') h.setNow(2100);
+        timer.fn();
+        if (['late', 'stalled', 'cancel'].includes(mode)) {
+            assert.strictEqual(selections, 0, mode);
+            assert.strictEqual(h.runtime.isStepScheduled(), true);
+            if (mode === 'late') {
+                h.setNow(2400);
+                assert.strictEqual(h.runtime.health().stepScheduled, true);
+            }
+            const fallback = h.timers.shift();
+            assert.strictEqual(fallback.delay, 600);
+            if (mode === 'stalled') fallback.fn();
+            frame();
+            if (mode === 'cancel') h.runtime.cancel('restart');
+            if (mode !== 'stalled') {
+                const afterPaint = h.timers.shift();
+                assert.strictEqual(afterPaint.delay, 0);
+                afterPaint.fn();
+                fallback.fn();
+            }
+        }
+        assert.strictEqual(selections, mode === 'cancel' ? 0 : 1, mode);
+        assert.strictEqual(h.timers.length, 0, mode);
+        assert.strictEqual(h.runtime.isStepScheduled(), false);
     }
 });
 
