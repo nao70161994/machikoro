@@ -649,3 +649,30 @@ runTest('市場は自席の収支と港の出目を示し、収支未確定や�
     assert.strictEqual(UiTurnReceipt.marketResult({ ...event, incomplete: true }, 1).income, '収支は内訳へ');
     assert.strictEqual(UiTurnReceipt.marketResult({}, 1).roll, '');
 });
+
+runTest('市場の読み上げは本人に確定した収支だけをまとめ、保留や次の手番に持ち越さない', () => {
+    const receipt = { turnContextKnown: true, dice: { base: 1 }, activations: [
+        { facility: true, subject: '麦畑', from: null, to: 0, amount: 1 },
+        { facility: true, subject: '麦畑', from: null, to: 0, amount: 2 },
+        { facility: true, subject: '麦畑', from: null, to: 1, amount: 5 },
+        { facility: true, subject: 'カフェ', from: 0, to: 1, amount: 1 },
+    ] };
+    const describe = UiTurnReceipt.marketIncomeReason;
+    assert.strictEqual(describe(receipt, 0), '麦畑で収入3コイン、カフェで支払い1コイン');
+    assert.strictEqual(describe(receipt, 1), '麦畑で収入5コイン、カフェで収入1コイン');
+    assert.strictEqual(describe(receipt, 2), '');
+    assert.strictEqual(describe(receipt, 0, '振り直し'), '');
+    for (const state of [{ dice: null }, { turnContextKnown: false }, { incomplete: true }, { omittedActivations: 1 }]) {
+        assert.strictEqual(describe({ ...receipt, ...state }, 0), '');
+    }
+});
+
+runTest('収支ゼロでも貸金業への返済と役所の収入をどちらも読み上げる', () => {
+    const receipt = project([
+        entry('dice', '🎲 5 が出ました'),
+        entry('lose', '💳 貸金業×1：1コイン支払い'),
+        entry('gain', '🏛️ 役所効果 → +1コイン'),
+    ], { cardNames: ['貸金業'] });
+    assert.strictEqual(UiTurnReceipt.marketResult(receipt, 0).income, '収支 0');
+    assert.strictEqual(UiTurnReceipt.marketIncomeReason(receipt, 0), '貸金業で支払い1コイン、役所で収入1コイン');
+});

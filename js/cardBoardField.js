@@ -1654,6 +1654,7 @@ const CardBoardField = (() => {
             ['marketMode', mode],
             ['marketRolled', result.roll],
             ['marketIncome', result.income],
+            ['marketIncomeReason', UiTurnReceipt.marketIncomeReason(events, selfIndex, pendingIncome)],
             ['marketWallet', player ? `所持 ${player.coins}コイン` : '観戦中'],
             ['marketGoal', player && goals.length ? `目標 ${built}/${goals.length}` : ''],
         ]) {

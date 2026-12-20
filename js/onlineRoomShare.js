@@ -140,7 +140,8 @@ const OnlineRoomShare = (() => {
             const countdown = reservation && reservation.seconds > 0
                 ? ` data-reserved-until="${player.reservedUntil}" data-player-name="${escapeText(name)}"` : '';
             const displayName = reservation ? reservation.label : name;
-            const remove = options.isHost === true && player && index !== options.hostPlayerIndex
+            const remove = options.isHost === true && player && index !== options.hostPlayerIndex &&
+                typeof player.participantId === 'string' && player.participantId
                 ? `<button type="button" class="room-seat-remove" data-ui-action="removeOnlineLobbyPlayer" data-player-index="${index}" aria-label="${escapeText(`${name}${disconnected ? '（再接続待ち）' : ''}を待機室から外す`)}">外す</button>` : '';
             const side = position < tableColumns ? 'near' : 'far';
             const self = index === options.myPlayerIndex && !!player;
@@ -149,13 +150,13 @@ const OnlineRoomShare = (() => {
         }).join('');
         const occupied = orderedSeats.length - counts.empty;
         const preparing = selfParticipant?.ready === false;
-        const personal = selfParticipant ? `<div class="room-self-ready">
-            <span><strong>${escapeText(selfParticipant.name)}</strong>${selfParticipant.index + 1}席目 · ${preparing ? '準備中' : '準備完了'}</span>
-            <button type="button" class="room-ready-btn" data-ui-action="setOnlineLobbyReady" data-ready="${preparing}" aria-pressed="${!preparing}" aria-describedby="roomReadyHelp">${preparing ? '準備完了にする' : '準備を取り消す'}</button>
-        </div>` : '';
         const nextStep = counts.reconnecting > 0 ? '再接続を待っています。'
             : counts.empty > 0 ? '招待リンクかルームIDを友達に送ってください。'
             : !preparing && counts.preparing > 0 ? 'ほかの参加者の準備を待っています。' : '';
+        const personal = selfParticipant ? `<div class="room-self-ready">
+            <span id="roomSelfStatus"><strong>${escapeText(selfParticipant.name)}</strong> ${selfParticipant.index + 1}席目 · ${preparing ? '準備中' : '準備完了'}</span>
+            <button type="button" class="room-ready-btn" data-ui-action="setOnlineLobbyReady" data-ready="${preparing}" aria-pressed="${!preparing}" aria-describedby="roomSelfStatus roomReadyHelp${nextStep ? ' roomNextStep' : ''}">${preparing ? '準備完了にする' : '準備を取り消す'}</button>
+        </div>` : '';
         const tableArt = '<svg class="room-game-table-art" viewBox="0 0 240 160" aria-hidden="true" focusable="false"><ellipse cx="120" cy="91" rx="106" ry="60" fill="#284b4b" stroke="#b6a071" stroke-width="8"/><ellipse cx="120" cy="83" rx="98" ry="54" fill="#52756a" stroke="#d1bd89" stroke-width="3"/><path d="M40 87Q120 54 200 87M66 114Q120 87 174 114" fill="none" stroke="#b4be8b" stroke-width="3"/><path d="M69 77V62L84 51L99 62V77ZM150 78V60H173V78" fill="#d3c5a0" stroke="#3f6065" stroke-width="2"/><rect x="105" y="78" width="29" height="29" rx="5" fill="#f4dfac" stroke="#304f57" stroke-width="2"/><g fill="#3d5c61"><circle cx="112" cy="85" r="2"/><circle cx="127" cy="100" r="2"/><circle cx="119" cy="92" r="2"/></g></svg>';
         const readiness = seats
             ? `<section class="room-readiness room-seats" aria-label="参加者の準備状態">
@@ -183,7 +184,7 @@ const OnlineRoomShare = (() => {
                 <code class="room-id-display" data-room-id-value="${safeRoomId}" tabindex="0" aria-label="ルームID ${safeRoomId}">${safeRoomId}</code>
                 <button type="button" class="room-id-copy-btn" data-ui-action="copyOnlineRoomId" data-room-id="${safeRoomId}" data-waiting-focus="id">IDをコピー</button>
             </div>
-            ${nextStep ? `<p class="room-table-next-step">${nextStep}</p>` : ''}
+            ${nextStep ? `<p class="room-table-next-step" id="roomNextStep">${nextStep}</p>` : ''}
             ${readiness}
             ${marketRule}
             ${setupSummary}

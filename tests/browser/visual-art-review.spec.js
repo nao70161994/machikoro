@@ -1946,7 +1946,7 @@ for (const design of ['sunset', 'classic']) {
                 const names = Array.from({ length: 10 }, (_, index) => index === 3 ? 'CPU（普通）'
                     : index === 9 ? '待機中...' : `参加者${index + 1}・夕暮れの街を育てる仲間`);
                 const participants = names.flatMap((name, index) => index === 3 || index === 9 ? [] : [{
-                    index, name, connected: index !== 2, ready: index !== 0,
+                    index, name, participantId: `p${index}`, connected: index !== 2, ready: index !== 0,
                     ...(index === 2 ? { reservedUntil: 61000 } : {}),
                 }]);
                 document.getElementById('onlineWaitingPanel').innerHTML = OnlineRoomShare.buildWaitingHtml('ABC123', names, {

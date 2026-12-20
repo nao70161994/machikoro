@@ -147,6 +147,7 @@ function removeOnlineLobbyPlayer(playerIndex) {
         return onlineSocketEffects.removeWaitingPlayer({
             roomId: target.session.myRoomId,
             playerIndex,
+            participantId: target.participantId,
         }, target.session.socket);
     }, undefined, { okLabel: '待機室から外す', intent: 'delete' });
 }

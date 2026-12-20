@@ -168,13 +168,17 @@ runTest('rejoin room lifecycle e2e: namespace disconnectは席を予約し明示
             clientVersion: 'waiting-namespace-rejoin-e2e',
         });
         const created = await createdPromise;
+        const rosters = [];
+        host.on('playerList', (_, state) => rosters.push(state.participants));
         const joinedPromise = onceEvent(guest, 'roomJoined');
+        const initialList = onceEvent(guest, 'playerList');
         guest.emit('joinRoom', {
             roomId: created.roomId,
             playerName: 'Bob',
             clientVersion: 'waiting-namespace-rejoin-e2e',
         });
         const joined = await joinedPromise;
+        await initialList;
         guest.disconnect();
         const room = serverModule.__rooms[created.roomId];
         let reserved = room.players.find(player => player.index === joined.playerIndex);
@@ -200,6 +204,12 @@ runTest('rejoin room lifecycle e2e: namespace disconnectは席を予約し明示
         await resumedPromise;
         await rejoinedListPromise;
         assert.strictEqual(reserved.id, rejoined.id);
+        const participantId = rosters.at(-1).find(player => player.index === joined.playerIndex).participantId;
+        assert.ok(participantId && participantId !== joined.reconnectToken && participantId !== rejoined.id);
+        const appearances = rosters.flat().filter(player => player.index === joined.playerIndex);
+        assert.ok(appearances.some(player => !player.connected));
+        assert.ok(appearances.every(player => player.participantId === participantId));
+        assert.ok(!JSON.stringify(rosters).includes(joined.reconnectToken));
 
         const leftListPromise = onceEvent(host, 'playerList');
         const leaveAckPromise = new Promise(resolve => {
@@ -211,9 +221,27 @@ runTest('rejoin room lifecycle e2e: namespace disconnectは席を予約し明示
         assert.strictEqual(departed.rooms.has(created.roomId), false);
         assert.strictEqual(departed.roomId, null);
         assert.strictEqual(departed.playerIndex, null);
-        rejoined.disconnect();
         assert.strictEqual((await leftListPromise).includes('Bob'), false);
         assert.strictEqual(room.players.some(player => player.index === joined.playerIndex), false);
+
+        // Even the same connection, name and seat represent a new participant after an explicit leave.
+        const newList = onceEvent(host, 'playerList');
+        rejoined.emit('joinRoom', { roomId: created.roomId, playerName: 'Bob' });
+        await newList;
+        const replacement = rosters.at(-1).find(player => player.index === joined.playerIndex);
+        assert.ok(replacement.participantId && replacement.participantId !== participantId);
+        const stale = { roomId: created.roomId, playerIndex: joined.playerIndex, participantId };
+        const rejected = onceEvent(host, 'appError');
+        host.emit('removeWaitingPlayer', stale);
+        assert.match(await rejected, /参加者が変わりました/);
+        assert.ok(rejoined.connected);
+        assert.strictEqual(room.players.length, 2);
+        const removed = onceEvent(rejoined, 'appError');
+        const updated = onceEvent(host, 'playerList');
+        host.emit('removeWaitingPlayer', { ...stale, participantId: replacement.participantId });
+        assert.match(await removed, /ホストが待機室から外しました/);
+        assert.strictEqual((await updated).includes('Bob'), false);
+        assert.strictEqual(room.players.length, 1);
 
         const expiry = onceEvent(host, 'appError');
         const hostSocket = serverModule.__io.sockets.sockets.get(host.id);

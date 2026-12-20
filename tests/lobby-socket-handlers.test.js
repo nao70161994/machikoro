@@ -165,8 +165,8 @@ runTest('待機室hostだけが自分以外の参加者を外せる', () => {
     runtime.rooms.ROOM01 = {
         roomId: 'ROOM01',
         players: [
-            { id: 'host', name: 'Alice', index: 0 },
-            { id: 'guest', name: 'Bob', index: 1 },
+            { id: 'host', name: 'Alice', index: 0, participantId: 'p1' },
+            { id: 'guest', name: 'Bob', index: 1, participantId: 'p2' },
         ],
         playerSettings: [{ type: 'human' }, { type: 'human' }],
         maxPlayers: 2,
@@ -179,7 +179,21 @@ runTest('待機室hostだけが自分以外の参加者を外せる', () => {
     registerLobbySocketHandlers(host, runtime.dependencies);
     runtime.trace.length = 0;
 
-    host.handlers.removeWaitingPlayer({ roomId: 'room01', playerIndex: 1 });
+    const request = { roomId: 'room01', playerIndex: 1, participantId: 'p2' };
+    for (const participantId of [undefined, null, '', ['p2'], { id: 'p2' }, 'p1']) {
+        host.handlers.removeWaitingPlayer({ ...request, participantId });
+        assert.strictEqual(runtime.trace.at(-1)[0], 'error');
+    }
+    const room = runtime.rooms.ROOM01;
+    room.players[0].id = 'new-host-socket';
+    host.handlers.removeWaitingPlayer(request);
+    assert.strictEqual(runtime.trace.at(-1)[0], 'error');
+    assert.deepStrictEqual(guestTrace, []);
+    assert.strictEqual(room.players.length, 2);
+    assert.strictEqual(room.lastTouchedAt, undefined);
+    room.players[0].id = host.id;
+    runtime.trace.length = 0;
+    host.handlers.removeWaitingPlayer(request);
 
     assert.deepStrictEqual(runtime.rooms.ROOM01.players.map(player => player.index), [0]);
     assert.deepStrictEqual(guestTrace, [['leave', 'ROOM01'], ['disconnect', true]]);
@@ -187,7 +201,7 @@ runTest('待機室hostだけが自分以外の参加者を外せる', () => {
     assert.ok(runtime.trace.some(entry => entry[0] === 'room-emit' && entry[2] === 'playerList'));
 
     runtime.trace.length = 0;
-    host.handlers.removeWaitingPlayer({ roomId: 'ROOM01', playerIndex: 0 });
+    host.handlers.removeWaitingPlayer({ roomId: 'ROOM01', playerIndex: 0, participantId: 'p1' });
     assert.ok(runtime.trace.some(entry => entry[0] === 'error'));
 });
 
@@ -227,8 +241,8 @@ runTest('待機室の非host・開始済みroomは参加者管理を変更しな
     runtime.rooms.ROOM01 = {
         roomId: 'ROOM01',
         players: [
-            { id: 'host', name: 'Alice', index: 0 },
-            { id: 'guest', name: 'Bob', index: 1 },
+            { id: 'host', name: 'Alice', index: 0, participantId: 'p1' },
+            { id: 'guest', name: 'Bob', index: 1, participantId: 'p2' },
         ],
         playerSettings: [], maxPlayers: 2, hostPlayerIndex: 0, started: false,
     };
@@ -237,13 +251,13 @@ runTest('待機室の非host・開始済みroomは参加者管理を変更しな
     guest.playerIndex = 1;
     registerLobbySocketHandlers(guest, runtime.dependencies);
     runtime.trace.length = 0;
-    guest.handlers.removeWaitingPlayer({ roomId: 'ROOM01', playerIndex: 0 });
+    guest.handlers.removeWaitingPlayer({ roomId: 'ROOM01', playerIndex: 0, participantId: 'p1' });
     assert.strictEqual(runtime.rooms.ROOM01.players.length, 2);
     assert.ok(runtime.trace.some(entry => entry[0] === 'error'));
 
     runtime.rooms.ROOM01.started = true;
     runtime.trace.length = 0;
-    guest.handlers.removeWaitingPlayer({ roomId: 'ROOM01', playerIndex: 0 });
+    guest.handlers.removeWaitingPlayer({ roomId: 'ROOM01', playerIndex: 0, participantId: 'p1' });
     assert.strictEqual(runtime.rooms.ROOM01.players.length, 2);
 });
 
@@ -448,16 +462,16 @@ runTest('待機室の数値欄は数値文字列を受理し配列やオブジ�
     }
     host.handlers.createRoom({ playerName: 'host', playerCount: '2' });
     const room = rooms[roomId];
-    room.players.push({ id: 'guest', index: 1, name: 'guest' });
+    room.players.push({ id: 'guest', index: 1, name: 'guest', participantId: 'p2' });
     for (const value of [true, [1], null, ' ', { toString: null }]) {
-        host.handlers.removeWaitingPlayer({ roomId, playerIndex: value });
+        host.handlers.removeWaitingPlayer({ roomId, playerIndex: value, participantId: 'p2' });
         assert.strictEqual(trace.at(-1)[0], 'error');
         assert.strictEqual(room.players.length, 2);
         host.handlers.manageWaitingRoom({ roomId, action: 'slots', delta: value });
         assert.strictEqual(trace.at(-1)[0], 'error');
         assert.strictEqual(room.maxPlayers, 2);
     }
-    host.handlers.removeWaitingPlayer({ roomId, playerIndex: '1' });
+    host.handlers.removeWaitingPlayer({ roomId, playerIndex: '1', participantId: 'p2' });
     assert.strictEqual(room.players.length, 1);
     host.handlers.manageWaitingRoom({ roomId, action: 'slots', delta: '1' });
     assert.strictEqual(room.maxPlayers, 3);

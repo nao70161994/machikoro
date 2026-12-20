@@ -38,7 +38,7 @@ const OnlineLobbySelectionRuntime = (() => {
         let selectionBeforeEdit = null;
         /** @type {Session | null} */
         let startableSession = null;
-        /** @type {Map<number, { name: string, session: Session }>} */
+        /** @type {Map<number, { name: string, participantId: string, session: Session }>} */
         const removalTargets = new Map();
 
         function invalidateLobby() {
@@ -121,9 +121,10 @@ const OnlineLobbySelectionRuntime = (() => {
             removalTargets.clear();
             if (session.isRoomHost && !session.isOnlineGame && lobbyState?.hostPlayerIndex === session.myOriginalPlayerIndex &&
                 Array.isArray(lobbyState?.participants)) {
-                for (const { index, name } of lobbyState.participants) {
-                    if (Number.isInteger(index) && index >= 0 && index !== session.myOriginalPlayerIndex && name) {
-                        removalTargets.set(index, { name, session });
+                for (const { index, name, participantId } of lobbyState.participants) {
+                    if (Number.isInteger(index) && index >= 0 && index !== session.myOriginalPlayerIndex && name &&
+                        typeof participantId === 'string' && participantId) {
+                        removalTargets.set(index, { name, participantId, session });
                     }
                 }
             }

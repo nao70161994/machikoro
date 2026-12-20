@@ -26,6 +26,20 @@ const UiTurnReceipt = (() => {
         return { roll, income: `収支 ${net > 0 ? '+' : ''}${net}` };
     }
 
+    // The modal hides the board receipt. Describe only settled transfers for this seat.
+    function marketIncomeReason(receipt, index, pending) {
+        if (!receipt.dice || pending || !Number.isInteger(index) || !receipt.turnContextKnown ||
+                receipt.incomplete || receipt.omittedActivations) return '';
+        const amounts = new Map();
+        for (const { from, to, amount, subject } of receipt.activations || []) {
+            if (!subject || !(amount > 0) || (from !== index && to !== index)) continue;
+            const label = subject + (to === index ? 'で収入' : 'で支払い');
+            amounts.set(label, (amounts.get(label) || 0) + amount);
+        }
+        const parts = Array.from(amounts, ([label, amount]) => `${label}${amount}コイン`);
+        return parts.length > 3 ? `${parts.slice(0, 3).join('、')}、ほか${parts.length - 3}件` : parts.join('、');
+    }
+
     // Derive a static caption from settled transfers, without replaying any effects.
     function momentLabel(receipt, game, buildPhase, landmarkCost) {
         const index = game.currentPlayerIndex;
@@ -194,7 +208,7 @@ const UiTurnReceipt = (() => {
             : receipt.unparsed.length || receipt.incomplete ? '今回の記録' : '今回の出来事';
         return `<section class="plaza-event-receipt" aria-label="今回の出目と確認できた収支">${headline}${dice}${incomeSpotlight}${featuredHtml}${totalsHtml}${hasDetails ? `<details class="plaza-receipt-details"><summary>${detailsLabel}${receipt.incomplete ? '（一部未集計）' : ''}</summary>${incomplete}<ul class="plaza-important-events">${important}</ul><ul class="plaza-receipt-balances">${balances}</ul><ul class="plaza-receipt-activations">${activations}${omitted}${fallback}</ul></details>` : ''}</section>`;
     }
-    return Object.freeze({ buildHtml: buildReceiptHtml, pendingIncomeLabel, momentLabel, marketResult });
+    return Object.freeze({ buildHtml: buildReceiptHtml, pendingIncomeLabel, momentLabel, marketResult, marketIncomeReason });
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = UiTurnReceipt;
 if (typeof window !== 'undefined') window.UiTurnReceipt = UiTurnReceipt;
