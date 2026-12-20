@@ -135,14 +135,33 @@ const CpuTurnSchedulerRuntime = (() => {
             });
         }
 
-        function queueStep(token, delay, run) {
+        function queueStep(token, delay, run, waitForFrame = false) {
             markScheduled(delay);
             controller.setPendingToken(token);
-            dependencies.setTimeout(() => {
-                if (!controller.isCurrent(token)) return;
+            let finished = false;
+            function finish() {
+                if (finished || !controller.isCurrent(token)) return;
+                finished = true;
                 controller.clearPendingToken();
                 refreshLease();
                 run();
+            }
+
+            // Watch for a paint opportunity during the normal station delay. If the
+            // main thread missed every frame, yield past the next paint before rolling.
+            let elapsed = false;
+            let frameSeen = false;
+            const watching = waitForFrame && delay > 0 && dependencies.requestVisibleFrame?.(() => {
+                frameSeen = true;
+                if (elapsed && !finished && controller.isCurrent(token)) dependencies.setTimeout(finish, 0);
+            });
+            dependencies.setTimeout(() => {
+                if (!controller.isCurrent(token)) return;
+                if (!watching || frameSeen) return finish();
+                elapsed = true;
+                markScheduled(delay);
+                // A backgrounded tab may stop delivering frames. Never block the turn.
+                dependencies.setTimeout(finish, delay);
             }, delay);
         }
 
@@ -320,7 +339,7 @@ const CpuTurnSchedulerRuntime = (() => {
                     }
                     if (step.name === 'pending') pendingNoProgressRetries = 0;
                     runNextStep();
-                });
+                }, !online.isOnlineGame && step.name === 'selectDice');
             }
             runNextStep();
             return health();

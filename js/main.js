@@ -415,6 +415,12 @@ const cpuTurnSchedulerRuntime = CpuTurnSchedulerRuntime.createRuntime({
     isReconnectBlocked: () => isMainOnlineReconnectInputBlocked(),
     now: () => Date.now(),
     policy: CpuSchedulerState,
+    requestVisibleFrame(callback) {
+        if (typeof document === 'undefined' || document.visibilityState !== 'visible' ||
+                typeof requestAnimationFrame !== 'function') return false;
+        requestAnimationFrame(callback);
+        return true;
+    },
     recoverBuildError({ game: failedGame }) {
         if (!failedGame || mainGameRuntimeSnapshot().game !== failedGame ||
                 failedGame.phase !== GAME_PHASES.BUILD || failedGame.builtThisTurn) return false;
