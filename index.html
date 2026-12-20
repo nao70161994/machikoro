@@ -414,11 +414,12 @@
                 </div>
             </div>
         </div>
-        <dialog id="cardboardMarketDialog" aria-modal="true" aria-labelledby="cardboardMarketDialogHeading" aria-describedby="marketTurnSummary">
+        <dialog id="cardboardMarketDialog" aria-modal="true" aria-labelledby="cardboardMarketDialogHeading" aria-describedby="marketTurnSummary marketIncomeReason">
             <header class="cardboard-market-dialog-header">
                 <h2 id="cardboardMarketDialogHeading"><span id="marketMode">市場</span><small>絵で詳細・試算</small></h2>
                 <button type="button" id="marketPass" data-ui-action="onSkip" hidden disabled>建設を見送る</button>
                 <button type="button" id="cardboardMarketClose">盤面へ戻る</button>
+                <span id="marketIncomeReason" hidden></span>
                 <div id="marketTurnSummary"><span id="marketRolled"></span><span id="marketIncome"></span><strong id="marketWallet"></strong><span id="marketGoal"></span></div>
             </header>
             <nav id="cardboardMarketSections" aria-label="建設する種類">

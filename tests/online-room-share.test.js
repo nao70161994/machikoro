@@ -126,7 +126,7 @@ runTest('online room shareはhostだけに自分以外の参加者管理を表�
         isHost: true,
         hostPlayerIndex: 0,
         participants: [
-            { index: 0, name: 'Alice', connected: true },
+            { index: 0, name: 'Alice', participantId: 'host', connected: true },
             { index: 1, name: '<Bob>', participantId: 'guest', connected: false },
         ],
     });
@@ -155,7 +155,7 @@ runTest('online room shareはhostだけに自分以外の参加者管理を表�
     assert.ok(!OnlineRoomShare.buildWaitingHtml('ABC123', ['Alice', 'Bob'], {
         isHost: false,
         hostPlayerIndex: 0,
-        participants: [{ index: 1, name: 'Bob', connected: true }],
+        participants: [{ index: 1, name: 'Bob', participantId: 'guest', connected: true }],
     }).includes('removeOnlineLobbyPlayer'));
 });
 
@@ -211,7 +211,7 @@ runTest('online room shareは本人の準備状態と参加者全員の状態を
     assert.ok(waiting.includes('data-seat-state="preparing"'));
     assert.ok(waiting.includes('data-ui-action="setOnlineLobbyReady" data-ready="true" aria-pressed="false"'));
     assert.ok(waiting.includes('準備完了にする'));
-    assert.ok(waiting.includes('<strong>&lt;Bob&gt;</strong>2席目 · 準備中'));
+    assert.ok(waiting.includes('id="roomSelfStatus"><strong>&lt;Bob&gt;</strong> 2席目 · 準備中'));
     assert.ok(!waiting.includes('<Bob>'));
 
     const ready = OnlineRoomShare.buildWaitingHtml('ABC123', ['Alice', 'Bob'], {
@@ -291,7 +291,9 @@ runTest('待機テーブルは2〜10席を両側へ正確に分け空席と通�
         assert.strictEqual(html.includes('room-table-layout-roster'), count > 4);
         assert.ok(html.includes(`着席 1/${count}席 · 空席 ${count - 1}`));
         assert.strictEqual((html.match(/data-seat-self="true"/g) || []).length, 1);
-        assert.ok(html.includes('aria-describedby="roomReadyHelp"'));
+        assert.ok(html.includes('aria-describedby="roomSelfStatus roomReadyHelp roomNextStep"'));
+        assert.ok(html.includes('id="roomSelfStatus"'));
+        assert.ok(html.includes('id="roomNextStep"'));
         assert.ok(html.includes('id="roomReadyHelp">参加枠が揃い、全員が準備完了になると自動開始します。'));
         assert.ok(html.includes('data-waiting-focus="invite"'));
         assert.ok(html.includes('data-waiting-focus="id"'));

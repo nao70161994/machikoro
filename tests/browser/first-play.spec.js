@@ -81,6 +81,7 @@ test('初回のCPU対戦で建設と相手の出目を追う', { tag: '@pr-brows
         await expect(goal.locator('.cardboard-goal-compact')).toHaveText('港 · 建設可');
         const choices = await inspect('choices');
         await page.locator('#btnBuildShortcut').click();
+        await expect(market).toHaveAccessibleDescription(/出目 1.*収支 \+1.*所持 4コイン.*目標.*麦畑で収入1コイン/);
         await market.locator('[data-action="buildCard"][data-card-name="牧場"]').click();
         await expect(page.locator('#confirmModal')).toBeHidden();
         await expect(market).toBeHidden();

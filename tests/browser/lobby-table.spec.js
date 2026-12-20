@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { stubAds } = require('./helpers/title');
 
 for (const width of [320, 390, 844, 1440]) {
     test(`待機テーブルの2〜10席は長い名前と管理操作でも重ならない ${width}px`, async ({ page }) => {
@@ -206,4 +207,45 @@ test('初回の招待・参加と自分の準備は390幅のインストール�
     await expect(manual).toBeFocused();
     await expect(manual).toHaveValue(link);
     expect(await selection()).toEqual([2, 9]);
+});
+
+test('招待リンクから入ったゲストは自席と待ち理由を確認して準備をやり直せる', { tag: '@pr-browser' }, async ({ page: host, browser }) => {
+    await stubAds(host);
+    await host.goto('/');
+    await host.locator('#tabOnline').click();
+    await host.locator('#playerNameInput').fill('あおい');
+    await host.locator('#onlineCreateSubmitButton').click();
+    await host.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true, value: { writeText: async value => { window.invite = value; } },
+        });
+    });
+    await host.locator('.room-invite-copy-btn').click();
+    const link = await host.evaluate(() => window.invite);
+    const guest = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, serviceWorkers: 'block' });
+    try {
+        await stubAds(guest);
+        await guest.goto(link);
+        await expect(guest.locator('#roomIdInput')).toHaveValue(await host.locator('.room-id-display').innerText());
+        await guest.locator('#playerNameInput').fill('ひなた');
+        await guest.locator('#onlineJoinSubmitButton').tap();
+        const ready = guest.locator('.room-ready-btn');
+        await expect(ready).toHaveAccessibleDescription(/ひなた.*2席目.*準備中.*自動開始/);
+        await expect(guest.locator('#onlineStatus')).toBeFocused();
+        await guest.keyboard.press('Tab');
+        await expect(ready).toBeFocused();
+        for (const pressed of [true, false, true]) {
+            await guest.keyboard.press('Enter');
+            await expect(ready).toHaveAttribute('aria-pressed', String(pressed));
+            await expect(ready).toBeFocused();
+            await expect(ready).toHaveAccessibleDescription(pressed
+                ? /ひなた.*2席目.*準備完了.*ほかの参加者の準備を待っています/
+                : /ひなた.*2席目.*準備中.*自動開始/);
+            await expect(guest.locator('#gameScreen')).toBeHidden();
+        }
+        await host.locator('.room-ready-btn').click();
+        for (const page of [host, guest]) await expect(page.locator('#gameScreen')).toBeVisible();
+    } finally {
+        await guest.close();
+    }
 });
