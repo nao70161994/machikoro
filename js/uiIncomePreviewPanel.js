@@ -23,10 +23,12 @@ const UiIncomePreviewPanel = (() => {
     }
     function fingerprint(game) {
         return JSON.stringify([game.currentPlayerIndex, game.turnCount, game.phase,
-            [...(game.enabledLandmarks || [])], game.players.map(player => {
+            [...(game.enabledLandmarks || [])], game.marketSupply, game.lastDice1, game.lastDice2,
+            game.lastDiceResult, game.usedReroll, game.builtThisTurn, game.hadAmusementParkAtRoll,
+            game.players.map(player => {
                 const dormant = new Set(player.dormantCards || []);
                 return [player.name, player.coins, player.itVentureCoins, player.hasYakusho,
-                    player.landmarks, player.cards.map(card => [card.name, dormant.has(card)])];
+                    player.landmarks, player.cards.map(card => [card.name, card.effect, dormant.has(card)])];
             })]);
     }
     function create(dependencies) {
@@ -95,21 +97,23 @@ const UiIncomePreviewPanel = (() => {
             return true;
         }
         const phone = d.document.defaultView?.matchMedia?.('(max-width: 600px) and (orientation: portrait)');
-        function positionForecast() {
+        function positionForecast(primary = false) {
             const preview = d.document.getElementById('turnIncomeForecast');
             const players = d.document.getElementById('players');
             if (!preview || !players?.parentElement) return;
-            const afterControls = phone?.matches && d.document.documentElement.dataset.design === 'sunset';
+            const afterControls = primary || (phone?.matches && d.document.documentElement.dataset.design === 'sunset');
             const parent = afterControls ? d.document.querySelector('.game-action-panel') : players.parentElement;
-            if (!parent || preview.parentElement === parent) return;
-            parent.insertBefore(preview, afterControls ? null : players);
+            if (!parent) return;
+            const next = afterControls ? parent.querySelector('.game-action-toolbar') : players;
+            if (preview.parentElement === parent && preview.nextElementSibling === next) return;
+            parent.insertBefore(preview, next);
         }
 
         function init() {
             if (initialized) return true;
             root = d.document.getElementById('plazaPlayerInsightsIncome');
             if (!root) return false;
-            phone?.addEventListener?.('change', positionForecast);
+            phone?.addEventListener?.('change', () => positionForecast(d.document.getElementById('turnIncomeForecast')?.dataset.primary === 'true'));
             root.addEventListener('change', () => {
                 const game = d.getGame();
                 if (!game?.players?.length) return;
@@ -139,23 +143,44 @@ const UiIncomePreviewPanel = (() => {
         }
         let rollKey = null;
         let rollHtml = '';
-        function rollForecast(game) {
+        let primaryHtml = '';
+        function rollForecast(game, primary = false) {
             const key = fingerprint(game);
-            if (key === rollKey) return rollHtml;
+            if (key === rollKey) return primary ? primaryHtml : rollHtml;
             const playerIndex = game.currentPlayerIndex;
             const player = game.players[playerIndex];
             const diceCounts = player.landmarks[d.stationName] ? [1, 2] : [1];
-            const groups = diceCounts.map(diceCount => {
-                const result = d.preview.evaluate(game, { playerIndex, rollerIndex: playerIndex, diceCount });
+            const outcomes = diceCounts.map(diceCount => d.preview.evaluate(game, {
+                playerIndex, rollerIndex: playerIndex, diceCount, harborBonus: false,
+            }));
+            const groups = outcomes.map((result, index) => {
                 if (!result.available) return '';
                 const chips = result.rows.map(row =>
                     `<span><b>出目${row.dice}</b> ${amount(row.target.mean)}${row.pending.length ? '※' : ''}</span>`
                 ).join('');
-                return `<div class="roll-forecast-group"><strong>${diceCount}個</strong>${chips}</div>`;
+                return `<div class="roll-forecast-group"><strong>${diceCounts[index]}個</strong>${chips}</div>`;
             }).join('');
             rollKey = key;
             rollHtml = groups ? `<section class="roll-forecast"><strong>${seatName(game, playerIndex)}の収支試算</strong>${groups}<small>即時収支の平均 · 港の加算なし · ※選択効果を除く</small></section>` : '';
-            return rollHtml;
+            const compact = outcomes.map((result, index) => {
+                if (!result.available || !result.rows.length) return '';
+                const means = result.rows.map(row => Math.round(row.target.mean * 100) / 100);
+                const best = Math.max(...means), worst = Math.min(...means);
+                const rows = result.rows.map((row, i) => {
+                    const label = best === worst ? '' : means[i] === best ? '最良' : means[i] === worst ? '最悪' : '';
+                    const mark = label === '最良' ? '▲' : label === '最悪' ? '▼' : '';
+                    return `<span aria-label="出目${row.dice}、${amount(row.target.mean)}コイン${label ? '、' + label : ''}"><b>${row.dice}</b> ${amount(row.target.mean)}<i aria-hidden="true">${mark}</i>${row.pending.length ? '※' : ''}</span>`;
+                }).join('');
+                return `<div class="roll-primary-group"><b>${diceCounts[index]}個</b><div class="roll-primary-outcomes">${rows}</div></div>`;
+            }).join('');
+            const detail = outcomes.map((result, index) => {
+                if (!result.available) return buildResultHtml(result);
+                const headers = game.players.map((_, seat) => `<th scope="col">${seatName(game, seat)}</th>`).join('');
+                const rows = result.rows.map(row => `<tr><th scope="row">${row.dice}</th><td>${Math.round(row.probability * 10000) / 100}%</td>${row.players.map(value => `<td>${amount(value.mean)}${value.min !== value.max ? `<small>範囲 ${amount(value.min)}〜${amount(value.max)}</small>` : ''}</td>`).join('')}</tr>`).join('');
+                return `<h4>${diceCounts[index]}個振り</h4>${buildResultHtml(result)}<div class="income-preview-table-scroll" tabindex="0" role="region" aria-label="全員の出目別収支"><table><caption>全員の予測純収支（コイン）</caption><thead><tr><th scope="col">出目</th><th scope="col">確率</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
+            }).join('');
+            primaryHtml = compact ? `<section class="roll-forecast roll-primary"><strong>${seatName(game, playerIndex)}の収支試算</strong>${compact}<small>平均・港+2なし・▲最良▼最悪・※選択効果を除く</small><details class="roll-primary-detail"><summary>詳しい予測（全員・確率）</summary><div>${detail}</div></details></section>` : '';
+            return primary ? primaryHtml : rollHtml;
         }
         function buildForecast(game, name, landmark) {
             const result = d.preview.compareBuild(game, name, landmark, d.stationName);

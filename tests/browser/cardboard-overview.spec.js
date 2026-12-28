@@ -297,6 +297,37 @@ async function cameraCommand(page, command) {
     await button.click();
 }
 
+
+for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}]) {
+    test(`ロール前予測の開閉と非表示で固定カード卓、倍率、ロール位置を変えない ${viewport.width}`, async ({ page }) => {
+        await prepare(page, viewport);
+        await cameraCommand(page, 'overview');
+        await expect(page.locator('#cardboardTableViewport')).toHaveAttribute('data-table-mode', 'overview');
+        await expectWholeTable(page, 4);
+        const preview = page.locator('#cardboardActionSlot #turnIncomeForecast');
+        await expect(preview).toBeVisible();
+        await expect(preview.locator('.roll-primary-outcomes > span')).toHaveCount(6);
+        const geometry = () => page.evaluate(() => {
+            const box = id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(value => Math.round(value * 10) / 10); };
+            return { viewport: box('cardboardTableViewport'), roll: box('btnRoll'),
+                scale: document.getElementById('cardboardTableViewport').dataset.tableScale };
+        });
+        const state = await snapshot(page);
+        const before = await geometry();
+        await preview.locator('summary').click();
+        await expect(preview.locator('details')).toHaveAttribute('open', '');
+        await expect(preview.locator('table').last()).toBeVisible();
+        await expect.poll(geometry).toEqual(before);
+        await preview.locator('summary').click();
+        await expect(preview.locator('details')).not.toHaveAttribute('open', '');
+        await preview.evaluate(element => { element.hidden = true; });
+        await expect.poll(geometry).toEqual(before);
+        await preview.evaluate(element => { element.hidden = false; });
+        await expectWholeTable(page, 4);
+        expect(await snapshot(page)).toEqual(state);
+        await expect(page.locator('#btnRoll')).toBeInViewport({ ratio: 0.95 });
+    });
+}
 for (const viewport of [{width:320,height:844},{width:390,height:844},{width:844,height:390},{width:1440,height:936}]) {
     test.describe(() => {
         // PCサイズはPCの描画密度で検証する。モバイル3サイズは各projectの端末設定を保つ。
