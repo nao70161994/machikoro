@@ -185,6 +185,7 @@ function applyHotseatHandoff(view) {
 
 function acceptHotseatHandoff() {
     applyHotseatHandoff(hotseatHandoffController.dismiss());
+    safeRenderStep('turnIncomeForecast', refreshTurnIncomeForecast);
     UiScreenFocus.ensureCurrentScreenFocus(document);
     return true;
 }
@@ -532,6 +533,7 @@ const gameStatusDom = UiGameStatusEffects.createDomEffects(document);
 const winnerDom = UiWinnerEffects.createDomEffects(document, UiBuildMenu.sameFacilityMarkup);
 
 function renderWinnerState(winner) {
+    refreshTurnIncomeForecast(null);
     // The CPU may finish while the device owner is deciding whether to suspend.
     confirmModalRuntime.dismissSuspension();
     dismissTurnGreeting();
@@ -820,6 +822,7 @@ function renderActiveGameState(current) {
     });
     plazaFeedback?.refresh();
     if (handoff.visible) applyHotseatHandoff(handoff);
+    safeRenderStep('turnIncomeForecast', refreshTurnIncomeForecast);
 }
 
 function persistAfterRender() {
@@ -1253,13 +1256,7 @@ function renderPlayers() {
     );
     const rolling = currentGame.phase === GAME_PHASES.ROLL || currentGame.phase === GAME_PHASES.SELECT_DICE;
     const rollForecast = rolling ? plazaIncomePreviewPanel?.rollForecast(currentGame) || '' : '';
-    const preview = document.getElementById('turnIncomeForecast');
-    if (preview) {
-        plazaIncomePreviewPanel?.positionForecast();
-        const html = design === 'cardboard' ? '' : rollForecast;
-        if (preview.innerHTML !== html) preview.innerHTML = html;
-        preview.hidden = !html;
-    }
+    refreshTurnIncomeForecast(currentGame);
     const input = uiInputRuntime.snapshot(gameState, onlineState);
     const canBuild = currentGame.phase === GAME_PHASES.BUILD && !currentGame.builtThisTurn &&
         !hasPendingBuildChoice(currentGame) && !input.isReplaying && !input.inputBlocked;
@@ -1287,6 +1284,33 @@ function renderPlayers() {
     if (useSunsetIcons) {
         animateTownCoinEvents(container, currentGame, townSession, onlineState.isReplaying === true);
     } else clearTownCoinEffects();
+}
+
+// Reuse the current-main forecast and its evaluated outcomes, rather than
+// running a second simulator or duplicating a player's forecast on the board.
+let turnIncomeForecastHtml = null;
+function refreshTurnIncomeForecast(game = uiGameRuntimeSnapshot().game) {
+    const preview = document.getElementById('turnIncomeForecast');
+    if (!preview || !plazaIncomePreviewPanel) return;
+    const input = uiInputRuntime.snapshot();
+    const rolling = game && !game.checkWinner() &&
+        (game.phase === GAME_PHASES.ROLL || game.phase === GAME_PHASES.SELECT_DICE);
+    const blocked = input.isReplaying || input.inputBlocked || hotseatHandoffController.snapshot().visible;
+    const primary = !!rolling && !blocked && (input.canShow('rollDice') || input.canShow('selectDice'));
+    const design = document.documentElement.dataset.design;
+    const html = rolling && !blocked && (primary || design !== 'cardboard')
+        ? plazaIncomePreviewPanel.rollForecast(game, primary) : '';
+    preview.dataset.primary = String(primary);
+    plazaIncomePreviewPanel.positionForecast(primary);
+    if (turnIncomeForecastHtml !== html) {
+        const open = preview.querySelector('.roll-primary-detail')?.hasAttribute('open');
+        const focus = preview.contains(document.activeElement);
+        preview.innerHTML = html;
+        turnIncomeForecastHtml = html;
+        if (open && html) preview.querySelector('.roll-primary-detail')?.setAttribute('open', '');
+        if (focus && html) /** @type {HTMLElement | null} */ (preview.querySelector('summary'))?.focus({ preventScroll: true });
+    }
+    preview.hidden = !html;
 }
 
 function getEffectText(card, compact = false) {
@@ -1769,6 +1793,7 @@ function compareCardNamesForDisplay(a, b) {
 function resetFullLog() {
     logHistoryController.reset();
     activeGameTurnStateController.reset();
+    refreshTurnIncomeForecast(null);
     applyHotseatHandoff(hotseatHandoffController.reset());
     buildMenuFilterController.clear();
 }

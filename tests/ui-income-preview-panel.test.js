@@ -3,7 +3,7 @@ const assert = require('assert');
 const { runTest } = require('./helpers/test-utils');
 const UiIncomePreviewPanel = require('../js/uiIncomePreviewPanel');
 
-function fixture() {
+function fixture(withRows = false) {
     const game = { currentPlayerIndex: 0, turnCount: 0, phase: 'roll', enabledLandmarks: new Set(['駅', '港']),
         players: [{ name: '<あなた>', coins: 3, cards: [{ name: '麦畑' }], dormantCards: [], landmarks: {} },
             { name: '相手', coins: 6, cards: [], dormantCards: [], landmarks: { 駅: true, 港: true } }] };
@@ -31,7 +31,13 @@ function fixture() {
         getSelectedPlayerIndex: () => selected, getSession: () => session, stationName: '駅', harborName: '港',
         preview: { evaluate(game, options) {
             calls.push(options);
-            return { available: true, rows: [], target: { mean: 2 }, notes: ['試算'] };
+            const rows = withRows ? Array.from({length: options.diceCount === 2 ? 11 : 6}, (_, index) => ({
+                dice: index + options.diceCount, probability: 1 / 6,
+                target: { mean: index - 1, min: index - 2, max: index },
+                players: [{ mean: index - 1, min: index - 2, max: index }, { mean: 0, min: 0, max: 0 }],
+                pending: index === 0 ? [{ label: '<選択>' }] : [],
+            })) : [];
+            return { available: true, rows, target: { mean: 2 }, notes: ['試算'] };
         }, compareBuild() {
             return { available: true, coins: 1, scenarios: [{ rollerIndex: 1, diceCount: 1, previous: 0, next: 1 }], combos: [] };
         } },
@@ -151,4 +157,27 @@ runTest('同名の収支試算・建設比較は対象と振る人の席を表�
     const build = f.panel.buildForecast(f.game, '麦畑', false);
     assert.ok(build.includes('席1 · &lt;あなた&gt;の建設後'));
     assert.ok(build.includes('席2 · &lt;あなた&gt;が1個振るとき'));
+});
+
+runTest('主導線と従来予測は同じ計算を共有し、駅2個/全席/最良最悪/範囲を表示する', () => {
+    const f = fixture(true);
+    f.game.players[0].landmarks['駅'] = true;
+    f.game.players[0].landmarks['港'] = true;
+    const previous = f.panel.rollForecast(f.game);
+    const primary = f.panel.rollForecast(f.game, true);
+    assert.ok(previous.includes('出目12'));
+    assert.ok(primary.includes('詳しい予測（全員・確率）'));
+    assert.ok(primary.includes('全員の予測純収支'));
+    assert.ok(primary.includes('港+2なし'));
+    assert.ok(primary.includes('範囲 -2〜0'));
+    assert.ok(primary.includes('最良') && primary.includes('最悪'));
+    assert.ok(primary.includes('&lt;選択&gt;') && !primary.includes('<選択>'));
+    assert.ok(primary.includes('&lt;あなた&gt;') && primary.includes('相手'));
+    assert.deepStrictEqual(f.calls.map(call => [call.diceCount, call.harborBonus]), [[1, false], [2, false]]);
+    f.game.marketSupply = {麦畑: 1};
+    f.panel.rollForecast(f.game, true);
+    assert.strictEqual(f.calls.length, 4);
+    f.game.players[0].cards[0].effect = 'changed';
+    f.panel.rollForecast(f.game);
+    assert.strictEqual(f.calls.length, 6);
 });

@@ -151,6 +151,27 @@ test.describe('4テーマのゲーム画面ビジュアル回帰', () => {
                 }
                 await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
                 await expect(page.locator('#gameScreen')).toBeVisible();
+                const forecast = page.locator('.game-action-panel #turnIncomeForecast[data-primary="true"]');
+                await expect(forecast).toBeVisible();
+                await expect(forecast.locator('.roll-primary-outcomes > span')).toHaveCount(6);
+                await expect(forecast.locator('.roll-primary-outcomes')).toBeInViewport({ ratio: 0.9 });
+                // Fixed-field themes should not paint over the active facilities.
+                if (['plaza', 'cardboard'].includes(theme)) {
+                    const obstructions = await forecast.evaluate(preview => {
+                        const bounds = preview.getBoundingClientRect();
+                        const selector = document.documentElement.dataset.design === 'cardboard'
+                            ? '#cardboardSeats .cardboard-card' : '#plazaViewport .town-building[data-town-building]';
+                        const cards = [...document.querySelectorAll(selector)].filter(card => card.getBoundingClientRect().width > 0);
+                        if (!cards.length) return ['施設の検証対象が見つからない'];
+                        return cards.filter(card => {
+                            const rect = card.getBoundingClientRect();
+                            return Math.min(rect.right, bounds.right) - Math.max(rect.left, bounds.left) > 2 &&
+                                Math.min(rect.bottom, bounds.bottom) - Math.max(rect.top, bounds.top) > 2;
+                        }).map(card => card.textContent.trim().slice(0, 80));
+                    });
+                    expect(obstructions).toEqual([]);
+                }
+
                 const layout = await page.evaluate(() => {
                     const visible = element => {
                         const rect = element.getBoundingClientRect();

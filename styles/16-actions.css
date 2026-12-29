@@ -146,3 +146,87 @@ html[data-design="cardboard"] body.accessibility-large-text #cardboardBoard.card
 html[data-design="cardboard"] body.accessibility-large-text #cardboardBoard.cardboard-card-table .cardboard-roster-seat .cardboard-roster-name {
     font-size: 12px;
 }
+
+/* The local roller sees the existing simulator forecast alongside the roll
+   controls. Opponent forecasts retain their previous player-area placement. */
+#turnIncomeForecast[hidden] { display: none !important; }
+#turnIncomeForecast[data-primary="true"] { min-width: 0; grid-column: 1 / -1; }
+#turnIncomeForecast .roll-primary { padding: 4px 6px; margin: 0; font-size: 12px; line-height: 1.3; }
+.roll-primary-group { display: flex; align-items: baseline; gap: 4px; margin-block: 2px; }
+.roll-primary-outcomes { display: flex; flex-wrap: wrap; gap: 2px 5px; min-width: 0; }
+.roll-primary-outcomes > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.roll-primary-outcomes i { font-style: normal; }
+.roll-primary-detail summary { cursor: pointer; text-decoration: underline; min-height: 28px; align-content: center; }
+.roll-primary-detail > div { max-height: 30dvh; overflow: auto; overscroll-behavior: contain; }
+.roll-primary-detail table { border-collapse: collapse; width: 100%; }
+.roll-primary-detail th, .roll-primary-detail td { padding: 3px; text-align: start; white-space: nowrap; border-bottom: 1px solid currentColor; }
+.roll-primary-detail td small { display: block; }
+.roll-primary-detail .income-preview-table-scroll { overflow: auto; max-width: 100%; }
+
+@media (min-width: 1200px) {
+    html[data-design="sunset"] .game-action-panel:has(#turnIncomeForecast[data-primary="true"]:not([hidden])) {
+        grid-template-columns: minmax(110px, auto) minmax(0, 1fr) auto;
+    }
+    html[data-design="sunset"] .game-action-panel:has(#turnIncomeForecast[data-primary="true"]:not([hidden])) > :is(#diceChoose, .buttons) { grid-column: 2 / -1; }
+    html[data-design="sunset"] .game-action-panel > #turnIncomeForecast[data-primary="true"]:not([hidden]) { grid-column: 2; }
+    html[data-design="sunset"] .game-action-panel:has(#turnIncomeForecast[data-primary="true"]:not([hidden])) > .game-action-toolbar { grid-column: 3; }
+}
+
+/* Do not change the card table's fitted viewport, scale or roll button
+   geometry. Only the small preview is placed outside the action grid. */
+html[data-design="cardboard"] #cardboardBoard.cardboard-card-table #cardboardActionSlot { position: relative; }
+html[data-design="cardboard"] #cardboardActionSlot #turnIncomeForecast[data-primary="true"]:not([hidden]) {
+    position: absolute;
+    right: 6px;
+    bottom: calc(100% + 6px);
+    width: min(180px, calc(100% - 12px));
+    z-index: 4;
+}
+html[data-design="cardboard"] #turnIncomeForecast .roll-primary { font-size: 11px; }
+@media (max-width: 600px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardActionSlot #turnIncomeForecast[data-primary="true"]:not([hidden]) {
+        left: 6px;
+        right: auto;
+        width: clamp(95px, 27%, 155px);
+        bottom: calc(100% + 105px);
+    }
+    html[data-design="cardboard"] #turnIncomeForecast .roll-primary-group { display: block; }
+    html[data-design="cardboard"] #turnIncomeForecast .roll-primary-detail > div { max-height: 25dvh; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    html[data-design="cardboard"] #cardboardActionSlot #turnIncomeForecast[data-primary="true"]:not([hidden]) { width: min(125px, calc(100% - 12px)); }
+}
+html[data-design="cardboard"] #turnIncomeForecast[data-primary="true"]:has(details[open]) { width: min(360px, calc(100% - 12px)) !important; }
+
+.roll-primary-group > b { flex: 0 0 auto; white-space: nowrap; }
+/* Plaza reserves its field around the action dock. Do not add a grid row
+   that shortens the field or falls below the short-landscape viewport. */
+html[data-design="plaza"] #gameScreen .game-action-panel > #turnIncomeForecast[data-primary="true"]:not([hidden]) {
+    position: absolute;
+    right: 8px;
+    bottom: calc(100% + 4px);
+    width: min(280px, calc(100% - 16px));
+    z-index: 1;
+    max-height: 45dvh;
+    overflow-y: auto;
+}
+@media (max-width: 390px) and (orientation: portrait) {
+    html[data-design="plaza"] #gameScreen .game-action-panel > #turnIncomeForecast[data-primary="true"]:not([hidden]) { width: min(190px, calc(100% - 16px)); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    html[data-design="plaza"] #gameScreen .game-action-panel > #turnIncomeForecast[data-primary="true"]:not([hidden]) {
+        width: min(176px, calc(100% - 16px));
+        max-height: 45dvh;
+    }
+}
+/* The narrow portrait table needs the clear lower-left space between
+   the side facilities and bottom seat label, not the side facilities. */
+@media (max-width: 600px) and (orientation: portrait) {
+    html[data-design="cardboard"] #cardboardActionSlot #turnIncomeForecast[data-primary="true"]:not([hidden]) {
+        width: clamp(95px, 26%, 155px);
+        bottom: calc(100% + 83px);
+        max-height: 170px;
+        overflow: auto;
+    }
+    html[data-design="cardboard"] #turnIncomeForecast[data-primary="true"]:has(details[open]) { max-height: 40dvh; }
+}
